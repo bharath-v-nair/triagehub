@@ -55,6 +55,18 @@ public static class SiteIsolationMigrations
           using ({Writable}) with check ({Writable});
         """);
 
+    /// <summary>
+    /// Forced row-level security for the audit log (ADR 0015 S7): one insert policy. A site scope writes its own site's
+    /// rows; the all-sites scope may write any site's row, because central roles' reads are audited too; the runtime
+    /// roles get no read, update or delete grant, so there is no policy for those.
+    /// </summary>
+    public static void EnableAuditIsolation(this MigrationBuilder migration, string schema, string table) => migration.Sql($"""
+        alter table {schema}.{table} enable row level security;
+        alter table {schema}.{table} force row level security;
+        create policy audit_insert on {schema}.{table} for insert to {AppRole}, {SystemRole}
+          with check ({Readable});
+        """);
+
     public static void DisableSiteIsolation(this MigrationBuilder migration, string schema, string table) => migration.Sql($"""
         drop policy site_write on {schema}.{table};
         drop policy site_read on {schema}.{table};

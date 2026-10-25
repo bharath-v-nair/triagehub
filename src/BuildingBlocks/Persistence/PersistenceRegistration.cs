@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using TriageHub.BuildingBlocks.Auditing;
 
 namespace TriageHub.BuildingBlocks.Persistence;
 
@@ -18,8 +19,8 @@ public static class PersistenceRegistration
     }
 
     /// <summary>
-    /// Registers a module's DbContext on the request connection, enlisted in the request transaction.
-    /// Resolving it before the request transaction has begun throws.
+    /// Registers a module's DbContext on the request connection, enlisted in the request transaction, with every saved
+    /// change audited in that transaction. Resolving it before the request transaction has begun throws.
     /// </summary>
     public static IServiceCollection AddModuleDbContext<TContext>(this IServiceCollection services, string schema)
         where TContext : ModuleDbContext
@@ -30,7 +31,7 @@ public static class PersistenceRegistration
             var transaction = provider.GetRequiredService<RequestTransaction>();
             var options = new DbContextOptionsBuilder<TContext>()
                 .UseNpgsql(transaction.Connection, npgsql => npgsql.MigrationsHistoryTable(ModuleDatabase.HistoryTable, schema))
-                .AddInterceptors(RequestTransactionGuard.Instance)
+                .AddInterceptors(RequestTransactionGuard.Instance, ActivatorUtilities.CreateInstance<AuditInterceptor>(provider))
                 .Options;
             var context = ActivatorUtilities.CreateInstance<TContext>(provider, options);
             context.Database.UseTransaction(transaction.Transaction);

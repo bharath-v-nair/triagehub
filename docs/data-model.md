@@ -82,13 +82,17 @@ erDiagram
 | `fidelity_event` **[site]** | site_id, at, kind (contamination, downtime, training, cross-cover), detail, recorded_by | contamination and fidelity log |
 
 ### platform
+Schema `platform`, owned by BuildingBlocks (`PlatformDbContext`, migration bundle `05-platform`; review N6). Built in step 1.2c.
+
 | Table | Columns | Notes |
 |---|---|---|
-| `command_receipt` **[site]** | idempotency_key (PK), request_hash, device_id, staff_id, command_type, received_at, result jsonb (kept 30 days) | dedup for offline resends (ADR 0005) |
+| `command_receipt` **[site]** | idempotency_key (PK), site_id, request_hash (SHA-256 of method, path and body), command_type (route), device_id, staff_id, received_at, expires_at (received + 30 days), response_status, response_headers jsonb, response_body bytea | dedup for offline resends (ADR 0005, review S9): written in the request transaction with the change; same key + different request, or a key used at another site → 422; a concurrent duplicate waits on the first one's row and gets its result; a 5xx stores nothing; pruned after 30 days (longer than any offline period) |
 | `sync_conflict` **[site]** | id, site_id, arrival_id, kind (second_disposition, uhid_clash, stub_merge), first_ref, second_ref, payload jsonb, status, resolved_by | Phase 1 storage; resolution screen S19 in Phase 3 (ADR 0015 B7) |
-| `outbox` | id, type, payload jsonb, occurred_at, dispatched_at, attempts | events after commit (ADR 0002) |
-| `change_feed` **[site]** | site_id, version (bigint, per site), entity, entity_id, change jsonb, at | SignalR catch-up (ADR 0010) |
-| `audit.audit_log` | id, at, actor_id, role, site_id, device_id, action, entity, entity_id, before jsonb, after jsonb, row_hash (SHA-256), prev_hash (nullable until the Phase 3 chainer) | append-only, monthly partitions; identifiers stored as references (ADR 0011) |
+| `outbox` **[site]** | seq (identity, dispatch order), id, site_id, type, entity, entity_id, payload jsonb, occurred_at, attempts, next_attempt_at, last_error (exception type only), dispatched_at, dead_lettered_at | events written in the request transaction (ADR 0002); app role insert only; dispatched rows kept 7 days; dead-lettered after 10 attempts and kept |
+| `feed_version` **[site]** | site_id (PK), version | last feed version per site; never pruned, so versions keep rising |
+| `change_feed` **[site]** | site_id, version (bigint, per site; PK with site_id), outbox_id (unique), type, entity, entity_id, change jsonb, at (dispatch time, rises with version) | SignalR catch-up (ADR 0010); kept 7 days (review N6): `GET /changes?since=v` with v older than the site's oldest kept version − 1 → 410, and the client reloads its open arrivals |
+| `dispatcher_lease` | name (PK), holder, expires_at (database clock) | one outbox dispatcher at a time (ADR 0015 S6); a batch keeps the row locked until it commits, so batches never overlap |
+| `audit.audit_log` | id, at, actor_id, role, site_id, device_id, action, entity, entity_id, before jsonb, after jsonb, row_hash (SHA-256), prev_hash (nullable until the Phase 3 chainer) | Audit module schema; insert only for the runtime roles (own `audit_insert` policy, ADR 0015 S7); monthly partitions Oct 2026 – Dec 2028 + default; `row_hash` set by trigger from the stored columns (`audit.row_hash(...)` recomputes it); one row per changed row (insert: new row, update: changed columns before/after, delete: old row); identifying columns stored as `[identifying]`, the row referenced by entity + id (ADR 0011) |
 
 ## Later phases (entity level)
 | Phase | Entities |

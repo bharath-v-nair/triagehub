@@ -38,13 +38,21 @@ public class SiteIsolationTests(PostgresFixture postgres)
             Assert.True(reader.GetBoolean(1), $"{name}: row level security is not enabled");
             Assert.True(reader.GetBoolean(2), $"{name}: row level security is not forced");
             Assert.Equal("triagehub_owner", reader.GetString(3));
-            Assert.Equal(["site_read", "site_write"], reader.GetFieldValue<string[]>(4));
+
+            // ADR 0015 S7: the audit log has its own policy (insert only, any valid scope); every other table the site policies.
+            Assert.Equal(name.StartsWith("audit.", StringComparison.Ordinal) ? ["audit_insert"] : ["site_read", "site_write"], reader.GetFieldValue<string[]>(4));
             Assert.True(reader.GetBoolean(5), $"{name}: a policy applies to a role other than the app and system roles");
             Assert.Equal(0L, reader.GetInt64(6));
         }
 
         Assert.Contains(Device, tables);
         Assert.Contains("identity.staff_role", tables);
+        Assert.Contains("platform.command_receipt", tables);
+        Assert.Contains("platform.outbox", tables);
+        Assert.Contains("platform.change_feed", tables);
+        Assert.Contains("platform.feed_version", tables);
+        Assert.Contains("audit.audit_log", tables);
+        Assert.Contains("audit.audit_log_default", tables);
     }
 
     [Fact]
@@ -67,6 +75,28 @@ public class SiteIsolationTests(PostgresFixture postgres)
 
         Assert.Equal("site_read:r,site_write:*", reference);
         Assert.Equal("", differing);
+    }
+
+    [Fact]
+    public async Task Every_audit_partition_carries_the_tested_audit_policy()
+    {
+        // AuditTests exercise the policy through audit.audit_log; each partition must carry the same one.
+        var differing = await Sql.ScalarAsync<string>(postgres.OwnerConnectionString, """
+            select coalesce(string_agg(p.polrelid::regclass::text, ', '), '')
+              from pg_policy p
+              join pg_policy ref on ref.polrelid = 'audit.audit_log'::regclass and ref.polname = 'audit_insert'
+             where p.polname = 'audit_insert'
+               and (p.polcmd <> 'a' or p.polroles <> ref.polroles
+                    or pg_get_expr(p.polwithcheck, p.polrelid) is distinct from pg_get_expr(ref.polwithcheck, ref.polrelid))
+            """);
+        var partitions = await Sql.ScalarAsync<long>(postgres.OwnerConnectionString, """
+            select count(*) from pg_inherits i
+             where i.inhparent = 'audit.audit_log'::regclass
+               and not exists (select 1 from pg_policy p where p.polrelid = i.inhrelid and p.polname = 'audit_insert')
+            """);
+
+        Assert.Equal("", differing);
+        Assert.Equal(0L, partitions);
     }
 
     [Fact]

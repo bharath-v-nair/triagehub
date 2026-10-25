@@ -7,11 +7,14 @@ COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/ src/
 RUN dotnet tool restore && dotnet restore src/TriageHub.Api/TriageHub.Api.csproj
 # The numeric prefix is the order the bundles run in; add each new module context here.
+# The platform schema (receipts, outbox, change feed) lives in BuildingBlocks and comes first.
 RUN set -e; \
-    bundle() { dotnet ef migrations bundle --project "src/Modules/$1" --startup-project src/TriageHub.Api \
-        --context "$1DbContext" --configuration Release --self-contained -r linux-x64 -o "/bundles/$2"; }; \
-    bundle Trial 10-trial; \
-    bundle Identity 20-identity
+    bundle() { dotnet ef migrations bundle --project "src/$1" --startup-project src/TriageHub.Api \
+        --context "$2" --configuration Release --self-contained -r linux-x64 -o "/bundles/$3"; }; \
+    bundle BuildingBlocks PlatformDbContext 05-platform; \
+    bundle Modules/Trial TrialDbContext 10-trial; \
+    bundle Modules/Identity IdentityDbContext 20-identity; \
+    bundle Modules/Audit AuditDbContext 30-audit
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0
 COPY --from=build /bundles /bundles

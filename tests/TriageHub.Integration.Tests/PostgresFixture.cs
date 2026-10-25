@@ -38,7 +38,10 @@ public sealed class PostgresFixture : IAsyncLifetime
     public string As(string role, string password, string database = Database) =>
         new NpgsqlConnectionStringBuilder(SuperuserConnectionString) { Username = role, Password = password, Database = database }.ConnectionString;
 
-    /// <summary>A new, empty database owned by the owner role; migrated and seeded when asked.</summary>
+    /// <summary>
+    /// A new, empty database owned by the owner role; migrated and seeded when asked. Its connections are not pooled,
+    /// so the many short-lived test databases do not leave idle connections holding the server's slots.
+    /// </summary>
     public async Task<TestDatabase> CreateDatabaseAsync(string prefix, bool migrateAndSeed)
     {
         var name = prefix + "_" + Guid.NewGuid().ToString("N")[..8];
@@ -49,8 +52,11 @@ public sealed class PostgresFixture : IAsyncLifetime
             await command.ExecuteNonQueryAsync();
         }
 
+        static string Unpooled(string connectionString) => new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString;
         var database = new TestDatabase(
-            As("triagehub_owner", OwnerPassword, name), As("triagehub_app", AppPassword, name), As("triagehub_system", SystemPassword, name));
+            Unpooled(As("triagehub_owner", OwnerPassword, name)), Unpooled(As("triagehub_app", AppPassword, name)),
+            Unpooled(As("triagehub_system", SystemPassword, name)),
+            Unpooled(new NpgsqlConnectionStringBuilder(SuperuserConnectionString) { Database = name }.ConnectionString));
         if (migrateAndSeed)
         {
             await Migrations.UpAsync(database.Owner);
@@ -70,4 +76,5 @@ public sealed class PostgresFixture : IAsyncLifetime
     public ValueTask DisposeAsync() => _container.DisposeAsync();
 }
 
-public sealed record TestDatabase(string Owner, string App, string System);
+/// <param name="Superuser">Bypasses row-level security and grants: for test set-up and inspection only.</param>
+public sealed record TestDatabase(string Owner, string App, string System, string Superuser);

@@ -93,6 +93,15 @@ internal static class Sql
         return (T)(await command.ExecuteScalarAsync())!;
     }
 
+    /// <summary>Runs <paramref name="sql"/> and commits it: test set-up as the superuser.</summary>
+    public static async Task ExecuteAsync(string connectionString, string sql)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
     public static Task<long> CountAsync(string connectionString, string table, params (string Name, string Value)[] settings) =>
         ScalarAsync<long>(connectionString, $"select count(*) from {table}", settings);
 

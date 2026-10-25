@@ -576,7 +576,10 @@ components:
       in: header
       required: true
       schema: { type: string, format: uuid }
-      description: Client-made UUIDv7 command id; a resend returns the first result
+      description: >-
+        Client-made UUIDv7 command id; a resend of the same request returns the first result (a stored 2xx as 200, with
+        Idempotent-Replayed). The same key with a different method, path or body, or a key already used at another site,
+        gets 422. A missing or non-UUIDv7 key gets 400. Receipts are kept 30 days.
     DeviceTime:
       name: X-Device-Time
       in: header

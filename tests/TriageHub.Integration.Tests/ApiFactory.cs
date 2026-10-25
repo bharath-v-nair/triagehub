@@ -12,5 +12,6 @@ internal sealed class ApiFactory(string liveConnectionString, string systemConne
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder
         .UseSetting("ConnectionStrings:Live", liveConnectionString)
         .UseSetting("ConnectionStrings:System", systemConnectionString)
+        .UseSetting("Outbox:Enabled", "false")
         .UseSetting("Logging:LogLevel:Default", "Error");
 }

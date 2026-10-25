@@ -1,4 +1,5 @@
 using TriageHub.BuildingBlocks.Persistence;
+using TriageHub.BuildingBlocks.Platform;
 using TriageHub.Modules.Audit;
 using TriageHub.Modules.Board;
 using TriageHub.Modules.Identity;
@@ -33,7 +34,8 @@ internal static class ModuleRegistration
         app.MapHealthEndpoints();
 
         // Every API endpoint runs in one request transaction (ADR 0015 B8); health endpoints do not.
-        var api = app.MapGroup("/api/v1").RequireRequestTransaction();
+        // Every write needs an Idempotency-Key (ADR 0005) unless it opts out with AllowWithoutIdempotencyKey.
+        var api = app.MapGroup("/api/v1").RequireRequestTransaction().RequireIdempotency();
         api.MapIdentityModule()
             .MapRegistrationModule()
             .MapTriageModule()

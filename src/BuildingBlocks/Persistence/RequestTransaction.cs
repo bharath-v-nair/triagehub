@@ -49,6 +49,18 @@ public sealed class RequestTransaction(DatabaseConnections connections) : IAsync
         Scope = scope;
     }
 
+    /// <summary>A command on the request connection, in the request transaction, with positional parameters ($1, $2, …).</summary>
+    public NpgsqlCommand CreateCommand(string sql, params object?[] values)
+    {
+        var command = new NpgsqlCommand(sql, Connection, Transaction);
+        foreach (var value in values)
+        {
+            command.Parameters.Add(value as NpgsqlParameter ?? new NpgsqlParameter { Value = value ?? DBNull.Value });
+        }
+
+        return command;
+    }
+
     public async Task CommitAsync(CancellationToken cancellationToken)
     {
         await Transaction.CommitAsync(cancellationToken);

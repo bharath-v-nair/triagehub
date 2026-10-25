@@ -38,7 +38,8 @@ HTTPS → per-IP rate limit (sign-in, resume, enrolment only) → cookie auth (d
       → SaveChanges (+ audit rows + outbox rows, same transaction) → commit
       → outbox dispatcher → change feed + SignalR
 ```
-- **Writes** carry `Idempotency-Key` (the client's UUIDv7 command id), the author's `staffId` and a signature. First result stored in `command_receipt` with a request hash; a resend returns it with `Idempotent-Replayed: true`; same key with a different payload → 422; a concurrent duplicate waits for the first and returns its result.
+- **Writes** carry `Idempotency-Key` (the client's UUIDv7 command id), the author's `staffId` and a signature. First result stored in `command_receipt` with a request hash; a resend returns it with `Idempotent-Replayed: true`; same key with a different payload → 422; a concurrent duplicate waits for the first and returns its result. Built in step 1.2c: the `/api/v1` group carries `RequireIdempotency()` (every non-GET endpoint; sign-in style writes opt out with `AllowWithoutIdempotencyKey()`); `UseIdempotency()` hashes method + path + body before binding; the receipt is inserted (`on conflict do nothing`) before the handler and completed with the response before commit, so it commits or rolls back with the change.
+- **Building blocks (step 1.2c):** `TimeProvider` is the clock and `IIdGenerator` (UUIDv7 from that clock) makes ids, both replaceable in tests; `Outbox.EnqueueAsync` writes in the request transaction; the audit interceptor on every module context writes one `audit.audit_log` row per changed row in the same transaction (`AuditWriter` for access audit); `RequestActor` carries staff, role and device ids for audit rows (set by sign-in, step 1.3a); `UsePlatformErrors()` gives problem details with `traceId` for exceptions and empty error responses.
 - **Optimistic concurrency** on `arrival` user-edited fields only (`If-Match`); derived clinical state is in `triage.arrival_state` and never bumps the version. A second disposition gets 409 and a `sync_conflict` row. Triages are inserts, so they never conflict.
 - **Errors** are RFC 9457 problem details (`type`, `title`, `status`, `detail`, `errors`), never stack traces.
 - **Times:** `performedAt` in the body; `X-Device-Time` = device clock at send time; skew over 2 min → server-corrected ordering + flag. Commands are signed with the author's device-session key; accepted after idle expiry within the 12 h shift validity; quarantined if received after device revocation.
@@ -163,7 +164,7 @@ After a disposition commits, an outbox event makes Integration build a FHIR-shap
 ## 5. Background services
 | Service | Interval | Job |
 |---|---|---|
-| OutboxDispatcher | continuous (LISTEN/NOTIFY on a direct connection + 1 s poll; poll only on the hosted demo) | single instance via a lease row; assigns per-site feed versions; publishes to change feed + SignalR; retry with backoff; dead-letter after 10 |
+| OutboxDispatcher | continuous (LISTEN/NOTIFY on a direct connection + 1 s poll; poll only on the hosted demo) | single instance via a lease row; assigns per-site feed versions; publishes to change feed + SignalR; retry with backoff; dead-letter after 10. Step 1.2c builds the lease, feed and retries with the 1 s poll; LISTEN/NOTIFY and the SignalR push come with the hub. Also prunes hourly: receipts after 30 days, feed and dispatched outbox rows after 7 |
 | RetriageDueChecker | 30 s | emit due/overdue events |
 | EhealthSummarySender | on outbox event + retry with backoff | send visit summaries through the fake adapter (§4.9) |
 | DeviceHeartbeat | on each request | update `device.last_seen_at` (throttled to 1/min) |
