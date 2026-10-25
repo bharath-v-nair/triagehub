@@ -1,0 +1,272 @@
+/* TriageHub UI kit: the domain pieces spartan/ui doesn't have (zone badge, timer, status chip,
+   keypad, chips) plus button/input/sheet/dialog recipes that mirror spartan's helm classes.
+   Every value comes from tokens.css. */
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: var(--density-body);
+    background: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+  body { min-height: 100vh; background: var(--background); }
+  :lang(ml), .ml { font-family: var(--font-malayalam); }
+  .num, time, [data-token], [data-timer] { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+  ::selection { background: var(--accent); color: var(--accent-foreground); }
+  h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
+}
+
+@layer components {
+  /* ---------- Buttons (spartan hlmBtn variants) ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    min-height: var(--density-control); padding: 0 calc(var(--density-control) * 0.4);
+    border-radius: var(--radius); border: 1px solid transparent;
+    font-weight: 600; font-size: var(--density-body); line-height: 1.2; white-space: nowrap;
+    transition: background-color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
+    cursor: pointer; user-select: none;
+  }
+  .btn svg { width: 1.15em; height: 1.15em; flex: none; }
+  .btn-primary { background: var(--primary); color: var(--primary-foreground); }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-secondary { background: var(--secondary); color: var(--secondary-foreground); border-color: var(--border); }
+  .btn-outline { background: var(--card); color: var(--foreground); border-color: var(--input); }
+  .btn-ghost { background: transparent; color: var(--foreground); }
+  .btn-ghost:hover, .btn-outline:hover, .btn-secondary:hover { background: var(--muted); }
+  .btn-critical { background: var(--alert-critical-fill); color: var(--alert-critical-ink); }
+  .btn-lg { min-height: calc(var(--density-control) + 8px); font-size: 1.125em; padding: 0 1.25rem; }
+  .btn-sm { min-height: 28px; padding: 0 0.625rem; font-size: var(--density-small); }
+  [data-density="comfortable"] .btn-sm { min-height: var(--density-control); font-size: var(--density-body); }
+  [data-density="comfortable"] .touch-target { display: inline-flex; align-items: center; min-height: var(--density-control); }
+  .btn-block { width: 100%; }
+  .btn[disabled], .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+
+  /* ---------- Form fields (spartan hlmInput / hlmLabel) ---------- */
+  .label { display: block; font-weight: 600; font-size: var(--density-small); color: var(--foreground); margin-bottom: 0.25rem; }
+  .hint { font-size: var(--density-small); color: var(--muted-foreground); }
+  .input {
+    width: 100%; min-height: var(--density-control); padding: 0 0.75rem;
+    background: var(--card); color: var(--foreground);
+    border: 1px solid var(--input); border-radius: var(--radius);
+  }
+  .input::placeholder { color: var(--muted-foreground); }
+  .input:focus-visible { outline: 3px solid var(--ring); outline-offset: 0; border-color: var(--ring); }
+  .input[aria-invalid="true"] { border: 2px solid var(--alert-critical-fill); }
+  .field-error { display: flex; gap: 0.375rem; align-items: center; color: var(--alert-critical-fg); font-weight: 600; font-size: var(--density-small); margin-top: 0.25rem; }
+  .field-error svg { width: 1em; height: 1em; }
+  .kbd {
+    display: inline-flex; align-items: center; min-width: 1.6em; justify-content: center;
+    padding: 0 0.35em; border: 1px solid var(--input); border-bottom-width: 2px; border-radius: var(--radius-sm);
+    font-family: var(--font-mono); font-size: 0.8em; color: var(--foreground); background: var(--card);
+  }
+
+  /* ---------- Cards and panels ---------- */
+  .panel { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.625rem 0.875rem; border-bottom: 1px solid var(--border); }
+  .panel-title { font-weight: 600; font-size: 1em; }
+  .eyebrow { font-size: var(--density-small); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted-foreground); }
+  .rule { border-top: 1px solid var(--border); }
+
+  /* ---------- Zone: colour + icon + label, never colour alone ---------- */
+  .zone-badge {
+    display: inline-flex; align-items: center; gap: 0.375em;
+    padding: 0.125em 0.5em 0.125em 0.4em; border-radius: var(--radius-sm); border: 1px solid;
+    font-weight: 700; font-size: 0.875em; line-height: 1.35; white-space: nowrap;
+  }
+  .zone-badge svg, .zone-text svg { width: 0.95em; height: 0.95em; flex: none; }
+  .zone-badge.lg { font-size: 1.125em; padding: 0.3em 0.75em 0.3em 0.6em; border-radius: var(--radius); }
+  .zone-badge.xl { font-size: 1.75em; padding: 0.3em 0.8em 0.3em 0.6em; border-radius: var(--radius-lg); }
+  .zone-text { display: inline-flex; align-items: center; gap: 0.35em; font-weight: 700; }
+  .zone-badge[data-zone="none"] { background: var(--card); color: var(--muted-foreground); border: 1px dashed var(--input); font-weight: 600; }
+  .zone-badge[data-zone="incomplete"] { background: var(--card); color: var(--foreground); border: 2px dashed var(--input); }
+
+  /* ---------- Timers: text always present ---------- */
+  .timer {
+    display: inline-flex; align-items: center; gap: 0.35em; white-space: nowrap;
+    padding: 0.1em 0.5em; border-radius: var(--radius-sm); border: 2px solid transparent;
+    font-weight: 600; font-size: 0.875em; line-height: 1.35;
+  }
+  .timer svg { width: 1em; height: 1em; flex: none; }
+  .timer[data-timer="on-time"] { color: var(--muted-foreground); padding-left: 0; padding-right: 0; font-weight: 500; }
+  .timer[data-timer="due-soon"] { color: var(--timer-due-soon-fg); border-color: var(--timer-due-soon-edge); background: var(--timer-due-soon-tint); }
+  .timer[data-timer="overdue"] { color: var(--timer-overdue-ink); background: var(--timer-overdue-fill); border-color: var(--timer-overdue-edge); }
+  .timer[data-timer="critical"] {
+    color: var(--timer-critical-ink); background: var(--timer-critical-fill); border-color: var(--timer-critical-edge);
+    animation: pulse-once var(--duration-pulse) var(--ease) 1 both;
+  }
+
+  /* ---------- Connection status chip (LLD §3) ---------- */
+  .status-chip {
+    display: inline-flex; align-items: center; gap: 0.45em; white-space: nowrap;
+    min-height: 2em; padding: 0.15em 0.7em; border-radius: 999px; border: 1px solid var(--border);
+    font-weight: 600; font-size: var(--density-small); background: var(--card); color: var(--foreground);
+  }
+  .status-chip .dot { width: 0.6em; height: 0.6em; border-radius: 999px; background: currentColor; flex: none; }
+  .status-chip svg { width: 1.1em; height: 1.1em; }
+  .status-chip[data-status="live"] .dot { background: var(--primary); }
+  .status-chip[data-status="connecting"] { border-color: var(--alert-info-fg); color: var(--alert-info-fg); background: var(--alert-info-tint); }
+  .status-chip[data-status="offline"] { border-color: var(--timer-due-soon-edge); color: var(--alert-warning-fg); background: var(--alert-warning-tint); }
+  .status-chip[data-status="unsynced"] { border-color: var(--alert-critical-fill); color: var(--alert-critical-ink); background: var(--alert-critical-fill); }
+
+  /* ---------- Alerts and banners ---------- */
+  .alert { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.75rem 1rem; border-radius: var(--radius); border: 1px solid; border-left-width: 6px; }
+  .alert svg { width: 1.25em; height: 1.25em; flex: none; margin-top: 0.1em; }
+  .alert[data-tone="info"] { background: var(--alert-info-tint); border-color: var(--alert-info-fill); color: var(--foreground); }
+  .alert[data-tone="info"] > svg { color: var(--alert-info-fg); }
+  .alert[data-tone="warning"] { background: var(--alert-warning-tint); border-color: var(--alert-warning-fill); color: var(--foreground); }
+  .alert[data-tone="warning"] > svg { color: var(--alert-warning-fg); }
+  .alert[data-tone="critical"] { background: var(--alert-critical-tint); border-color: var(--alert-critical-fill); color: var(--foreground); }
+  .alert[data-tone="critical"] > svg { color: var(--alert-critical-fg); }
+  .alert[data-tone="critical-solid"] { background: var(--alert-critical-fill); border-color: var(--alert-critical-fill); color: var(--alert-critical-ink); }
+  .alert-title { font-weight: 700; }
+  .synthetic-strip {
+    display: flex; gap: 1rem; align-items: center; justify-content: space-between;
+    padding: 0.2rem 1rem; font-size: var(--density-small); color: var(--muted-foreground);
+    background: var(--muted); border-bottom: 1px solid var(--border);
+  }
+
+  /* ---------- Toggle chips (tablet: big, glove-friendly) ---------- */
+  .chip {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; text-align: center;
+    min-height: var(--density-control); min-width: var(--density-control); padding: 0.25rem 0.9rem;
+    border-radius: var(--radius); border: 1px solid var(--input); background: var(--card); color: var(--foreground);
+    font-weight: 500; line-height: 1.2; cursor: pointer;
+  }
+  .chip[aria-pressed="true"], .chip[aria-checked="true"] {
+    background: var(--accent); color: var(--accent-foreground); border: 2px solid var(--primary); font-weight: 700;
+  }
+  .chip[aria-pressed="true"] .check, .chip[aria-checked="true"] .check { display: inline; }
+  .chip .check { display: none; width: 1em; height: 1em; }
+  .chip-flag { font-size: 0.75em; font-weight: 700; color: var(--muted-foreground); }
+
+  /* ---------- Vital entry ---------- */
+  .vital {
+    display: grid; grid-template-rows: auto 1fr; gap: 0.15rem; text-align: left;
+    min-height: 4.5rem; padding: 0.4rem 0.75rem; border-radius: var(--radius);
+    border: 1px solid var(--input); background: var(--card); color: var(--foreground); cursor: pointer;
+  }
+  .vital .v-label { font-size: var(--density-small); font-weight: 600; color: var(--muted-foreground); }
+  .vital .v-value { font-size: 1.75rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .vital .v-unit { font-size: var(--density-small); font-weight: 500; color: var(--muted-foreground); margin-left: 0.2rem; }
+  .vital .v-empty { color: var(--muted-foreground); font-weight: 500; font-size: 1rem; }
+  .vital[aria-expanded="true"] { border: 2px solid var(--primary); background: var(--accent); }
+  .vital[data-fired="true"] { border: 2px solid var(--zone-red-edge); }
+  .vital[data-missing="true"] { border: 2px dashed var(--timer-due-soon-edge); background: var(--timer-due-soon-tint); }
+  .vital .v-fired { display: inline-flex; gap: 0.25rem; align-items: center; font-size: var(--density-small); font-weight: 700; color: var(--zone-red-fg); }
+  .vital .v-fired svg { width: 0.9em; height: 0.9em; }
+
+  /* ---------- Keypads (numeric vitals, PIN) ---------- */
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+  .key {
+    min-height: 3.75rem; border-radius: var(--radius); border: 1px solid var(--input);
+    background: var(--card); color: var(--foreground); font-size: 1.5rem; font-weight: 600;
+    font-variant-numeric: tabular-nums; cursor: pointer;
+  }
+  .key:hover { background: var(--muted); }
+  .key.key-action { font-size: 1rem; background: var(--secondary); }
+  .pin-dots { display: flex; gap: 1rem; justify-content: center; }
+  .pin-dots span { width: 1.1rem; height: 1.1rem; border-radius: 999px; border: 2px solid var(--foreground); }
+  .pin-dots span.on { background: var(--foreground); }
+
+  /* ---------- Sheet and dialog (spartan hlmSheet / hlmDialog) ---------- */
+  .backdrop { position: fixed; inset: 0; background: rgb(8 12 16 / 0.45); }
+  .sheet {
+    position: absolute; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column;
+    background: var(--popover); color: var(--popover-foreground);
+    border-left: 1px solid var(--border); box-shadow: -12px 0 32px rgb(0 0 0 / 0.18);
+  }
+  .dialog {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    background: var(--popover); color: var(--popover-foreground);
+    border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 20px 48px rgb(0 0 0 / 0.28);
+  }
+
+  /* ---------- Loading skeletons ---------- */
+  .skeleton { background: var(--skeleton); border-radius: var(--radius-sm); position: relative; overflow: hidden; }
+  .skeleton::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.25), transparent);
+    animation: shimmer 1.4s linear infinite;
+  }
+  .dark .skeleton::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.05), transparent); }
+
+  /* ---------- Rows and lists ---------- */
+  .zone-stripe { border-left: 6px solid var(--stripe, var(--border)); }
+  .stripe-red { --stripe: var(--zone-red-fill); }
+  .stripe-yellow { --stripe: var(--zone-yellow-fill); }
+  .stripe-green { --stripe: var(--zone-green-fill); }
+  .stripe-black { --stripe: var(--zone-black-edge); }
+  .stripe-none { --stripe: var(--input); }
+  .identity { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+  .identity .tok { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .identity .meta { color: var(--muted-foreground); }
+
+  .tabs { display: inline-flex; gap: 0.25rem; padding: 0.25rem; border-radius: var(--radius); background: var(--muted); }
+  .tab { min-height: calc(var(--density-control) - 8px); padding: 0 0.75rem; border-radius: var(--radius-sm); font-weight: 600; color: var(--muted-foreground); }
+  .tab[aria-selected="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+
+  /* ---------- Waiting-room display ---------- */
+  .display-token {
+    font-size: var(--density-token-vh); font-weight: 600; line-height: 1; letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .display-token, .display-token-sm, .display-call-token { white-space: nowrap; color: #FFFFFF; }
+  .display-token-sm { font-size: var(--density-token-small-vh); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+  .display-call-token { font-size: var(--density-token-call-vh); font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  /* Last list while not live: dimmed so it can't pass for a live one (still >= 3:1 for large text). */
+  [data-stale="true"] { color: var(--display-stale); }
+  /* Call banner: neutral surface (never a zone colour), fixed height so the panels never move.
+     For 4 s after a call or re-call it lights up (call-flash); then it settles to a dim outline. */
+  .display-banner {
+    display: flex; flex-direction: column; gap: 0.8vh; flex: none;
+    height: 26vh; padding: 1.2vh 2vw; border-radius: var(--radius-lg);
+    background: var(--card); border: 0.4vh solid var(--border);
+  }
+  .display-banner[data-active="true"] { border-color: var(--input); }
+  .display-banner-meta { color: var(--muted-foreground); }
+  .display-banner[data-fresh="true"] { background: var(--call-flash); border-color: var(--call-flash); color: var(--call-flash-ink); }
+  .display-banner[data-fresh="true"] :is(.display-call-token, .zone-text, .display-banner-meta) { color: var(--call-flash-ink); }
+  .display-again { display: inline-flex; align-items: center; gap: 0.6vw; border: 0.35vh solid currentColor; border-radius: var(--radius); padding: 0.4vh 0.8vw; }
+  .display-banner h2, .display-banner [data-zone], .display-panel h2 { white-space: nowrap; }
+  /* Queue panels: faint zone tint, coloured top edge; numbers stay white. */
+  .display-panel {
+    border-radius: var(--radius-lg); padding: 1.4vh 1.4vw; overflow: hidden;
+    background: var(--panel-tint, var(--card)); border-top: 0.8vh solid var(--panel-edge, var(--input));
+  }
+  .display-panel[data-panel="yellow"] { --panel-tint: var(--zone-yellow-tint); --panel-edge: var(--zone-yellow-edge); }
+  .display-panel[data-panel="green"] { --panel-tint: var(--zone-green-tint); --panel-edge: var(--zone-green-edge); }
+
+  /* ---------- Motion: functional only ---------- */
+  .arrive { animation: arrive var(--duration-base) var(--ease) both; }
+  .zone-flash { animation: zone-flash var(--duration-flash) var(--ease) 1; }
+}
+
+/* Zone colour pairs, applied by data-zone so markup stays semantic. */
+@layer components {
+  [data-zone="red"].zone-badge { background: var(--zone-red-fill); color: var(--zone-red-ink); border-color: var(--zone-red-edge); }
+  [data-zone="yellow"].zone-badge { background: var(--zone-yellow-fill); color: var(--zone-yellow-ink); border-color: var(--zone-yellow-edge); }
+  [data-zone="green"].zone-badge { background: var(--zone-green-fill); color: var(--zone-green-ink); border-color: var(--zone-green-edge); }
+  [data-zone="black"].zone-badge { background: var(--zone-black-fill); color: var(--zone-black-ink); border-color: var(--zone-black-edge); }
+  [data-zone="red"].zone-text { color: var(--zone-red-fg); }
+  [data-zone="yellow"].zone-text { color: var(--zone-yellow-fg); }
+  [data-zone="green"].zone-text { color: var(--zone-green-fg); }
+  [data-zone="black"].zone-text { color: var(--zone-black-fg); }
+  .tint-red { background: var(--zone-red-tint); }
+  .tint-yellow { background: var(--zone-yellow-tint); }
+  .tint-green { background: var(--zone-green-tint); }
+  .tint-black { background: var(--zone-black-tint); }
+}
+
+@keyframes pulse-once { 0% { box-shadow: 0 0 0 0 var(--timer-critical-edge); } 100% { box-shadow: 0 0 0 6px transparent; } }
+@keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes arrive { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes zone-flash { 0% { box-shadow: inset 0 0 0 999px var(--accent); } 100% { box-shadow: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Board row whose token is on the waiting-room display (ADR 0016). Unlayered so it beats AG Grid's row colour. */
+.ag-row.row-called { background-color: var(--accent); }

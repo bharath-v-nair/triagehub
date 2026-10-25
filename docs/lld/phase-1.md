@@ -92,6 +92,8 @@ sequenceDiagram
   UI->>RE: evaluate(active version, inputs)
   RE-->>UI: suggested zone or "incomplete" + fired rules + missing inputs
   N->>UI: confirm, or override with reason
+  UI->>N: confirm patient: token, name, age, sex (or scan the wristband)
+  N->>UI: yes, this patient
   UI->>UI: save triage locally (command id), update board locally
   UI->>UI: sign command with the author's device-session key (always, online or offline)
   alt online
@@ -105,6 +107,7 @@ sequenceDiagram
   API-->>UI: 201
   API-->>UI: SignalR: zone changed (board, display, re-triage list)
 ```
+Confirm-patient step (hazard H8, review S23): before a triage is saved, a dialog shows the token, name, age and sex of the arrival being saved, with the zone; the nurse checks the slip or scans the wristband, then confirms. "No, wrong patient" returns to the form without saving. Design: `design/` mockup S3, state `confirm-patient`.
 
 ### 4.3 Re-triage due
 A hosted service runs every 30 s: arrivals with `next_retriage_due_at <= now` and status `waiting` emit `RetriageDue` (once per due time) → change feed → re-triage list and board show "due" / "overdue" (text + colour). Intervals come from the rule version (`retriage_minutes`). A new triage resets `next_retriage_due_at`.

@@ -1,0 +1,25 @@
+{
+  "name": "triagehub-design",
+  "private": true,
+  "type": "module",
+  "description": "Design tokens, UI kit themes and static Phase 1 mockups",
+  "scripts": {
+    "tokens": "node scripts/build-tokens.mjs",
+    "build": "node scripts/build-tokens.mjs && node scripts/build-site.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "test:e2e": "playwright test --reporter=line",
+    "shots": "node scripts/screenshots.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@fontsource/ibm-plex-sans": "5.3.0",
+    "@fontsource/noto-sans-malayalam": "5.3.0",
+    "@playwright/test": "1.63.0",
+    "@tailwindcss/cli": "4.3.3",
+    "ag-grid-community": "36.2.0",
+    "culori": "4.0.2",
+    "echarts": "6.1.0",
+    "tailwindcss": "4.3.3"
+  }
+}

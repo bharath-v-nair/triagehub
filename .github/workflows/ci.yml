@@ -37,6 +37,7 @@ jobs:
           if ls *.sln *.slnx 2>/dev/null | grep -q .; then echo "dotnet=true" >> "$GITHUB_OUTPUT"; fi
           if [ -f web/package.json ]; then echo "web=true" >> "$GITHUB_OUTPUT"; fi
           if [ -f rules/package.json ]; then echo "rules=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -f design/package.json ]; then echo "design=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Set up .NET
         if: steps.detect.outputs.dotnet == 'true'
@@ -55,10 +56,21 @@ jobs:
           ! grep -qE "High|Critical" vuln.txt
 
       - name: Set up Node
-        if: steps.detect.outputs.web == 'true' || steps.detect.outputs.rules == 'true'
+        if: steps.detect.outputs.web == 'true' || steps.detect.outputs.rules == 'true' || steps.detect.outputs.design == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+
+      - name: Design tokens and mockups (contrast, axe, touch targets, N27-N28)
+        if: steps.detect.outputs.design == 'true'
+        working-directory: design
+        run: |
+          npm ci
+          npm test
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+          npm audit --audit-level=high
 
       - name: Rules golden cases (browser evaluator)
         if: steps.detect.outputs.rules == 'true'

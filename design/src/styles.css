@@ -1,0 +1,9 @@
+/* Mockup and UI kit stylesheet. The Angular app (step 1.7) imports the same three token files. */
+@import "tailwindcss";
+@import "../tokens/generated/tokens.css";
+@import "../tokens/generated/tailwind-theme.css";
+@import "./fonts.css";
+@import "./kit.css";
+
+@source "../mockups";
+@custom-variant dark (&:where(.dark, .dark *));
