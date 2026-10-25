@@ -1,0 +1,623 @@
+openapi: 3.0.3
+info:
+  title: TriageHub API (Phase 1)
+  version: 1.0.0-draft
+  description: |
+    Core journey: sign-in on shared devices, registration, triage, re-triage, board, display, ops, overview.
+    Design: docs/lld/phase-1.md. All data in demos is synthetic.
+    Rules for every write: Idempotency-Key (client UUIDv7), X-XSRF-TOKEN, author staffId + signature in the body envelope,
+    X-User-Activity: 1 only on user-initiated calls; errors are RFC 9457 problem details;
+    site scope comes from the session, never from the request. SignalR hub: /api/v1/hubs/live. ADR 0015 governs.
+servers:
+  - url: /api/v1
+security:
+  - session: []
+tags:
+  - name: Session
+  - name: Registration
+  - name: Triage
+  - name: Board
+  - name: Display
+  - name: Ops
+  - name: Sync
+
+paths:
+  /session:
+    post:
+      tags: [Session]
+      summary: Shift sign-in on a registered device
+      security: [{ device: [] }]
+      parameters: [{ $ref: '#/components/parameters/Xsrf' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userName, password, pin]
+              properties:
+                userName: { type: string }
+                password: { type: string, format: password }
+                totp: { type: string, description: Required for central roles }
+                pin: { type: string, pattern: '^[0-9]{4}$', description: PIN for resuming on this device this shift }
+                offlinePublicKey: { type: string, description: Public key (JWK) of the device-session signing key }
+      responses:
+        '201':
+          description: Signed in; sets the HttpOnly session cookie
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '423': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Session]
+      summary: End shift sign-in on this device
+      responses:
+        '204': { description: Signed out }
+  /session/resume:
+    post:
+      tags: [Session]
+      summary: Resume a locked device with name + PIN (passkeys from Phase 3)
+      security: [{ device: [] }]
+      parameters: [{ $ref: '#/components/parameters/Xsrf' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [staffId]
+              properties:
+                staffId: { type: string, format: uuid }
+                pin: { type: string, pattern: '^[0-9]{4}$' }
+                passkeyAssertion: { type: object, description: WebAuthn assertion (alternative to pin) }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+          description: Resumed; resets the 15-minute server idle timer
+        '401': { $ref: '#/components/responses/Problem' }
+        '423': { $ref: '#/components/responses/Problem' }
+  /session/lock:
+    post:
+      tags: [Session]
+      summary: Record a lock (audit only; the client hides data itself)
+      responses:
+        '204': { description: Recorded }
+
+  /patients/search:
+    get:
+      tags: [Registration]
+      summary: Search patients by UHID, name or phone (local + eHealth adapter)
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 3 } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PatientSummary' } }
+                  directoryAvailable: { type: boolean, description: false when eHealth timed out }
+          description: Candidates
+  /arrivals:
+    post:
+      tags: [Registration]
+      summary: Register an arrival and issue a token
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+        - $ref: '#/components/parameters/DeviceTime'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterArrival' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Arrival' }
+          description: Created
+        '200': { $ref: '#/components/responses/Replayed' }
+        '400': { $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}:
+    get:
+      tags: [Board]
+      summary: Patient view (audited as a record view)
+      parameters: [{ $ref: '#/components/parameters/ArrivalId' }]
+      responses:
+        '200':
+          headers:
+            ETag: { schema: { type: string }, description: Arrival version }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArrivalDetail' }
+          description: Arrival with patient, triage history and disposition
+        '404': { $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/link-patient:
+    post:
+      tags: [Registration]
+      summary: Link an unknown or unlinked arrival to a patient / UHID
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                patientId: { type: string, format: uuid }
+                uhid: { type: string }
+      responses:
+        '200': { description: Linked }
+        '409': { $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/triages:
+    post:
+      tags: [Triage]
+      summary: Record a triage or re-triage (append-only)
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+        - $ref: '#/components/parameters/DeviceTime'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordTriage' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Triage' }
+          description: Stored; includes the server re-evaluation
+        '200': { $ref: '#/components/responses/Replayed' }
+        '400': { $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/seen:
+    post:
+      tags: [Board]
+      summary: Record first doctor contact
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+      responses:
+        '204': { description: Recorded (no-op if already set) }
+  /arrivals/{arrivalId}/disposition:
+    post:
+      tags: [Board]
+      summary: Record disposition and close the arrival (doctor only)
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordDisposition' }
+      responses:
+        '201': { description: Closed }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /rules/active:
+    get:
+      tags: [Triage]
+      summary: Active rule version for this site (cached on the device)
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RuleVersion' }
+          description: Rule version
+
+  /board:
+    get:
+      tags: [Board]
+      summary: Open arrivals for this site with zone, timers and stage
+      parameters:
+        - { name: zone, in: query, schema: { $ref: '#/components/schemas/Zone' } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  feedVersion: { type: integer, format: int64 }
+                  items: { type: array, items: { $ref: '#/components/schemas/BoardItem' } }
+          description: Board
+  /board/retriage:
+    get:
+      tags: [Board]
+      summary: Arrivals due or overdue for re-triage
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  feedVersion: { type: integer, format: int64 }
+                  items: { type: array, items: { $ref: '#/components/schemas/BoardItem' } }
+          description: Re-triage list
+
+  /display:
+    get:
+      tags: [Display]
+      summary: Tokens per zone queue (paired display only; no names)
+      security: [{ device: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  feedVersion: { type: integer, format: int64 }
+                  queues:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        zone: { $ref: '#/components/schemas/Zone' }
+                        tokens: { type: array, items: { type: string } }
+          description: Display data
+
+  /changes:
+    get:
+      tags: [Sync]
+      summary: Change feed since a version (catch-up after reconnect; polling fallback)
+      parameters:
+        - { name: since, in: query, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  feedVersion: { type: integer, format: int64 }
+                  changes: { type: array, items: { $ref: '#/components/schemas/Change' } }
+          description: Changes in order
+        '410': { $ref: '#/components/responses/Problem' }
+
+  /ops/summary:
+    get:
+      tags: [Ops]
+      summary: Live ops view (admin)
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestsPerSecond: { type: number }
+                  p95Ms: { type: number }
+                  errorRate: { type: number }
+                  signalrConnections: { type: integer }
+                  oldestUnsyncedSeconds: { type: integer }
+                  rulesMismatches24h: { type: integer }
+          description: Summary
+  /ops/devices:
+    get:
+      tags: [Ops]
+      summary: Devices with last-seen, sync backlog and storage-protected flag
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    deviceId: { type: string, format: uuid }
+                    siteCode: { type: string }
+                    kind: { type: string, enum: [tablet, desk, workstation, display, laptop] }
+                    lastSeenAt: { type: string, format: date-time }
+                    backlog: { type: integer }
+                    storagePersisted: { type: boolean }
+          description: Devices
+  /overview/sites:
+    get:
+      tags: [Ops]
+      summary: Seven-site overview (central roles; audited cross-site read, aggregates only)
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    siteCode: { type: string }
+                    mode: { type: string, enum: [control, triagehub, training] }
+                    arrivalsToday: { type: integer }
+                    medianDoorToTriageMin: { type: number }
+                    medianDoorToDoctorMin: { type: number }
+                    completenessPct: { type: number }
+          description: Per-site aggregates
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-th_session
+      description: HttpOnly, Secure, SameSite=Strict shift session (ADR 0009)
+    device:
+      type: apiKey
+      in: cookie
+      name: __Host-th_device
+      description: Registered-device credential
+  parameters:
+    StaffId:
+      name: X-Staff-Id
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+      description: Author of the command; authorised against the author's device_session as it stood at creation (ADR 0015 B5)
+    CommandSignature:
+      name: X-Command-Signature
+      in: header
+      required: true
+      schema: { type: string }
+      description: Signature over method, path, Idempotency-Key and body hash with the author's per-shift device-session key; sent online and offline
+    UserActivity:
+      name: X-User-Activity
+      in: header
+      required: false
+      schema: { type: string, enum: ['1'] }
+      description: Sent only on user-initiated calls; only these reset the 15-minute idle timer (sync worker calls omit it)
+    Xsrf:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      schema: { type: string }
+      description: Double-submit anti-forgery token (Angular XSRF cookie) on every POST/DELETE
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+      description: Client-made UUIDv7 command id; a resend returns the first result
+    DeviceTime:
+      name: X-Device-Time
+      in: header
+      required: true
+      schema: { type: string, format: date-time }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema: { type: string }
+      description: Arrival version (ETag)
+    ArrivalId:
+      name: arrivalId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Problem:
+      description: RFC 9457 problem details
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Replayed:
+      description: Same Idempotency-Key seen before; the first result is returned
+      headers:
+        Idempotent-Replayed: { schema: { type: boolean } }
+  schemas:
+    Zone:
+      type: string
+      enum: [red, yellow, green, black]
+    SuggestedZone:
+      type: string
+      enum: [red, yellow, green, incomplete]
+      description: Never black (ADR 0007)
+    Session:
+      type: object
+      properties:
+        staffId: { type: string, format: uuid }
+        displayName: { type: string }
+        roles: { type: array, items: { type: string } }
+        siteCode: { type: string, nullable: true }
+        deviceKind: { type: string }
+        idleHideSeconds: { type: integer }
+        shiftExpiresAt: { type: string, format: date-time }
+    PatientSummary:
+      type: object
+      properties:
+        patientId: { type: string, format: uuid }
+        uhid: { type: string, nullable: true }
+        name: { type: string }
+        sex: { type: string, enum: [male, female, other, unknown] }
+        ageYears: { type: integer, nullable: true }
+        source: { type: string, enum: [local, ehealth] }
+    RegisterArrival:
+      type: object
+      required: [arrivalId, modeOfArrival]
+      properties:
+        arrivalId: { type: string, format: uuid, description: Client-made UUIDv7 }
+        token: { type: string, nullable: true, description: Device-prefixed offline token (e.g. T2-07); server assigns when online }
+        stubOfToken: { type: string, nullable: true, description: Token-linked stub created on an offline tablet }
+        broughtDeadAwaitingDoctor: { type: boolean, default: false, description: No zone; only a doctor's disposition sets Black }
+        patientId: { type: string, format: uuid, nullable: true, description: "Existing patient, or client UUIDv7 for newPatient" }
+        newPatient:
+          type: object
+          nullable: true
+          properties:
+            name: { type: string }
+            sex: { type: string, enum: [male, female, other, unknown] }
+            birthDate: { type: string, format: date, nullable: true }
+            ageEstimateYears: { type: integer, nullable: true }
+            phone: { type: string, nullable: true }
+            uhid: { type: string, nullable: true }
+            guardianName: { type: string, nullable: true }
+            guardianRelation: { type: string, nullable: true }
+        isUnknown: { type: boolean, default: false }
+        unknownLabel: { type: string, nullable: true }
+        modeOfArrival: { type: string, enum: [walk_in, ambulance, referral, police, other] }
+        isMlc: { type: boolean, default: false }
+        wristbandBarcode: { type: string, nullable: true }
+    Arrival:
+      type: object
+      properties:
+        arrivalId: { type: string, format: uuid }
+        token: { type: string }
+        arrivedAt: { type: string, format: date-time }
+        status: { type: string, enum: [waiting, in_treatment, awaiting_death_confirmation, closed] }
+        currentZone: { $ref: '#/components/schemas/Zone', nullable: true }
+        nextRetriageDueAt: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+    ArrivalDetail:
+      allOf:
+        - $ref: '#/components/schemas/Arrival'
+        - type: object
+          properties:
+            patient: { $ref: '#/components/schemas/PatientSummary' }
+            triages: { type: array, items: { $ref: '#/components/schemas/Triage' } }
+            firstDoctorAt: { type: string, format: date-time, nullable: true }
+    TriageInputs:
+      type: object
+      description: G.O. 998/2020 Triage Format plus the inputs rule v1 needs (ADR 0007). Missing = unknown.
+      properties:
+        ageMonths: { type: integer }
+        pregnancy: { type: string, enum: [not_applicable, not_pregnant, pregnant, unknown] }
+        airway: { type: string, enum: [patent, threatened, obstructed] }
+        stridor: { type: boolean, nullable: true, description: Form item Noisy Breathing / Stridor }
+        burnBsaPercent: { type: number, nullable: true }
+        fallStairs: { type: integer, nullable: true }
+        fallHeightMultiple: { type: number, nullable: true }
+        respiratoryRate: { type: integer, nullable: true }
+        spo2: { type: integer, nullable: true }
+        systolicBp: { type: integer, nullable: true }
+        diastolicBp: { type: integer, nullable: true }
+        singleBreathCount: { type: integer, nullable: true, description: Used with cervical spine injury (G.O. form) }
+        cervicalSpineInjury: { type: boolean, nullable: true }
+        heartRate: { type: integer, nullable: true }
+        temperatureC: { type: number, nullable: true }
+        glucoseMmolL: { type: number, nullable: true }
+        avpu: { type: string, enum: [alert, voice, pain, unresponsive], nullable: true }
+        gcs: { type: integer, minimum: 3, maximum: 15, nullable: true }
+        painScore: { type: integer, minimum: 0, maximum: 10, nullable: true }
+        fetalHeartRate: { type: integer, nullable: true }
+        complaints: { type: array, items: { type: string }, description: Field ids from the G.O. 998/2020 form (docs/sources/go-998-triage-format.md JSON) }
+        injuries: { type: array, items: { type: string } }
+        mechanism: { type: array, items: { type: string } }
+    RecordTriage:
+      type: object
+      required: [performedAt, ruleVersionId, inputs, suggestedZone, confirmedZone]
+      properties:
+        performedAt: { type: string, format: date-time, description: When the triage happened (device clock) }
+        ruleVersionId: { type: string, format: uuid }
+        inputs: { $ref: '#/components/schemas/TriageInputs' }
+        suggestedZone: { $ref: '#/components/schemas/SuggestedZone' }
+        firedRules: { type: array, items: { type: string } }
+        confirmedZone:
+          type: string
+          enum: [red, yellow, green]
+        overrideReason: { type: string, nullable: true, description: Required when confirmedZone differs from suggestedZone or suggestion is incomplete }
+        draftAuthorId: { type: string, format: uuid, nullable: true }
+    Triage:
+      type: object
+      properties:
+        triageId: { type: string, format: uuid }
+        seq: { type: integer }
+        performedAt: { type: string, format: date-time }
+        nurseId: { type: string, format: uuid }
+        suggestedZone: { $ref: '#/components/schemas/SuggestedZone' }
+        confirmedZone: { $ref: '#/components/schemas/Zone' }
+        serverZone: { $ref: '#/components/schemas/SuggestedZone' }
+        mismatch: { type: boolean }
+        offline: { type: boolean }
+        firedRules: { type: array, items: { type: string } }
+    RecordDisposition:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [admitted, discharged, referred, lama, lwbs, died, brought_dead] }
+        note: { type: string, nullable: true }
+    RuleVersion:
+      type: object
+      properties:
+        ruleVersionId: { type: string, format: uuid }
+        versionNo: { type: integer }
+        status: { type: string, enum: [draft, published, retired] }
+        provisional: { type: boolean }
+        retriageMinutes:
+          type: object
+          properties:
+            red: { type: integer }
+            yellow: { type: integer }
+            green: { type: integer }
+        rules:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              zone: { type: string, enum: [red, yellow, green] }
+              description: { type: string }
+              source: { type: string }
+              gapFill: { type: boolean }
+              condition: { type: object, description: JsonLogic (restricted operator set) }
+    BoardItem:
+      type: object
+      properties:
+        arrivalId: { type: string, format: uuid }
+        token: { type: string }
+        displayName: { type: string }
+        ageYears: { type: integer, nullable: true }
+        sex: { type: string }
+        mainComplaint: { type: string, nullable: true }
+        zone: { $ref: '#/components/schemas/Zone', nullable: true }
+        arrivedAt: { type: string, format: date-time }
+        waitingMinutes: { type: integer }
+        timerState: { type: string, enum: [on_time, due_soon, overdue, critical] }
+        stage: { type: string, enum: [registered, triaged, seen, closed] }
+        version: { type: integer }
+    Change:
+      type: object
+      properties:
+        version: { type: integer, format: int64 }
+        entity: { type: string, enum: [arrival, triage, disposition, display] }
+        entityId: { type: string, format: uuid }
+        type: { type: string }
+        data: { type: object }
+    Problem:
+      type: object
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        traceId: { type: string }
+        errors:
+          type: object
+          additionalProperties: { type: array, items: { type: string } }

@@ -1,0 +1,171 @@
+# Low-level design: Phase 1 (core journey)
+
+25 Oct 2026. **ADR 0015 (Phase 0 review resolutions) overrides any conflicting text below.** Follows `docs/hld.md`, `docs/data-model.md`, ADRs 0001–0014. API contract: `docs/api/openapi-phase-1.yaml`. Device specifics (printer, scanner, TV) sit behind interfaces and are settled by R11 (`internal research notes`).
+
+## 1. Code layout
+```
+src/
+  TriageHub.Api/                 host: Program.cs, auth, middleware, endpoint registration, SignalR hub
+  Modules/
+    Identity/        Contracts/ (public) + Internal/ (handlers, EF config, schema "identity")
+    Registration/    schema "registration"
+    Triage/          schema "triage"
+    Rules/           schema "rules"; IRuleEvaluator (Jint + json-logic-js, ADR 0007)
+    Board/           read models + change feed, schema "board"
+    Trial/           schema "trial"
+    Audit/           schema "audit"
+    Integration/     IPatientDirectory (fake), schema "integration"
+    Ops/             health, metrics, device last-seen
+  BuildingBlocks/                outbox, idempotency, site scope, problem details, clock, ids
+tools/Generator/                 synthetic data + replay (ADR 0008)
+web/                             Angular 22 workspace
+  src/app/core/                  auth, device, lock, api client, sync worker, outbox, store (Dexie), rule evaluator
+  src/app/features/              signin, registration, triage, retriage, board, display, ops, overview
+  src/app/ui/                    spartan components, tokens, AG Grid + ECharts themes
+rules/                           rule versions (JSON) + golden cases, shared by web and API tests
+tests/                           Unit, Integration (Testcontainers), Architecture (NetArchTest), Contract, E2E (Playwright), Load (k6)
+```
+Module rule: other modules see only `Contracts/` (interfaces, DTOs, events). NetArchTest enforces it.
+
+## 2. Request pipeline (server)
+```
+HTTPS → per-IP rate limit (sign-in, resume, enrolment only) → cookie auth (device session container) → CSRF header check (writes)
+      → open request transaction (one NpgsqlConnection shared by module DbContexts) → system-scope device check
+      → idle check (15 min, reset only by X-User-Activity: 1; signed commands checked against the author's device_session)
+      → site scope (SET LOCAL) → per-device/staff rate limit → idempotency (key + request hash) → handler
+      → SaveChanges (+ audit rows + outbox rows, same transaction) → commit
+      → outbox dispatcher → change feed + SignalR
+```
+- **Writes** carry `Idempotency-Key` (the client's UUIDv7 command id), the author's `staffId` and a signature. First result stored in `command_receipt` with a request hash; a resend returns it with `Idempotent-Replayed: true`; same key with a different payload → 422; a concurrent duplicate waits for the first and returns its result.
+- **Optimistic concurrency** on `arrival` user-edited fields only (`If-Match`); derived clinical state is in `triage.arrival_state` and never bumps the version. A second disposition gets 409 and a `sync_conflict` row. Triages are inserts, so they never conflict.
+- **Errors** are RFC 9457 problem details (`type`, `title`, `status`, `detail`, `errors`), never stack traces.
+- **Times:** `performedAt` in the body; `X-Device-Time` = device clock at send time; skew over 2 min → server-corrected ordering + flag. Commands are signed with the author's device-session key; accepted after idle expiry within the 12 h shift validity; quarantined if received after device revocation.
+- API versioned under `/api/v1`. The API accepts the previous contract version for one release (offline tablets may run old builds).
+
+## 3. Client architecture
+- **Store:** Dexie tables `arrivals`, `triages`, `ruleVersions`, `outbox`, `meta` (feed version per site, last sync, snapshot flag). Angular signals expose read models to screens.
+- **Write path:** screen → `CommandService.send(cmd)` → saved to `outbox` + applied optimistically to the local store → `SyncWorker` posts in order → on success marks done; 401/403 → re-authenticate prompt then automatic retry; 409 → shown as a conflict (stored on the server); clinical commands are never rejected for content (stored with flags); network error → retry with backoff (1, 2, 5, 15 s, then every 15 s). **Any clinical command unsynced for 60 s raises a persistent on-device alarm.**
+- **Read path:** first load fetches lists; then SignalR deltas; on reconnect `GET /changes?since=v`; if `410 Gone` (too far behind) reload lists.
+- **Rule evaluation:** `RuleEvaluatorService` loads the active version from the store and runs `json-logic-js` (same file the server runs in Jint).
+- **Lock:** `LockService` hides patient data after the device's idle time, on the Lock button, or on `visibilitychange`; resume via name + PIN (local hash check offline, server proof online).
+- **Status chip:** Live / Connecting / Offline (with data age) / Updates every 10 s (polling fallback).
+- **Device adapters (R11, `internal research notes`):** `TokenPrinter` = HTML slip + `window.print()` with `@page` 80 mm through the vendor Windows driver (print dialog at first; IT may later launch Chrome with `--kiosk-printing` for silent printing); no WebUSB/serial; Malayalam printed via the driver, never the printer's character ROM. `BarcodeScanner` = camera with `BarcodeDetector` after checking `getSupportedFormats()` for `qr_code`/`code_128`, fallback `html5-qrcode` (Apache-2.0), plus manual entry; a Bluetooth keyboard-wedge scanner works as a plain focused input. `DisplayMode` = full-screen token page for Chrome kiosk on a mini PC or a managed Android TV player; reconnect with backoff + periodic full snapshot; dark background, layout shifts every few minutes against burn-in. Tablet keeps the screen on with the Wake Lock API while a form is open; device lock-down (Android Enterprise lock task / Knox) is a production MDM job.
+
+## 4. Flows
+### 4.1 Register an arrival (DEO, online)
+```mermaid
+sequenceDiagram
+  actor DEO
+  participant UI as Web app
+  participant API
+  participant DIR as IPatientDirectory (fake eHealth)
+  participant DB
+  DEO->>UI: search UHID / name / phone
+  UI->>API: GET /patients/search?q=
+  API->>DIR: lookup (2 s timeout, circuit breaker)
+  DIR-->>API: matches (or timeout → local matches only)
+  API-->>UI: candidates
+  DEO->>UI: pick patient or "new" / "unknown"
+  UI->>UI: command id = UUIDv7, save to outbox
+  UI->>API: POST /arrivals (Idempotency-Key)
+  API->>DB: insert patient? + arrival + token (server daily counter, or the device's offline token) + audit + outbox (one transaction)
+  API-->>UI: 201 arrival + token
+  UI->>UI: print token slip
+  API-->>UI: SignalR: arrival created (board, display)
+```
+Offline: the command carries a client UUIDv7 `arrivalId` (and `patientId` for a new patient) and a device-prefixed token (`T2-07`) printed at once. An offline tablet that meets an unknown slip creates a token-linked stub arrival; the server merges it into the desk's arrival (same site + day + token) on sync. A UHID clash links to the existing patient and is flagged, never rejected.
+
+Unknown patient: no search; `is_unknown = true`, temporary label "Unknown male ~40"; UHID linked later via `POST /arrivals/{id}/link-patient`.
+
+### 4.2 Triage (nurse, online or offline)
+```mermaid
+sequenceDiagram
+  actor N as Nurse
+  participant UI as Tablet app
+  participant RE as json-logic-js
+  participant API
+  participant RS as Rules (Jint, same code)
+  participant DB
+  N->>UI: open arrival, enter Triage Format (vitals, complaints, trauma)
+  UI->>RE: evaluate(active version, inputs)
+  RE-->>UI: suggested zone or "incomplete" + fired rules + missing inputs
+  N->>UI: confirm, or override with reason
+  UI->>UI: save triage locally (command id), update board locally
+  UI->>UI: sign command with the author's device-session key (always, online or offline)
+  alt online
+    UI->>API: POST /arrivals/{id}/triages (Idempotency-Key, X-Staff-Id, X-Command-Signature)
+  else offline
+    Note over UI: queued; sent on reconnect with the same headers + X-Device-Time
+  end
+  API->>RS: re-evaluate same version + inputs
+  RS-->>API: server zone
+  API->>DB: insert triage (mismatch_flag if zones differ), update triage.arrival_state (zone, next re-triage due, stage), audit, outbox
+  API-->>UI: 201
+  API-->>UI: SignalR: zone changed (board, display, re-triage list)
+```
+
+### 4.3 Re-triage due
+A hosted service runs every 30 s: arrivals with `next_retriage_due_at <= now` and status `waiting` emit `RetriageDue` (once per due time) → change feed → re-triage list and board show "due" / "overdue" (text + colour). Intervals come from the rule version (`retriage_minutes`). A new triage resets `next_retriage_due_at`.
+
+### 4.4 Disposition (doctor)
+`POST /arrivals/{id}/disposition` (one-time append; a second one → 409 + `sync_conflict`). Records `first_doctor_at` if not yet set (also settable by `POST /arrivals/{id}/seen`). Closes the arrival; LOS = disposition time − arrival time. Death (died / brought dead) is the only way to Black, entered by a doctor; the DEO can only flag "brought dead – awaiting doctor" (no zone).
+
+### 4.5 Offline sync and conflicts
+```mermaid
+sequenceDiagram
+  participant SW as SyncWorker
+  participant API
+  participant DB
+  SW->>API: POST command 1 (key k1)
+  API->>DB: command_receipt k1 exists?
+  alt new
+    API->>DB: apply + store receipt
+    API-->>SW: 201
+  else already applied
+    API-->>SW: 200 stored result (Idempotent-Replayed)
+  end
+  SW->>API: POST command 2 (a second disposition for the same arrival)
+  API->>DB: keep the first; store a sync_conflict row
+  API-->>SW: 409 + conflict id
+  SW->>SW: show "conflict recorded"; never auto-merge
+  SW->>API: GET /changes?since=last
+  API-->>SW: missed changes → local store updated
+```
+Ordering: commands for the same arrival are sent in creation order; different arrivals in parallel (max 4).
+
+### 4.6 Lock and resume (ADR 0009)
+Idle timer (device setting) → `LockService` blanks patient views, keeps drafts in Dexie tagged with author → lock screen lists staff signed in on this device → tap name + PIN → online: `POST /session/resume` (PIN proof, resets the 15-min server idle) / offline: local PBKDF2 check → views restored. 5 wrong PINs → that staff member needs a full sign-in.
+
+### 4.7 Display
+Paired display opens `/display` with a device credential; subscribes to `site:{id}:display`; shows tokens per zone queue only. Payload type `DisplayTokenChanged` has token number, zone, state; never names.
+
+## 5. Background services
+| Service | Interval | Job |
+|---|---|---|
+| OutboxDispatcher | continuous (LISTEN/NOTIFY on a direct connection + 1 s poll; poll only on the hosted demo) | single instance via a lease row; assigns per-site feed versions; publishes to change feed + SignalR; retry with backoff; dead-letter after 10 |
+| RetriageDueChecker | 30 s | emit due/overdue events |
+| DeviceHeartbeat | on each request | update `device.last_seen_at` (throttled to 1/min) |
+| AuditHasher | Phase 3 | background chainer per site (Phase 1 keeps a per-row SHA-256 only) |
+| ReportingCopy | nightly 03:00 IST (Phase 2) | refresh de-identified copy |
+
+## 6. Configuration (environment variables only)
+`ConnectionStrings__Live`, `ConnectionStrings__System` (system role for pre-scope lookups and jobs), `ConnectionStrings__Listen` (direct, non-pooled, for LISTEN/NOTIFY), `Auth__IdleMinutes=15`, `Demo__Mode`, `Demo__Banner`, `Rules__Path`, `Telemetry__OtlpEndpoint`, `Cors__Origins` (none in same-origin setups). Secrets from the host (Render env vars, Docker secrets on KSDC); never in the repo.
+
+## 7. Observability
+Every request: trace id returned in `traceparent` and in problem details. Metrics: `http.server.request.duration` (p95 per route), `triage.saved` (by zone, offline flag), `sync.backlog.oldest_seconds` (from device heartbeats), `signalr.connections`, `rules.mismatch` (server vs device). Logs carry ids, never names/UHIDs (N23).
+
+## 8. Phase 1 screens → endpoints
+| Screen | Main calls |
+|---|---|
+| S1 Sign-in / lock | `POST /session`, `POST /session/resume`, `POST /session/lock`, `DELETE /session` |
+| S2 Registration | `GET /patients/search`, `POST /arrivals`, `POST /arrivals/{id}/link-patient` |
+| S3 Triage | `GET /rules/active`, `POST /arrivals/{id}/triages` |
+| S4 Re-triage list | `GET /board/retriage` |
+| S5 Board + patient view | `GET /board`, `GET /arrivals/{id}`, `POST /arrivals/{id}/seen`, `POST /arrivals/{id}/disposition` |
+| S6 Display | `GET /display`, SignalR |
+| S7 Live ops | `GET /ops/summary`, `GET /ops/devices` |
+| S8 Seven-site overview | `GET /overview/sites` |
+| all | `GET /changes?since=`, SignalR `/api/v1/hubs/live` |
+
+## 9. Done-when checks for Phase 1 build steps
+Each step in `build plan (not published)` cites the NFR ids it must meet; at minimum: N8, N10–N13, N18–N19, N26–N27, N30–N32.

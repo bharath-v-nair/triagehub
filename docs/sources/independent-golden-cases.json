@@ -1,0 +1,1787 @@
+[
+  {
+    "id": "R15-01",
+    "title": "RR 9 below red cutoff",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 9,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "rr_less_than_10_or_greater_than_24_per_min"
+    ],
+    "reason": "Red — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-02",
+    "title": "RR 10 at lower normal edge",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 10,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [
+      "green_rr_10_to_24_per_min"
+    ],
+    "reason": "GREEN — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-03",
+    "title": "RR 24 at upper normal edge",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 24,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [
+      "green_rr_10_to_24_per_min"
+    ],
+    "reason": "GREEN — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-04",
+    "title": "RR 25 above red cutoff",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 25,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "rr_less_than_10_or_greater_than_24_per_min"
+    ],
+    "reason": "Red — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-05",
+    "title": "SpO2 94 below red cutoff",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 94,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "spo2_less_than_95_percent"
+    ],
+    "reason": "Red — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-06",
+    "title": "SpO2 95 unassigned boundary",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 95,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "gap_spo2_95_upward"
+    ],
+    "reason": "ADR Version 1 gap-fill: unassigned SpO2 95 raised to Red"
+  },
+  {
+    "id": "R15-07",
+    "title": "SpO2 96 above red cutoff",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 96,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [
+      "green_spo2_greater_than_95_percent"
+    ],
+    "reason": "GREEN — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-08",
+    "title": "PR 59 below red cutoff",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 59,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "pr_less_than_60_or_greater_than_100_per_min"
+    ],
+    "reason": "Red — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-09",
+    "title": "PR 60 at lower non-red edge",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 60,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [],
+    "reason": "ADR Version 1 owner decision: no pulse band exists for Yellow/Green"
+  },
+  {
+    "id": "R15-10",
+    "title": "PR 100 at upper non-red edge",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 100,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [],
+    "reason": "ADR Version 1 owner decision: no pulse band exists for Yellow/Green"
+  },
+  {
+    "id": "R15-11",
+    "title": "PR 101 above red cutoff",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 101,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "pr_less_than_60_or_greater_than_100_per_min"
+    ],
+    "reason": "Red — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-12",
+    "title": "SBP 89 below red cutoff",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 89,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "sbp_less_than_90_or_greater_than_200_mmhg"
+    ],
+    "reason": "Red — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-13",
+    "title": "SBP 90 unassigned boundary",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 90,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "gap_sbp_90_upward"
+    ],
+    "reason": "ADR Version 1 gap-fill: unassigned SBP 90 raised to Red"
+  },
+  {
+    "id": "R15-14",
+    "title": "SBP 91 above lower cutoff",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 91,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [
+      "green_sbp_greater_than_90_mmhg"
+    ],
+    "reason": "GREEN — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-15",
+    "title": "SBP 200 at upper red edge",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 200,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [
+      "green_sbp_greater_than_90_mmhg"
+    ],
+    "reason": "GREEN — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-16",
+    "title": "SBP 201 above red cutoff",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 201,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "sbp_less_than_90_or_greater_than_200_mmhg"
+    ],
+    "reason": "Red — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-17",
+    "title": "DBP 120 at non-red edge",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 120,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [],
+    "reason": "Form has Red DBP >120 only; no Yellow/Green DBP band (ADR owner decision)"
+  },
+  {
+    "id": "R15-18",
+    "title": "DBP 121 above red cutoff",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 121,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "dbp_greater_than_120_mmhg"
+    ],
+    "reason": "Red — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-19",
+    "title": "GCS 11 below red cutoff",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 11,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "p_u_score_on_avpu_or_gcs_less_than_12"
+    ],
+    "reason": "Red — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-20",
+    "title": "GCS 12 at non-red edge",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 12,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [
+      "green_rr_10_to_24_per_min"
+    ],
+    "reason": "GCS 12 is not assigned a cognitive category; other normal Green physiological items apply"
+  },
+  {
+    "id": "R15-21",
+    "title": "GCS 13 yellow/green band",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 13,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [
+      "green_v_on_avpu_or_gcs_13_or_14"
+    ],
+    "reason": "GREEN — A. PHYSIOLOGICAL; identical Yellow/Green physiology resolved by no Yellow item"
+  },
+  {
+    "id": "R15-22",
+    "title": "GCS 14 yellow/green band",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 14,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [
+      "green_v_on_avpu_or_gcs_13_or_14"
+    ],
+    "reason": "GREEN — A. PHYSIOLOGICAL; identical Yellow/Green physiology resolved by no Yellow item"
+  },
+  {
+    "id": "R15-23",
+    "title": "GCS 15 alert",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [],
+    "reason": "No GCS checkbox applies; routine Green classification has no separate GCS 15 rule"
+  },
+  {
+    "id": "R15-24",
+    "title": "AVPU V",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "V",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [
+      "green_v_on_avpu_or_gcs_13_or_14"
+    ],
+    "reason": "GREEN — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-25",
+    "title": "AVPU P",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "P",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "p_u_score_on_avpu_or_gcs_less_than_12"
+    ],
+    "reason": "Red — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-26",
+    "title": "AVPU U",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "U",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "p_u_score_on_avpu_or_gcs_less_than_12"
+    ],
+    "reason": "Red — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-27",
+    "title": "SBC 14 with cervical injury",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 14,
+      "cervicalSpineInjury": true,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "cervical_spine_injury_with_sbc_less_than_15"
+    ],
+    "reason": "Red — A. PHYSIOLOGICAL"
+  },
+  {
+    "id": "R15-28",
+    "title": "SBC 15 with cervical injury unassigned",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 15,
+      "cervicalSpineInjury": true,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "gap_sbc_15_upward"
+    ],
+    "reason": "ADR Version 1 gap-fill: unassigned SBC 15 raised to Red"
+  },
+  {
+    "id": "R15-29",
+    "title": "SBC 16 with cervical injury",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 16,
+      "cervicalSpineInjury": true,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "yellow",
+    "expectedFiredRules": [
+      "cervical_spine_injury_with_sbc_greater_than_15"
+    ],
+    "reason": "YELLOW — A. PHYSIOLOGICAL (identical Green item; cervical injury qualifying item)"
+  },
+  {
+    "id": "R15-30",
+    "title": "Red fast-track: chest pain",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "chest_pain"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "chest_pain"
+    ],
+    "reason": "RED — B. MEDICAL — FAST TRACK"
+  },
+  {
+    "id": "R15-31",
+    "title": "Red fast-track: altered sensorium",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "altered_sensorium"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "altered_sensorium"
+    ],
+    "reason": "RED — B. MEDICAL — FAST TRACK"
+  },
+  {
+    "id": "R15-32",
+    "title": "Red fast-track: stroke fast",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "stroke_fast"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "stroke_fast"
+    ],
+    "reason": "RED — B. MEDICAL — FAST TRACK"
+  },
+  {
+    "id": "R15-33",
+    "title": "Red fast-track: poisoning with unstable signs",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "poisoning_with_unstable_signs"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "poisoning_with_unstable_signs"
+    ],
+    "reason": "RED — B. MEDICAL — FAST TRACK"
+  },
+  {
+    "id": "R15-34",
+    "title": "Red fast-track: active seizure",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "active_seizure"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "active_seizure"
+    ],
+    "reason": "RED — B. MEDICAL — FAST TRACK"
+  },
+  {
+    "id": "R15-35",
+    "title": "Red fast-track: h o syncope",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "h_o_syncope"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "h_o_syncope"
+    ],
+    "reason": "RED — B. MEDICAL — FAST TRACK"
+  },
+  {
+    "id": "R15-36",
+    "title": "Red fast-track: hanging drowning electrocution",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "hanging_drowning_electrocution"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "hanging_drowning_electrocution"
+    ],
+    "reason": "RED — B. MEDICAL — FAST TRACK"
+  },
+  {
+    "id": "R15-37",
+    "title": "Red fast-track: heat stroke",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "heat_stroke"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "heat_stroke"
+    ],
+    "reason": "RED — B. MEDICAL — FAST TRACK"
+  },
+  {
+    "id": "R15-38",
+    "title": "Red fast-track: snake scorpion bite",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "snake_scorpion_bite"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "snake_scorpion_bite"
+    ],
+    "reason": "RED — B. MEDICAL — FAST TRACK"
+  },
+  {
+    "id": "R15-39",
+    "title": "Red fast-track: amenorrhoea with bleeding pv",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": true,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "amenorrhoea_with_bleeding_pv"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "amenorrhoea_with_bleeding_pv"
+    ],
+    "reason": "RED — B. MEDICAL — FAST TRACK"
+  },
+  {
+    "id": "R15-40",
+    "title": "Red fast-track: active bleed hematemesis haemoptysis epistaxis haematuria",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "active_bleed_hematemesis_haemoptysis_epistaxis_haematuria"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "active_bleed_hematemesis_haemoptysis_epistaxis_haematuria"
+    ],
+    "reason": "RED — B. MEDICAL — FAST TRACK"
+  },
+  {
+    "id": "R15-41",
+    "title": "Red fast-track: high grade fever with delirium",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "high_grade_fever_with_delirium"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "high_grade_fever_with_delirium"
+    ],
+    "reason": "RED — B. MEDICAL — FAST TRACK"
+  },
+  {
+    "id": "R15-42",
+    "title": "Red fast-track: pallor with oedema breathlessness",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "pallor_with_oedema_breathlessness"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "pallor_with_oedema_breathlessness"
+    ],
+    "reason": "RED — B. MEDICAL — FAST TRACK"
+  },
+  {
+    "id": "R15-43",
+    "title": "Yellow medical complaints together with normal vitals",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "post_ictal_stage",
+        "acute_pain_abdomen_gastroenteritis",
+        "fever_with_headache_chest_pain_jaundice",
+        "fever_with_immunosuppression",
+        "drug_overdose",
+        "poisoning_with_stable_vital_signs",
+        "headache",
+        "vertigo",
+        "obstipation_constipation",
+        "retention_of_urine",
+        "painful_bleeding_pr",
+        "painful_swelling_ulcers",
+        "pallor_or_known_anaemia_for_transfusion",
+        "painful_neck_back_joint",
+        "agitated_patient",
+        "red_eye",
+        "burns_greater_than_10_but_less_than_20_percent_bsa",
+        "bullous_skin_lesions",
+        "animal_bite"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "yellow",
+    "expectedFiredRules": [
+      "post_ictal_stage",
+      "acute_pain_abdomen_gastroenteritis",
+      "fever_with_headache_chest_pain_jaundice",
+      "fever_with_immunosuppression",
+      "drug_overdose",
+      "poisoning_with_stable_vital_signs",
+      "headache",
+      "vertigo",
+      "obstipation_constipation",
+      "retention_of_urine",
+      "painful_bleeding_pr",
+      "painful_swelling_ulcers",
+      "pallor_or_known_anaemia_for_transfusion",
+      "painful_neck_back_joint",
+      "agitated_patient",
+      "red_eye",
+      "burns_greater_than_10_but_less_than_20_percent_bsa",
+      "bullous_skin_lesions",
+      "animal_bite"
+    ],
+    "reason": "YELLOW — B. MEDICAL; highest zone wins"
+  },
+  {
+    "id": "R15-44",
+    "title": "Green-only medical items",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "fever",
+        "minor_symptoms_of_existing_illness",
+        "minor_symptoms_and_low_risk_conditions_cough_cold_etc",
+        "for_medicolegal_examination_or_fitness",
+        "urticaria_or_skin_rash"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [
+      "fever",
+      "minor_symptoms_of_existing_illness",
+      "minor_symptoms_and_low_risk_conditions_cough_cold_etc",
+      "for_medicolegal_examination_or_fitness",
+      "urticaria_or_skin_rash"
+    ],
+    "reason": "GREEN — B. MEDICAL; Green items alone"
+  },
+  {
+    "id": "R15-45",
+    "title": "Yellow complaint plus Green complaint resolves Yellow",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "headache",
+        "fever"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "yellow",
+    "expectedFiredRules": [
+      "headache",
+      "fever"
+    ],
+    "reason": "ADR Version 1: any Yellow item outranks Green items"
+  },
+  {
+    "id": "R15-46",
+    "title": "Normal vitals and nothing ticked",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "incomplete",
+    "expectedFiredRules": [],
+    "reason": "ADR Version 1: no item ticked → incomplete"
+  },
+  {
+    "id": "R15-47",
+    "title": "One required vital missing with only Green items",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": null,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "fever"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "incomplete",
+    "expectedFiredRules": [
+      "fever"
+    ],
+    "reason": "ADR Version 1: missing required age-appropriate measurement is unknown; Green requires all values"
+  },
+  {
+    "id": "R15-48",
+    "title": "Exact five stairs, exact 20% burn, exact 3x fall",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "burn_greater_than_20_percent_bsa_or_burns_of_special_areas"
+      ],
+      "injuries": [],
+      "mechanism": [
+        "fall_from_greater_than_5_stairs",
+        "fall_from_3_times_height_of_patient"
+      ]
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "gap_fall_5_stairs_upward",
+      "gap_burn_20_percent_upward",
+      "gap_fall_3x_height_upward"
+    ],
+    "reason": "ADR Version 1 gap-fill: unassigned boundaries raised to Red; categorical fields mark the corresponding boundary scenario"
+  },
+  {
+    "id": "R15-49",
+    "title": "8 months: infant band",
+    "inputs": {
+      "ageMonths": 8,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "chest_pain"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "chest_pain",
+      "child_physiology_thresholds_unavailable"
+    ],
+    "reason": "ADR Version 1 gap-fill: child band applies, but numeric WHO/ICRC/PALS thresholds are not specified in the ADR"
+  },
+  {
+    "id": "R15-50",
+    "title": "3 years: 1–5 year band",
+    "inputs": {
+      "ageMonths": 36,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "chest_pain"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "chest_pain",
+      "child_physiology_thresholds_unavailable"
+    ],
+    "reason": "ADR Version 1 gap-fill: child band applies, but numeric WHO/ICRC/PALS thresholds are not specified in the ADR"
+  },
+  {
+    "id": "R15-51",
+    "title": "7 years: 6–12 year band",
+    "inputs": {
+      "ageMonths": 84,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "chest_pain"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "chest_pain",
+      "child_physiology_thresholds_unavailable"
+    ],
+    "reason": "ADR Version 1 gap-fill: child band applies, but numeric WHO/ICRC/PALS thresholds are not specified in the ADR"
+  },
+  {
+    "id": "R15-52",
+    "title": "15 years: adolescent band",
+    "inputs": {
+      "ageMonths": 180,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "chest_pain"
+      ],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "chest_pain",
+      "child_physiology_thresholds_unavailable"
+    ],
+    "reason": "ADR Version 1 gap-fill: child band applies, but numeric WHO/ICRC/PALS thresholds are not specified in the ADR"
+  },
+  {
+    "id": "R15-53",
+    "title": "Pregnancy with injury",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": true,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": [
+        "pregnancy_with_injury"
+      ]
+    },
+    "expectedSuggestion": "yellow",
+    "expectedFiredRules": [
+      "pregnancy_with_injury"
+    ],
+    "reason": "YELLOW — C. TRAUMA — Mechanism of Injury; pregnancy with injury"
+  },
+  {
+    "id": "R15-54",
+    "title": "Pregnancy CEmONC red flag cannot be mapped from provided rule text",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": true,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "incomplete",
+    "expectedFiredRules": [
+      "pregnancy_cemonc_flags_unspecified"
+    ],
+    "reason": "ADR Version 1 mentions CEmONC pregnancy Red flags but gives no flag names/criteria"
+  },
+  {
+    "id": "R15-55",
+    "title": "Glucose 2.9 mmol/L below gap-fill threshold",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 2.9,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "gap_glucose_below_3_mmol_l"
+    ],
+    "reason": "ADR Version 1 gap-fill: glucose <3 mmol/L → Red"
+  },
+  {
+    "id": "R15-56",
+    "title": "Glucose 3.0 mmol/L at non-red edge",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 3.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [],
+    "reason": "ADR Version 1 gap-fill is strictly <3 mmol/L; no glucose rule fires at 3.0"
+  },
+  {
+    "id": "R15-57",
+    "title": "Mechanism-only Red roll-over",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": [
+        "roll_over_injury"
+      ]
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "roll_over_injury"
+    ],
+    "reason": "RED — Mechanism of Injury"
+  },
+  {
+    "id": "R15-58",
+    "title": "Mechanism-only Yellow child/elderly abuse",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [],
+      "mechanism": [
+        "suspected_child_or_elderly_abuse"
+      ]
+    },
+    "expectedSuggestion": "yellow",
+    "expectedFiredRules": [
+      "suspected_child_or_elderly_abuse"
+    ],
+    "reason": "YELLOW — Mechanism of Injury"
+  },
+  {
+    "id": "R15-59",
+    "title": "Green-only minor trauma items",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 16,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [],
+      "injuries": [
+        "abrasions_lacerations",
+        "contusions_bruises",
+        "isolated_fracture_of_small_bones_of_hand_foot"
+      ],
+      "mechanism": []
+    },
+    "expectedSuggestion": "green",
+    "expectedFiredRules": [
+      "abrasions_lacerations",
+      "contusions_bruises",
+      "isolated_fracture_of_small_bones_of_hand_foot"
+    ],
+    "reason": "GREEN — C. TRAUMA — all items"
+  },
+  {
+    "id": "R15-60",
+    "title": "Multiple Red criteria fire together",
+    "inputs": {
+      "ageMonths": 360,
+      "sex": "M",
+      "pregnancy": false,
+      "airway": "patent",
+      "respiratoryRate": 9,
+      "spo2": 98,
+      "heartRate": 80,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "avpu": "A",
+      "gcs": 15,
+      "singleBreathCount": 20,
+      "cervicalSpineInjury": false,
+      "glucoseMmolL": 5.0,
+      "complaints": [
+        "chest_pain"
+      ],
+      "injuries": [
+        "pelvic_fracture"
+      ],
+      "mechanism": []
+    },
+    "expectedSuggestion": "red",
+    "expectedFiredRules": [
+      "rr_less_than_10_or_greater_than_24_per_min",
+      "chest_pain",
+      "pelvic_fracture"
+    ],
+    "reason": "Red — A. PHYSIOLOGICAL; RED — B. MEDICAL — FAST TRACK; RED — C. TRAUMA — Injuries Identified"
+  }
+]

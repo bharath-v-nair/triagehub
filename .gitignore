@@ -1,0 +1,25 @@
+# Private notes and secrets: never committed
+private/
+.env
+.env.*
+*.pem
+*.pfx
+appsettings.*.local.json
+
+# Machine-local
+.DS_Store
+.claude/settings.local.json
+.idea/
+.vs/
+*.user
+
+# Build output
+bin/
+obj/
+node_modules/
+dist/
+.angular/
+TestResults/
+coverage/
+playwright-report/
+test-results/

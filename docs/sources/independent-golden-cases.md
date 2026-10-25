@@ -1,0 +1,14 @@
+# R15 golden cases
+
+`independent-golden-cases.json` contains 60 scenarios based on the transcribed Kerala G.O. 998/2020 form and the ADR’s Version 1 rules. Checkbox arrays use the exact form field IDs. The JSON has one case per requested adult physiological boundary, one normal-vitals case for every Red fast-track item, grouped Yellow and Green coverage, age-band examples, pregnancy and glucose cases, mechanism-only scenarios, and a multi-Red case.
+
+## Unresolved source gaps and assumptions
+
+- **R15-20, R15-25:** The form leaves GCS 12 unassigned and has no Yellow/Green PR or DBP band. R15-20 uses the other normal Green physiological items to suggest Green; PR/DBP cases likewise use the otherwise normal physiology. These unassigned values have no dedicated form rule.
+- **R15-21–23, R15-26–28:** Yellow and Green print identical physiological criteria. The ADR says Yellow when a Yellow complaint, injury, or mechanism is present and Green for Green items alone, but does not explicitly settle physiology-only overlaps or alert GCS 15. Green is used provisionally for the normal/qualifying physiological scenarios without another Yellow item; cervical injury with SBC >15 is represented as Yellow because it is an injury criterion.
+- **R15-48:** The ADR explicitly assigns exactly five stairs, exactly 20% burn, and exactly 3× height to Red. The requested input schema has no numeric stairs, burn percentage, or fall-height fields, and the form’s corresponding checkboxes do not encode those exact values. This case therefore records those values in its title/reason and lists the related form checkbox IDs; its expected gap-fill rule names are the asserted behavior, not directly representable measurements.
+- **R15-49–52:** The ADR names age bands and cites WHO/ICRC IITT + PALS hypotension, but gives no pediatric vital cutoffs. The ages test the four bands; the Red chest-pain item makes the suggested zone determinate. They do not verify pediatric physiological thresholds, which need the cited source values before such cases can be written.
+- **R15-53–54:** Pregnancy with injury is explicitly Yellow in the form. The ADR mentions 2024 NHM/NHSRC CEmONC Red flags but does not name their criteria or corresponding form IDs. R15-54 records that gap and remains incomplete rather than inventing a Red flag. Amenorrhoea with bleeding PV is separately covered as a Red fast-track complaint in R15-39.
+- **R15-56:** The glucose gap-fill rule is strictly `<3 mmol/L`; 3.0 does not fire that rule. Its Green suggestion follows the otherwise normal physiology, not a glucose rule.
+
+The ADR’s unassigned SpO2 95, SBP 90, and SBC 15 cases (R15-06, R15-13, R15-28) and the strict glucose edge are represented as stated by Version 1. Red PR >100 remains an ADR-tracked owner decision; the cases preserve the form’s printed rule.

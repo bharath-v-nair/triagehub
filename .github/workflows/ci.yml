@@ -1,0 +1,71 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Lint the API contract
+        run: npx --yes @redocly/cli@1 lint docs/api/openapi-phase-1.yaml --skip-rule operation-4xx-response --skip-rule info-license
+
+      - name: Detect projects
+        id: detect
+        run: |
+          if ls *.sln *.slnx 2>/dev/null | grep -q .; then echo "dotnet=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -f web/package.json ]; then echo "web=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -f rules/package.json ]; then echo "rules=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Set up .NET
+        if: steps.detect.outputs.dotnet == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build and test (.NET)
+        if: steps.detect.outputs.dotnet == 'true'
+        run: |
+          dotnet restore
+          dotnet format --verify-no-changes
+          dotnet build --no-restore -c Release
+          dotnet test --no-build -c Release --verbosity quiet
+          dotnet list package --vulnerable --include-transitive | tee vuln.txt
+          ! grep -qE "High|Critical" vuln.txt
+
+      - name: Set up Node
+        if: steps.detect.outputs.web == 'true' || steps.detect.outputs.rules == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Rules golden cases (browser evaluator)
+        if: steps.detect.outputs.rules == 'true'
+        working-directory: rules
+        run: npm ci && npm test
+
+      - name: Web lint, test, build
+        if: steps.detect.outputs.web == 'true'
+        working-directory: web
+        run: |
+          npm ci
+          npm run lint --if-present
+          npm test --if-present -- --watch=false
+          npm run build
+          npm audit --audit-level=high
