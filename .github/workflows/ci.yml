@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
 
+# gitleaks lists the pull request's commits, which needs pull-requests: read.
+permissions:
+  contents: read
+  pull-requests: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -69,3 +74,27 @@ jobs:
           npm test --if-present -- --watch=false
           npm run build
           npm audit --audit-level=high
+
+  compose:
+    # Builds both images and checks that the local stack starts (step 1.2a, N34). Runs beside "checks".
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start the stack
+        run: docker compose up -d --build --wait --wait-timeout 120
+
+      - name: Health through the web proxy
+        run: |
+          curl -fsS http://localhost:8080/health/live | grep -qx Healthy
+          curl -fsS http://localhost:8080/health/ready | grep -qx Healthy
+          curl -fsS http://localhost:8080/ | grep -q TriageHub
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail 100
+
+      - name: Stop
+        if: always()
+        run: docker compose down -v

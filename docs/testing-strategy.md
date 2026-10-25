@@ -14,7 +14,7 @@
 | Golden clinical cases | xUnit + Vitest/Jest, shared JSON | G.O. 998/2020 inputs → expected zone, per rule version, in both evaluators (ADR 0007) | every PR |
 | Unit | xUnit, Vitest | rules, timers (due / overdue), calculations, mapping; table-driven | every PR |
 | Integration | xUnit + Testcontainers (PostgreSQL 18) + WebApplicationFactory | endpoints with real DB: RLS isolation, permissions, audit rows, outbox, idempotency, migrations | every PR |
-| Architecture | ArchUnitNET or NetArchTest | module boundaries (ADR 0002) | every PR |
+| Architecture | NetArchTest (`tests/TriageHub.Architecture.Tests`) | module boundaries (ADR 0002): only `Contracts` and the module class are public; nobody outside a module uses its `Internal`; only the host registers modules; every `src/Modules/*` folder is registered; no MediatR/AutoMapper/MassTransit | every PR |
 | API contract | OpenAPI diff + schema validation | responses match `docs/api/openapi-phase-1.yaml`; breaking changes fail | every PR |
 | Front-end components | Angular testing + Vitest | forms, lock screen, offline store | every PR |
 | End-to-end | Playwright (projects: tablet, desk PC, workstation, display) | core journey per role; live update between two browsers; axe accessibility | every PR (smoke), nightly (full) |

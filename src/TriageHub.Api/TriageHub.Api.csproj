@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Npgsql.OpenTelemetry" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
+    <ProjectReference Include="../Modules/Audit/TriageHub.Modules.Audit.csproj" />
+    <ProjectReference Include="../Modules/Board/TriageHub.Modules.Board.csproj" />
+    <ProjectReference Include="../Modules/Identity/TriageHub.Modules.Identity.csproj" />
+    <ProjectReference Include="../Modules/Integration/TriageHub.Modules.Integration.csproj" />
+    <ProjectReference Include="../Modules/Ops/TriageHub.Modules.Ops.csproj" />
+    <ProjectReference Include="../Modules/Registration/TriageHub.Modules.Registration.csproj" />
+    <ProjectReference Include="../Modules/Rules/TriageHub.Modules.Rules.csproj" />
+    <ProjectReference Include="../Modules/Triage/TriageHub.Modules.Triage.csproj" />
+    <ProjectReference Include="../Modules/Trial/TriageHub.Modules.Trial.csproj" />
+  </ItemGroup>
+</Project>

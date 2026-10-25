@@ -5,3 +5,9 @@ Emergency-department triage for a seven-site trial at Kerala government medical 
 Stack: .NET 10 (modular monolith) · Angular 22 PWA · PostgreSQL 18 (row-level security per site).
 
 Start here: `docs/brief.md` → `docs/hld.md` → `docs/adr/`. Build plan: `build plan (not published)`.
+
+## Run it locally
+Needs Docker and the .NET 10 SDK.
+
+- Whole stack: `docker compose up --build`, then open http://localhost:8080 (`/health/live`, `/health/ready`).
+- Tests: `dotnet test --verbosity quiet` (integration tests start `postgres:18` with Testcontainers, so Docker must be running).

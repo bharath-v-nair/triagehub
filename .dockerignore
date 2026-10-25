@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/TestResults/
+.git/
+.claude/
+private/
+docs/
+research/
+.env
+.env.*

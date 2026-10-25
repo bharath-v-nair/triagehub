@@ -15,7 +15,7 @@ src/
     Trial/           schema "trial"
     Audit/           schema "audit"
     Integration/     IPatientDirectory (fake), schema "integration"
-    Ops/             health, metrics, device last-seen
+    Ops/             health (/health/live: no checks, no DB; /health/ready: live DB), metrics, device last-seen
   BuildingBlocks/                outbox, idempotency, site scope, problem details, clock, ids
 tools/Generator/                 synthetic data + replay (ADR 0008)
 web/                             Angular 22 workspace
@@ -26,6 +26,8 @@ rules/                           rule versions (JSON) + golden cases, shared by 
 tests/                           Unit, Integration (Testcontainers), Architecture (NetArchTest), Contract, E2E (Playwright), Load (k6)
 ```
 Module rule: other modules see only `Contracts/` (interfaces, DTOs, events). NetArchTest enforces it.
+Registration (review N13): each module exposes one public static class `<Name>Module` with `Add<Name>Module(IServiceCollection, IConfiguration)` and `Map<Name>Module(IEndpointRouteBuilder)` (given the `/api/v1` group). The host calls them only from `TriageHub.Api/ModuleRegistration.cs`; all Phase 1 modules exist from step 1.2a, so module work never edits `Program.cs` or `TriageHub.slnx`.
+Containers: `deploy/api/Dockerfile` (chiseled, non-root), `deploy/web/Dockerfile` (nginx; forwards `/api` and `/health` to the API; placeholder page until step 1.7), `compose.yaml` (postgres:18, api, web on http://localhost:8080). Tests run on Microsoft.Testing.Platform (xUnit v3, opted in by `global.json`).
 
 ## 2. Request pipeline (server)
 ```

@@ -1,0 +1,21 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TriageHub.Api/TriageHub.Api.csproj" />
+    <Project Path="src/BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/Audit/TriageHub.Modules.Audit.csproj" />
+    <Project Path="src/Modules/Board/TriageHub.Modules.Board.csproj" />
+    <Project Path="src/Modules/Identity/TriageHub.Modules.Identity.csproj" />
+    <Project Path="src/Modules/Integration/TriageHub.Modules.Integration.csproj" />
+    <Project Path="src/Modules/Ops/TriageHub.Modules.Ops.csproj" />
+    <Project Path="src/Modules/Registration/TriageHub.Modules.Registration.csproj" />
+    <Project Path="src/Modules/Rules/TriageHub.Modules.Rules.csproj" />
+    <Project Path="src/Modules/Triage/TriageHub.Modules.Triage.csproj" />
+    <Project Path="src/Modules/Trial/TriageHub.Modules.Trial.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TriageHub.Architecture.Tests/TriageHub.Architecture.Tests.csproj" />
+    <Project Path="tests/TriageHub.Integration.Tests/TriageHub.Integration.Tests.csproj" />
+  </Folder>
+</Solution>
