@@ -38,3 +38,4 @@ Seven sites share one system. Staff at one site must never see another site's pa
 - 25 Oct 2026, from R10 (`internal research notes`):
 - On Neon, roles created in the Console/API get `neon_superuser` with **BYPASSRLS**; the app role is created with SQL so RLS applies. With Neon's PgBouncer transaction pooling, Npgsql uses `No Reset On Close=true` (or its own pooling off); `SET LOCAL` inside the explicit transaction stays correct. No session-level `SET`, no session advisory locks.
 - 25 Oct 2026: **ADR 0015** (Phase 0 review resolutions) overrides conflicting text here.
+- 26 Oct 2026, from step 1.2b (PR #6): "via an EF Core interceptor" means the request transaction sets the scope with `SET LOCAL` when it opens, and an EF Core interceptor refuses any command outside that transaction. Same guarantee (no query runs without a scope; the scope dies with the transaction); wording clarified, decision unchanged.
