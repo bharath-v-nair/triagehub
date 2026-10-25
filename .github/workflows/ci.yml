@@ -88,7 +88,8 @@ jobs:
           npm audit --audit-level=high
 
   compose:
-    # Builds both images and checks that the local stack starts (step 1.2a, N34). Runs beside "checks".
+    # Builds the images, runs the migration bundles and the seed, and checks that the local stack starts
+    # (steps 1.2a and 1.2b, N34). Runs beside "checks".
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -102,6 +103,15 @@ jobs:
           curl -fsS http://localhost:8080/health/live | grep -qx Healthy
           curl -fsS http://localhost:8080/health/ready | grep -qx Healthy
           curl -fsS http://localhost:8080/ | grep -q TriageHub
+
+      - name: Migrated, seeded and isolated
+        # The app role sees nothing without a scope; the system role sees the seed only in its own scope.
+        run: |
+          app() { docker compose exec -T -e PGPASSWORD=app-local postgres psql -h 127.0.0.1 -U triagehub_app -d triagehub -tAc "$1"; }
+          sys() { docker compose exec -T -e PGPASSWORD=system-local postgres psql -h 127.0.0.1 -U triagehub_system -d triagehub -tAc "$1"; }
+          test "$(app 'select count(*) from identity.device')" = 0
+          # One -c string runs as one transaction, so SET LOCAL holds for the count (the last line printed).
+          test "$(sys "select set_config('app.scope', 'system', true); select count(*) from identity.device" | tail -1)" = 28
 
       - name: Logs on failure
         if: failure()

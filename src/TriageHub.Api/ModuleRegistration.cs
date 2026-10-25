@@ -1,3 +1,4 @@
+using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.Modules.Audit;
 using TriageHub.Modules.Board;
 using TriageHub.Modules.Identity;
@@ -31,7 +32,8 @@ internal static class ModuleRegistration
     {
         app.MapHealthEndpoints();
 
-        var api = app.MapGroup("/api/v1");
+        // Every API endpoint runs in one request transaction (ADR 0015 B8); health endpoints do not.
+        var api = app.MapGroup("/api/v1").RequireRequestTransaction();
         api.MapIdentityModule()
             .MapRegistrationModule()
             .MapTriageModule()

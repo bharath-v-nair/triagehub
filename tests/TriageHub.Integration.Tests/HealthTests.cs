@@ -18,7 +18,7 @@ public class HealthTests(PostgresFixture postgres)
     [Fact]
     public async Task Ready_is_healthy_when_the_database_answers()
     {
-        await using var api = new ApiFactory(postgres.ConnectionString);
+        await using var api = new ApiFactory(postgres.AppConnectionString);
 
         var response = await api.CreateClient().GetAsync("/health/ready", TestContext.Current.CancellationToken);
 
@@ -38,4 +38,24 @@ public class HealthTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal("Unhealthy", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
+
+    [Fact]
+    public async Task Ready_under_load_holds_at_most_one_connection_and_answers_quickly()
+    {
+        await using var api = new ApiFactory(postgres.AppConnectionString);
+        var client = api.CreateClient();
+        var started = DateTime.UtcNow;
+
+        for (var round = 0; round < 3; round++)
+        {
+            var responses = await Task.WhenAll(Enumerable.Range(0, 40).Select(_ => client.GetAsync("/health/ready", TestContext.Current.CancellationToken)));
+            Assert.All(responses, response => Assert.Contains(response.StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.ServiceUnavailable }));
+            Assert.InRange(await ReadyConnectionsAsync(), 0, 1);
+        }
+
+        Assert.InRange(DateTime.UtcNow - started, TimeSpan.Zero, TimeSpan.FromSeconds(30));
+    }
+
+    private Task<long> ReadyConnectionsAsync() => Sql.ScalarAsync<long>(postgres.SuperuserConnectionString,
+        "select count(*) from pg_stat_activity where application_name = 'triagehub-ready'");
 }

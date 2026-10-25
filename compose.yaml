@@ -1,5 +1,6 @@
 # Local stack: docker compose up --build, then open http://localhost:8080
-# Development only. Synthetic data only. Database roles and RLS arrive in step 1.2b.
+# Development only. Synthetic data only. The roles script runs only on a new volume: after changing it, docker compose down -v.
+# Order: postgres (roles) -> migrate (bundles, owner role) -> seed (system role) -> api (app and system roles).
 name: triagehub
 
 services:
@@ -7,28 +8,59 @@ services:
     image: postgres:18
     environment:
       POSTGRES_DB: triagehub
-      POSTGRES_USER: triagehub
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-triagehub-local}
+      TRIAGEHUB_OWNER_PASSWORD: ${TRIAGEHUB_OWNER_PASSWORD:-owner-local}
+      TRIAGEHUB_APP_PASSWORD: ${TRIAGEHUB_APP_PASSWORD:-app-local}
+      TRIAGEHUB_SYSTEM_PASSWORD: ${TRIAGEHUB_SYSTEM_PASSWORD:-system-local}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
+      - ./deploy/db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U triagehub -d triagehub"]
+      # Over TCP, so it stays unready while the init scripts run on the socket-only temporary server.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d triagehub"]
       interval: 2s
       timeout: 3s
       retries: 30
+
+  migrate:
+    build:
+      context: .
+      dockerfile: deploy/migrate/Dockerfile
+    environment:
+      ConnectionStrings__Owner: Host=postgres;Database=triagehub;Username=triagehub_owner;Password=${TRIAGEHUB_OWNER_PASSWORD:-owner-local};GSS Encryption Mode=Disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  seed:
+    image: postgres:18
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-q", "-f", "/seed/dev-seed.sql"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: triagehub
+      PGUSER: triagehub_system
+      PGPASSWORD: ${TRIAGEHUB_SYSTEM_PASSWORD:-system-local}
+    volumes:
+      - ./deploy/db/seed:/seed:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   api:
     build:
       context: .
       dockerfile: deploy/api/Dockerfile
     environment:
-      ConnectionStrings__Live: Host=postgres;Database=triagehub;Username=triagehub;Password=${POSTGRES_PASSWORD:-triagehub-local}
+      ConnectionStrings__Live: Host=postgres;Database=triagehub;Username=triagehub_app;Password=${TRIAGEHUB_APP_PASSWORD:-app-local}
+      ConnectionStrings__System: Host=postgres;Database=triagehub;Username=triagehub_system;Password=${TRIAGEHUB_SYSTEM_PASSWORD:-system-local}
+      Database__MaxPoolSize: 20
       Telemetry__OtlpEndpoint: ${OTLP_ENDPOINT:-}
     depends_on:
-      postgres:
-        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
 
   web:
     build:

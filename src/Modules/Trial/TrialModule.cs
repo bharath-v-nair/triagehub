@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TriageHub.BuildingBlocks.Persistence;
+using TriageHub.Modules.Trial.Internal;
 
 namespace TriageHub.Modules.Trial;
 
@@ -8,7 +10,8 @@ namespace TriageHub.Modules.Trial;
 /// <remarks>Other modules see only <c>Contracts</c>; everything else stays <c>internal</c> under <c>Internal</c>.</remarks>
 public static class TrialModule
 {
-    public static IServiceCollection AddTrialModule(this IServiceCollection services, IConfiguration configuration) => services;
+    public static IServiceCollection AddTrialModule(this IServiceCollection services, IConfiguration configuration) =>
+        services.AddModuleDbContext<TrialDbContext>(TrialDbContext.Schema);
 
     /// <param name="api">The <c>/api/v1</c> route group.</param>
     public static IEndpointRouteBuilder MapTrialModule(this IEndpointRouteBuilder api) => api;
