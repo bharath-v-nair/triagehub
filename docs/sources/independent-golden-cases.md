@@ -11,4 +11,6 @@
 - **R15-53–54:** Pregnancy with injury is explicitly Yellow in the form. The ADR mentions 2024 NHM/NHSRC CEmONC Red flags but does not name their criteria or corresponding form IDs. R15-54 records that gap and remains incomplete rather than inventing a Red flag. Amenorrhoea with bleeding PV is separately covered as a Red fast-track complaint in R15-39.
 - **R15-56:** The glucose gap-fill rule is strictly `<3 mmol/L`; 3.0 does not fire that rule. Its Green suggestion follows the otherwise normal physiology, not a glucose rule.
 
+**26 Oct 2026 (ADR 0017):** the glucose input was converted to GRBS in mg/dL. `glucoseMmolL` 5.0 became `grbsMgDl` 90 in every case; R15-55 is now GRBS 53 mg/dL → Red (`gap_grbs_below_54_mg_dl`) and R15-56 GRBS 54 mg/dL (no GRBS rule fires, Green; the < 70 alert shows). The two notes above that mention mmol/L describe the original R15 output. Also per ADR 0017, SBC is asked only with cervical-spine injury, so `singleBreathCount` is now null in the 57 cases with `cervicalSpineInjury: false` (R15-27–29 unchanged).
+
 The ADR’s unassigned SpO2 95, SBP 90, and SBC 15 cases (R15-06, R15-13, R15-28) and the strict glucose edge are represented as stated by Version 1. Red PR >100 remains an ADR-tracked owner decision; the cases preserve the form’s printed rule.

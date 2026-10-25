@@ -14,14 +14,18 @@ Twelve user types (`docs/users-and-screens.md`): DEO, triage nurse, ED doctor, h
 ## Version 1 (Phase 1): the core journey, 8 screens
 Sign-in (shared devices, ADR 0009) → registration with token → triage with suggested zone and override reason → re-triage list (due / overdue) → zone board and patient view with disposition → waiting-room display → live ops view → seven-site overview. Offline on the tablet, live updates, site isolation, audit, synthetic data with replay.
 
+**Boundary with eHealth Kerala (ADR 0017).** TriageHub owns **the ED visit**: arrival, triage, re-triage, the doctor's assessment and treatment in the ED, the MLC flag and the disposition. eHealth owns **who the patient is** (UHID) and **their hospital record**. TriageHub never issues UHIDs and never copies or shows the hospital record: it links out ("Open in eHealth", by UHID) and sends a FHIR-shaped visit summary back through the eHealth adapter (ADR 0012; fake here). The patient view on the doctor's workstation (S5) is therefore a full ED patient view: every triage finding, the doctor's assessment and provisional diagnosis, treatment entries, previous ED visits, MLC confirm / clear and the Kerala disposition words (ADR 0017).
+
 ## Later phases
 2 Trial and research (dashboards, trial control, rules workbench, safety review, data quality, research export, reports) · 3 Resilience (sync status and conflicts, backups, runbook, chaos) · 4 AI layer (non-clinical only, ADR 0013) · 5 Story (deck, video, shareable link package).
 
 ## Out of scope
 - Any AI that suggests or changes a zone or treatment.
-- Real patient data, real eHealth Kerala or ABDM connections (a fake adapter only).
+- Real patient data, real eHealth Kerala or ABDM connections (a fake adapter only; ADR 0017 keeps a real eHealth connection out of scope).
 - Inferential statistics (the trial team uses R/Stata).
-- Clinical orders, prescriptions, billing, bed management, lab/radiology.
+- Clinical orders, prescriptions, billing, bed management, lab/radiology (requests or results).
+- The full case sheet beyond the ADR 0017 fields, discharge summaries, wound certificates, MLC registers and police intimation forms (ADR 0017).
+- Showing or copying the hospital record from eHealth; issuing UHIDs; asking for Aadhaar or eKYC (ADR 0017).
 - Native mobile apps (the PWA covers the tablet).
 - Any paid hosting or service except capped, prepaid AI for the demo.
 

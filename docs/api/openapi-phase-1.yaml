@@ -3,11 +3,12 @@ info:
   title: TriageHub API (Phase 1)
   version: 1.0.0-draft
   description: |
-    Core journey: sign-in on shared devices, registration, triage, re-triage, board, display, ops, overview.
+    Core journey: sign-in on shared devices, registration, triage, re-triage, board, doctor's workspace, display, ops, overview.
     Design: docs/lld/phase-1.md. All data in demos is synthetic.
     Rules for every write: Idempotency-Key (client UUIDv7), X-XSRF-TOKEN, author staffId + signature in the body envelope,
     X-User-Activity: 1 only on user-initiated calls; errors are RFC 9457 problem details;
-    site scope comes from the session, never from the request. SignalR hub: /api/v1/hubs/live. ADR 0015 governs.
+    site scope comes from the session, never from the request. SignalR hub: /api/v1/hubs/live. ADR 0015 governs;
+    ADR 0017 adds the doctor's workspace, MLC, Kerala disposition kinds and the eHealth visit summary.
 servers:
   - url: /api/v1
 security:
@@ -20,6 +21,10 @@ tags:
   - name: Display
   - name: Ops
   - name: Sync
+  - name: Doctor
+    description: Doctor's workspace (ADR 0017)
+  - name: Integration
+    description: eHealth adapter (fake; ADR 0012, ADR 0017)
 
 paths:
   /session:
@@ -89,7 +94,7 @@ paths:
   /patients/search:
     get:
       tags: [Registration]
-      summary: Search patients by UHID, name or phone (local + eHealth adapter)
+      summary: Search patients by UHID, name or phone (local + eHealth adapter); no match → register with "UHID pending" (ADR 0017)
       parameters:
         - { name: q, in: query, required: true, schema: { type: string, minLength: 3 } }
       responses:
@@ -220,6 +225,172 @@ paths:
             schema: { $ref: '#/components/schemas/RecordDisposition' }
       responses:
         '201': { description: Closed }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /arrivals/{arrivalId}/previous-visits:
+    get:
+      tags: [Doctor]
+      summary: Previous ED visits of this arrival's patient at this site (TriageHub data only; audited record view)
+      description: |
+        Matched by patient (which carries the UHID, including linked unknown-to-known patients), never by a UHID in the URL.
+        Site-scoped like every read (ADR 0006, ADR 0015 B9). Read-only; never pre-fills a triage. ADR 0017.
+      parameters: [{ $ref: '#/components/parameters/ArrivalId' }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PreviousVisit' } }
+                  ehealthLink: { type: string, format: uri, nullable: true, description: '"Open in eHealth" link by UHID; null while UHID pending' }
+          description: Earlier closed arrivals, newest first
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/assessments:
+    post:
+      tags: [Doctor]
+      summary: Record the doctor's assessment and provisional diagnosis (doctor only; append-only)
+      description: A correction is a new assessment with supersedesId and amendReason; the original is kept (ADR 0017).
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+        - $ref: '#/components/parameters/DeviceTime'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordAssessment' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Assessment' }
+          description: Stored
+        '200': { $ref: '#/components/responses/Replayed' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/treatments:
+    post:
+      tags: [Doctor]
+      summary: Add a treatment entry (what was given or done in the ED; append-only)
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+        - $ref: '#/components/parameters/DeviceTime'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordTreatment' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TreatmentEntry' }
+          description: Stored
+        '200': { $ref: '#/components/responses/Replayed' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/treatments/{entryId}/amendments:
+    post:
+      tags: [Doctor]
+      summary: Amend a treatment entry with a reason; the original is never changed or deleted
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+        - $ref: '#/components/parameters/DeviceTime'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AmendTreatment' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TreatmentEntry' }
+          description: Amendment stored (a new entry with amendsId)
+        '200': { $ref: '#/components/responses/Replayed' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/mlc:
+    post:
+      tags: [Doctor]
+      summary: Raise possible MLC (DEO, nurse, doctor) or confirm / clear it (doctor only)
+      description: Each call is an append-only MLC event; the arrival's MLC status is the latest one (ADR 0017).
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+        - $ref: '#/components/parameters/DeviceTime'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordMlcEvent' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MlcEvent' }
+          description: Stored
+        '200': { $ref: '#/components/responses/Replayed' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/ehealth-summary:
+    get:
+      tags: [Integration]
+      summary: Status and payload of the FHIR-shaped visit summary sent to eHealth (fake adapter; doctor and admin; audited record view)
+      parameters: [{ $ref: '#/components/parameters/ArrivalId' }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EhealthVisitSummary' }
+          description: Summary status
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Integration]
+      summary: Re-queue a failed visit summary (doctor or admin); sent automatically after disposition otherwise
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+      responses:
+        '202':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EhealthVisitSummary' }
+          description: Queued
+        '200': { $ref: '#/components/responses/Replayed' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
 
   /rules/active:
@@ -477,14 +648,25 @@ components:
             birthDate: { type: string, format: date, nullable: true }
             ageEstimateYears: { type: integer, nullable: true }
             phone: { type: string, nullable: true }
-            uhid: { type: string, nullable: true }
+            address: { type: string, nullable: true }
+            identifyingMarks: { type: string, nullable: true, description: Unknown patient only }
+            uhid: { type: string, nullable: true, description: 'From an eHealth search match; null = UHID pending. TriageHub never issues one; no Aadhaar field (ADR 0017)' }
+            broughtByName: { type: string, nullable: true, description: 'Who brought the patient, any patient (ADR 0017)' }
+            broughtByRelation: { type: string, nullable: true }
             guardianName: { type: string, nullable: true }
             guardianRelation: { type: string, nullable: true }
-        isUnknown: { type: boolean, default: false }
+        isUnknown: { type: boolean, default: false, description: 'Unknown patient: newPatient carries estimated age, sex and identifyingMarks; name may be empty (ADR 0017)' }
         unknownLabel: { type: string, nullable: true }
         modeOfArrival: { type: string, enum: [walk_in, ambulance, referral, police, other] }
-        isMlc: { type: boolean, default: false }
+        phoneSkipReason: { $ref: '#/components/schemas/SkipReason' }
+        addressSkipReason: { $ref: '#/components/schemas/SkipReason' }
+        possibleMlc: { type: boolean, default: false, description: 'Raises possible MLC (an MLC event); was isMlc. Only a doctor confirms or clears (ADR 0017)' }
         wristbandBarcode: { type: string, nullable: true }
+    SkipReason:
+      type: string
+      nullable: true
+      enum: [no_phone, unconscious, refused, not_known, null]
+      description: Per arrival (asked every time, also for a found patient); required when the patient's phone / address is blank (ADR 0017); clinical commands are still stored, with a validation flag (ADR 0015 B6)
     Arrival:
       type: object
       properties:
@@ -501,15 +683,32 @@ components:
         - type: object
           properties:
             patient: { $ref: '#/components/schemas/PatientSummary' }
-            triages: { type: array, items: { $ref: '#/components/schemas/Triage' } }
+            triages: { type: array, items: { $ref: '#/components/schemas/Triage' }, description: Every triage with its inputs (re-triage timeline) }
             firstDoctorAt: { type: string, format: date-time, nullable: true }
+            flags:
+              type: object
+              description: Header flags (ADR 0017)
+              properties:
+                pregnant: { type: boolean }
+                drugAllergy: { type: boolean }
+                mlc: { $ref: '#/components/schemas/MlcStatus' }
+                unknownPatient: { type: boolean }
+                uhidPending: { type: boolean }
+            assessments: { type: array, items: { $ref: '#/components/schemas/Assessment' }, description: Newest first; superseded ones kept }
+            treatments: { type: array, items: { $ref: '#/components/schemas/TreatmentEntry' }, description: Originals and amendments }
+            mlcEvents: { type: array, items: { $ref: '#/components/schemas/MlcEvent' } }
+            disposition: { $ref: '#/components/schemas/DispositionKind', nullable: true }
+            ehealthLink: { type: string, format: uri, nullable: true, description: '"Open in eHealth" by UHID; null while UHID pending' }
     TriageInputs:
       type: object
-      description: G.O. 998/2020 Triage Format plus the inputs rule v1 needs (ADR 0007). Missing = unknown.
+      description: G.O. 998/2020 Triage Format plus the inputs rule v1 needs (ADR 0007, ADR 0017). Missing = unknown. A new triage never copies an earlier triage's values.
       properties:
         ageMonths: { type: integer }
-        pregnancy: { type: string, enum: [not_applicable, not_pregnant, pregnant, unknown] }
-        airway: { type: string, enum: [patent, threatened, obstructed] }
+        pregnancy: { type: string, enum: [not_applicable, not_pregnant, pregnant, unknown], description: 'Asked for women 12-50: yes / no / not sure (= unknown) (ADR 0017)' }
+        gestationWeeks: { type: integer, nullable: true, description: When pregnant }
+        gravida: { type: integer, nullable: true, description: Optional }
+        parity: { type: integer, nullable: true, description: Optional }
+        airway: { type: string, enum: [patent, threatened, obstructed], description: 'Nurse screen sets only patent (G.O. "Patent Airway"); threatened / obstructed stay for ADR 0015 B3 (paper key-in), no airway-assessment choice on screen (ADR 0017)' }
         stridor: { type: boolean, nullable: true, description: Form item Noisy Breathing / Stridor }
         burnBsaPercent: { type: number, nullable: true }
         fallStairs: { type: integer, nullable: true }
@@ -518,18 +717,22 @@ components:
         spo2: { type: integer, nullable: true }
         systolicBp: { type: integer, nullable: true }
         diastolicBp: { type: integer, nullable: true }
-        singleBreathCount: { type: integer, nullable: true, description: Used with cervical spine injury (G.O. form) }
+        singleBreathCount: { type: integer, nullable: true, description: 'Asked only when cervicalSpineInjury is true (G.O. form, ADR 0017); null otherwise' }
         cervicalSpineInjury: { type: boolean, nullable: true }
         heartRate: { type: integer, nullable: true }
-        temperatureC: { type: number, nullable: true }
-        glucoseMmolL: { type: number, nullable: true }
+        temperatureC: { type: number, nullable: true, description: 'Required on the form; null only with temperatureNotMeasured (ADR 0017). Drives no rule' }
+        temperatureNotMeasured: { type: boolean, default: false, description: '"Could not measure", for an unstable Red patient' }
+        grbsMgDl: { type: integer, nullable: true, description: 'GRBS in mg/dL, optional; prompted for altered sensorium, seizure or known diabetic; < 54 fires the provisional Red gap-fill rule; 54–69 shows a doctor alert only. Replaces glucoseMmolL (ADR 0017, ADR 0007 note)' }
+        knownDiabetic: { type: boolean, nullable: true, description: Prompts GRBS; drives no rule }
         avpu: { type: string, enum: [alert, voice, pain, unresponsive], nullable: true }
         gcs: { type: integer, minimum: 3, maximum: 15, nullable: true }
-        painScore: { type: integer, minimum: 0, maximum: 10, nullable: true }
+        painScore: { type: integer, minimum: 0, maximum: 10, nullable: true, description: 'Optional; not in G.O.' }
         fetalHeartRate: { type: integer, nullable: true }
         complaints: { type: array, items: { type: string }, description: Field ids from the G.O. 998/2020 form (docs/sources/go-998-triage-format.md JSON) }
         injuries: { type: array, items: { type: string } }
         mechanism: { type: array, items: { type: string } }
+        otherComplaint: { type: string, nullable: true, description: Free text; drives no rule }
+        drugAllergy: { type: string, nullable: true, description: Drives no rule; sets the allergy header flag }
     RecordTriage:
       type: object
       required: [performedAt, ruleVersionId, inputs, suggestedZone, confirmedZone]
@@ -557,12 +760,115 @@ components:
         mismatch: { type: boolean }
         offline: { type: boolean }
         firedRules: { type: array, items: { type: string } }
+        inputs: { $ref: '#/components/schemas/TriageInputs', description: Every nurse finding and vital, read-only on S5 (ADR 0017) }
     RecordDisposition:
       type: object
       required: [kind]
       properties:
-        kind: { type: string, enum: [admitted, discharged, referred, lama, lwbs, died, brought_dead] }
+        kind: { $ref: '#/components/schemas/DispositionKind' }
         note: { type: string, nullable: true }
+    PreviousVisit:
+      type: object
+      description: One earlier closed arrival of the same patient at this site (ADR 0017)
+      properties:
+        arrivalId: { type: string, format: uuid }
+        arrivedAt: { type: string, format: date-time }
+        zone: { $ref: '#/components/schemas/Zone', nullable: true }
+        provisionalDiagnosis: { type: string, nullable: true }
+        treatments: { type: array, items: { $ref: '#/components/schemas/TreatmentEntry' } }
+        disposition: { $ref: '#/components/schemas/DispositionKind', nullable: true }
+    AssessmentFinding:
+      type: object
+      properties:
+        text: { type: string, nullable: true }
+        nad: { type: boolean, default: false, description: No abnormality detected (one tap) }
+    RecordAssessment:
+      type: object
+      required: [performedAt, kind, findings]
+      properties:
+        performedAt: { type: string, format: date-time }
+        kind: { type: string, enum: [trauma, medical], description: 'trauma: primary survey a-e; medical: rs, cvs, cns, pa, local' }
+        findings:
+          type: object
+          properties:
+            a: { $ref: '#/components/schemas/AssessmentFinding' }
+            b: { $ref: '#/components/schemas/AssessmentFinding' }
+            c: { $ref: '#/components/schemas/AssessmentFinding' }
+            d: { $ref: '#/components/schemas/AssessmentFinding' }
+            e: { $ref: '#/components/schemas/AssessmentFinding' }
+            rs: { $ref: '#/components/schemas/AssessmentFinding' }
+            cvs: { $ref: '#/components/schemas/AssessmentFinding' }
+            cns: { $ref: '#/components/schemas/AssessmentFinding' }
+            pa: { $ref: '#/components/schemas/AssessmentFinding' }
+            local: { $ref: '#/components/schemas/AssessmentFinding' }
+        provisionalDiagnosis: { type: string, nullable: true }
+        supersedesId: { type: string, format: uuid, nullable: true, description: Earlier assessment this one corrects }
+        amendReason: { type: string, nullable: true, description: 'Required with supersedesId; if missing, stored with a validation flag (ADR 0015 B6)' }
+    Assessment:
+      allOf:
+        - $ref: '#/components/schemas/RecordAssessment'
+        - type: object
+          properties:
+            assessmentId: { type: string, format: uuid }
+            doctorId: { type: string, format: uuid }
+            receivedAt: { type: string, format: date-time }
+            superseded: { type: boolean }
+    RecordTreatment:
+      type: object
+      required: [what, givenAt, givenBy]
+      properties:
+        what: { type: string, description: What was given or done }
+        doseRoute: { type: string, nullable: true, description: Dose / route as text }
+        givenAt: { type: string, format: date-time }
+        givenBy: { type: string, format: uuid, description: Staff id }
+    AmendTreatment:
+      allOf:
+        - $ref: '#/components/schemas/RecordTreatment'
+        - type: object
+          required: [reason]
+          properties:
+            reason: { type: string, description: 'Required; a missing reason is stored with a validation flag, not rejected (ADR 0015 B6)' }
+    TreatmentEntry:
+      allOf:
+        - $ref: '#/components/schemas/RecordTreatment'
+        - type: object
+          properties:
+            entryId: { type: string, format: uuid }
+            recordedBy: { type: string, format: uuid }
+            recordedAt: { type: string, format: date-time }
+            amendsId: { type: string, format: uuid, nullable: true }
+            amendReason: { type: string, nullable: true }
+            amendedBy: { type: array, items: { type: string, format: uuid }, description: Later amendments of this entry }
+    MlcStatus:
+      type: string
+      enum: [none, possible, confirmed, cleared]
+    RecordMlcEvent:
+      type: object
+      required: [action, at]
+      properties:
+        action: { type: string, enum: [raised, confirmed, cleared], description: confirmed and cleared are doctor only }
+        at: { type: string, format: date-time }
+        note: { type: string, nullable: true }
+    MlcEvent:
+      allOf:
+        - $ref: '#/components/schemas/RecordMlcEvent'
+        - type: object
+          properties:
+            mlcEventId: { type: string, format: uuid }
+            byStaffId: { type: string, format: uuid }
+            role: { type: string }
+            status: { $ref: '#/components/schemas/MlcStatus' }
+    DispositionKind:
+      type: string
+      description: Kerala words (ADR 0017); died_in_ed and brought_dead set Black
+      enum: [admitted_ward, admitted_icu, discharged, referred_higher_centre, lama_dama, absconded, died_in_ed, brought_dead, sent_to_op_fast_track]
+    EhealthVisitSummary:
+      type: object
+      properties:
+        status: { type: string, enum: [queued, sent, failed, uhid_pending] }
+        attempts: { type: integer }
+        sentAt: { type: string, format: date-time, nullable: true }
+        fhirBundle: { type: object, description: 'FHIR-shaped Bundle: Encounter, Observations (triage vitals), Condition (provisional diagnosis)' }
     RuleVersion:
       type: object
       properties:
@@ -606,7 +912,7 @@ components:
       type: object
       properties:
         version: { type: integer, format: int64 }
-        entity: { type: string, enum: [arrival, triage, disposition, display] }
+        entity: { type: string, enum: [arrival, triage, disposition, display, assessment, treatment, mlc] }
         entityId: { type: string, format: uuid }
         type: { type: string }
         data: { type: object }

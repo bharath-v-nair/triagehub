@@ -14,9 +14,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -42,9 +42,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -70,9 +70,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -98,9 +98,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -126,9 +126,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -154,9 +154,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -182,9 +182,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -210,9 +210,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -238,9 +238,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -264,9 +264,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -290,9 +290,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -318,9 +318,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -346,9 +346,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -374,9 +374,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -402,9 +402,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -430,9 +430,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -458,9 +458,9 @@
       "diastolicBp": 120,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -484,9 +484,9 @@
       "diastolicBp": 121,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -512,9 +512,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 11,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -540,9 +540,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 12,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -568,9 +568,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 13,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -596,9 +596,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 14,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -624,9 +624,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -650,9 +650,9 @@
       "diastolicBp": 80,
       "avpu": "V",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -678,9 +678,9 @@
       "diastolicBp": 80,
       "avpu": "P",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -706,9 +706,9 @@
       "diastolicBp": 80,
       "avpu": "U",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -736,7 +736,7 @@
       "gcs": 15,
       "singleBreathCount": 14,
       "cervicalSpineInjury": true,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -764,7 +764,7 @@
       "gcs": 15,
       "singleBreathCount": 15,
       "cervicalSpineInjury": true,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -792,7 +792,7 @@
       "gcs": 15,
       "singleBreathCount": 16,
       "cervicalSpineInjury": true,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -818,9 +818,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "chest_pain"
       ],
@@ -848,9 +848,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "altered_sensorium"
       ],
@@ -878,9 +878,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "stroke_fast"
       ],
@@ -908,9 +908,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "poisoning_with_unstable_signs"
       ],
@@ -938,9 +938,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "active_seizure"
       ],
@@ -968,9 +968,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "h_o_syncope"
       ],
@@ -998,9 +998,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "hanging_drowning_electrocution"
       ],
@@ -1028,9 +1028,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "heat_stroke"
       ],
@@ -1058,9 +1058,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "snake_scorpion_bite"
       ],
@@ -1088,9 +1088,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "amenorrhoea_with_bleeding_pv"
       ],
@@ -1118,9 +1118,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "active_bleed_hematemesis_haemoptysis_epistaxis_haematuria"
       ],
@@ -1148,9 +1148,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "high_grade_fever_with_delirium"
       ],
@@ -1178,9 +1178,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "pallor_with_oedema_breathlessness"
       ],
@@ -1208,9 +1208,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "post_ictal_stage",
         "acute_pain_abdomen_gastroenteritis",
@@ -1274,9 +1274,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "fever",
         "minor_symptoms_of_existing_illness",
@@ -1312,9 +1312,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "headache",
         "fever"
@@ -1344,9 +1344,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -1370,9 +1370,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "fever"
       ],
@@ -1400,9 +1400,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "burn_greater_than_20_percent_bsa_or_burns_of_special_areas"
       ],
@@ -1435,9 +1435,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "chest_pain"
       ],
@@ -1466,9 +1466,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "chest_pain"
       ],
@@ -1497,9 +1497,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "chest_pain"
       ],
@@ -1528,9 +1528,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "chest_pain"
       ],
@@ -1559,9 +1559,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": [
@@ -1589,9 +1589,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": []
@@ -1604,7 +1604,7 @@
   },
   {
     "id": "R15-55",
-    "title": "Glucose 2.9 mmol/L below gap-fill threshold",
+    "title": "GRBS 53 mg/dL below gap-fill threshold",
     "inputs": {
       "ageMonths": 360,
       "sex": "M",
@@ -1617,22 +1617,22 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 2.9,
+      "grbsMgDl": 53,
       "complaints": [],
       "injuries": [],
       "mechanism": []
     },
     "expectedSuggestion": "red",
     "expectedFiredRules": [
-      "gap_glucose_below_3_mmol_l"
+      "gap_grbs_below_54_mg_dl"
     ],
-    "reason": "ADR Version 1 gap-fill: glucose <3 mmol/L → Red"
+    "reason": "ADR 0007 gap fill, unit-converted by ADR 0017: GRBS <54 mg/dL → Red"
   },
   {
     "id": "R15-56",
-    "title": "Glucose 3.0 mmol/L at non-red edge",
+    "title": "GRBS 54 mg/dL at non-red edge",
     "inputs": {
       "ageMonths": 360,
       "sex": "M",
@@ -1645,16 +1645,16 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 3.0,
+      "grbsMgDl": 54,
       "complaints": [],
       "injuries": [],
       "mechanism": []
     },
     "expectedSuggestion": "green",
     "expectedFiredRules": [],
-    "reason": "ADR Version 1 gap-fill is strictly <3 mmol/L; no glucose rule fires at 3.0"
+    "reason": "ADR 0007 gap fill is strictly <54 mg/dL; no GRBS rule fires at 54 (the <70 alert is not a rule)"
   },
   {
     "id": "R15-57",
@@ -1671,9 +1671,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": [
@@ -1701,9 +1701,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [],
       "mechanism": [
@@ -1731,9 +1731,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [],
       "injuries": [
         "abrasions_lacerations",
@@ -1765,9 +1765,9 @@
       "diastolicBp": 80,
       "avpu": "A",
       "gcs": 15,
-      "singleBreathCount": 20,
+      "singleBreathCount": null,
       "cervicalSpineInjury": false,
-      "glucoseMmolL": 5.0,
+      "grbsMgDl": 90,
       "complaints": [
         "chest_pain"
       ],

@@ -1,6 +1,6 @@
 # Low-level design: Phase 1 (core journey)
 
-25 Oct 2026. **ADR 0015 (Phase 0 review resolutions) overrides any conflicting text below.** Follows `docs/hld.md`, `docs/data-model.md`, ADRs 0001–0014. API contract: `docs/api/openapi-phase-1.yaml`. Device specifics (printer, scanner, TV) sit behind interfaces and are settled by R11 (`internal research notes`).
+25 Oct 2026. **ADR 0015 (Phase 0 review resolutions) overrides any conflicting text below.** ADR 0017 (Kerala practice, doctor's workspace, eHealth boundary) applied 26 Oct 2026: §4.1, §4.2, §4.4, §4.8, §4.9, §8. Follows `docs/hld.md`, `docs/data-model.md`, ADRs 0001–0014. API contract: `docs/api/openapi-phase-1.yaml`. Device specifics (printer, scanner, TV) sit behind interfaces and are settled by R11 (`internal research notes`).
 
 ## 1. Code layout
 ```
@@ -9,12 +9,12 @@ src/
   Modules/
     Identity/        Contracts/ (public) + Internal/ (handlers, EF config, schema "identity")
     Registration/    schema "registration"
-    Triage/          schema "triage"
+    Triage/          schema "triage"; also the doctor's ED records: assessment, treatment entries, MLC events (ADR 0017)
     Rules/           schema "rules"; IRuleEvaluator (Jint + json-logic-js, ADR 0007)
     Board/           read models + change feed, schema "board"
     Trial/           schema "trial"
     Audit/           schema "audit"
-    Integration/     IPatientDirectory (fake), schema "integration"
+    Integration/     IPatientDirectory (fake eHealth search), IEhealthVisitSummary (fake FHIR sink), schema "integration" (ADR 0012, 0017)
     Ops/             health (/health/live: no checks, no DB; /health/ready: live DB), metrics, device last-seen
   BuildingBlocks/                outbox, idempotency, site scope, problem details, clock, ids
 tools/Generator/                 synthetic data + replay (ADR 0008)
@@ -77,7 +77,9 @@ sequenceDiagram
 ```
 Offline: the command carries a client UUIDv7 `arrivalId` (and `patientId` for a new patient) and a device-prefixed token (`T2-07`) printed at once. An offline tablet that meets an unknown slip creates a token-linked stub arrival; the server merges it into the desk's arrival (same site + day + token) on sync. A UHID clash links to the existing patient and is flagged, never rejected.
 
-Unknown patient: no search; `is_unknown = true`, temporary label "Unknown male ~40"; UHID linked later via `POST /arrivals/{id}/link-patient`.
+Unknown patient: no search; `is_unknown = true`, estimated age, sex and identifying marks, temporary label "Unknown male ~40"; linked to a real identity later via `POST /arrivals/{id}/link-patient` (unknown→known: a `patient_identity_link` row, audited; ADR 0017).
+
+Identity rules (ADR 0017): name, age and sex are required unless unknown; phone and address are asked every time and a blank one needs a skip reason (no phone, unconscious, refused, not known). The search goes to eHealth by UHID / phone / name; a match prefills identity; no match or a directory timeout → "UHID pending", registration goes on. TriageHub never issues a UHID and never asks for Aadhaar. Brought by (name, relation) is kept for any patient. The DEO may tick "possible MLC" (an `mlc_event` raised, same transaction).
 
 ### 4.2 Triage (nurse, online or offline)
 ```mermaid
@@ -88,7 +90,7 @@ sequenceDiagram
   participant API
   participant RS as Rules (Jint, same code)
   participant DB
-  N->>UI: open arrival, enter Triage Format (vitals, complaints, trauma)
+  N->>UI: open arrival, enter Triage Format (pregnancy block, vitals, complaints in three groups)
   UI->>RE: evaluate(active version, inputs)
   RE-->>UI: suggested zone or "incomplete" + fired rules + missing inputs
   N->>UI: confirm, or override with reason
@@ -107,13 +109,15 @@ sequenceDiagram
   API-->>UI: 201
   API-->>UI: SignalR: zone changed (board, display, re-triage list)
 ```
+Form rules (ADR 0017): G.O. wording and order. Pregnancy block at the top for women 12–50 (yes / no / not sure; if yes, weeks, gravida and parity, optional). Temperature is required (confirm stays disabled until a value or "could not measure"; "could not measure" is offered only when the suggested zone is Red); the server never rejects a triage for it but stores a validation flag (ADR 0015 B6). Pain score optional, "not in G.O.". GRBS in mg/dL optional; the form prompts for it when altered sensorium or seizure is tapped or the patient is a known diabetic; < 54 mg/dL fires the GRBS gap-fill rule (Red); 54–69 mg/dL shows an alert only (ADR 0007 note). Airway shows only the G.O. observation: "Noisy breathing / stridor" → `stridor = true`; "Patent airway" → `airway = patent` (ADR 0015 B3 inputs). `threatened` / `obstructed` stay valid `airway` values and still fire Red (ADR 0015 B3), but the nurse screen offers no airway-assessment choice for them (ADR 0017); they come only from paper key-in or a later decision. SBC appears only when cervical-spine injury is ticked (otherwise sent as null); `required_inputs` (ADR 0015 B1) may name an input as required only when another is true, here `singleBreathCount` when `cervicalSpineInjury === true`. Tapped complaint items show as chips at the top; "Other complaint" text and drug allergy drive no rule. A new triage or re-triage never pre-fills vitals from an earlier one. The nurse may raise possible MLC.
+
 Confirm-patient step (hazard H8, review S23): before a triage is saved, a dialog shows the token, name, age and sex of the arrival being saved, with the zone; the nurse checks the slip or scans the wristband, then confirms. "No, wrong patient" returns to the form without saving. Design: `design/` mockup S3, state `confirm-patient`.
 
 ### 4.3 Re-triage due
 A hosted service runs every 30 s: arrivals with `next_retriage_due_at <= now` and status `waiting` emit `RetriageDue` (once per due time) → change feed → re-triage list and board show "due" / "overdue" (text + colour). Intervals come from the rule version (`retriage_minutes`). A new triage resets `next_retriage_due_at`.
 
 ### 4.4 Disposition (doctor)
-`POST /arrivals/{id}/disposition` (one-time append; a second one → 409 + `sync_conflict`). Records `first_doctor_at` if not yet set (also settable by `POST /arrivals/{id}/seen`). Closes the arrival; LOS = disposition time − arrival time. Death (died / brought dead) is the only way to Black, entered by a doctor; the DEO can only flag "brought dead – awaiting doctor" (no zone).
+`POST /arrivals/{id}/disposition` (one-time append; a second one → 409 + `sync_conflict`). Kinds (ADR 0017): admitted ward, admitted ICU, discharged, referred to higher centre, LAMA / DAMA, absconded, died in ED, brought dead, sent to OP / fast track (was admitted, discharged, referred, LAMA, LWBS, died, brought dead). Records `first_doctor_at` if not yet set (also settable by `POST /arrivals/{id}/seen`, or by the first assessment or treatment entry), **except an `absconded` disposition, which never sets it**, so an arrival that absconded before doctor contact keeps a null `first_doctor_at` and counts as LWBS (ADR 0017; the LWBS definition is an open question for the trial team). `died_in_ed` and `brought_dead` replace the earlier `died` / `brought dead` kinds named in ADR 0015 B10. Closes the arrival; LOS = disposition time − arrival time. Death (died in ED / brought dead) is the only way to Black, entered by a doctor; the DEO can only flag "brought dead – awaiting doctor" (no zone).
 
 ### 4.5 Offline sync and conflicts
 ```mermaid
@@ -144,11 +148,24 @@ Idle timer (device setting) → `LockService` blanks patient views, keeps drafts
 ### 4.7 Display
 Paired display opens `/display` with a device credential; subscribes to `site:{id}:display`; shows tokens per zone queue only. Payload type `DisplayTokenChanged` has token number, zone, state; never names.
 
+### 4.8 Doctor's workspace (ADR 0017, build step 1.6c)
+The full patient view (S5) reads `GET /arrivals/{id}` (header, flags, every triage and the re-triage timeline, latest assessment, treatment entries with amendments, MLC status, disposition, `ehealthLink`) and `GET /arrivals/{id}/previous-visits`. Every write below is a signed, idempotent command like a triage (§2), audited (ADR 0011), site-scoped by RLS (ADR 0006) and covered by the isolation tests; the server checks the author holds the Doctor role at this site (MLC raise also allows DEO and Nurse).
+- **Assessment:** `POST /arrivals/{id}/assessments` with `kind` trauma (A, B, C, D, E) or medical (RS, CVS, CNS, P/A, local), each `{text, nad}`, and a provisional diagnosis. Append-only: a correction is a new assessment with `supersedesId` and a reason; the view shows the latest and "amended" with the history one tap away.
+- Like triages, these clinical commands are never rejected for content (ADR 0015 B6): a missing amendment reason is stored with a validation flag and shown as "reason missing"; 400 only for a malformed request.
+- **Treatment in ED:** `POST /arrivals/{id}/treatments` (what, dose / route text, given at, given by). `POST /arrivals/{id}/treatments/{entryId}/amendments` adds an amendment with a required reason; the original row is never updated or deleted, and both show with the amendment marked.
+- **Previous ED visits:** `GET /arrivals/{id}/previous-visits`: the same patient's earlier closed arrivals (matched by patient, which carries the UHID; linked unknown→known patients included), **at this site only** (ADR 0006, ADR 0015 B9); the UHID never goes in a URL or a log. Each item: date, zone, provisional diagnosis, treatment, disposition. Labelled with its date and "previous visit"; never pre-fills a triage. "Open in eHealth" is a link out by UHID (absent while UHID pending); TriageHub fetches nothing from eHealth.
+- **MLC:** `POST /arrivals/{id}/mlc` with action `raised` (DEO, nurse, doctor), `confirmed` or `cleared` (doctor only, else 403); each an `mlc_event`; `arrival_state.mlc_status` = latest. Registers and certificates are out of scope.
+- **Board filter:** `GET /board?zone=` serves "my zone"; nothing ties a doctor grade to a zone.
+
+### 4.9 eHealth visit summary (ADR 0017, ADR 0012)
+After a disposition commits, an outbox event makes Integration build a FHIR-shaped bundle (Encounter, triage vitals as Observations, the provisional diagnosis as Condition) and send it through `IEhealthVisitSummary` (fake; 2 s timeout, retry with backoff). No UHID yet → status `uhid_pending`, sent when the patient is linked. `GET /arrivals/{id}/ehealth-summary` shows status and payload (doctor and admin; audited record view); `POST /arrivals/{id}/ehealth-summary` re-queues a failed one (doctor or admin). A real eHealth API would replace only the adapter.
+
 ## 5. Background services
 | Service | Interval | Job |
 |---|---|---|
 | OutboxDispatcher | continuous (LISTEN/NOTIFY on a direct connection + 1 s poll; poll only on the hosted demo) | single instance via a lease row; assigns per-site feed versions; publishes to change feed + SignalR; retry with backoff; dead-letter after 10 |
 | RetriageDueChecker | 30 s | emit due/overdue events |
+| EhealthSummarySender | on outbox event + retry with backoff | send visit summaries through the fake adapter (§4.9) |
 | DeviceHeartbeat | on each request | update `device.last_seen_at` (throttled to 1/min) |
 | AuditHasher | Phase 3 | background chainer per site (Phase 1 keeps a per-row SHA-256 only) |
 | ReportingCopy | nightly 03:00 IST (Phase 2) | refresh de-identified copy |
@@ -163,10 +180,10 @@ Every request: trace id returned in `traceparent` and in problem details. Metric
 | Screen | Main calls |
 |---|---|
 | S1 Sign-in / lock | `POST /session`, `POST /session/resume`, `POST /session/lock`, `DELETE /session` |
-| S2 Registration | `GET /patients/search`, `POST /arrivals`, `POST /arrivals/{id}/link-patient` |
-| S3 Triage | `GET /rules/active`, `POST /arrivals/{id}/triages` |
+| S2 Registration | `GET /patients/search`, `POST /arrivals`, `POST /arrivals/{id}/link-patient`, `POST /arrivals/{id}/mlc` (raise) |
+| S3 Triage | `GET /rules/active`, `POST /arrivals/{id}/triages`, `POST /arrivals/{id}/mlc` (raise) |
 | S4 Re-triage list | `GET /board/retriage` |
-| S5 Board + patient view | `GET /board`, `GET /arrivals/{id}`, `POST /arrivals/{id}/seen`, `POST /arrivals/{id}/disposition` |
+| S5 Board + full patient view | `GET /board`, `GET /arrivals/{id}`, `GET /arrivals/{id}/previous-visits`, `POST /arrivals/{id}/seen`, `POST /arrivals/{id}/assessments`, `POST /arrivals/{id}/treatments`, `POST /arrivals/{id}/treatments/{entryId}/amendments`, `POST /arrivals/{id}/mlc`, `POST /arrivals/{id}/disposition`, `GET`/`POST /arrivals/{id}/ehealth-summary` (ADR 0017) |
 | S6 Display | `GET /display`, SignalR |
 | S7 Live ops | `GET /ops/summary`, `GET /ops/devices` |
 | S8 Seven-site overview | `GET /overview/sites` |

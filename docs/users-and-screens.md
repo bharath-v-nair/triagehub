@@ -6,9 +6,9 @@ Draft 25 Oct 2026 (chat "Main: TriageHub ADRs"). Input to the HLD, the data mode
 
 | # | User type | Where | Device | Main job in TriageHub |
 |---|---|---|---|---|
-| 1 | Data entry operator (DEO) | each site, registration desk | desk PC + 80 mm printer | Register arrivals in seconds, print token/wristband; in control (paper) periods, key in the paper triage forms |
-| 2 | Triage nurse | each site | rugged tablet (gloves, offline) | Vitals → suggested zone → confirm; re-triage when due |
-| 3 | ED doctor / casualty medical officer | each site | workstation | See who is waiting and how long; confirm or override zones with a reason; record disposition |
+| 1 | Data entry operator (DEO) | each site, registration desk | desk PC + 80 mm printer | Register arrivals in seconds, print token/wristband; may raise possible MLC (ADR 0017); in control (paper) periods, key in the paper triage forms |
+| 2 | Triage nurse | each site | rugged tablet (gloves, offline) | Triage-trained staff nurse (G.O. 998/2020): triages every patient and informs the doctor; vitals → suggested zone → confirm; re-triage when due; may raise possible MLC (ADR 0017) |
+| 3 | ED doctor / casualty medical officer | each site | workstation | See who is waiting and how long; confirm or override zones with a reason; open the full patient view: assessment and provisional diagnosis, treatment in the ED, previous ED visits, MLC confirm / clear, disposition (ADR 0017) |
 | 4 | ED in-charge / nodal officer / superintendent ("hospital manager") | each site | laptop / workstation | Run today's ED: crowding, delays, staffing pressure; receive daily report |
 | 5 | Waiting-room display (not a person) | each site | 43" TV *(ask: smart TV? else Android TV stick or HDMI from the desk PC)* | Token numbers and zone queue only, no names |
 | 6 | Principal Investigator (the DME) | central | laptop / phone | Is the trial on track at all 7 sites? Any safety signal? |
@@ -26,11 +26,11 @@ Outside recipients (no login; receive reports): DHS / DME (monthly triage report
 | Screen | Users | Phase |
 |---|---|---|
 | S1 Sign-in, hospital + role, PIN re-login on shared devices | all | 1 |
-| S2 Registration desk: quick search/UHID, new arrival, token print, unknown-patient mode | DEO | 1 |
-| S3 Triage form: vitals, auto-suggested zone with the rule that fired, confirm/override with reason | nurse | 1 |
+| S2 Registration desk: eHealth search by UHID / phone / name or "UHID pending", new arrival, token print, unknown-patient mode, possible MLC (detail in §2a, ADR 0017) | DEO | 1 |
+| S3 Triage form: pregnancy block, vitals, complaints in three groups, auto-suggested zone with the rule that fired, confirm/override with reason, possible MLC (detail in §2a, ADR 0017) | nurse | 1 |
 | S4 Re-triage list: who is due/overdue, by zone | nurse | 1 |
-| S5 Zone board + patient view: live board, elapsed timers (target / overdue / critical, text + colour), disposition | doctor | 1 |
-| S6 Waiting-room display: tokens per zone queue | TV | 1 |
+| S5 Zone board + full patient view: live board (filter "my zone"), elapsed timers (target / overdue / critical, text + colour); patient view with triage, assessment, treatment in ED, previous ED visits, MLC, disposition (detail in §2a, ADR 0017) | doctor | 1 |
+| S6 Waiting-room display: tokens per zone queue; "waiting to see a nurse" panel grey, never black (ADR 0017) | TV | 1 |
 | S7 Live ops view: health, req/s, p95, errors, sync backlog, device last-seen | you | 1 |
 | S8 Seven-site overview: per-site mode, today's volume, key times, completeness, stepped-wedge heatmap | PI, coordinator | 1 |
 | S9 Hospital ED dashboard: live census by zone, waits vs targets, arrivals by hour vs typical, LWBS, dispositions | hospital manager | 2 |
@@ -45,6 +45,37 @@ Outside recipients (no login; receive reports): DHS / DME (monthly triage report
 | S18 Users, devices, sites setup | you | 2 |
 | S19 Offline sync status + conflict resolution | nurse, admin | 3 |
 | S20 Self-service analytics (Metabase or Superset, open source, on the read-only reporting copy) | analyst | 2–3 |
+
+## 2a. S2, S3 and S5 in detail (ADR 0017)
+The mockups are not redone; build steps 1.8 and 1.9 implement these screens from this list and ADR 0017.
+
+**S2 Registration (DEO)**
+- Name, age, sex required; or **Unknown patient** (estimated age, sex, identifying marks) for an unconscious or unidentified patient, linked to a real identity later (unknown→known, audited).
+- Phone and address asked every time; skipping needs a reason: no phone, unconscious, refused, not known.
+- Brought by (name, relation) and brought dead (awaiting doctor) stay.
+- UHID: search eHealth by UHID / phone / name; found → prefill identity; not found → "UHID pending", never blocking care. TriageHub never issues a UHID. Aadhaar is never asked for or required.
+- Possible MLC can be raised here.
+
+**S3 Triage form (nurse)**: G.O. 998/2020 wording and order; nothing invented.
+- Top: pregnancy block for women 12–50: pregnant yes / no / not sure; if yes, weeks of gestation, gravida and parity (optional).
+- Vitals: RR, SpO2, pulse, BP, AVPU or GCS; temperature required ("could not measure" allowed for an unstable Red patient); pain score optional (labelled "not in G.O."); GRBS in mg/dL optional, prompted for altered sensorium, seizure or known diabetic, Red < 54 mg/dL, alert < 70 mg/dL.
+- Airway: the G.O. observation only ("Noisy breathing / stridor" vs "Patent airway"); no airway-assessment language. The doctor assesses and manages the airway.
+- Disability: AVPU / GCS and suspected spine injury; single breath count appears only when cervical-spine injury is ticked.
+- Complaints in three groups: **Medical**, **Trauma** (mechanism of injury and burns inside it), **Patient factors**. Items are tapped (they drive the zone rules); tapped items show as chips at the top; a free-text "Other complaint" box drives no rule. Drug allergy stays where it is. The G.O. form (R12) has no section called "Patient factors": which form field ids go in that group is an open question for the clinical owner (build step 1.8 proposes it, the reviewer checks no item changes zone).
+- Possible MLC: nurse may raise it; the doctor confirms or clears it.
+
+**S5 Doctor's workspace (doctor)**: the board stays; opening a patient opens a **full patient view** (not a side sheet), sized for 1536×864 and 1280×720 browser viewports (R17).
+- Header: name, age, sex, UHID or pending, zone, time waiting, flags (pregnant, allergy, possible MLC, unknown patient).
+- Triage: every nurse finding and vital, and the re-triage timeline, read-only.
+- Assessment: trauma → primary survey A, B, C, D, E; medical → RS, CVS, CNS, P/A, local examination; each a short text with one-tap "NAD"; provisional diagnosis (text).
+- Treatment in ED: time-stamped entries (what was given or done, dose / route as text, time, by whom); append-only, corrected by an amendment with a reason.
+- Previous ED visits (TriageHub's own data): date, zone, provisional diagnosis, treatment, disposition; plus "Open in eHealth" (link out by UHID). A new triage never pre-fills old vitals.
+- MLC: confirm or clear (doctor only), with time.
+- Disposition: admitted (ward / ICU), discharged, referred to higher centre, LAMA / DAMA, absconded, died in ED, brought dead, sent to OP / fast track. Doctor-signed, once.
+- Board filter "my zone"; no doctor grade is tied to a zone.
+- Out of scope: orders and prescriptions, lab and imaging, the full case sheet, discharge summaries, wound certificates, police intimation forms.
+
+Open questions for the team (ADR 0017 was validated publicly, not with a site): the exact eHealth fields and APIs, the trial protocol's data items, and each GMC's casualty documentation.
 
 ## 3. Dashboards (all synthetic data, "synthetic" banner, a "data sources" page)
 - **Hospital ED (S9)** answers "how is my ED right now and today?"

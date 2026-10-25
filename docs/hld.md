@@ -82,7 +82,7 @@ flowchart TB
 | Ops | health, metrics, device last-seen | 1 |
 | Trial | sites, site mode, stepped-wedge schedule, switch dates | 1 (overview), 2 (control) |
 | Audit | audit log, hash chain, search | 1 (writes), 2 (search UI) |
-| Integration | eHealth adapter (fake), FHIR export | 1 (fake lookup), 2 (FHIR) |
+| Integration | eHealth adapter (fake), FHIR export | 1 (fake lookup; fake FHIR-shaped visit summary to eHealth, ADR 0017), 2 (FHIR export) |
 | Research Data | reporting copy, freezes, exports, data dictionary, data queries | 2 |
 | Reporting | daily/weekly/monthly DHS/DME PDFs | 2 |
 | AI | providers, guardrails, evaluations | 4 |

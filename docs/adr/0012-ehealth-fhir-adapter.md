@@ -25,3 +25,6 @@ Patients have a UHID from eHealth Kerala, which has APIs but no public specifica
 ## Defending it (likely drill-downs)
 - *What if eHealth is down?* Register without UHID, link later; triage is never blocked.
 - *Why FHIR only at the edge?* Interoperability where it matters, a clean domain model inside.
+
+## Revisions
+- 26 Oct 2026: **ADR 0017** adds a second adapter interface in Phase 1, `IEhealthVisitSummary` (fake): after a disposition TriageHub sends a FHIR-shaped visit summary (Encounter, Observations, Condition) to eHealth. `IPatientDirectory` stays the only lookup; TriageHub never issues UHIDs or reads the hospital record.

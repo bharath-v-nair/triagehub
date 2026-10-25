@@ -1,6 +1,6 @@
 # Data model (all phases)
 
-25 Oct 2026. Full columns for Phase 1; entity level for later phases. Legend: **[PII]** = identifying (never in the reporting copy, logs or AI calls); **[site]** = has `site_id` and an RLS policy (ADR 0006). Every table also has `created_at`, `created_by`, `updated_at` (where updatable); all keys are UUIDv7 made in .NET (ADR 0003); all times `timestamptz` (UTC).
+25 Oct 2026; ADR 0017 applied 26 Oct 2026 (patient identity, pregnancy, temperature / GRBS, MLC, doctor assessment, treatment entries, disposition kinds). Full columns for Phase 1; entity level for later phases. Legend: **[PII]** = identifying (never in the reporting copy, logs or AI calls); **[site]** = has `site_id` and an RLS policy (ADR 0006). Every table also has `created_at`, `created_by`, `updated_at` (where updatable); all keys are UUIDv7 made in .NET (ADR 0003); all times `timestamptz` (UTC).
 
 ## Phase 1 ERD
 ```mermaid
@@ -13,6 +13,12 @@ erDiagram
   ARRIVAL ||--o{ TRIAGE : "has 1..n"
   ARRIVAL ||--|| ARRIVAL_STATE : "derived state"
   ARRIVAL ||--o| DISPOSITION : ends
+  ARRIVAL ||--o{ DOCTOR_ASSESSMENT : "assessed in"
+  ARRIVAL ||--o{ TREATMENT_ENTRY : "treated in"
+  TREATMENT_ENTRY ||--o{ TREATMENT_ENTRY : "amended by"
+  ARRIVAL ||--o{ MLC_EVENT : "MLC flag"
+  PATIENT ||--o| PATIENT_IDENTITY_LINK : "unknown to known"
+  ARRIVAL ||--o{ EHEALTH_VISIT_SUMMARY : "sent to eHealth"
   RULE_VERSION ||--o{ TRIAGE : "used by"
   RULE_SET ||--o{ RULE_VERSION : versions
   RULE_VERSION ||--o{ GOLDEN_CASE : "tested by"
@@ -36,8 +42,9 @@ erDiagram
 ### registration
 | Table | Columns | Notes |
 |---|---|---|
-| `patient` | id, uhid **[PII]** (nullable, unique), name **[PII]**, sex, birth_date **[PII]** or age_estimate_years, phone **[PII]**, address **[PII]**, is_unknown, linked_at | one person across sites. RLS: INSERT allowed for site roles (the arrival that links the site follows in the same transaction); SELECT/UPDATE only for patients with an arrival at the user's site; exact UHID/phone lookup through one audited security-definer function (fixed `search_path`, non-superuser owner, masked fields only) (ADR 0015 B9) |
-| `arrival` **[site]** | id (client UUIDv7), site_id, patient_id, token (text: server daily number, or device-prefixed offline token), arrived_at (device), received_at (server), mode_of_arrival (walk-in, ambulance, referral, police), is_mlc, brought_dead_flag (awaiting doctor), pregnancy_status (n/a, not pregnant, pregnant, unknown), gestation_weeks, guardian_name **[PII]**, guardian_relation (children), site_mode (derived from clinical time + schedule), is_synthetic, is_training, stub_of (token-linked stub merged on sync), version (user-edited fields only) | registration data only; clinical state lives in `triage.arrival_state` (ADR 0015 B8) |
+| `patient` | id, uhid **[PII]** (nullable, unique; null = "UHID pending"), uhid_source (ehealth_search, linked_later), name **[PII]** (required unless is_unknown), sex (required; estimated if unknown), birth_date **[PII]** or age_estimate_years (required; estimated if unknown), phone **[PII]**, address **[PII]**, is_unknown, identifying_marks **[PII]** (unknown patient), linked_at | ADR 0017: phone and address asked every time (skip reasons are per arrival); TriageHub never issues a UHID; no Aadhaar column. One person across sites. RLS: INSERT allowed for site roles (the arrival that links the site follows in the same transaction); SELECT/UPDATE only for patients with an arrival at the user's site; exact UHID/phone lookup through one audited security-definer function (fixed `search_path`, non-superuser owner, masked fields only) (ADR 0015 B9) |
+| `patient_identity_link` | unknown_patient_id, known_patient_id, linked_by, linked_at, reason, signature | unknown→known: the unknown patient's arrivals move to the known patient; both ids kept; audited (ADR 0017). Same RLS as `patient` |
+| `arrival` **[site]** | id (client UUIDv7), site_id, patient_id, token (text: server daily number, or device-prefixed offline token), arrived_at (device), received_at (server), mode_of_arrival (walk-in, ambulance, referral, police), brought_dead_flag (awaiting doctor), phone_skip_reason, address_skip_reason (no_phone, unconscious, refused, not_known; asked at every arrival, ADR 0017), brought_by_name **[PII]**, brought_by_relation (any patient, ADR 0017), guardian_name **[PII]**, guardian_relation (children), site_mode (derived from clinical time + schedule), is_synthetic, is_training, stub_of (token-linked stub merged on sync), version (user-edited fields only) | registration data only; clinical state lives in `triage.arrival_state` (ADR 0015 B8). `is_mlc` and the pregnancy columns moved to Triage (`mlc_event`, triage inputs) (ADR 0017) |
 | `arrival_provenance` **[site]** | arrival_id, source_system (live, paper), entry_mode (live, retrospective_paper), paper_form_id, source_form_date, source_form_locator (restricted), entered_by, entered_at, double_entry_status | control-period paper forms keyed in later never overwrite clinical times (R13) |
 | `arrival_eligibility` **[site]** | arrival_id, eligible, exclusion_reason, consent_basis (individual, waiver, cluster, not_applicable), consent_status, consent_version, recorded_by, recorded_at | consent model decided by the IEC; fields exist from Phase 1 |
 | `wristband_link` **[site]** | arrival_id, barcode, linked_at | pre-printed bands |
@@ -46,9 +53,17 @@ erDiagram
 ### triage
 | Table | Columns | Notes |
 |---|---|---|
-| `triage` **[site]** | id, arrival_id, site_id, seq (1 = first, 2+ = re-triage), performed_at (device), received_at, nurse_id, editor_id (if a draft was continued), rule_version_id, inputs jsonb (Triage Format answers), suggested_zone (red, yellow, green, incomplete; never black), fired_rules jsonb, missing_inputs jsonb, confirmed_zone, override_reason, server_zone (re-evaluation), mismatch_flag, offline, signature | append-only; never updated (ADR 0005) |
-| `arrival_state` **[site]** | arrival_id, site_id, current_zone (latest triage, or black after a death disposition), current_zone_at, next_retriage_due_at, stage (registered, triaged, seen, closed), status (waiting, in_treatment, awaiting_death_confirmation, closed) | Triage-owned derived state (ADR 0015 B8, B10) |
-| `disposition` **[site]** | arrival_id, site_id, kind (admitted, discharged, referred, LAMA, LWBS, died, brought dead; Black is set only here, by a doctor), at, doctor_id, first_doctor_at, note | `first_doctor_at` gives door-to-doctor |
+| `triage` **[site]** | id, arrival_id, site_id, seq (1 = first, 2+ = re-triage), performed_at (device), received_at, nurse_id, editor_id (if a draft was continued), rule_version_id, inputs jsonb (Triage Format answers; ADR 0017 adds the pregnancy block: pregnancy yes / no / not sure for women 12–50, gestation_weeks, gravida, parity; temperature required or `temperature_not_measured` for an unstable Red patient; GRBS mg/dL optional (replaces glucose mmol/L); SBC only when cervical-spine injury is ticked; other_complaint text and drug_allergy text, which drive no rule. A new triage never copies an earlier triage's vitals), validation_flags jsonb (e.g. temperature missing without "could not measure"; ADR 0015 B6), suggested_zone (red, yellow, green, incomplete; never black), fired_rules jsonb, missing_inputs jsonb, confirmed_zone, override_reason, server_zone (re-evaluation), mismatch_flag, offline, signature | append-only; never updated (ADR 0005) |
+| `arrival_state` **[site]** | arrival_id, site_id, current_zone (latest triage, or black after a death disposition), current_zone_at, next_retriage_due_at, stage (registered, triaged, seen, closed), status (waiting, in_treatment, awaiting_death_confirmation, closed), mlc_status (none, possible, confirmed, cleared; latest `mlc_event`), is_pregnant, has_drug_allergy (latest triage; header flags, ADR 0017) | Triage-owned derived state (ADR 0015 B8, B10) |
+| `disposition` **[site]** | arrival_id, site_id, kind (admitted_ward, admitted_icu, discharged, referred_higher_centre, lama_dama, absconded, died_in_ed, brought_dead, sent_to_op_fast_track; Black is set only here, by a doctor, from died_in_ed or brought_dead), at, doctor_id, first_doctor_at, note, signature | ADR 0017 kinds (was admitted, discharged, referred, LAMA, LWBS, died, brought dead); `first_doctor_at` gives door-to-doctor (an absconded disposition never sets it); LWBS in reports = absconded with no `first_doctor_at` (open question for the trial team); `died_in_ed` replaces `died` in ADR 0015 B10 |
+| `doctor_assessment` **[site]** | id, arrival_id, site_id, kind (trauma, medical), findings jsonb (trauma: a, b, c, d, e; medical: rs, cvs, cns, pa, local; each `{text, nad}`), provisional_diagnosis (text), performed_at (device), received_at, doctor_id, supersedes_id (an amendment), amend_reason, signature | append-only; a change is a new row with `supersedes_id` and a reason, the original kept (ADR 0017) |
+| `treatment_entry` **[site]** | id, arrival_id, site_id, what (text: given or done), dose_route (text), given_at, given_by (staff_id), recorded_by, recorded_at, amends_id (nullable), amend_reason (required with amends_id), signature | append-only; never updated or deleted; an amendment is a new row pointing at the original, both shown (ADR 0017) |
+| `mlc_event` **[site]** | id, arrival_id, site_id, action (raised, confirmed, cleared), by_staff_id, role, at, note, signature | raise: DEO or nurse (or doctor); confirm / clear: doctor only; append-only (ADR 0017) |
+
+### integration
+| Table | Columns | Notes |
+|---|---|---|
+| `ehealth_visit_summary` **[site]** | id, arrival_id, site_id, uhid **[PII]**, payload jsonb **[PII]** (FHIR Encounter + Observations + Condition), status (queued, sent, failed, uhid_pending), attempts, sent_at, adapter_ref | outbox-driven, through the ADR 0012 adapter (fake); queued with status uhid_pending until a UHID is linked (ADR 0017) |
 
 ### rules
 | Table | Columns | Notes |
@@ -86,13 +101,13 @@ erDiagram
 ## Identifying columns and where they may go
 | Column | Live DB | Reporting copy | Logs / traces | AI calls |
 |---|---|---|---|---|
-| patient name, phone, address, UHID, birth date | yes | no (pseudonymous id, age band) | no | no |
+| patient name, phone, address, UHID, birth date, identifying marks, brought-by and guardian names, eHealth visit-summary payload | yes | no (pseudonymous id, age band) | no | no |
 | staff display name, phone | yes | staff pseudonym | staff id only | no |
 | arrival times | yes | exact, in the access-controlled trial release only (data-protection §5) | yes (no patient link) | synthetic only |
-| free-text notes, override reason | yes | redacted text or excluded | no | redacted only |
+| free-text notes, override reason, assessment text, provisional diagnosis, treatment entries, other complaint, drug allergy, MLC note, identity-link reason | yes | redacted text or excluded | no | redacted only |
 
 ## Indexes (Phase 1 hot paths)
-`arrival_state (site_id, status, current_zone)`, `arrival_state (site_id, next_retriage_due_at) where status <> 'closed'`, `triage (arrival_id, seq)`, `change_feed (site_id, version)`, `patient (uhid) unique where uhid is not null`, `command_receipt (idempotency_key)`. Verified with the volume test (N6).
+`arrival_state (site_id, status, current_zone)`, `arrival_state (site_id, next_retriage_due_at) where status <> 'closed'`, `triage (arrival_id, seq)`, `doctor_assessment (arrival_id, performed_at)`, `treatment_entry (arrival_id, given_at)`, `arrival (patient_id, arrived_at)` (previous ED visits), `change_feed (site_id, version)`, `patient (uhid) unique where uhid is not null`, `command_receipt (idempotency_key)`. Verified with the volume test (N6).
 
 ## Synthetic data rules (R13)
 Names: a hand-curated list of fictional common Malayali given and family names (not copied from any real register); no religion label. Phones: never valid-looking numbers; synthetic phones start with 0 (`+91 0xxxx xxxxx`), which no Indian mobile number does, and are flagged synthetic. Districts, taluks and PIN codes from official open data (India Post PIN directory via data.gov.in, NDSAP licence; attribution kept).

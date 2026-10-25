@@ -5,19 +5,25 @@ TriageHub records emergency-department (ED) triage at seven Kerala government me
 ## Patient journey
 
 **Arrival**:
-One patient's visit to one ED, from registration to disposition. Every timestamp and triage belongs to an arrival.
-_Avoid_: Encounter, visit, case, episode
+One patient's visit to one ED, from registration to disposition. Every timestamp and triage belongs to an arrival. "ED visit" survives only in the fixed phrases *previous ED visits* and *visit summary* (ADR 0017); in code it is still `Arrival`.
+_Avoid_: Encounter (except the FHIR resource sent to eHealth), visit, case, episode
 
 **Patient**:
 A person who has one or more arrivals. Identified by UHID when known.
 _Avoid_: Client, user
 
 **UHID**:
-Unique Health ID issued by eHealth Kerala to a patient. Optional at registration; linked later if unknown.
+Unique Health ID issued by eHealth Kerala to a patient (statewide; temporary "T…" at walk-in, permanent with Aadhaar). TriageHub never issues one: it finds it by eHealth search or records "UHID pending" and links it later, never blocking care (ADR 0017).
 _Avoid_: MRN, patient number
 
+**UHID pending**:
+An arrival whose patient has no UHID yet (not found in eHealth, or the directory is down). Care goes on; the UHID is linked later (ADR 0017).
+
+**eHealth Kerala**:
+The state system that owns who the patient is (UHID) and their hospital record (labs, imaging, prescriptions, discharge summaries). TriageHub links out to it by UHID ("Open in eHealth") and sends it a visit summary; it never copies or shows the hospital record (ADR 0017).
+
 **Unknown patient**:
-A patient registered without name or UHID (unconscious, unaccompanied). Triaged first, identified later.
+A patient registered without name or UHID (unconscious, unidentified), with estimated age, sex and identifying marks. Triaged first; linked to a real identity later (unknown→known, audited) (ADR 0017).
 _Avoid_: John Doe, anonymous
 
 **Registration**:
@@ -33,15 +39,22 @@ A pre-printed barcode band linked to an arrival at registration. Not every patie
 
 **Triage**:
 One assessment of an arrival by a nurse, ending in a confirmed zone. An arrival has one or more triages.
-_Avoid_: Assessment, screening
+_Avoid_: Assessment, screening (assessment is the doctor's, below)
 
 **Re-triage**:
 Any triage after the first one for the same arrival, due periodically while the patient waits.
 _Avoid_: Reassessment, recheck
 
 **Triage Format**:
-The G.O. 998/2020 form: for each of Red, Yellow and Green, a physiological list (airway, RR, SpO2, pulse, BP, AVPU/GCS, single breath count), a medical complaint list, injuries identified and mechanism of injury.
+The G.O. 998/2020 form: for each of Red, Yellow and Green, a physiological list (airway, RR, SpO2, pulse, BP, AVPU/GCS, single breath count), a medical complaint list, injuries identified and mechanism of injury. On screen the complaints sit in three groups, Medical, Trauma (mechanism and burns inside it) and Patient factors (ADR 0017).
 _Avoid_: Triage sheet, checklist
+
+**GRBS**:
+Glucometer random blood sugar: bedside capillary glucose in mg/dL (R19). Not in the G.O.; optional at triage, prompted for altered sensorium, seizure or a known diabetic; < 54 mg/dL fires the provisional GRBS gap-fill rule (Red; the old 3 mmol/L cut-off); 54–69 mg/dL shows an alert only (ADR 0007 note). Replaces the earlier mmol/L glucose gap fill (ADR 0017).
+_Avoid_: Glucose (in mmol/L), CBG
+
+**Gravida / parity**:
+Number of pregnancies (gravida) and of births (parity). Optional in the pregnancy block at the top of the triage form, with weeks of gestation, for women 12–50 (ADR 0017).
 
 **Zone**:
 The acuity category a triage assigns: Red, Yellow, Green, or Black (dead). There is no Orange.
@@ -58,17 +71,45 @@ A confirmed zone that differs from the suggested zone, always with a reason. Ove
 _Avoid_: Correction, manual zone
 
 **Disposition**:
-How an arrival ends: admitted, discharged, referred, LAMA, LWBS, died, brought dead.
+How an arrival ends, in Kerala words (ADR 0017): admitted (ward / ICU), discharged, referred to higher centre, LAMA / DAMA, absconded, died in ED, brought dead, sent to OP / fast track. Doctor-signed, once.
 _Avoid_: Outcome, discharge status
 
 **LWBS**:
-Left without being seen by a doctor.
+Left without being seen by a doctor. No longer a disposition kind (ADR 0017): an absconded arrival with no doctor contact counts as LWBS in reports.
 
-**LAMA**:
-Left against medical advice, after being seen.
+**LAMA / DAMA**:
+Left against medical advice / discharged against medical advice, after being seen. One disposition kind.
+
+**Absconded**:
+Left the ED without telling staff. A doctor records it as the disposition.
 
 **Brought dead**:
-Dead on arrival. The DEO may flag "brought dead – awaiting doctor" (no zone); only a doctor's disposition makes it Black.
+Dead on arrival. The DEO may flag "brought dead – awaiting doctor" (no zone); only a doctor's disposition makes it Black. Kept separate from died in ED.
+
+**MLC**:
+Medico-legal case. Nurse or registration may raise **possible MLC** on the arrival; only a doctor confirms or clears it, with time. MLC registers, wound certificates and police intimation stay outside TriageHub (ADR 0017).
+
+## Doctor's work in the ED (ADR 0017)
+
+**Doctor assessment**:
+The doctor's examination of one arrival: trauma → primary survey A, B, C, D, E; medical → RS, CVS, CNS, P/A, local examination; each a short text with a one-tap NAD; plus a provisional diagnosis.
+_Avoid_: Triage (the nurse's), case sheet
+
+**NAD**:
+No abnormality detected; a one-tap entry for one assessment field.
+
+**Provisional diagnosis**:
+The doctor's working diagnosis for the arrival, as text. Not coded.
+
+**Treatment entry**:
+One time-stamped record of what was given or done in the ED (dose / route as text, time, by whom). Append-only; corrected only by an **amendment** with a reason, which keeps the original.
+_Avoid_: Order, prescription (out of scope)
+
+**Previous ED visits**:
+Earlier arrivals of the same patient in TriageHub's own data (date, zone, provisional diagnosis, treatment, disposition). Read-only; never pre-fills a new triage.
+
+**Visit summary**:
+What TriageHub sends eHealth for an arrival after its disposition: FHIR-shaped Encounter, Observations and Condition, through the eHealth adapter (fake in this project).
 
 ## Times
 

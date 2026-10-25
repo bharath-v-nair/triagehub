@@ -1,6 +1,6 @@
 # Design brief
 
-25 Oct 2026. Input to the Phase 1 design step (frontend-design skill + a separate design-review agent before any screen is called done). Stack: spartan/ui + Tailwind, AG Grid Community, ECharts (ADR 0001).
+25 Oct 2026; ADR 0017 applied 26 Oct 2026 (doctor workstation viewports, full patient view, S3 layout, display panel colour). Input to the Phase 1 design step (frontend-design skill + a separate design-review agent before any screen is called done). Stack: spartan/ui + Tailwind, AG Grid Community, ECharts (ADR 0001).
 
 ## Direction
 **"Clinical instrument, not admin template."** Calm, dense, fast to scan under stress, like a well-made ED tracker board (Epic, FirstNet, OpenMRS O3 patterns) with NHS-level clarity. Every screen answers one question in under 3 seconds: *who needs attention next, and why?* Avoid: gradient hero cards, generic dashboard tiles, purple-blue SaaS palettes, decorative icons, Inter-everywhere.
@@ -9,7 +9,7 @@
 - ED tracker rows: patient/token, complaint, zone, arrival and elapsed time, stage, pending items; elapsed timer with target / overdue / critical states shown by text + colour.
 - NHS frontend (MIT): form clarity, error messages, large touch targets.
 - IBM Carbon data-viz guidance: chart choice, palettes, accessibility.
-- G.O. 998/2020 Triage Format: the triage form follows its order (airway, breathing, circulation, disability, complaints, trauma, mechanism) so nurses recognise it.
+- G.O. 998/2020 Triage Format: the triage form follows its order (airway, breathing, circulation, disability, complaints, trauma, mechanism) so nurses recognise it. ADR 0017: pregnancy block at the top (women 12–50); complaints in three groups, Medical, Trauma (mechanism and burns inside it), Patient factors, tapped items shown as chips at the top, plus a free-text "Other complaint"; SBC appears only when cervical-spine injury is ticked; airway as the G.O. observation only.
 
 ## Tokens (one file feeds Tailwind, spartan, AG Grid and ECharts)
 | Group | Rule |
@@ -27,8 +27,8 @@
 |---|---|
 | Nurse tablet (landscape, gloves) | Two panes: re-triage list (left), triage form (right). Big steppers and chips instead of typing; numeric keypad for vitals; suggested zone shown with the rule that fired; one-tap Lock / Switch user. Offline badge with "data from 3 min ago". |
 | DEO desk PC | Keyboard-first: search box focused, Enter to register, auto-print token; unknown-patient button. Token slip: 80 mm, token number dominant, bilingual labels, QR or Code 128 with quiet zone. |
-| Doctor workstation | Zone board as columns or one dense grid (AG Grid) with elapsed timers; patient view as a side sheet; disposition in two clicks. |
-| Waiting-room display (43", 5 m) | Tokens only, grouped by zone queue; huge numerals (N28); bilingual labels (Malayalam + English), number dominant; dark background, no fixed bright bars, layout shifts every few minutes (burn-in); no names, no clinical detail; slow, calm updates. |
+| Doctor workstation | Real browser viewports **1536×864 and 1280×720** (21.5" Full HD at 125–150% scaling, R17; ADR 0017), not 1920×1080. Zone board as columns or one dense grid (AG Grid) with elapsed timers and a "my zone" filter. ~~Patient view as a side sheet~~ Opening a patient opens a **full patient view** (ADR 0017): sticky header (name, age, sex, UHID or pending, zone, time waiting, flags: pregnant, allergy, possible MLC, unknown patient), then Triage (read-only, re-triage timeline), Assessment (fields with one-tap NAD, provisional diagnosis), Treatment in ED (entries, amendments marked), Previous ED visits (dated, "Open in eHealth"), MLC confirm / clear, Disposition (Kerala words, signed once). Everything usable at 1280×720 without horizontal scroll. |
+| Waiting-room display (43", 5 m) | Tokens only, grouped by zone queue; huge numerals (N28); bilingual labels (Malayalam + English), number dominant; the "waiting to see a nurse" panel is grey, never black (black means dead in Kerala EDs; ADR 0017); dark background, no fixed bright bars, layout shifts every few minutes (burn-in); no names, no clinical detail; slow, calm updates. |
 | Central laptops | Dashboards: seven-site overview with stepped-wedge heatmap (sites × periods), live ops view. |
 
 ## Charts (ECharts)
