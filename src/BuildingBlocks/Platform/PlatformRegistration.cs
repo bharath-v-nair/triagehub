@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +22,9 @@ public static class PlatformRegistration
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IIdGenerator, UuidV7Generator>();
         services.TryAddScoped<RequestActor>();
+        services.TryAddScoped<RequestSession>();
+        services.TryAddSingleton<RateLimits>();
+        services.Configure<ForwardedHeadersOptions>(options => ConfigureForwardedHeaders(options, configuration));
         services.TryAddScoped<AuditWriter>();
         services.TryAddScoped<Outbox>();
         services.TryAddSingleton<OutboxDispatcher>();
@@ -32,6 +37,28 @@ public static class PlatformRegistration
         services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
             context.ProblemDetails.Extensions["traceId"] = Activity.Current?.Id ?? context.HttpContext.TraceIdentifier);
         return services;
+    }
+
+    // Trust X-Forwarded-For only from the proxies named in Proxies:KnownProxies / Proxies:KnownNetworks (S21);
+    // with none named, the connection's own address is the client, so a spoofed header changes nothing.
+    private static void ConfigureForwardedHeaders(ForwardedHeadersOptions options, IConfiguration configuration)
+    {
+        var proxies = configuration.GetSection("Proxies:KnownProxies").Get<string[]>() ?? [];
+        var networks = configuration.GetSection("Proxies:KnownNetworks").Get<string[]>() ?? [];
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+        foreach (var proxy in proxies)
+        {
+            options.KnownProxies.Add(IPAddress.Parse(proxy));
+        }
+
+        foreach (var network in networks)
+        {
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+        }
+
+        // With nothing listed the middleware would trust every sender, so it is switched off instead.
+        options.ForwardedHeaders = proxies.Length + networks.Length == 0 ? ForwardedHeaders.None : ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     }
 
     /// <summary>RFC 9457 problem details for unhandled exceptions (no exception text) and for empty error responses such as 404.</summary>

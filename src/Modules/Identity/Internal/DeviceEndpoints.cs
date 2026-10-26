@@ -1,0 +1,220 @@
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using TriageHub.BuildingBlocks.Auditing;
+using TriageHub.BuildingBlocks.Persistence;
+using TriageHub.BuildingBlocks.Platform;
+
+namespace TriageHub.Modules.Identity.Internal;
+
+internal sealed record EnrolRequest(string? Code);
+
+internal sealed record NewCodeRequest(Guid SiteId, string? Kind, string? Label);
+
+internal sealed record BindPairingRequest(string? Code, Guid SiteId, string? Label);
+
+/// <summary>
+/// Device enrolment with a one-time code, display pairing, and the admin's TOTP enrolment (ADR 0009). They run before any
+/// site scope exists or write rows the app role may not (staff, codes), so each is one short system-role transaction
+/// (<see cref="SystemWork"/>). Codes and credentials are stored only as hashes and appear nowhere in audit rows or logs.
+/// </summary>
+internal static class DeviceEndpoints
+{
+    private static readonly string[] Kinds = ["tablet", "desk", "workstation", "display", "laptop"];
+
+    public static void Map(IEndpointRouteBuilder api)
+    {
+        api.MapPost("/devices/enrol", EnrolAsync).WithoutSession().LimitByIp().AllowWithoutIdempotencyKey();
+        api.MapPost("/display/pairing", StartPairingAsync).WithoutSession().LimitByIp().AllowWithoutIdempotencyKey();
+        api.MapGet("/display/pairing/{id:guid}", PollPairingAsync).WithoutSession();
+
+        var admin = api.MapGroup("/admin").AllowWithoutIdempotencyKey().AddEndpointFilter(async (invocation, next) =>
+            invocation.HttpContext.RequestServices.GetRequiredService<RequestSession>().InRole("Admin")
+                ? await next(invocation)
+                : Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Admins only"));
+        admin.MapPost("/enrolment-codes", NewCodeAsync);
+        admin.MapPost("/display-pairings", BindPairingAsync);
+        admin.MapPost("/staff/{id:guid}/totp", EnrolTotpAsync);
+    }
+
+    private static async Task<IResult> NewCodeAsync(
+        NewCodeRequest body, RequestActor actor, SystemWork work, SessionRules rules, TimeProvider time, IIdGenerator ids, CancellationToken cancel)
+    {
+        if (body.Kind is null || !Kinds.Contains(body.Kind) || body.SiteId == Guid.Empty)
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "A site and a device kind are required");
+        }
+
+        var now = time.GetUtcNow();
+        var code = Secrets.NewCode(10);
+        var id = ids.NewId();
+        await work.RunAsync(async (sp, t) =>
+        {
+            await using var insert = t.CreateCommand(
+                "insert into identity.device_enrolment (id, site_id, kind, label, code_hash, expires_at, created_by) values ($1, $2, $3, $4, $5, $6, $7)",
+                id, body.SiteId, body.Kind, body.Label, Secrets.Hash(code), now + rules.CodeLifetime, actor.StaffId);
+            await insert.ExecuteNonQueryAsync(cancel);
+            await sp.GetRequiredService<AuditWriter>().WriteAsync(
+                [new AuditEntry("device.enrolment_code_created", "identity.device_enrolment", id.ToString(), body.SiteId, null, new JsonObject { ["kind"] = body.Kind })], cancel);
+            return 0;
+        }, actor, cancel);
+        return TypedResults.Created($"/api/v1/admin/enrolment-codes/{id}", new { code, expiresAt = now + rules.CodeLifetime });
+    }
+
+    private static async Task<IResult> EnrolAsync(EnrolRequest body, SystemWork work, TimeProvider time, IIdGenerator ids, HttpContext http, CancellationToken cancel)
+    {
+        if (string.IsNullOrWhiteSpace(body.Code))
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "code_invalid", "Code not accepted");
+        }
+
+        var now = time.GetUtcNow();
+        var enrolled = await work.RunAsync((sp, t) => RedeemAsync(sp, t, "secret_hash is null and code_hash = $2", Secrets.Hash(body.Code), now, null, ids, cancel), null, cancel);
+        return enrolled is null ? Problems.Result(StatusCodes.Status400BadRequest, "code_invalid", "Code not accepted") : Enrolled(http, enrolled, StatusCodes.Status201Created);
+    }
+
+    private static async Task<IResult> StartPairingAsync(SystemWork work, SessionRules rules, TimeProvider time, IIdGenerator ids, CancellationToken cancel)
+    {
+        var now = time.GetUtcNow();
+        var id = ids.NewId();
+        var secret = Secrets.NewToken();
+        var code = await work.RunAsync(async (_, t) =>
+        {
+            // Six digits are easy to type, so a code still pending for another display is never reused.
+            for (var attempt = 0; attempt < 10; attempt++)
+            {
+                var candidate = Secrets.NewCode(6);
+                await using var taken = t.CreateCommand(
+                    "select 1 from identity.device_enrolment where code_hash = $1 and used_at is null and expires_at > $2", Secrets.Hash(candidate), now);
+                if (await taken.ExecuteScalarAsync(cancel) is not null)
+                {
+                    continue;
+                }
+
+                await using var insert = t.CreateCommand(
+                    "insert into identity.device_enrolment (id, kind, code_hash, secret_hash, expires_at) values ($1, 'display', $2, $3, $4)",
+                    id, Secrets.Hash(candidate), Secrets.Hash(secret), now + rules.CodeLifetime);
+                await insert.ExecuteNonQueryAsync(cancel);
+                return candidate;
+            }
+
+            return null;
+        }, null, cancel);
+        return code is null
+            ? Problems.Result(StatusCodes.Status503ServiceUnavailable, "try_again", "Try again")
+            : TypedResults.Created($"/api/v1/display/pairing/{id}", new { pairingId = id, code, pollSecret = secret, expiresAt = now + rules.CodeLifetime });
+    }
+
+    private static async Task<IResult> BindPairingAsync(
+        BindPairingRequest body, RequestActor actor, SystemWork work, TimeProvider time, CancellationToken cancel)
+    {
+        if (string.IsNullOrWhiteSpace(body.Code) || body.SiteId == Guid.Empty)
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "code_invalid", "Code not accepted");
+        }
+
+        var now = time.GetUtcNow();
+        var bound = await work.RunAsync(async (sp, t) =>
+        {
+            await using var update = t.CreateCommand("""
+                update identity.device_enrolment set site_id = $1, label = $2
+                 where code_hash = $3 and secret_hash is not null and site_id is null and used_at is null and expires_at > $4 returning id
+                """, body.SiteId, body.Label, Secrets.Hash(body.Code), now);
+            if (await update.ExecuteScalarAsync(cancel) is not Guid id)
+            {
+                return false;
+            }
+
+            await sp.GetRequiredService<AuditWriter>().WriteAsync(
+                [new AuditEntry("device.pairing_bound", "identity.device_enrolment", id.ToString(), body.SiteId, null, null)], cancel);
+            return true;
+        }, actor, cancel);
+        return bound ? TypedResults.NoContent() : Problems.Result(StatusCodes.Status400BadRequest, "code_invalid", "Code not accepted");
+    }
+
+    private static async Task<IResult> PollPairingAsync(
+        Guid id, HttpContext http, SystemWork work, TimeProvider time, IIdGenerator ids, CancellationToken cancel)
+    {
+        var secret = http.Request.Headers["X-Pairing-Secret"].ToString();
+        var now = time.GetUtcNow();
+        var waiting = false;
+        var enrolled = await work.RunAsync(async (sp, t) =>
+        {
+            await using var pending = t.CreateCommand(
+                "select site_id is null from identity.device_enrolment where id = $1 and secret_hash = $2 and used_at is null and expires_at > $3", id, Secrets.Hash(secret), now);
+            if (await pending.ExecuteScalarAsync(cancel) is not bool notBound)
+            {
+                return null;
+            }
+
+            waiting = notBound;
+            return notBound ? null : await RedeemAsync(sp, t, "id = $2", id, now, null, ids, cancel);
+        }, null, cancel);
+        return enrolled is not null ? Enrolled(http, enrolled, StatusCodes.Status200OK)
+            : waiting ? TypedResults.Json(new { status = "waiting" }, statusCode: StatusCodes.Status202Accepted)
+            : TypedResults.NotFound();
+    }
+
+    private sealed record EnrolledDevice(Guid DeviceId, Guid SiteId, string Kind, string Label, string Credential);
+
+    /// <summary>Marks a matching unused, unexpired, site-bound enrolment as used and makes its device; null when none matches.</summary>
+    private static async Task<EnrolledDevice?> RedeemAsync(
+        IServiceProvider sp, RequestTransaction t, string where, object key, DateTimeOffset now, object? unused, IIdGenerator ids, CancellationToken cancel)
+    {
+        (Guid Id, Guid SiteId, string Kind, string? Label)? row = null;
+        await using (var find = t.CreateCommand(
+            $"select id, site_id, kind, label from identity.device_enrolment where used_at is null and expires_at > $1 and site_id is not null and {where} for update", now, key))
+        {
+            await using var reader = await find.ExecuteReaderAsync(cancel);
+            if (await reader.ReadAsync(cancel))
+            {
+                row = (reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3));
+            }
+        }
+
+        if (row is not { } found)
+        {
+            return null;
+        }
+
+        var credential = Secrets.NewToken();
+        var device = new Device { Id = ids.NewId(), SiteId = found.SiteId, Kind = found.Kind, Label = found.Label ?? found.Kind, CredentialHash = Secrets.Hash(credential), EnrolledAt = now };
+        sp.GetRequiredService<RequestActor>().SetDevice(device.Id);
+        var db = sp.GetRequiredService<IdentityDbContext>();
+        db.Devices.Add(device);
+        await db.SaveChangesAsync(cancel);
+        await using var used = t.CreateCommand("update identity.device_enrolment set used_at = $1, device_id = $2 where id = $3", now, device.Id, found.Id);
+        await used.ExecuteNonQueryAsync(cancel);
+        await sp.GetRequiredService<AuditWriter>().WriteAsync(
+            [new AuditEntry("device.enrolled", "identity.device", device.Id.ToString(), device.SiteId, null, new JsonObject { ["kind"] = device.Kind })], cancel);
+        return new EnrolledDevice(device.Id, device.SiteId, device.Kind, device.Label, credential);
+    }
+
+    private static IResult Enrolled(HttpContext http, EnrolledDevice device, int status)
+    {
+        Cookies.Set(http, SessionRules.DeviceCookie, device.Credential, httpOnly: true, maxAge: TimeSpan.FromDays(365));
+        return TypedResults.Json(new { deviceId = device.DeviceId, siteId = device.SiteId, kind = device.Kind, label = device.Label }, statusCode: status);
+    }
+
+    private static async Task<IResult> EnrolTotpAsync(Guid id, RequestActor actor, SystemWork work, TimeProvider time, CancellationToken cancel)
+    {
+        var now = time.GetUtcNow();
+        var result = await work.RunAsync(async (sp, t) =>
+        {
+            var staff = await Lookups.FindStaffByIdAsync(t, id, now, cancel);
+            if (staff is null || !staff.Roles.Any(r => r.SiteId is null))
+            {
+                return null;
+            }
+
+            var secret = Secrets.NewTotpSecret();
+            await using var update = t.CreateCommand("update identity.staff set totp_secret = $1 where id = $2", secret, id);
+            await update.ExecuteNonQueryAsync(cancel);
+            await sp.GetRequiredService<AuditWriter>().WriteAsync([new AuditEntry("staff.totp_enrolled", "identity.staff", id.ToString(), null, null, null)], cancel);
+            return new { secret, otpauthUri = $"otpauth://totp/TriageHub:{Uri.EscapeDataString(staff.UserName)}?secret={secret}&issuer=TriageHub" };
+        }, actor, cancel);
+        return result is null ? Problems.Result(StatusCodes.Status400BadRequest, "not_central", "TOTP is for central roles") : TypedResults.Ok(result);
+    }
+}

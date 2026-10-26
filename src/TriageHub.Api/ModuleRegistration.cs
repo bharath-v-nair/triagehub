@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.SignalR;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
 using TriageHub.Modules.Audit;
@@ -29,13 +30,16 @@ internal static class ModuleRegistration
         .AddIntegrationModule(configuration)
         .AddOpsModule(configuration);
 
+    public static IServiceCollection AddLiveHub(this IServiceCollection services) => services.AddSignalR().Services.AddSingleton<LiveConnections>().AddHostedService<LiveConnectionWatcher>();
+
     public static IEndpointRouteBuilder MapModules(this IEndpointRouteBuilder app)
     {
         app.MapHealthEndpoints();
 
         // Every API endpoint runs in one request transaction (ADR 0015 B8); health endpoints do not.
         // Every write needs an Idempotency-Key (ADR 0005) unless it opts out with AllowWithoutIdempotencyKey.
-        var api = app.MapGroup("/api/v1").RequireRequestTransaction().RequireIdempotency();
+        // Every API call needs a registered device and a signed-in session unless it says otherwise, and every write the XSRF header.
+        var api = app.MapGroup("/api/v1").RequireSession().RequireCsrf().RequireRequestTransaction().RequireIdempotency();
         api.MapIdentityModule()
             .MapRegistrationModule()
             .MapTriageModule()
@@ -45,6 +49,9 @@ internal static class ModuleRegistration
             .MapAuditModule()
             .MapIntegrationModule()
             .MapOpsModule();
+
+        // The hub is outside the group: no request transaction for a long-lived connection (see LiveHub).
+        app.MapHub<LiveHub>("/api/v1/hubs/live").RequireSession().RequireCsrf();
         return app;
     }
 }

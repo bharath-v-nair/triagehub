@@ -38,7 +38,8 @@ namespace TriageHub.Modules.Identity.Internal.Migrations
 
                     b.Property<string>("CredentialHash")
                         .HasColumnType("text")
-                        .HasColumnName("credential_hash");
+                        .HasColumnName("credential_hash")
+                        .HasAnnotation("TriageHub:Identifying", true);
 
                     b.Property<DateTimeOffset>("EnrolledAt")
                         .HasColumnType("timestamp with time zone")
@@ -68,12 +69,157 @@ namespace TriageHub.Modules.Identity.Internal.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CredentialHash")
+                        .IsUnique();
+
                     b.HasIndex("SiteId");
 
                     b.ToTable("device", "identity", t =>
                         {
                             t.HasCheckConstraint("ck_device_kind", "kind in ('tablet', 'desk', 'workstation', 'display', 'laptop')");
                         });
+                });
+
+            modelBuilder.Entity("TriageHub.Modules.Identity.Internal.DeviceEnrolment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code_hash")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Label")
+                        .HasColumnType("text")
+                        .HasColumnName("label");
+
+                    b.Property<string>("SecretHash")
+                        .HasColumnType("text")
+                        .HasColumnName("secret_hash")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CodeHash");
+
+                    b.ToTable("device_enrolment", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_device_enrolment_kind", "kind in ('tablet', 'desk', 'workstation', 'display', 'laptop')");
+                        });
+                });
+
+            modelBuilder.Entity("TriageHub.Modules.Identity.Internal.DeviceSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset>("LastActivityAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_activity_at");
+
+                    b.Property<string>("OfflinePublicKey")
+                        .HasColumnType("text")
+                        .HasColumnName("offline_public_key")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<DateTimeOffset?>("PinBlockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pin_blocked_at");
+
+                    b.Property<int>("PinFailures")
+                        .HasColumnType("integer")
+                        .HasColumnName("pin_failures");
+
+                    b.Property<string>("PinHash")
+                        .HasColumnType("text")
+                        .HasColumnName("pin_hash")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<DateTimeOffset>("ShiftStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("shift_started_at");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<Guid>("StaffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("staff_id");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token_hash")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StaffId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("DeviceId", "StaffId")
+                        .IsUnique()
+                        .HasFilter("ended_at is null");
+
+                    b.ToTable("device_session", "identity");
                 });
 
             modelBuilder.Entity("TriageHub.Modules.Identity.Internal.Staff", b =>
@@ -97,6 +243,16 @@ namespace TriageHub.Modules.Identity.Internal.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("text")
+                        .HasColumnName("password_hash")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<string>("TotpSecret")
+                        .HasColumnType("text")
+                        .HasColumnName("totp_secret")
+                        .HasAnnotation("TriageHub:Identifying", true);
 
                     b.Property<string>("UserName")
                         .IsRequired()
@@ -155,6 +311,21 @@ namespace TriageHub.Modules.Identity.Internal.Migrations
                         {
                             t.HasCheckConstraint("ck_staff_role_role", "role in ('DEO', 'Nurse', 'Doctor', 'HospitalManager', 'PI', 'Coordinator', 'ClinicalArchitect', 'Biostatistician', 'Analyst', 'FieldCoordinator', 'Admin')");
                         });
+                });
+
+            modelBuilder.Entity("TriageHub.Modules.Identity.Internal.DeviceSession", b =>
+                {
+                    b.HasOne("TriageHub.Modules.Identity.Internal.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TriageHub.Modules.Identity.Internal.Staff", null)
+                        .WithMany()
+                        .HasForeignKey("StaffId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TriageHub.Modules.Identity.Internal.StaffRole", b =>

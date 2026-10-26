@@ -12,6 +12,9 @@ public sealed class RequestActor
 
     public Guid? DeviceId { get; private set; }
 
+    /// <summary>A failed sign-in has a device but no staff member yet.</summary>
+    public void SetDevice(Guid deviceId) => DeviceId = deviceId;
+
     public void Set(Guid staffId, string role, Guid? deviceId)
     {
         StaffId = staffId;

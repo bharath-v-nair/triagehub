@@ -33,10 +33,11 @@ erDiagram
 ### identity (module Identity & Devices)
 | Table | Columns | Notes |
 |---|---|---|
-| `staff` | id, user_name, display_name **[PII]**, phone **[PII]**, password_hash, totp_secret (central roles), is_active | ASP.NET Core Identity tables underneath |
+| `staff` | id, user_name, display_name **[PII]**, phone **[PII]**, password_hash, totp_secret (central roles), is_active | password hashed with ASP.NET Core Identity's PBKDF2 hasher; written only by the system role (step 1.3a); both secret columns are `[identifying]` in audit rows |
 | `staff_role` | staff_id, role, site_id (null for central roles), valid_from, valid_to | role ∈ DEO, Nurse, Doctor, HospitalManager, PI, Coordinator, ClinicalArchitect, Biostatistician, Analyst, FieldCoordinator, Admin |
-| `device` **[site]** | id, site_id, kind (tablet, desk, workstation, display, laptop), label, credential_hash, enrolled_at, revoked_at, last_seen_at | |
-| `device_session` **[site]** | id, device_id, staff_id, shift_started_at, expires_at, pin_hash, offline_public_key, last_activity_at, ended_at | one per staff per device per shift (ADR 0009) |
+| `device` **[site]** | id, site_id, kind (tablet, desk, workstation, display, laptop), label, credential_hash, enrolled_at, revoked_at, last_seen_at | credential_hash = SHA-256 of the 256-bit credential in the `__Host-th_device` cookie; unique |
+| `device_session` **[site]** | id, site_id, device_id, staff_id, shift_started_at, expires_at (start + 12 h), token_hash, pin_hash (null for central roles and demo), pin_failures, pin_blocked_at (5 wrong → blocked until a password sign-in), offline_public_key, last_activity_at (reset only by `X-User-Activity: 1`), ended_at | one open row per staff per device (unique where `ended_at is null`); token_hash = SHA-256 of the session cookie, replaced at each resume; token, PIN and key columns are `[identifying]` in audit rows (ADR 0009, ADR 0015 B5) |
+| `device_enrolment` **[site]** | id, site_id (null until an admin binds a display), kind, label, code_hash, secret_hash (display pairing only), expires_at (15 min), used_at, device_id, created_by | one-time device enrolment codes and display pairing requests; only hashes; system role only (the app role has no grant) |
 | `display_pairing` **[site]** | device_id, code_hash, paired_by, paired_at | |
 
 ### registration

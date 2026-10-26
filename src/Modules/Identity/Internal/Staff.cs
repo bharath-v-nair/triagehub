@@ -1,6 +1,6 @@
 namespace TriageHub.Modules.Identity.Internal;
 
-/// <summary>A staff member; sign-in credentials arrive with step 1.3.</summary>
+/// <summary>A staff member. Credentials are written only by the system role (admin jobs, seed); the API reads them to sign in.</summary>
 internal sealed class Staff
 {
     public Guid Id { get; init; }
@@ -10,6 +10,12 @@ internal sealed class Staff
     public required string DisplayName { get; init; }
 
     public bool IsActive { get; init; }
+
+    /// <summary>ASP.NET Core Identity password hash (PBKDF2); null until the admin sets a password.</summary>
+    public string? PasswordHash { get; init; }
+
+    /// <summary>Base32 TOTP secret, central roles only (ADR 0009); null until the admin enrols one.</summary>
+    public string? TotpSecret { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
 }
@@ -50,6 +56,74 @@ internal sealed class Device
     public DateTimeOffset? RevokedAt { get; init; }
 
     public DateTimeOffset? LastSeenAt { get; init; }
+
+    public DateTimeOffset CreatedAt { get; init; }
+}
+
+/// <summary>
+/// One staff member's shift sign-in on one device (ADR 0009, ADR 0015 B5): at most one open row per staff and device.
+/// The session cookie holds a random token; only its SHA-256 is stored, and it changes at every resume.
+/// </summary>
+internal sealed class DeviceSession
+{
+    public Guid Id { get; init; }
+
+    public Guid SiteId { get; init; }
+
+    public Guid DeviceId { get; init; }
+
+    public Guid StaffId { get; init; }
+
+    public DateTimeOffset ShiftStartedAt { get; init; }
+
+    /// <summary>Shift start + 12 h; after this a full password sign-in is needed.</summary>
+    public DateTimeOffset ExpiresAt { get; init; }
+
+    public required string TokenHash { get; set; }
+
+    /// <summary>PBKDF2 hash of the 4-digit PIN; null for central roles (they resume with the password) and demo sessions.</summary>
+    public string? PinHash { get; init; }
+
+    public int PinFailures { get; set; }
+
+    public DateTimeOffset? PinBlockedAt { get; set; }
+
+    /// <summary>Public key (JWK) of the per-shift signing key, used to check offline commands on sync.</summary>
+    public string? OfflinePublicKey { get; init; }
+
+    public DateTimeOffset LastActivityAt { get; set; }
+
+    public DateTimeOffset? EndedAt { get; set; }
+
+    public DateTimeOffset CreatedAt { get; init; }
+}
+
+/// <summary>
+/// A one-time code that enrols a device: made by an admin for a known site, or shown by a display that is waiting to be
+/// paired (<see cref="SecretHash"/> set, site null until the admin types the code). Only hashes are stored.
+/// Touched only by the system role.
+/// </summary>
+internal sealed class DeviceEnrolment
+{
+    public Guid Id { get; init; }
+
+    public Guid? SiteId { get; init; }
+
+    public required string Kind { get; init; }
+
+    public string? Label { get; init; }
+
+    public required string CodeHash { get; init; }
+
+    public string? SecretHash { get; init; }
+
+    public DateTimeOffset ExpiresAt { get; init; }
+
+    public DateTimeOffset? UsedAt { get; init; }
+
+    public Guid? DeviceId { get; init; }
+
+    public Guid? CreatedBy { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
 }

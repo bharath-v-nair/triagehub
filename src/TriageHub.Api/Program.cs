@@ -1,19 +1,24 @@
 using TriageHub.Api;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddTelemetry();
 builder.Services.AddPersistence(builder.Configuration).AddPlatform(builder.Configuration);
-builder.Services.AddModules(builder.Configuration);
+builder.Services.AddModules(builder.Configuration).AddLiveHub();
 
 var app = builder.Build();
 
 app.UsePlatformErrors();
 app.UseTraceparentResponseHeader();
+app.UseForwardedHeaders();
 app.UseRouting();
+app.UseCsrf();
+app.UseIpRateLimit();
 app.UseRequestTransaction();
+app.UseSessions();
 app.UseIdempotency();
 app.MapModules();
 

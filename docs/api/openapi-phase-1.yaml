@@ -28,41 +28,62 @@ tags:
 
 paths:
   /session:
+    get:
+      tags: [Session]
+      summary: 'Who am I (after a reload); also sets the XSRF cookie on the first call'
+      responses:
+        '200':
+          description: The signed-in staff member on this device
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '401':
+          description: 'No device credential, revoked device, no session, idle over 15 minutes (`code: session_idle`) or shift over (`code: session_expired`)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
     post:
       tags: [Session]
       summary: Shift sign-in on a registered device
       security: [{ device: [] }]
       parameters: [{ $ref: '#/components/parameters/Xsrf' }]
+      description: >-
+        Needs no Idempotency-Key. Site staff send a 4-digit `pin` (set for this device this shift). Central roles send `totp`
+        and no PIN (they resume with the password). A failure never says which part was wrong. Limited to 10 attempts a minute
+        per IP together with resume, enrolment and pairing (N41).
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [userName, password, pin]
+              required: [userName, password]
               properties:
                 userName: { type: string }
                 password: { type: string, format: password }
-                totp: { type: string, description: Required for central roles }
-                pin: { type: string, pattern: '^[0-9]{4}$', description: PIN for resuming on this device this shift }
+                totp: { type: string, pattern: '^[0-9]{6}$', description: Required for central roles }
+                pin: { type: string, pattern: '^[0-9]{4}$', description: Required for site roles; PIN for resuming on this device this shift }
                 offlinePublicKey: { type: string, description: Public key (JWK) of the device-session signing key }
       responses:
         '201':
-          description: Signed in; sets the HttpOnly session cookie
+          description: Signed in; sets the HttpOnly `__Host-th_session` cookie
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
-        '423': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
     delete:
       tags: [Session]
       summary: End shift sign-in on this device
+      parameters: [{ $ref: '#/components/parameters/Xsrf' }]
       responses:
-        '204': { description: Signed out }
+        '204': { description: Signed out; the session cookie stops working at once }
   /session/resume:
     post:
       tags: [Session]
-      summary: Resume a locked device with name + PIN (passkeys from Phase 3)
+      summary: 'Resume a locked device with name + PIN (central laptops: the password; passkeys from Phase 3)'
       security: [{ device: [] }]
       parameters: [{ $ref: '#/components/parameters/Xsrf' }]
       requestBody:
@@ -72,24 +93,175 @@ paths:
             schema:
               type: object
               required: [staffId]
+              description: Exactly one of `pin` (site staff) or `password` (central roles)
               properties:
                 staffId: { type: string, format: uuid }
                 pin: { type: string, pattern: '^[0-9]{4}$' }
-                passkeyAssertion: { type: object, description: WebAuthn assertion (alternative to pin) }
+                password: { type: string, format: password }
       responses:
         '200':
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Session' }
-          description: Resumed; resets the 15-minute server idle timer
+          description: Resumed; resets the 15-minute server idle timer and issues a new session cookie
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
-        '423': { $ref: '#/components/responses/Problem' }
+        '423':
+          description: "5 wrong PINs; a password sign-in is needed (code pin_blocked)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /session/lock:
     post:
       tags: [Session]
       summary: Record a lock (audit only; the client hides data itself)
+      parameters: [{ $ref: '#/components/parameters/Xsrf' }]
       responses:
         '204': { description: Recorded }
+  /devices/enrol:
+    post:
+      tags: [Session]
+      summary: Enrol this browser as a registered device with an admin's one-time code
+      security: []
+      parameters: [{ $ref: '#/components/parameters/Xsrf' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, description: 'Ten digits, valid 15 minutes, works once' }
+      responses:
+        '201':
+          description: Enrolled; sets the `__Host-th_device` cookie
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnrolledDevice' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /display/pairing:
+    post:
+      tags: [Display]
+      summary: A display asks to be paired and shows the returned code
+      security: []
+      parameters: [{ $ref: '#/components/parameters/Xsrf' }]
+      responses:
+        '201':
+          description: Six-digit `code` to show, `pollSecret` to keep (valid 15 minutes)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pairingId: { type: string, format: uuid }
+                  code: { type: string }
+                  pollSecret: { type: string }
+                  expiresAt: { type: string, format: date-time }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /display/pairing/{id}:
+    get:
+      tags: [Display]
+      summary: The waiting display polls; once an admin binds the code it collects its credential once
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-Pairing-Secret, in: header, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Paired; sets the `__Host-th_device` cookie (kind `display`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnrolledDevice' }
+        '202': { description: Waiting for the admin to bind the code }
+        '404': { description: 'Unknown, expired, wrong secret or already collected' }
+  /admin/enrolment-codes:
+    post:
+      tags: [Session]
+      summary: Admin makes a one-time device enrolment code for a site
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [siteId, kind]
+              properties:
+                siteId: { type: string, format: uuid }
+                kind: { type: string, enum: [tablet, desk, workstation, display, laptop] }
+                label: { type: string }
+      responses:
+        '201':
+          description: The code is shown once; only its hash is stored
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: string }
+                  expiresAt: { type: string, format: date-time }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/display-pairings:
+    post:
+      tags: [Session]
+      summary: Admin types the code a display shows to bind it to a site (read-only, tokens only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, siteId]
+              properties:
+                code: { type: string }
+                siteId: { type: string, format: uuid }
+                label: { type: string }
+      responses:
+        '204': { description: Bound }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/staff/{id}/totp:
+    post:
+      tags: [Session]
+      summary: Admin enrols (or replaces) the TOTP secret of a central-role user
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The secret is shown once, for an authenticator app
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  secret: { type: string }
+                  otpauthUri: { type: string }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /demo/session:
+    post:
+      tags: [Session]
+      summary: 'Demo role switcher, no password. Exists only when DEMO_MODE is true; every other configuration answers 404'
+      security: [{ device: [] }]
+      parameters: [{ $ref: '#/components/parameters/Xsrf' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+          description: Signed in as the demo user holding that role at the device's site
+        '404': { $ref: '#/components/responses/Problem' }
 
   /patients/search:
     get:
@@ -570,7 +742,11 @@ components:
       in: header
       required: true
       schema: { type: string }
-      description: Double-submit anti-forgery token (Angular XSRF cookie) on every POST/DELETE
+      description: >-
+        Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf`
+        (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header
+        (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it
+        is missing or differs. A write with a body must be `application/json` (415 otherwise).
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -602,6 +778,13 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    RateLimited:
+      description: 'Too many requests (N41): sign-in, resume, enrolment and pairing 10 a minute per IP; after sign-in 120 writes and 600 reads a minute per device and per staff member'
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Replayed:
       description: Same Idempotency-Key seen before; the first result is returned
       headers:
@@ -620,10 +803,18 @@ components:
         staffId: { type: string, format: uuid }
         displayName: { type: string }
         roles: { type: array, items: { type: string } }
-        siteCode: { type: string, nullable: true }
+        siteId: { type: string, format: uuid, description: The device's site; site names and codes come with the Trial contracts }
         deviceKind: { type: string }
         idleHideSeconds: { type: integer }
         shiftExpiresAt: { type: string, format: date-time }
+        demo: { type: boolean, description: True only in a DEMO_MODE deployment (show the demo banner) }
+    EnrolledDevice:
+      type: object
+      properties:
+        deviceId: { type: string, format: uuid }
+        siteId: { type: string, format: uuid }
+        kind: { type: string }
+        label: { type: string }
     PatientSummary:
       type: object
       properties:
@@ -938,6 +1129,7 @@ components:
         type: { type: string, format: uri }
         title: { type: string }
         status: { type: integer }
+        code: { type: string, description: 'Machine-readable reason for sign-in and pipeline refusals, e.g. csrf, device_required, device_revoked, session_required, session_idle, session_expired, pin_blocked, rate_limited' }
         detail: { type: string }
         traceId: { type: string }
         errors:

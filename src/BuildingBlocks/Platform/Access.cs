@@ -1,0 +1,62 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace TriageHub.BuildingBlocks.Platform;
+
+/// <summary>What an endpoint needs before its handler runs (ADR 0009, LLD §2).</summary>
+public enum EndpointAccess
+{
+    /// <summary>Not an API endpoint (health, 404): no check.</summary>
+    None,
+
+    /// <summary>A registered device and a signed-in staff member (the default for <c>/api/v1</c>).</summary>
+    Session,
+
+    /// <summary>A registered device only: sign-in and resume.</summary>
+    DeviceOnly,
+
+    /// <summary>Nothing: enrolment, pairing.</summary>
+    Anonymous,
+}
+
+/// <summary>Endpoint conventions read by the CSRF, rate-limit and session middleware.</summary>
+public static class Access
+{
+    public static TBuilder RequireSession<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(Marker.SessionRequired);
+
+    public static TBuilder DeviceOnly<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(Marker.DeviceOnly);
+
+    public static TBuilder WithoutSession<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(Marker.Anonymous);
+
+    /// <summary>Every write needs the double-submit XSRF header (S1); the /api/v1 group sets it.</summary>
+    public static TBuilder RequireCsrf<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(Marker.Csrf);
+
+    /// <summary>Counts against the per-IP limit for sign-in, resume, enrolment and pairing (N41, S21).</summary>
+    public static TBuilder LimitByIp<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(Marker.IpLimited);
+
+    public static EndpointAccess Of(Endpoint? endpoint) => endpoint?.Metadata is not { } metadata ? EndpointAccess.None
+        : metadata.GetMetadata<Marker>() is null ? EndpointAccess.None
+        : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.DeviceOnly) ? EndpointAccess.DeviceOnly
+        : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.Anonymous) ? EndpointAccess.Anonymous
+        : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.SessionRequired) ? EndpointAccess.Session
+        : EndpointAccess.None;
+
+    internal static bool Has(HttpContext context, Marker marker) => context.GetEndpoint()?.Metadata.GetOrderedMetadata<Marker>().Contains(marker) == true;
+
+    internal sealed class Marker(string name)
+    {
+        public static readonly Marker SessionRequired = new("session");
+        public static readonly Marker DeviceOnly = new("device");
+        public static readonly Marker Anonymous = new("anonymous");
+        public static readonly Marker Csrf = new("csrf");
+        public static readonly Marker IpLimited = new("ip-limited");
+
+        public override string ToString() => name;
+    }
+}

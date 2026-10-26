@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,9 +11,31 @@ namespace TriageHub.Modules.Identity;
 /// <remarks>Other modules see only <c>Contracts</c>; everything else stays <c>internal</c> under <c>Internal</c>.</remarks>
 public static class IdentityModule
 {
-    public static IServiceCollection AddIdentityModule(this IServiceCollection services, IConfiguration configuration) =>
-        services.AddModuleDbContext<IdentityDbContext>(IdentityDbContext.Schema);
+    public static IServiceCollection AddIdentityModule(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton<SessionRules>();
+        services.AddSingleton<SystemWork>();
+        services.AddScoped<CurrentDevice>();
+        services.AddSingleton<Contracts.ISessionValidator, SessionValidator>();
+        return services.AddModuleDbContext<IdentityDbContext>(IdentityDbContext.Schema);
+    }
+
+    /// <summary>
+    /// Device check, session check, idle check and site scope (LLD §2). Place after <c>UseRequestTransaction</c>: it applies the
+    /// site scope to that transaction, and checks the device in a system-role transaction of its own.
+    /// </summary>
+    public static IApplicationBuilder UseSessions(this IApplicationBuilder app) => app.Use(SessionMiddleware.InvokeAsync);
 
     /// <param name="api">The <c>/api/v1</c> route group.</param>
-    public static IEndpointRouteBuilder MapIdentityModule(this IEndpointRouteBuilder api) => api;
+    public static IEndpointRouteBuilder MapIdentityModule(this IEndpointRouteBuilder api)
+    {
+        SessionEndpoints.Map(api);
+        DeviceEndpoints.Map(api);
+        if (api.ServiceProvider.GetRequiredService<SessionRules>().DemoMode)
+        {
+            DemoEndpoints.Map(api);
+        }
+
+        return api;
+    }
 }

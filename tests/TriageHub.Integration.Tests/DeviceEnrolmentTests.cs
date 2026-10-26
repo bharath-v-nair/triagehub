@@ -1,0 +1,189 @@
+using System.Net;
+
+namespace TriageHub.Integration.Tests;
+
+/// <summary>Device enrolment with a one-time code, display pairing, and TOTP enrolment (ADR 0009).</summary>
+public sealed class DeviceEnrolmentTests(SessionEnvironment env) : IClassFixture<SessionEnvironment>
+{
+    private async Task<Browser> AdminAsync()
+    {
+        var (browser, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "laptop");
+        var staff = await env.NewStaffAsync("Admin", null, SessionEnvironment.TotpSecret);
+        var signIn = await browser.PostAsync("/api/v1/session", new
+        {
+            userName = SessionEnvironment.UserName(staff),
+            password = SessionEnvironment.Password,
+            totp = SessionEnvironment.TotpAt(env.Clock.GetUtcNow()),
+        });
+        Assert.Equal(HttpStatusCode.Created, signIn.StatusCode);
+        return browser;
+    }
+
+    private async Task<string> NewCodeAsync(Browser admin, string kind = "tablet")
+    {
+        var created = await admin.PostAsync("/api/v1/admin/enrolment-codes", new { siteId = SessionEnvironment.Site1, kind, label = "Triage tablet 3" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        return (await Browser.JsonAsync(created)).GetProperty("code").GetString()!;
+    }
+
+    [Fact]
+    public async Task An_admin_makes_a_one_time_code_and_the_device_enrols_with_it()
+    {
+        var admin = await AdminAsync();
+        var code = await NewCodeAsync(admin);
+        var device = env.NewBrowser();
+
+        var enrolled = await device.PostAsync("/api/v1/devices/enrol", new { code });
+
+        Assert.Equal(HttpStatusCode.Created, enrolled.StatusCode);
+        var body = await Browser.JsonAsync(enrolled);
+        Assert.Equal("tablet", body.GetProperty("kind").GetString());
+        Assert.Equal(SessionEnvironment.Site1, body.GetProperty("siteId").GetGuid());
+        var cookie = device.RawSetCookies[Browser.DeviceCookie].ToLowerInvariant();
+        Assert.Contains("httponly", cookie);
+        Assert.Contains("secure", cookie);
+        Assert.Contains("samesite=strict", cookie);
+        Assert.Equal(HttpStatusCode.Created, (await device.SignInAsync("s01.nurse")).StatusCode);
+
+        // The device keeps only a hash of its credential; the table keeps only a hash of the code.
+        Assert.Equal("0", await env.ScalarAsync($"select count(*) from identity.device where credential_hash = '{device.Cookie(Browser.DeviceCookie)}'"));
+        Assert.Equal("1", await env.ScalarAsync($"select count(*) from identity.device where credential_hash = '{SessionEnvironment.HashOf(device.Cookie(Browser.DeviceCookie)!)}'"));
+        Assert.Equal("0", await env.ScalarAsync($"select count(*) from identity.device_enrolment where code_hash = '{code}'"));
+        var deviceId = body.GetProperty("deviceId").GetGuid();
+        Assert.Equal("1", await env.ScalarAsync($"select count(*) from audit.audit_log where action = 'device.enrolled' and entity_id = '{deviceId}'"));
+        Assert.Equal("0", await env.ScalarAsync($"select count(*) from audit.audit_log where (before::text || after::text) like '%{code}%' or (before::text || after::text) like '%{device.Cookie(Browser.DeviceCookie)}%'"));
+    }
+
+    [Fact]
+    public async Task A_code_works_once()
+    {
+        var code = await NewCodeAsync(await AdminAsync());
+
+        Assert.Equal(HttpStatusCode.Created, (await env.NewBrowser().PostAsync("/api/v1/devices/enrol", new { code })).StatusCode);
+        var again = await env.NewBrowser().PostAsync("/api/v1/devices/enrol", new { code });
+
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+        Assert.Equal("code_invalid", await Browser.CodeAsync(again));
+    }
+
+    [Fact]
+    public async Task A_code_expires_after_fifteen_minutes_and_a_wrong_code_looks_the_same()
+    {
+        var code = await NewCodeAsync(await AdminAsync());
+        var device = env.NewBrowser();
+
+        var wrong = await device.PostAsync("/api/v1/devices/enrol", new { code = "0000000000" });
+        env.Clock.Now = env.Clock.GetUtcNow().AddMinutes(16);
+        var expired = await device.PostAsync("/api/v1/devices/enrol", new { code });
+
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, expired.StatusCode);
+        Assert.Equal(await Browser.CodeAsync(wrong), await Browser.CodeAsync(expired));
+        Assert.Null(device.Cookie(Browser.DeviceCookie));
+    }
+
+    [Fact]
+    public async Task Only_an_admin_makes_codes()
+    {
+        var (nurse, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1);
+        var staff = await env.NewStaffAsync("Nurse", SessionEnvironment.Site1);
+        await nurse.SignInAsync(SessionEnvironment.UserName(staff));
+        var body = new { siteId = SessionEnvironment.Site1, kind = "tablet", label = "x" };
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await nurse.PostAsync("/api/v1/admin/enrolment-codes", body)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await env.NewBrowser().PostAsync("/api/v1/admin/enrolment-codes", body)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Revoking_the_enrolled_device_ends_its_sessions()
+    {
+        var admin = await AdminAsync();
+        var device = env.NewBrowser();
+        await device.PostAsync("/api/v1/devices/enrol", new { code = await NewCodeAsync(admin) });
+        var staff = await env.NewStaffAsync("Nurse", SessionEnvironment.Site1);
+        await device.SignInAsync(SessionEnvironment.UserName(staff));
+
+        await Sql.ExecuteAsync(env.Database.Superuser, $"update identity.device set revoked_at = now() where credential_hash = '{SessionEnvironment.HashOf(device.Cookie(Browser.DeviceCookie)!)}'");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await device.GetAsync("/api/v1/session")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_display_shows_a_code_an_admin_types_and_then_collects_its_credential_once()
+    {
+        var admin = await AdminAsync();
+        var display = env.NewBrowser();
+
+        var started = await display.PostAsync("/api/v1/display/pairing");
+        var pairing = await Browser.JsonAsync(started);
+        var id = pairing.GetProperty("pairingId").GetGuid();
+        var code = pairing.GetProperty("code").GetString()!;
+        var secret = pairing.GetProperty("pollSecret").GetString()!;
+        Action<HttpRequestMessage> withSecret = r => r.Headers.Add("X-Pairing-Secret", secret);
+
+        var waiting = await display.SendAsync(HttpMethod.Get, $"/api/v1/display/pairing/{id}", xsrf: false, tweak: withSecret);
+        var wrongSecret = await display.SendAsync(HttpMethod.Get, $"/api/v1/display/pairing/{id}", xsrf: false, tweak: r => r.Headers.Add("X-Pairing-Secret", "nope"));
+        var bound = await admin.PostAsync("/api/v1/admin/display-pairings", new { code, siteId = SessionEnvironment.Site1, label = "Waiting room TV" });
+        var collected = await display.SendAsync(HttpMethod.Get, $"/api/v1/display/pairing/{id}", xsrf: false, tweak: withSecret);
+        var again = await display.SendAsync(HttpMethod.Get, $"/api/v1/display/pairing/{id}", xsrf: false, tweak: withSecret);
+
+        Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+        Assert.Equal(6, code.Length);
+        Assert.Equal(HttpStatusCode.Accepted, waiting.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, wrongSecret.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, bound.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, collected.StatusCode);
+        Assert.Equal("display", (await Browser.JsonAsync(collected)).GetProperty("kind").GetString());
+        Assert.NotNull(display.Cookie(Browser.DeviceCookie));
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await display.GetAsync("/api/v1/session")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await display.SignInAsync("s01.nurse")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_pairing_code_that_matches_nothing_is_refused()
+    {
+        var admin = await AdminAsync();
+
+        var response = await admin.PostAsync("/api/v1/admin/display-pairings", new { code = "000000", siteId = SessionEnvironment.Site1, label = "x" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_admin_enrols_a_totp_secret_for_a_central_user_who_can_then_sign_in()
+    {
+        var admin = await AdminAsync();
+        var staff = await env.NewStaffAsync("Analyst", null);
+
+        var enrolled = await admin.PostAsync($"/api/v1/admin/staff/{staff}/totp");
+
+        Assert.Equal(HttpStatusCode.OK, enrolled.StatusCode);
+        var body = await Browser.JsonAsync(enrolled);
+        var secret = body.GetProperty("secret").GetString()!;
+        Assert.StartsWith("otpauth://totp/", body.GetProperty("otpauthUri").GetString());
+        var (laptop, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "laptop");
+        var signIn = await laptop.PostAsync("/api/v1/session", new
+        {
+            userName = SessionEnvironment.UserName(staff),
+            password = SessionEnvironment.Password,
+            totp = SessionEnvironment.TotpAt(env.Clock.GetUtcNow(), secret),
+        });
+        Assert.Equal(HttpStatusCode.Created, signIn.StatusCode);
+        Assert.Equal("1", await env.ScalarAsync($"select count(*) from audit.audit_log where action = 'staff.totp_enrolled' and entity_id = '{staff}'"));
+        Assert.Equal("0", await env.ScalarAsync($"select count(*) from audit.audit_log where (before::text || after::text) like '%{secret}%'"));
+    }
+
+    [Fact]
+    public async Task Totp_enrolment_is_for_central_roles_only_and_for_admins_only()
+    {
+        var admin = await AdminAsync();
+        var nurse = await env.NewStaffAsync("Nurse", SessionEnvironment.Site1);
+        var (tablet, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1);
+        var site = await env.NewStaffAsync("Nurse", SessionEnvironment.Site1);
+        await tablet.SignInAsync(SessionEnvironment.UserName(site));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"/api/v1/admin/staff/{nurse}/totp")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await tablet.PostAsync($"/api/v1/admin/staff/{nurse}/totp")).StatusCode);
+    }
+}

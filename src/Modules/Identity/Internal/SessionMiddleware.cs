@@ -1,0 +1,165 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using TriageHub.BuildingBlocks.Persistence;
+using TriageHub.BuildingBlocks.Platform;
+
+namespace TriageHub.Modules.Identity.Internal;
+
+/// <summary>The registered device for a device-only endpoint (sign-in, resume), set by the session middleware.</summary>
+internal sealed class CurrentDevice
+{
+    public DeviceInfo? Info { get; set; }
+}
+
+/// <summary>
+/// Device check, then session check, on every request (LLD §2): the device in a system-role transaction of its own
+/// (no site scope exists yet), then the shift, the user, their roles and the idle time, then the site scope on the request
+/// transaction. Nothing is cached, so a revoked device, a deactivated user or an ended role is refused on the next call.
+/// Only a user-initiated call (<c>X-User-Activity: 1</c>) resets the idle timer; the sync worker's calls do not (ADR 0015 B5).
+/// </summary>
+internal static class SessionMiddleware
+{
+    private sealed record Outcome(string? Failure, DeviceInfo? Device, Guid SessionId, StaffInfo? Staff, IReadOnlyList<RoleInfo> Roles, DateTimeOffset ShiftExpiresAt);
+
+    public static async Task InvokeAsync(HttpContext context, RequestDelegate next)
+    {
+        var access = Access.Of(context.GetEndpoint());
+        if (access is EndpointAccess.None or EndpointAccess.Anonymous)
+        {
+            await next(context);
+            return;
+        }
+
+        var services = context.RequestServices;
+        var rules = services.GetRequiredService<SessionRules>();
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
+        var cancel = context.RequestAborted;
+        var credential = context.Request.Cookies[SessionRules.DeviceCookie];
+        var token = access == EndpointAccess.Session ? context.Request.Cookies[SessionRules.SessionCookie] : null;
+        var userActivity = context.Request.Headers["X-User-Activity"] == "1";
+
+        var outcome = string.IsNullOrEmpty(credential)
+            ? new Outcome("device_required", null, default, null, [], default)
+            : await services.GetRequiredService<SystemWork>().RunAsync((_, tx) => ResolveAsync(tx, credential, token, access, userActivity, rules, now, cancel), null, cancel);
+
+        if (outcome.Failure is { } failure)
+        {
+            await Problems.WriteAsync(context, StatusCodes.Status401Unauthorized, failure, failure switch
+            {
+                "session_idle" => "Idle for too long: resume with your PIN",
+                "session_expired" => "The shift has ended: sign in again",
+                "device_revoked" => "This device is no longer registered",
+                "device_required" => "This device is not registered",
+                _ => "Sign in first",
+            });
+            return;
+        }
+
+        var device = outcome.Device!;
+        var actor = services.GetRequiredService<RequestActor>();
+        if (access == EndpointAccess.DeviceOnly)
+        {
+            services.GetRequiredService<CurrentDevice>().Info = device;
+            actor.SetDevice(device.Id);
+            await next(context);
+            return;
+        }
+
+        var staff = outcome.Staff!;
+        var central = outcome.Roles.Any(r => r.SiteId is null);
+        var roles = outcome.Roles.Select(r => r.Role).Distinct().ToList();
+        var limits = services.GetRequiredService<RateLimits>();
+        var write = !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method);
+        var limit = write ? limits.WritesPerMinute : limits.ReadsPerMinute;
+        var kind = write ? "w" : "r";
+        if (!limits.TryAcquire($"device:{device.Id}:{kind}", limit, out var retry) || !limits.TryAcquire($"staff:{staff.Id}:{kind}", limit, out retry))
+        {
+            await RateLimits.RefuseAsync(context, retry);
+            return;
+        }
+
+        actor.Set(staff.Id, roles[0], device.Id);
+        services.GetRequiredService<RequestSession>().Set(outcome.SessionId, staff.Id, staff.DisplayName, roles, central, device.Id, device.Kind, device.SiteId, outcome.ShiftExpiresAt);
+        var transaction = services.GetRequiredService<RequestTransaction>();
+        if (transaction.IsActive)
+        {
+            await transaction.ApplyScopeAsync(central ? SiteScope.AllSites : SiteScope.Site(device.SiteId), cancel);
+        }
+
+        await next(context);
+    }
+
+    private static async Task<Outcome> ResolveAsync(
+        RequestTransaction tx, string credential, string? token, EndpointAccess access, bool userActivity, SessionRules rules, DateTimeOffset now, CancellationToken cancel)
+    {
+        var device = await Lookups.FindDeviceAsync(tx, Secrets.Hash(credential), cancel);
+        if (device is null)
+        {
+            return new Outcome("device_required", null, default, null, [], default);
+        }
+
+        if (device.Revoked)
+        {
+            return new Outcome("device_revoked", device, default, null, [], default);
+        }
+
+        // At most once a minute: the ops view needs "seen in the last few minutes", not every call.
+        await using (var seen = tx.CreateCommand(
+            "update identity.device set last_seen_at = $1 where id = $2 and (last_seen_at is null or last_seen_at < $3)", now, device.Id, now.AddMinutes(-1)))
+        {
+            await seen.ExecuteNonQueryAsync(cancel);
+        }
+
+        if (access == EndpointAccess.DeviceOnly)
+        {
+            return new Outcome(null, device, default, null, [], default);
+        }
+
+        if (string.IsNullOrEmpty(token))
+        {
+            return new Outcome("session_required", device, default, null, [], default);
+        }
+
+        (Guid Id, Guid StaffId, DateTimeOffset Expires, DateTimeOffset LastActivity)? session = null;
+        await using (var command = tx.CreateCommand(
+            "select id, staff_id, expires_at, last_activity_at from identity.device_session where token_hash = $1 and device_id = $2 and ended_at is null",
+            Secrets.Hash(token), device.Id))
+        {
+            await using var reader = await command.ExecuteReaderAsync(cancel);
+            if (await reader.ReadAsync(cancel))
+            {
+                session = (reader.GetGuid(0), reader.GetGuid(1), reader.GetFieldValue<DateTimeOffset>(2), reader.GetFieldValue<DateTimeOffset>(3));
+            }
+        }
+
+        if (session is not { } found)
+        {
+            return new Outcome("session_required", device, default, null, [], default);
+        }
+
+        var staff = await Lookups.FindStaffByIdAsync(tx, found.StaffId, now, cancel);
+        var roles = staff?.EligibleOn(device) ?? [];
+        if (staff is not { IsActive: true } || roles.Count == 0)
+        {
+            return new Outcome("session_required", device, default, null, [], default);
+        }
+
+        if (now >= found.Expires)
+        {
+            return new Outcome("session_expired", device, found.Id, staff, roles, found.Expires);
+        }
+
+        if (now - found.LastActivity > rules.ServerIdle)
+        {
+            return new Outcome("session_idle", device, found.Id, staff, roles, found.Expires);
+        }
+
+        if (userActivity)
+        {
+            await using var touch = tx.CreateCommand("update identity.device_session set last_activity_at = $1 where id = $2", now, found.Id);
+            await touch.ExecuteNonQueryAsync(cancel);
+        }
+
+        return new Outcome(null, device, found.Id, staff, roles, found.Expires);
+    }
+}
