@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Triage.Contracts;
 using TriageHub.Modules.Triage.Internal;
 
 namespace TriageHub.Modules.Triage;
@@ -11,8 +12,17 @@ namespace TriageHub.Modules.Triage;
 /// <remarks>Other modules see only <c>Contracts</c>; everything else stays <c>internal</c> under <c>Internal</c>.</remarks>
 public static class TriageModule
 {
-    public static IServiceCollection AddTriageModule(this IServiceCollection services, IConfiguration configuration) =>
-        services.AddModuleDbContext<TriageDbContext>(TriageDbContext.Schema).AddScoped<IOutboxHandler, StubMergeHandler>();
+    public static IServiceCollection AddTriageModule(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<TriageDbContext>(TriageDbContext.Schema).AddScoped<IOutboxHandler, StubMergeHandler>()
+            .AddSingleton<IRetriageDueChecker, RetriageDueChecker>();
+        if (RetriageDueCheckerService.Enabled(configuration))
+        {
+            services.AddHostedService<RetriageDueCheckerService>();
+        }
+
+        return services;
+    }
 
     /// <param name="api">The <c>/api/v1</c> route group.</param>
     public static IEndpointRouteBuilder MapTriageModule(this IEndpointRouteBuilder api)

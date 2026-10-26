@@ -11,11 +11,13 @@ public class OutboxTests(PostgresFixture postgres) : IAsyncLifetime
     private TestDatabase _database = null!;
     private PlatformHost _host = null!;
     private readonly ControlledHandler _handler = new();
+    private RecordingPublisher _publisher = null!;
 
     public async ValueTask InitializeAsync()
     {
         _database = await postgres.CreateDatabaseAsync("outbox", migrateAndSeed: true);
-        _host = await PlatformHost.StartAsync(_database, services => services.AddSingleton<IOutboxHandler>(_handler));
+        _publisher = new RecordingPublisher(_database.Superuser);
+        _host = await PlatformHost.StartAsync(_database, services => services.AddSingleton<IOutboxHandler>(_handler).AddSingleton<IChangePublisher>(_publisher));
     }
 
     public ValueTask DisposeAsync() => _host.DisposeAsync();
@@ -72,6 +74,21 @@ public class OutboxTests(PostgresFixture postgres) : IAsyncLifetime
             "select string_agg(site_id || ':' || version, ',' order by site_id, version) from platform.change_feed"));
         Assert.Equal(0L, await Sql.ScalarAsync<long>(_database.Superuser, "select count(*) from platform.outbox where dispatched_at is null"));
         Assert.Equal(1L, await Sql.CountAsync(_database.App, "platform.change_feed", Sql.SiteScope(Seed.Site2)));
+    }
+
+    [Fact]
+    public async Task Changes_are_pushed_after_commit_and_a_failed_push_is_retried_before_the_next_batch()
+    {
+        await AddNotesAsync(Seed.Site1, 2);
+        _publisher.FailuresLeft = 1;
+
+        Assert.Equal(2, await Dispatcher.DispatchBatchAsync(Cancel));
+        Assert.Empty(_publisher.Pushed);
+        Assert.Equal(0, await Dispatcher.DispatchBatchAsync(Cancel));
+
+        Assert.Equal([1L, 2L], _publisher.Pushed.Select(c => c.Version));
+        Assert.All(_publisher.Pushed, c => Assert.Equal(Seed.Site1, c.SiteId));
+        Assert.Equal([2L, 2L], _publisher.CommittedRowsSeen); // the feed rows were committed before each push attempt
     }
 
     [Fact]
@@ -233,6 +250,33 @@ public class OutboxTests(PostgresFixture postgres) : IAsyncLifetime
                 Entered.SetResult();
                 await Release.Task.WaitAsync(cancellationToken);
             }
+        }
+    }
+}
+
+/// <summary>Records pushes; can fail a set number of times; notes how many feed rows were committed when it was called.</summary>
+internal sealed class RecordingPublisher(string superuser) : IChangePublisher
+{
+    private readonly Lock _lock = new();
+
+    public int FailuresLeft { get; set; }
+
+    public List<FeedChange> Pushed { get; } = [];
+
+    public List<long> CommittedRowsSeen { get; } = [];
+
+    public async Task PublishAsync(IReadOnlyList<FeedChange> changes, CancellationToken cancellationToken)
+    {
+        var committed = await Sql.ScalarAsync<long>(superuser, "select count(*) from platform.change_feed");
+        lock (_lock)
+        {
+            CommittedRowsSeen.Add(committed);
+            if (FailuresLeft-- > 0)
+            {
+                throw new InvalidOperationException("push failed");
+            }
+
+            Pushed.AddRange(changes);
         }
     }
 }

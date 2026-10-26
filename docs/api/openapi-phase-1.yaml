@@ -222,6 +222,16 @@ paths:
         '204': { description: Bound }
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /admin/devices/{id}/revoke:
+    post:
+      tags: [Session]
+      summary: Admin revokes a device of their site (any site for a central admin); its sessions end and its open hub connections close at once (review S5)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Revoked (also when it already was) }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /admin/staff/{id}/totp:
     post:
       tags: [Session]
@@ -683,7 +693,8 @@ paths:
   /display:
     get:
       tags: [Display]
-      summary: Tokens per zone queue (paired display only; no names)
+      summary: Tokens per queue (paired display only, device credential alone; no names, no Red queue; ADR 0016)
+      description: First load, and the reload after a 410 from /display/changes. feedVersion is read before the tokens, so catching up from it replays anything newer; a replay only sets a token's place again.
       security: [{ device: [] }]
       responses:
         '200':
@@ -695,17 +706,44 @@ paths:
                   feedVersion: { type: integer, format: int64 }
                   queues:
                     type: array
+                    description: 'Waiting for triage (zone null), Yellow waiting, Green waiting'
                     items:
                       type: object
                       properties:
-                        zone: { $ref: '#/components/schemas/Zone' }
+                        zone: { type: string, enum: [yellow, green], nullable: true }
                         tokens: { type: array, items: { type: string } }
+                  withDoctor: { type: array, items: { type: string }, description: 'With a doctor, all zones, Red included, no colour' }
           description: Display data
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+
+  /display/changes:
+    get:
+      tags: [Display]
+      summary: Display changes since a version (catch-up after reconnect; review S4, hazard H18)
+      description: Device credential alone. Only DisplayChange rows of the display's own site, in version order; versions skip the staff rows. A full page (500) reports its last version as feedVersion; ask again from there.
+      security: [{ device: [] }]
+      parameters:
+        - { name: since, in: query, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  feedVersion: { type: integer, format: int64 }
+                  changes: { type: array, items: { $ref: '#/components/schemas/DisplayChange' } }
+          description: Changes in order
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
 
   /changes:
     get:
       tags: [Sync]
-      summary: Change feed since a version (catch-up after reconnect; polling fallback)
+      summary: Staff change feed since a version (catch-up after reconnect; polling fallback)
+      description: The caller's site only; no display rows. 410 when since is ahead of the feed or older than the oldest kept version − 1; the client reloads its open arrivals. A full page (500) reports its last version as feedVersion.
       parameters:
         - { name: since, in: query, required: true, schema: { type: integer, format: int64 } }
       responses:
@@ -1220,12 +1258,61 @@ components:
         timerState: { type: string, enum: [on_time, due_soon, overdue, critical], description: 'due_soon from 5 min before, overdue from the due time, critical 15 min after (LLD §4.3)' }
     Change:
       type: object
+      description: 'A staff change (hub method "change", GET /changes). data has the schema named by type; ids, tokens and codes only, never names (N23, review S4).'
+      required: [version, entity, entityId, type]
       properties:
         version: { type: integer, format: int64 }
-        entity: { type: string, enum: [arrival, triage, disposition, display, assessment, treatment, mlc] }
+        entity: { type: string, enum: [arrival] }
         entityId: { type: string, format: uuid }
-        type: { type: string }
-        data: { type: object }
+        type: { type: string, enum: [ArrivalRegistered, TriageRecorded, TriageAlert, StubMerged, ArrivalSeen, DispositionRecorded, ArrivalPatientLinked, RetriageDue] }
+        data:
+          type: object
+          nullable: true
+          description: null for a type this client does not know; reload that arrival
+          oneOf:
+            - $ref: '#/components/schemas/ArrivalRegisteredChange'
+            - $ref: '#/components/schemas/TriageRecordedChange'
+            - $ref: '#/components/schemas/TriageAlertChange'
+            - $ref: '#/components/schemas/StubMergedChange'
+            - $ref: '#/components/schemas/ArrivalSeenChange'
+            - $ref: '#/components/schemas/DispositionRecordedChange'
+            - $ref: '#/components/schemas/ArrivalPatientLinkedChange'
+            - $ref: '#/components/schemas/RetriageDueChange'
+    ArrivalRegisteredChange:
+      type: object
+      properties: { arrivalId: { type: string, format: uuid }, patientId: { type: string, format: uuid, nullable: true }, token: { type: string }, possibleMlc: { type: boolean }, broughtDead: { type: boolean }, isUnknown: { type: boolean } }
+    TriageRecordedChange:
+      type: object
+      properties: { arrivalId: { type: string, format: uuid }, triageId: { type: string, format: uuid }, seq: { type: integer }, zone: { type: string } }
+    TriageAlertChange:
+      type: object
+      properties: { arrivalId: { type: string, format: uuid }, triageId: { type: string, format: uuid }, reasons: { type: array, items: { type: string } }, confirmedZone: { type: string }, serverZone: { type: string, nullable: true } }
+    StubMergedChange:
+      type: object
+      properties: { arrivalId: { type: string, format: uuid }, stubArrivalId: { type: string, format: uuid, nullable: true }, triageId: { type: string, format: uuid, nullable: true }, zone: { type: string, nullable: true } }
+    ArrivalSeenChange:
+      type: object
+      properties: { arrivalId: { type: string, format: uuid }, status: { type: string } }
+    DispositionRecordedChange:
+      type: object
+      properties: { arrivalId: { type: string, format: uuid }, kind: { type: string }, zone: { type: string, nullable: true } }
+    ArrivalPatientLinkedChange:
+      type: object
+      properties: { arrivalId: { type: string, format: uuid }, patientId: { type: string, format: uuid } }
+    RetriageDueChange:
+      type: object
+      description: Emitted once per arrival and due time when it is within 5 minutes or past (LLD §4.3)
+      properties: { arrivalId: { type: string, format: uuid }, dueAt: { type: string, format: date-time }, timerState: { type: string, enum: [due_soon, overdue, critical] }, zone: { type: string, nullable: true } }
+    DisplayChange:
+      type: object
+      description: 'The only display payload (DisplayTokenChanged; hub method "displayChanged", GET /display/changes). No name, UHID, phone or arrival id.'
+      additionalProperties: false
+      required: [version, token, state]
+      properties:
+        version: { type: integer, format: int64 }
+        token: { type: string }
+        zone: { type: string, enum: [yellow, green], nullable: true, description: 'null while waiting for triage or with a doctor; Red is never shown' }
+        state: { type: string, enum: [waiting, with_doctor, removed] }
     Problem:
       type: object
       properties:

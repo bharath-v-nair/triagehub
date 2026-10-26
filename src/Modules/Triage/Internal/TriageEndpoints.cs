@@ -127,6 +127,11 @@ internal static class TriageEndpoints
         var site = author.SiteId;
         await outbox.EnqueueAsync(new OutboxEvent(site, "TriageRecorded", "arrival", targetId.ToString(),
             new { arrivalId = targetId, triageId = triage.Id, triage.Seq, zone = triage.ConfirmedZone }), cancel);
+        if (arrival is not null)
+        {
+            await DisplayEndpoints.EnqueueAsync(outbox, db, arrival, cancel);
+        }
+
         string[] alertFlags = ["stale_rule_version", "unknown_rule_version", "no_rule_version_in_effect", "server_evaluation_failed", "stub_unmatched", "after_disposition"];
         var reasons = (mismatch ? new[] { "mismatch" } : []).Concat(moreUrgent ? ["more_urgent"] : []).Concat(flags.Intersect(alertFlags)).ToArray();
         if (reasons.Length > 0)

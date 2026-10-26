@@ -16,6 +16,9 @@ public enum EndpointAccess
     /// <summary>A registered device only: sign-in and resume.</summary>
     DeviceOnly,
 
+    /// <summary>A signed-in session, or a paired display with its device credential alone (the live hub, display reads).</summary>
+    SessionOrDisplay,
+
     /// <summary>Nothing: enrolment, pairing.</summary>
     Anonymous,
 }
@@ -28,6 +31,14 @@ public static class Access
 
     public static TBuilder DeviceOnly<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(Marker.DeviceOnly);
+
+    /// <summary>A paired display may call it with its device credential alone, read-only, at its own site (ADR 0009, review S4).</summary>
+    public static TBuilder AllowDisplay<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(Marker.Display);
+
+    /// <summary>The live hub: SignalR's long-polling transport posts text frames, so the JSON-only rule is waived; the XSRF header is still checked.</summary>
+    public static TBuilder AllowHubFrames<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(Marker.HubFrames);
 
     public static TBuilder WithoutSession<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(Marker.Anonymous);
@@ -44,6 +55,7 @@ public static class Access
         : metadata.GetMetadata<Marker>() is null ? EndpointAccess.None
         : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.DeviceOnly) ? EndpointAccess.DeviceOnly
         : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.Anonymous) ? EndpointAccess.Anonymous
+        : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.Display) ? EndpointAccess.SessionOrDisplay
         : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.SessionRequired) ? EndpointAccess.Session
         : EndpointAccess.None;
 
@@ -54,6 +66,8 @@ public static class Access
         public static readonly Marker SessionRequired = new("session");
         public static readonly Marker DeviceOnly = new("device");
         public static readonly Marker Anonymous = new("anonymous");
+        public static readonly Marker Display = new("display");
+        public static readonly Marker HubFrames = new("hub-frames");
         public static readonly Marker Csrf = new("csrf");
         public static readonly Marker IpLimited = new("ip-limited");
 

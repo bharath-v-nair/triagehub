@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -18,8 +19,14 @@ namespace TriageHub.BuildingBlocks.Platform;
 /// A message whose handler throws is rolled back to its savepoint, retried with backoff (1 s doubling to 5 min) without
 /// holding up later ones, and dead-lettered after 10 attempts. Scheduling times come from the injected clock.
 /// </para>
+/// <para>
+/// After commit, the batch's feed rows go to each <see cref="IChangePublisher"/> (the live hub), so a screen never shows an
+/// uncommitted change (ADR 0010). A push that throws is kept and retried before the next batch, up to
+/// <see cref="MaxAttempts"/> times, then logged as an error; screens still get the change by catch-up from the feed.
+/// </para>
 /// </summary>
-public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IIdGenerator ids, TimeProvider time)
+public sealed class OutboxDispatcher(
+    IServiceScopeFactory scopes, IIdGenerator ids, TimeProvider time, IEnumerable<IChangePublisher> publishers, ILogger<OutboxDispatcher> logger)
 {
     public const int BatchSize = 100;
     public const int MaxAttempts = 10;
@@ -30,12 +37,16 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IIdGenerator i
 
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromMinutes(5);
 
+    private readonly IChangePublisher[] _publishers = [.. publishers];
+    private readonly ConcurrentQueue<(IChangePublisher Publisher, IReadOnlyList<FeedChange> Changes, int Attempts)> _unpublished = new();
+
     /// <summary>This instance's lease holder id.</summary>
     public Guid Holder { get; } = ids.NewId();
 
     /// <summary>Dispatches up to <see cref="BatchSize"/> due messages; null when another dispatcher holds the lease.</summary>
     public async Task<int?> DispatchBatchAsync(CancellationToken cancellationToken)
     {
+        await RetryPushesAsync(cancellationToken);
         await using var scope = scopes.CreateAsyncScope();
         var transaction = scope.ServiceProvider.GetRequiredService<RequestTransaction>();
         await transaction.BeginSystemAsync(cancellationToken);
@@ -45,7 +56,7 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IIdGenerator i
         }
 
         var handlers = scope.ServiceProvider.GetServices<IOutboxHandler>().ToArray();
-        var dispatched = 0;
+        var dispatched = new List<FeedChange>();
         foreach (var message in await DueMessagesAsync(transaction, cancellationToken))
         {
             await transaction.Transaction.SaveAsync("message", cancellationToken);
@@ -56,9 +67,8 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IIdGenerator i
                     await handler.HandleAsync(message, transaction, cancellationToken);
                 }
 
-                await AppendToFeedAsync(transaction, message, cancellationToken);
+                dispatched.Add(await AppendToFeedAsync(transaction, message, cancellationToken));
                 await transaction.Transaction.ReleaseAsync("message", cancellationToken);
-                dispatched++;
             }
             // Only a stop request ends the batch; a handler's own timeout (TaskCanceledException) is that message's failure.
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -69,7 +79,64 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IIdGenerator i
         }
 
         await transaction.CommitAsync(cancellationToken);
-        return dispatched;
+        if (dispatched.Count > 0)
+        {
+            foreach (var publisher in _publishers)
+            {
+                if (_unpublished.Any(p => p.Publisher == publisher))
+                {
+                    _unpublished.Enqueue((publisher, dispatched, 0)); // behind its earlier changes, so screens get them in version order
+                }
+                else
+                {
+                    await PushAsync(publisher, dispatched, 0, cancellationToken);
+                }
+            }
+        }
+
+        return dispatched.Count;
+    }
+
+    private async Task RetryPushesAsync(CancellationToken cancellationToken)
+    {
+        // Oldest first; once a publisher fails this round, its later changes wait too, so they never overtake.
+        var failed = new HashSet<IChangePublisher>();
+        for (var pending = _unpublished.Count; pending > 0 && _unpublished.TryDequeue(out var push); pending--)
+        {
+            if (failed.Contains(push.Publisher))
+            {
+                _unpublished.Enqueue(push);
+            }
+            else if (!await PushAsync(push.Publisher, push.Changes, push.Attempts, cancellationToken))
+            {
+                failed.Add(push.Publisher);
+            }
+        }
+    }
+
+    /// <summary>False when the push failed and was queued again.</summary>
+    private async Task<bool> PushAsync(IChangePublisher publisher, IReadOnlyList<FeedChange> changes, int attempts, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await publisher.PublishAsync(changes, cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            if (attempts + 1 < MaxAttempts)
+            {
+                _unpublished.Enqueue((publisher, changes, attempts + 1));
+                logger.LogWarning("Live push failed ({ExceptionType}); retrying with the next batch", exception.GetType().Name);
+                return false;
+            }
+            else
+            {
+                logger.LogError("Live push of {Count} changes abandoned after {Attempts} attempts ({ExceptionType}); screens catch up from the feed",
+                    changes.Count, MaxAttempts, exception.GetType().Name);
+                return true;
+            }
+        }
     }
 
     /// <summary>Deletes expired idempotency receipts (30 days), and feed and dispatched outbox rows older than 7 days.</summary>
@@ -129,7 +196,7 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IIdGenerator i
     /// Takes the site's next feed version, writes the feed row and marks the message dispatched. The feed row's time is the
     /// dispatch time, so it rises with the version and pruning by time never leaves a gap below a kept version.
     /// </summary>
-    private async Task AppendToFeedAsync(RequestTransaction transaction, OutboxMessage message, CancellationToken cancellationToken)
+    private async Task<FeedChange> AppendToFeedAsync(RequestTransaction transaction, OutboxMessage message, CancellationToken cancellationToken)
     {
         await using var command = transaction.CreateCommand("""
             with next as (
@@ -140,9 +207,11 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IIdGenerator i
               update platform.outbox set dispatched_at = $7, attempts = attempts + 1 where id = $2)
             insert into platform.change_feed (site_id, version, outbox_id, type, entity, entity_id, change, at)
             select $1, version, $2, $3, $4, $5, $6::jsonb, $7 from next
+            returning version
             """,
             message.SiteId, message.Id, message.Type, message.Entity, message.EntityId, message.Payload, time.GetUtcNow());
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        var version = (long)(await command.ExecuteScalarAsync(cancellationToken))!;
+        return new FeedChange(message.SiteId, version, message.Type, message.Entity, message.EntityId, message.Payload);
     }
 
     private async Task RecordFailureAsync(RequestTransaction transaction, OutboxMessage message, Exception exception, CancellationToken cancellationToken)

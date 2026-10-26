@@ -30,6 +30,7 @@ internal static class DispositionEndpoints
         api.MapPost("/arrivals/{arrivalId:guid}/seen", SeenAsync);
         api.MapPost("/arrivals/{arrivalId:guid}/disposition", DisposeAsync);
         api.MapGet("/board/retriage", RetriageListAsync);
+        DisplayEndpoints.Map(api);
     }
 
     private static async Task<IResult> SeenAsync(
@@ -59,6 +60,7 @@ internal static class DispositionEndpoints
         state.Stage = "seen";
         await db.SaveChangesAsync(cancel);
         await outbox.EnqueueAsync(new OutboxEvent(author.SiteId, "ArrivalSeen", "arrival", arrivalId.ToString(), new { arrivalId, status = state.Status }), cancel);
+        await DisplayEndpoints.EnqueueAsync(outbox, db, arrival, cancel);
         return TypedResults.NoContent();
     }
 
@@ -123,6 +125,7 @@ internal static class DispositionEndpoints
         await db.SaveChangesAsync(cancel);
         await arrivals.BumpVersionAsync(arrivalId, cancel);
         await outbox.EnqueueAsync(new OutboxEvent(author.SiteId, "DispositionRecorded", "arrival", arrivalId.ToString(), new { arrivalId, kind = body.Kind, zone = state.CurrentZone }), cancel);
+        await DisplayEndpoints.EnqueueAsync(outbox, db, arrival, cancel);
         return TypedResults.Created($"/api/v1/arrivals/{arrivalId}/disposition", new { arrivalId, kind = body.Kind, at, status = state.Status, zone = state.CurrentZone });
     }
 
@@ -136,22 +139,28 @@ internal static class DispositionEndpoints
 
         var now = time.GetUtcNow();
         var horizon = now + RetriageTimer.DueSoon;
-        var due = await db.States.AsNoTracking()
-            .Where(s => s.SiteId == author.SiteId && s.Status != "closed" && s.NextRetriageDueAt <= horizon)
-            .OrderBy(s => s.NextRetriageDueAt)
-            .ToListAsync(cancel);
-        var tokens = (await arrivals.ListAsync(due.Select(s => s.ArrivalId).ToArray(), cancel)).ToDictionary(a => a.Id, a => a.Token);
+        // The fail-safe due time (also the checker's): a missing or too-late due time puts the arrival on the list sooner.
+        var pulledIn = horizon - RetriageTimer.LongestInterval;
+        var due = (await db.States.AsNoTracking()
+            .Where(s => s.SiteId == author.SiteId && s.Status != "closed" && (s.LatestTriageId != null || s.NextRetriageDueAt != null)
+                        && (s.NextRetriageDueAt == null || s.NextRetriageDueAt <= horizon || s.CurrentZoneAt <= pulledIn))
+            .ToListAsync(cancel))
+            .Select(s => (State: s, DueAt: RetriageTimer.EffectiveDue(s.NextRetriageDueAt, s.CurrentZoneAt)))
+            .Where(d => d.DueAt <= horizon)
+            .OrderBy(d => d.DueAt)
+            .ToList();
+        var tokens = (await arrivals.ListAsync(due.Select(d => d.State.ArrivalId).ToArray(), cancel)).ToDictionary(a => a.Id, a => a.Token);
         return TypedResults.Ok(new
         {
-            items = due.Select(s => new
+            items = due.Select(d => new
             {
-                arrivalId = s.ArrivalId,
-                token = tokens.GetValueOrDefault(s.ArrivalId),
-                zone = s.CurrentZone,
-                status = s.Status,
-                stage = s.Stage,
-                nextRetriageDueAt = s.NextRetriageDueAt,
-                timerState = RetriageTimer.State(s.NextRetriageDueAt!.Value, now),
+                arrivalId = d.State.ArrivalId,
+                token = tokens.GetValueOrDefault(d.State.ArrivalId),
+                zone = d.State.CurrentZone,
+                status = d.State.Status,
+                stage = d.State.Stage,
+                nextRetriageDueAt = d.DueAt,
+                timerState = RetriageTimer.State(d.DueAt, now),
             }),
         });
     }

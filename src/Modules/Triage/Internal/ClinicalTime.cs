@@ -45,7 +45,20 @@ internal static class RetriageTimer
 {
     public static readonly TimeSpan DueSoon = TimeSpan.FromMinutes(5);
 
+    /// <summary>The longest re-triage interval in the G.O. (Green); no due time is ever later than this after the latest triage.</summary>
+    public static readonly TimeSpan LongestInterval = TimeSpan.FromMinutes(60);
+
     private static readonly TimeSpan Critical = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// The due time the re-triage list and the checker use, failing safe (CONTRIBUTING.md): no due time → due from the latest
+    /// triage (long overdue when even that is missing); a due time later than <see cref="LongestInterval"/> after it is pulled in.
+    /// </summary>
+    public static DateTimeOffset EffectiveDue(DateTimeOffset? nextDueAt, DateTimeOffset? latestTriageAt)
+    {
+        var due = nextDueAt ?? latestTriageAt ?? DateTimeOffset.UnixEpoch;
+        return latestTriageAt is { } at && at + LongestInterval < due ? at + LongestInterval : due;
+    }
 
     public static string State(DateTimeOffset dueAt, DateTimeOffset now) =>
         now < dueAt - DueSoon ? "on_time" : now < dueAt ? "due_soon" : now < dueAt + Critical ? "overdue" : "critical";

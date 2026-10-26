@@ -4,6 +4,7 @@ using TriageHub.BuildingBlocks.Platform;
 using TriageHub.Modules.Audit;
 using TriageHub.Modules.Board;
 using TriageHub.Modules.Identity;
+using TriageHub.Modules.Identity.Contracts;
 using TriageHub.Modules.Integration;
 using TriageHub.Modules.Ops;
 using TriageHub.Modules.Registration;
@@ -30,7 +31,11 @@ internal static class ModuleRegistration
         .AddIntegrationModule(configuration)
         .AddOpsModule(configuration);
 
-    public static IServiceCollection AddLiveHub(this IServiceCollection services) => services.AddSignalR().Services.AddSingleton<LiveConnections>().AddHostedService<LiveConnectionWatcher>();
+    public static IServiceCollection AddLiveHub(this IServiceCollection services) => services.AddSignalR().Services
+        .AddSingleton<LiveConnections>()
+        .AddSingleton<ILiveConnectionCloser>(sp => sp.GetRequiredService<LiveConnections>())
+        .AddSingleton<IChangePublisher, LiveChangePublisher>()
+        .AddHostedService<LiveConnectionWatcher>();
 
     public static IEndpointRouteBuilder MapModules(this IEndpointRouteBuilder app)
     {
@@ -51,7 +56,7 @@ internal static class ModuleRegistration
             .MapOpsModule();
 
         // The hub is outside the group: no request transaction for a long-lived connection (see LiveHub).
-        app.MapHub<LiveHub>("/api/v1/hubs/live").RequireSession().RequireCsrf();
+        app.MapHub<LiveHub>("/api/v1/hubs/live").RequireSession().AllowDisplay().RequireCsrf().AllowHubFrames();
         return app;
     }
 }

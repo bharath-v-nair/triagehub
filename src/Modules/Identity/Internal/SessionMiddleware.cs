@@ -35,7 +35,7 @@ internal static class SessionMiddleware
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
         var cancel = context.RequestAborted;
         var credential = context.Request.Cookies[SessionRules.DeviceCookie];
-        var token = access == EndpointAccess.Session ? context.Request.Cookies[SessionRules.SessionCookie] : null;
+        var token = access is EndpointAccess.Session or EndpointAccess.SessionOrDisplay ? context.Request.Cookies[SessionRules.SessionCookie] : null;
         var userActivity = context.Request.Headers["X-User-Activity"] == "1";
 
         var outcome = string.IsNullOrEmpty(credential)
@@ -57,6 +57,30 @@ internal static class SessionMiddleware
 
         var device = outcome.Device!;
         var actor = services.GetRequiredService<RequestActor>();
+        if (outcome.Staff is null && access == EndpointAccess.SessionOrDisplay)
+        {
+            // A paired display: read-only, its own site, no staff session (ADR 0009); the endpoint decides what it may see.
+            actor.SetDevice(device.Id);
+            var display = services.GetRequiredService<RequestSession>();
+            display.SetDisplay(device.Id, device.SiteId);
+            context.User = display.ToPrincipal();
+            var displayLimits = services.GetRequiredService<RateLimits>();
+            if (!displayLimits.TryAcquire($"device:{device.Id}:r", displayLimits.ReadsPerMinute, out var wait))
+            {
+                await RateLimits.RefuseAsync(context, wait);
+                return;
+            }
+
+            var displayTransaction = services.GetRequiredService<RequestTransaction>();
+            if (displayTransaction.IsActive)
+            {
+                await displayTransaction.ApplyScopeAsync(SiteScope.Site(device.SiteId), cancel);
+            }
+
+            await next(context);
+            return;
+        }
+
         if (access == EndpointAccess.DeviceOnly)
         {
             services.GetRequiredService<CurrentDevice>().Info = device;
@@ -79,7 +103,10 @@ internal static class SessionMiddleware
         }
 
         actor.Set(staff.Id, roles[0], device.Id);
-        services.GetRequiredService<RequestSession>().Set(outcome.SessionId, staff.Id, staff.DisplayName, roles, central, device.Id, device.Kind, device.SiteId, outcome.ShiftExpiresAt);
+        var session = services.GetRequiredService<RequestSession>();
+        session.Set(outcome.SessionId, staff.Id, staff.DisplayName, roles, central, device.Id, device.Kind, device.SiteId, outcome.ShiftExpiresAt,
+            outcome.Roles.Any(r => r.SiteId is null && r.Role == "Admin"));
+        context.User = session.ToPrincipal();
         var transaction = services.GetRequiredService<RequestTransaction>();
         if (transaction.IsActive)
         {
@@ -110,7 +137,7 @@ internal static class SessionMiddleware
             await seen.ExecuteNonQueryAsync(cancel);
         }
 
-        if (access == EndpointAccess.DeviceOnly)
+        if (access == EndpointAccess.DeviceOnly || (access == EndpointAccess.SessionOrDisplay && device.Kind == "display"))
         {
             return new Outcome(null, device, default, null, [], default);
         }

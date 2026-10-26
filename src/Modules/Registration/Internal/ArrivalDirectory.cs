@@ -20,6 +20,9 @@ internal sealed class ArrivalDirectory(RegistrationDbContext db) : IArrivals
     public async Task<IReadOnlyList<ArrivalRef>> ListAsync(IReadOnlyCollection<Guid> arrivalIds, CancellationToken cancellationToken) =>
         await db.Arrivals.AsNoTracking().Where(a => arrivalIds.Contains(a.Id)).Select(Ref).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<ArrivalRef>> ListSinceAsync(Guid siteId, DateTimeOffset arrivedFrom, CancellationToken cancellationToken) =>
+        await db.Arrivals.AsNoTracking().Where(a => a.SiteId == siteId && a.ArrivedAt >= arrivedFrom).OrderBy(a => a.ArrivedAt).Select(Ref).ToListAsync(cancellationToken);
+
     public async Task BumpVersionAsync(Guid arrivalId, CancellationToken cancellationToken)
     {
         var arrival = await db.Arrivals.FirstAsync(a => a.Id == arrivalId, cancellationToken);

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TriageHub.BuildingBlocks.Auditing;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Identity.Contracts;
 
 namespace TriageHub.Modules.Identity.Internal;
 
@@ -37,6 +38,39 @@ internal static class DeviceEndpoints
         admin.MapPost("/enrolment-codes", NewCodeAsync);
         admin.MapPost("/display-pairings", BindPairingAsync);
         admin.MapPost("/staff/{id:guid}/totp", EnrolTotpAsync);
+        admin.MapPost("/devices/{id:guid}/revoke", RevokeAsync);
+    }
+
+    /// <summary>
+    /// Revokes a device of the admin's site (any site only for an Admin role held centrally): its credential stops working, its shift sessions
+    /// end, and its open hub connections close at once (ADR 0009, review S5). Another site's device reads as not found.
+    /// </summary>
+    private static async Task<IResult> RevokeAsync(
+        Guid id, RequestSession session, RequestActor actor, SystemWork work, TimeProvider time, ILiveConnectionCloser live, CancellationToken cancel)
+    {
+        var now = time.GetUtcNow();
+        var siteId = await work.RunAsync(async (sp, t) =>
+        {
+            await using var revoke = t.CreateCommand(
+                "update identity.device set revoked_at = coalesce(revoked_at, $2) where id = $1 and ($3 or site_id = $4) returning site_id",
+                id, now, session.IsCentralAdmin, session.SiteId!.Value);
+            if (await revoke.ExecuteScalarAsync(cancel) is not Guid site)
+            {
+                return (Guid?)null;
+            }
+
+            await using var end = t.CreateCommand("update identity.device_session set ended_at = $2 where device_id = $1 and ended_at is null", id, now);
+            await end.ExecuteNonQueryAsync(cancel);
+            await sp.GetRequiredService<AuditWriter>().WriteAsync([new AuditEntry("device.revoked", "identity.device", id.ToString(), site, null, null)], cancel);
+            return site;
+        }, actor, cancel);
+        if (siteId is null)
+        {
+            return Problems.Result(StatusCodes.Status404NotFound, "not_found", "No such device at this site");
+        }
+
+        live.CloseDevice(id);
+        return TypedResults.NoContent();
     }
 
     private static async Task<IResult> NewCodeAsync(

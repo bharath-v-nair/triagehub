@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TriageHub.Modules.Board.Internal;
 
 namespace TriageHub.Modules.Board;
 
@@ -11,5 +12,9 @@ public static class BoardModule
     public static IServiceCollection AddBoardModule(this IServiceCollection services, IConfiguration configuration) => services;
 
     /// <param name="api">The <c>/api/v1</c> route group.</param>
-    public static IEndpointRouteBuilder MapBoardModule(this IEndpointRouteBuilder api) => api;
+    public static IEndpointRouteBuilder MapBoardModule(this IEndpointRouteBuilder api)
+    {
+        ChangeEndpoints.Map(api);
+        return api;
+    }
 }

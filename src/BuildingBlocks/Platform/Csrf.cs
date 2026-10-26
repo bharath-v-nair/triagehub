@@ -9,7 +9,8 @@ namespace TriageHub.BuildingBlocks.Platform;
 /// Double-submit XSRF token on every state-changing call, sign-in included (review S1, ADR 0015). The server sets a
 /// <c>__Host-</c> cookie that script can read; the client copies it into <c>X-XSRF-TOKEN</c> (Angular's XSRF support, with
 /// the cookie name configured). A cross-site page cannot read the cookie, and <c>SameSite=Strict</c> keeps the session
-/// cookies off cross-site requests. A write with a body must also be JSON, which a plain HTML form cannot send.
+/// cookies off cross-site requests. A write with a body must also be JSON, which a plain HTML form cannot send; the live
+/// hub's long-polling transport posts SignalR frames as text, so there the XSRF header is the check.
 /// </summary>
 public static class Csrf
 {
@@ -42,7 +43,7 @@ public static class Csrf
             }
 
             var hasBody = context.Request.ContentLength > 0 || context.Request.Headers.ContainsKey("Transfer-Encoding");
-            if (hasBody && !IsJson(context.Request.ContentType))
+            if (hasBody && !IsJson(context.Request.ContentType) && !Access.Has(context, Access.Marker.HubFrames))
             {
                 await Problems.WriteAsync(context, StatusCodes.Status415UnsupportedMediaType, "unsupported_media_type", "Writes must be application/json");
                 return;

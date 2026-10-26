@@ -26,6 +26,9 @@ public interface IOutboxHandler
 /// </summary>
 public sealed class Outbox(RequestTransaction transaction, IIdGenerator ids, TimeProvider time)
 {
+    /// <summary>camelCase, so a payload record and an anonymous payload store the same field names.</summary>
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
     public async Task EnqueueAsync(OutboxEvent outboxEvent, CancellationToken cancellationToken)
     {
         await using var command = transaction.CreateCommand("""
@@ -33,7 +36,7 @@ public sealed class Outbox(RequestTransaction transaction, IIdGenerator ids, Tim
             values ($1, $2, $3, $4, $5, $6, $7)
             """,
             ids.NewId(), outboxEvent.SiteId, outboxEvent.Type, outboxEvent.Entity, outboxEvent.EntityId,
-            new NpgsqlParameter { Value = JsonSerializer.Serialize(outboxEvent.Payload), NpgsqlDbType = NpgsqlDbType.Jsonb },
+            new NpgsqlParameter { Value = JsonSerializer.Serialize(outboxEvent.Payload, Json), NpgsqlDbType = NpgsqlDbType.Jsonb },
             time.GetUtcNow());
         await command.ExecuteNonQueryAsync(cancellationToken);
     }

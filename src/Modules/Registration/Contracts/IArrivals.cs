@@ -16,6 +16,9 @@ public interface IArrivals
 
     Task<IReadOnlyList<ArrivalRef>> ListAsync(IReadOnlyCollection<Guid> arrivalIds, CancellationToken cancellationToken);
 
+    /// <summary>A site's arrivals since a time, for the display's "waiting for triage" panel.</summary>
+    Task<IReadOnlyList<ArrivalRef>> ListSinceAsync(Guid siteId, DateTimeOffset arrivedFrom, CancellationToken cancellationToken);
+
     /// <summary>A user-edited field changed elsewhere (the disposition): bumps <c>arrival.version</c> (ADR 0015 B7).</summary>
     Task BumpVersionAsync(Guid arrivalId, CancellationToken cancellationToken);
 }

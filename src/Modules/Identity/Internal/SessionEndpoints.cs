@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using TriageHub.BuildingBlocks.Auditing;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Identity.Contracts;
 
 namespace TriageHub.Modules.Identity.Internal;
 
@@ -222,7 +223,7 @@ internal static partial class SessionEndpoints
     }
 
     private static async Task<NoContent> SignOutAsync(
-        RequestSession session, RequestActor actor, SystemWork work, AuditWriter audit, TimeProvider time, HttpContext http, CancellationToken cancel)
+        RequestSession session, RequestActor actor, SystemWork work, AuditWriter audit, TimeProvider time, HttpContext http, ILiveConnectionCloser live, CancellationToken cancel)
     {
         // The app role reads every site's rows for a central user but may not write them, so ending the shift is a system step.
         var now = time.GetUtcNow();
@@ -231,6 +232,7 @@ internal static partial class SessionEndpoints
             await using var end = t.CreateCommand("update identity.device_session set ended_at = $1 where id = $2 and ended_at is null", now, session.SessionId!.Value);
             return await end.ExecuteNonQueryAsync(cancel);
         }, null, cancel);
+        live.CloseSession(session.SessionId!.Value); // the session row is already ended: no open hub connection keeps pushing (S5)
         await audit.WriteAsync([new AuditEntry("session.sign_out", "identity.device_session", session.SessionId.ToString(), session.SiteId, null, null)], cancel);
         http.Response.Cookies.Delete(SessionRules.SessionCookie, new CookieOptions { Secure = true, SameSite = SameSiteMode.Strict, Path = "/" });
         return TypedResults.NoContent();
