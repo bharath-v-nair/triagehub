@@ -301,8 +301,27 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Arrival' }
           description: Created
-        '200': { $ref: '#/components/responses/Replayed' }
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Arrival' }
+          description: 'The same Idempotency-Key, or the same client arrivalId with a new key, seen before: the existing arrival, no second patient or arrival'
         '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/slip:
+    get:
+      tags: [Registration]
+      summary: The token slip, an 80 mm HTML page for window.print() (no patient details on it)
+      parameters: [{ $ref: '#/components/parameters/ArrivalId' }]
+      responses:
+        '200':
+          content:
+            text/html:
+              schema: { type: string }
+          description: 'HTML with @page size 80mm 90mm'
+        '404': { $ref: '#/components/responses/Problem' }
   /arrivals/{arrivalId}:
     get:
       tags: [Board]
@@ -320,7 +339,10 @@ paths:
   /arrivals/{arrivalId}/link-patient:
     post:
       tags: [Registration]
-      summary: Link an unknown or unlinked arrival to a patient / UHID
+      summary: Link an unknown patient to a real identity, or give a known patient a UHID that exists (ADR 0017)
+      description: |
+        Unknown patient: give one of `patientId` (a patient of this site, or of another site with `exactLookup`), `newPatient`, or a `uhid` found locally or in the eHealth directory. The unknown patient's arrivals move to the known patient; a link row keeps both patient ids; the change is audited and can be reversed (`unlink-patient`).
+        Known patient with "UHID pending": give `uhid` only; it must exist in the directory (TriageHub never issues one).
       parameters:
         - $ref: '#/components/parameters/ArrivalId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -338,8 +360,48 @@ paths:
               properties:
                 patientId: { type: string, format: uuid }
                 uhid: { type: string }
+                newPatient: { type: object, description: Same fields as RegisterArrival.newPatient }
+                exactLookup: { type: object, description: Same as RegisterArrival.exactLookup }
+                reason: { type: string, description: 'Free text; kept off the audit row' }
       responses:
-        '200': { description: Linked }
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  arrivalId: { type: string, format: uuid }
+                  patientId: { type: string, format: uuid }
+                  version: { type: integer }
+          description: Linked; the arrival version rose
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/unlink-patient:
+    post:
+      tags: [Registration]
+      summary: Reverse a link; the moved arrivals return to the unknown patient
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+      responses:
+        '200': { description: Reversed }
         '409': { $ref: '#/components/responses/Problem' }
   /arrivals/{arrivalId}/triages:
     post:
@@ -818,19 +880,34 @@ components:
     PatientSummary:
       type: object
       properties:
-        patientId: { type: string, format: uuid }
-        uhid: { type: string, nullable: true }
-        name: { type: string }
-        sex: { type: string, enum: [male, female, other, unknown] }
+        patientId: { type: string, format: uuid, nullable: true, description: Null for an eHealth match that has no TriageHub patient yet (register it with newPatient and this UHID) }
+        uhid: { type: string, nullable: true, description: Null when masked }
+        name: { type: string, description: 'Initials ("R. N.") when masked' }
+        sex: { type: string, enum: [male, female, other] }
         ageYears: { type: integer, nullable: true }
+        ageBand: { type: string, description: 'Masked matches only, e.g. "40-49"' }
+        phone: { type: string, description: 'eHealth matches only; prefills registration' }
         source: { type: string, enum: [local, ehealth] }
+        masked: { type: boolean, description: 'True for a patient of another site found by an exact UHID or exact full phone; the full record opens once an arrival links the site (ADR 0015 B9)' }
     RegisterArrival:
       type: object
       required: [arrivalId, modeOfArrival]
       properties:
         arrivalId: { type: string, format: uuid, description: Client-made UUIDv7 }
         token: { type: string, nullable: true, description: Device-prefixed offline token (e.g. T2-07); server assigns when online }
-        stubOfToken: { type: string, nullable: true, description: Token-linked stub created on an offline tablet }
+        stubOfToken: { type: string, nullable: true, description: 'Token-linked stub created on an offline tablet; merged on sync (a later step; step 1.5 ignores it)' }
+        arrivedAt: { type: string, format: date-time, nullable: true, description: 'Device time of arrival, for an offline registration; the server clock is used when absent or in the future' }
+        exactLookup:
+          type: object
+          nullable: true
+          description: 'Needed to attach a patient of another site by patientId: the exact UHID or full phone that found it (ADR 0015 B9); else 422'
+          properties:
+            uhid: { type: string, nullable: true }
+            phone: { type: string, nullable: true }
+        broughtByName: { type: string, nullable: true, description: 'Who brought the patient, any patient (ADR 0017)' }
+        broughtByRelation: { type: string, nullable: true }
+        guardianName: { type: string, nullable: true }
+        guardianRelation: { type: string, nullable: true }
         broughtDeadAwaitingDoctor: { type: boolean, default: false, description: No zone; only a doctor's disposition sets Black }
         patientId: { type: string, format: uuid, nullable: true, description: "Existing patient, or client UUIDv7 for newPatient" }
         newPatient:
@@ -838,34 +915,32 @@ components:
           nullable: true
           properties:
             name: { type: string }
-            sex: { type: string, enum: [male, female, other, unknown] }
+            sex: { type: string, enum: [male, female, other], description: 'Required; estimated for an unknown patient (the rules engine needs it)' }
             birthDate: { type: string, format: date, nullable: true }
-            ageEstimateYears: { type: integer, nullable: true }
+            ageEstimateYears: { type: integer, nullable: true, minimum: 0, maximum: 120, description: 'Age is always present: a birth date or this estimate (an unknown patient: this)' }
             phone: { type: string, nullable: true }
             address: { type: string, nullable: true }
             identifyingMarks: { type: string, nullable: true, description: Unknown patient only }
-            uhid: { type: string, nullable: true, description: 'From an eHealth search match; null = UHID pending. TriageHub never issues one; no Aadhaar field (ADR 0017)' }
-            broughtByName: { type: string, nullable: true, description: 'Who brought the patient, any patient (ADR 0017)' }
-            broughtByRelation: { type: string, nullable: true }
-            guardianName: { type: string, nullable: true }
-            guardianRelation: { type: string, nullable: true }
+            uhid: { type: string, nullable: true, description: 'From an eHealth search match; null = UHID pending. TriageHub never issues one; no Aadhaar field (ADR 0017). A UHID that already belongs to a patient links to that patient and flags the arrival (uhid_clash)' }
         isUnknown: { type: boolean, default: false, description: 'Unknown patient: newPatient carries estimated age, sex and identifyingMarks; name may be empty (ADR 0017)' }
         unknownLabel: { type: string, nullable: true }
         modeOfArrival: { type: string, enum: [walk_in, ambulance, referral, police, other] }
         phoneSkipReason: { $ref: '#/components/schemas/SkipReason' }
         addressSkipReason: { $ref: '#/components/schemas/SkipReason' }
         possibleMlc: { type: boolean, default: false, description: 'Raises possible MLC (an MLC event); was isMlc. Only a doctor confirms or clears (ADR 0017)' }
-        wristbandBarcode: { type: string, nullable: true }
+        wristbandBarcode: { type: string, nullable: true, description: 'Not stored yet (the wristband table comes with the tablet screens, step 1.8)' }
     SkipReason:
       type: string
       nullable: true
       enum: [no_phone, unconscious, refused, not_known, null]
-      description: Per arrival (asked every time, also for a found patient); required when the patient's phone / address is blank (ADR 0017); clinical commands are still stored, with a validation flag (ADR 0015 B6)
+      description: Per arrival (asked every time, also for a found patient); required when the patient's phone / address is blank (ADR 0017); 400 online, but a registration that carries an offline token is stored with a validation flag (ADR 0015 B6). Ignored when the phone / address is present
     Arrival:
       type: object
       properties:
         arrivalId: { type: string, format: uuid }
-        token: { type: string }
+        patientId: { type: string, format: uuid }
+        patientLabel: { type: string, description: 'Name, or "Unknown male ~40" for an unknown patient (ADR 0017); initials for a patient of another site' }
+        token: { type: string, description: 'Online: the site''s daily number, "001"; offline: the device-prefixed token, kept as sent' }
         arrivedAt: { type: string, format: date-time }
         status: { type: string, enum: [waiting, in_treatment, awaiting_death_confirmation, closed] }
         currentZone: { $ref: '#/components/schemas/Zone', nullable: true }

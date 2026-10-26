@@ -76,6 +76,12 @@ public static class Idempotency
         }
 
         var transaction = http.RequestServices.GetRequiredService<RequestTransaction>();
+        if (transaction.Scope is { Kind: "all" })
+        {
+            // Central roles read every site and write nothing (ADR 0006).
+            return Problems.Result(StatusCodes.Status403Forbidden, "read_only", "Central roles cannot change site records");
+        }
+
         if (transaction.Scope is not { Kind: "site", SiteId: { } siteId })
         {
             throw new InvalidOperationException("An idempotent write needs a site scope.");

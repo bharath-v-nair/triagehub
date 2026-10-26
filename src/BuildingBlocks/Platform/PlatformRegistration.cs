@@ -23,6 +23,7 @@ public static class PlatformRegistration
         services.TryAddSingleton<IIdGenerator, UuidV7Generator>();
         services.TryAddScoped<RequestActor>();
         services.TryAddScoped<RequestSession>();
+        services.AddCommandAuthor();
         services.TryAddSingleton<RateLimits>();
         services.Configure<ForwardedHeadersOptions>(options => ConfigureForwardedHeaders(options, configuration));
         services.TryAddScoped<AuditWriter>();

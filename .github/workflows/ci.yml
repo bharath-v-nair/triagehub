@@ -37,6 +37,7 @@ jobs:
           if ls *.sln *.slnx 2>/dev/null | grep -q .; then echo "dotnet=true" >> "$GITHUB_OUTPUT"; fi
           if [ -f web/package.json ]; then echo "web=true" >> "$GITHUB_OUTPUT"; fi
           if [ -f rules/package.json ]; then echo "rules=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -f tests/slip/package.json ]; then echo "slip=true" >> "$GITHUB_OUTPUT"; fi
           # The design check installs browser fonts from a slow apt mirror (~12 min), so on a PR it runs only when design/ changed.
           if [ -f design/package.json ] && { [ "${{ github.event_name }}" != "pull_request" ] || git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -q '^design/'; }; then echo "design=true" >> "$GITHUB_OUTPUT"; fi
 
@@ -57,7 +58,7 @@ jobs:
           ! grep -qE "High|Critical" vuln.txt
 
       - name: Set up Node
-        if: steps.detect.outputs.web == 'true' || steps.detect.outputs.rules == 'true' || steps.detect.outputs.design == 'true'
+        if: steps.detect.outputs.web == 'true' || steps.detect.outputs.rules == 'true' || steps.detect.outputs.design == 'true' || steps.detect.outputs.slip == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -71,6 +72,15 @@ jobs:
           npm run build
           npx playwright install --with-deps chromium
           npm run test:e2e
+          npm audit --audit-level=high
+
+      - name: Token slip prints at 80 mm (PDF snapshot, S20)
+        if: steps.detect.outputs.slip == 'true'
+        working-directory: tests/slip
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
           npm audit --audit-level=high
 
       - name: Rules golden cases (browser evaluator)

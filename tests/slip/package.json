@@ -1,0 +1,13 @@
+{
+  "name": "triagehub-slip-tests",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Prints the registration token slip to PDF at 80 mm (step 1.5, review condition S20)",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test --reporter=line"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

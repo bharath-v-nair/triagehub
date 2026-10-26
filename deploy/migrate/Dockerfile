@@ -17,6 +17,7 @@ RUN set -e; \
     bundle BuildingBlocks PlatformDbContext 05-platform; \
     bundle Modules/Trial TrialDbContext 10-trial; \
     bundle Modules/Identity IdentityDbContext 20-identity; \
+    bundle Modules/Registration RegistrationDbContext 25-registration; \
     bundle Modules/Audit AuditDbContext 30-audit
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0
