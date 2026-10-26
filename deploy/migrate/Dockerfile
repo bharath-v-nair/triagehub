@@ -5,6 +5,9 @@ WORKDIR /source
 COPY .config/ .config/
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/ src/
+# The startup project builds the Rules module, which embeds files from rules/.
+COPY rules/vendor/json-logic.js rules/vendor/
+COPY rules/src/evaluator.js rules/src/
 RUN dotnet tool restore && dotnet restore src/TriageHub.Api/TriageHub.Api.csproj
 # The numeric prefix is the order the bundles run in; add each new module context here.
 # The platform schema (receipts, outbox, change feed) lives in BuildingBlocks and comes first.

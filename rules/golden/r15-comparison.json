@@ -1,0 +1,95 @@
+{
+ "note": "R15 (docs/sources/independent-golden-cases.json) run through rule version 1. All 60 cases agree on the suggested zone except those listed. Agreements include R15-49 to R15-52 (children, Red by chest pain) and R15-54 (pregnancy, incomplete); R15 left the child and pregnancy thresholds unspecified, rule version 1 takes them from the source ADR 0007 cites (docs/sources/triage-clinical-rules.md sections 3 and 6), so R15's placeholder rule ids (child_physiology_thresholds_unavailable, pregnancy_cemonc_flags_unspecified) do not exist in v1. R15's fired-rule ids for the boundary gap fills (gap_spo2_95_upward, gap_sbp_90_upward, gap_sbc_15_upward, gap_grbs_below_54_mg_dl) are the v1 ids.",
+ "disagreements": [
+  {
+   "id": "R15-02",
+   "r15": "green",
+   "v1": "incomplete",
+   "why": "ADR 0007: the Yellow and Green physiological checklists are identical, so physiology alone cannot pick Yellow or Green; with no complaint, injury or mechanism item ticked the suggestion is incomplete and the nurse decides. R15 itself applies this rule in R15-46."
+  },
+  {
+   "id": "R15-03",
+   "r15": "green",
+   "v1": "incomplete",
+   "why": "ADR 0007: the Yellow and Green physiological checklists are identical, so physiology alone cannot pick Yellow or Green; with no complaint, injury or mechanism item ticked the suggestion is incomplete and the nurse decides. R15 itself applies this rule in R15-46."
+  },
+  {
+   "id": "R15-07",
+   "r15": "green",
+   "v1": "incomplete",
+   "why": "ADR 0007: the Yellow and Green physiological checklists are identical, so physiology alone cannot pick Yellow or Green; with no complaint, injury or mechanism item ticked the suggestion is incomplete and the nurse decides. R15 itself applies this rule in R15-46."
+  },
+  {
+   "id": "R15-09",
+   "r15": "green",
+   "v1": "incomplete",
+   "why": "ADR 0007: the Yellow and Green physiological checklists are identical, so physiology alone cannot pick Yellow or Green; with no complaint, injury or mechanism item ticked the suggestion is incomplete and the nurse decides. R15 itself applies this rule in R15-46."
+  },
+  {
+   "id": "R15-10",
+   "r15": "green",
+   "v1": "incomplete",
+   "why": "ADR 0007: the Yellow and Green physiological checklists are identical, so physiology alone cannot pick Yellow or Green; with no complaint, injury or mechanism item ticked the suggestion is incomplete and the nurse decides. R15 itself applies this rule in R15-46."
+  },
+  {
+   "id": "R15-14",
+   "r15": "green",
+   "v1": "incomplete",
+   "why": "ADR 0007: the Yellow and Green physiological checklists are identical, so physiology alone cannot pick Yellow or Green; with no complaint, injury or mechanism item ticked the suggestion is incomplete and the nurse decides. R15 itself applies this rule in R15-46."
+  },
+  {
+   "id": "R15-15",
+   "r15": "green",
+   "v1": "incomplete",
+   "why": "ADR 0007: the Yellow and Green physiological checklists are identical, so physiology alone cannot pick Yellow or Green; with no complaint, injury or mechanism item ticked the suggestion is incomplete and the nurse decides. R15 itself applies this rule in R15-46."
+  },
+  {
+   "id": "R15-17",
+   "r15": "green",
+   "v1": "incomplete",
+   "why": "ADR 0007: the Yellow and Green physiological checklists are identical, so physiology alone cannot pick Yellow or Green; with no complaint, injury or mechanism item ticked the suggestion is incomplete and the nurse decides. R15 itself applies this rule in R15-46."
+  },
+  {
+   "id": "R15-20",
+   "r15": "green",
+   "v1": "red",
+   "why": "ADR 0015 B3: GCS exactly 12 is unassigned on the form and resolves upward to Red (rule gap_gcs_12_upward)."
+  },
+  {
+   "id": "R15-21",
+   "r15": "green",
+   "v1": "incomplete",
+   "why": "ADR 0007: the Yellow and Green physiological checklists are identical, so physiology alone cannot pick Yellow or Green; with no complaint, injury or mechanism item ticked the suggestion is incomplete and the nurse decides. R15 itself applies this rule in R15-46."
+  },
+  {
+   "id": "R15-22",
+   "r15": "green",
+   "v1": "incomplete",
+   "why": "ADR 0007: the Yellow and Green physiological checklists are identical, so physiology alone cannot pick Yellow or Green; with no complaint, injury or mechanism item ticked the suggestion is incomplete and the nurse decides. R15 itself applies this rule in R15-46."
+  },
+  {
+   "id": "R15-23",
+   "r15": "green",
+   "v1": "incomplete",
+   "why": "ADR 0007: the Yellow and Green physiological checklists are identical, so physiology alone cannot pick Yellow or Green; with no complaint, injury or mechanism item ticked the suggestion is incomplete and the nurse decides. R15 itself applies this rule in R15-46."
+  },
+  {
+   "id": "R15-24",
+   "r15": "green",
+   "v1": "incomplete",
+   "why": "ADR 0007: the Yellow and Green physiological checklists are identical, so physiology alone cannot pick Yellow or Green; with no complaint, injury or mechanism item ticked the suggestion is incomplete and the nurse decides. R15 itself applies this rule in R15-46."
+  },
+  {
+   "id": "R15-29",
+   "r15": "yellow",
+   "v1": "incomplete",
+   "why": "Cervical Spine Injury with SBC >15 is a Yellow/Green physiological item, not an injury list item (ADR 0007); with nothing ticked the suggestion is incomplete. Ticking Stable spine injury (Any) makes it Yellow (golden case covers both)."
+  },
+  {
+   "id": "R15-56",
+   "r15": "green",
+   "v1": "incomplete",
+   "why": "GRBS 54 fires no zone rule (alert only, ADR 0007 note); with nothing ticked the suggestion is incomplete, as in R15-46."
+  }
+ ]
+}

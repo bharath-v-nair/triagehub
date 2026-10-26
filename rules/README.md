@@ -1,0 +1,31 @@
+# rules
+
+Rule version 1 of the G.O. 998/2020 Triage Format and the one evaluator both hosts run (ADR 0007, ADR 0015 B1–B3, ADR 0017).
+**v1 provisional: demo only, not clinically approved.**
+
+| Path | What |
+|---|---|
+| `v1/rule-set.json` | The rule version: inputs and their types, required inputs, 121 rules (one per form item, 88, with the form's id, wording and section; plus 33 labelled gap fills and alerts) |
+| `src/evaluator.js` | Lint (restricted operators, null guards, no condition that can hold for a missing value, checked again on all-null inputs), input normalisation (absent → `null`), required-input check, rule evaluation, highest zone wins. JSON text in, JSON text out |
+| `vendor/json-logic.js` | json-logic-js 2.0.5 (MIT), the exact npm file; `SHA256SUMS` pins it. .NET embeds this file and `src/evaluator.js` (Jint) |
+| `golden/v1-cases.json` | Golden cases: the spec for v1 |
+| `golden/v1-results.json` | The evaluator's exact output per case. Vitest and the .NET tests both compare with it byte for byte |
+| `golden/r15-comparison.json` | R15's independent cases vs v1: every zone disagreement and why |
+
+`npm test` runs the browser host; `dotnet test --project tests/TriageHub.Rules.Tests` runs the server host on the same files.
+After a reviewed rule change, `npm run snapshot` rewrites `golden/v1-results.json`.
+
+## How a suggestion is made
+- Every rule is checked. Red if any Red rule fires, else Yellow if any Yellow rule fires.
+- Otherwise Green only when a Green item fired, no required input is missing and no value is invalid; else **incomplete** (the nurse decides).
+- Invalid values (wrong type, outside the declared range, e.g. GCS outside 3–15, SpO2 over 100, or a list item no rule knows) are reported in `invalidInputs` and treated as missing.
+- The Yellow and Green physiological checklists are identical on the form, so they are `screen` items: shown, no zone effect.
+- Alerts (GRBS 54–69 mg/dL, neonate) are shown and never change the zone. Black is never suggested.
+- Inputs: `ageMonths` and `sex` come from the patient record (S14); `pregnancy` from the triage form is the only pregnancy source.
+  Pregnancy is required for anyone not recorded as male aged 12–50 years (144–611 months).
+
+## Gap fills (provisional; sources in each rule's `source`)
+- Unassigned form values resolve upward (ADR 0015 B3): SpO2 95, SBP 90, GCS 12, SBC 15, 5 stairs, 3× height, 20% burn → Red; 10% burn → Yellow; airway threatened / obstructed → Red.
+- Children (< 18 years, `ageMonths` < 216): the adult RR, SpO2, PR, SBP and DBP numbers do not apply; the child bands of ADR 0007's cited source (R9 §3.1, rules K-12 to K-15) do. Stridor, AVPU / GCS, SBC and every complaint, injury and mechanism item apply at all ages.
+- Pregnancy: the CEmONC 2024 Red values of ADR 0007's cited source (R9 §3.3) on top; temperature drives no rule (ADR 0007).
+- GRBS < 54 mg/dL → Red; GRBS is never required (ADR 0007 note, ADR 0017).

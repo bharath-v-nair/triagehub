@@ -1,0 +1,72 @@
+using System.Text.Json;
+using Jint;
+using Jint.Runtime;
+using TriageHub.Modules.Rules.Contracts;
+
+namespace TriageHub.Modules.Rules.Internal;
+
+/// <summary>
+/// Runs <c>rules/vendor/json-logic.js</c> and <c>rules/src/evaluator.js</c>, embedded byte for byte, inside Jint.
+/// A fresh engine per call keeps calls independent and thread-safe; the parsed scripts are shared.
+/// </summary>
+internal sealed class JintRuleEvaluator : IRuleEvaluator
+{
+    private static readonly Prepared<Acornima.Ast.Script> JsonLogic = Prepare("rules/vendor/json-logic.js");
+    private static readonly Prepared<Acornima.Ast.Script> Evaluator = Prepare("rules/src/evaluator.js");
+
+    public RuleEvaluation Evaluate(string ruleVersionJson, string inputsJson)
+    {
+        string json;
+        try
+        {
+            json = Call("evaluate", ruleVersionJson, inputsJson);
+        }
+        catch (JavaScriptException e) when (e.Message.StartsWith("Rule version fails lint", StringComparison.Ordinal))
+        {
+            throw new RuleVersionInvalidException(e.Message);
+        }
+        catch (JavaScriptException e)
+        {
+            throw new ArgumentException($"Rule version or inputs are not valid JSON: {e.Message}", e);
+        }
+
+        using var result = JsonDocument.Parse(json);
+        var root = result.RootElement;
+        return new RuleEvaluation(
+            json,
+            root.GetProperty("suggestion").GetString()!,
+            Strings(root, "firedRules"),
+            Strings(root, "screenItems"),
+            Strings(root, "alerts"),
+            Strings(root, "missingInputs"),
+            Strings(root, "invalidInputs"));
+    }
+
+    public IReadOnlyList<string> Lint(string ruleVersionJson) =>
+        JsonSerializer.Deserialize<string[]>(Call("lint", ruleVersionJson))!;
+
+    private static string Call(string function, params string[] arguments)
+    {
+        // The timeout guards against a runaway rule, not speed: each call lints the whole version, and on a busy
+        // 2-core CI runner that took just over 2 s.
+        var engine = new Engine(options => options
+            .TimeoutInterval(TimeSpan.FromSeconds(10))
+            .LimitRecursion(256)
+            .LimitMemory(64 * 1024 * 1024));
+        engine.Execute(JsonLogic);
+        engine.Execute(Evaluator);
+        var rules = engine.GetValue("triageRules");
+        return engine.Invoke(rules.Get(function), arguments.Cast<object>().ToArray()).AsString();
+    }
+
+    private static string[] Strings(JsonElement root, string name) =>
+        root.GetProperty(name).EnumerateArray().Select(item => item.GetString()!).ToArray();
+
+    private static Prepared<Acornima.Ast.Script> Prepare(string resource)
+    {
+        using var stream = typeof(JintRuleEvaluator).Assembly.GetManifestResourceStream(resource)
+            ?? throw new InvalidOperationException($"Embedded rule file {resource} is missing.");
+        using var reader = new StreamReader(stream);
+        return Engine.PrepareScript(reader.ReadToEnd(), resource);
+    }
+}

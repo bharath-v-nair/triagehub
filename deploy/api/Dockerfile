@@ -3,6 +3,9 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /source
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/ src/
+# The Rules module embeds the shared evaluator from rules/ (same bytes the browser runs).
+COPY rules/vendor/json-logic.js rules/vendor/
+COPY rules/src/evaluator.js rules/src/
 RUN dotnet publish src/TriageHub.Api/TriageHub.Api.csproj -c Release -o /app --no-self-contained
 
 # Chiseled: no shell or package manager; runs as the non-root "app" user.

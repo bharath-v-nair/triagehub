@@ -17,5 +17,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/TriageHub.Architecture.Tests/TriageHub.Architecture.Tests.csproj" />
     <Project Path="tests/TriageHub.Integration.Tests/TriageHub.Integration.Tests.csproj" />
+    <Project Path="tests/TriageHub.Rules.Tests/TriageHub.Rules.Tests.csproj" />
   </Folder>
 </Solution>

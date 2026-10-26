@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { lint, ruleSet } from './support';
+
+const guard = (x: string) => ({ '!==': [{ var: x }, null] });
+const withCondition = (condition: unknown) => ({ ...ruleSet, rules: [{ ...ruleSet.rules[0], condition }] });
+
+describe('null-guard linter (ADR 0015 B1)', () => {
+  it('passes rule version 1', () => expect(lint(ruleSet)).toEqual([]));
+
+  it.each([
+    ['an unguarded comparison', { '<': [{ var: 'spo2' }, 95] }, /without a preceding !== null guard/],
+    ['a guard after the comparison', { and: [{ '<': [{ var: 'spo2' }, 95] }, guard('spo2')] }, /without a preceding/],
+    ['a guard on another input', { and: [guard('heartRate'), { '<': [{ var: 'spo2' }, 95] }] }, /on spo2 without/],
+    ['a guard inside or does not cover a sibling', { or: [guard('spo2'), { '<': [{ var: 'spo2' }, 95] }] }, /without a preceding/],
+    ['unguarded numeric equality', { '===': [{ var: 'spo2' }, 95] }, /without a preceding/],
+    ['unguarded arithmetic', { and: [guard('systolicBp'), { '<': [{ var: 'systolicBp' }, { '+': [70, { var: 'ageYears' }] }] }] }, /on ageYears without/],
+    ['loose equality', { '==': [{ var: 'airway' }, 'patent'] }, /operator == is not allowed/],
+    ['if', { if: [true, true, false] }, /operator if is not allowed/],
+    ['a truthiness test on a var', { and: [{ var: 'stridor' }] }, /truthiness/],
+    ['a truthiness test with !', { '!': { var: 'stridor' } }, /truthiness/],
+    ['an unknown input', { '===': [{ var: 'glucoseMmolL' }, null] }, /unknown input "glucoseMmolL"/],
+    ['! (true when the guarded test is false, e.g. missing)', { '!': { and: [guard('spo2'), { '>=': [{ var: 'spo2' }, 95] }] } }, /! is not allowed/],
+    ['=== null', { '===': [{ var: 'spo2' }, null] }, /can hold for a missing value/],
+    ['!== a literal', { '!==': [{ var: 'airway' }, 'patent'] }, /can hold for a missing value/],
+    ['! in', { '!': { in: ['chest_pain', { var: 'complaints' }] } }, /! is not allowed/],
+    ['var against var', { '===': [{ var: 'spo2' }, { var: 'gcs' }] }, /one literal only/],
+    ['in on a string input (substring match)', { in: ['male', { var: 'sex' }] }, /in needs a string and a list input/],
+    ['var with a default', { '===': [{ var: ['airway', 'patent'] }, 'patent'] }, /unknown input/],
+    ['three-operand between', { and: [guard('gcs'), { '<': [12, { var: 'gcs' }, 15] }] }, /takes two operands/],
+  ])('rejects %s', (_, condition, message) => {
+    expect(lint(withCondition(condition)).join('\n')).toMatch(message);
+  });
+
+  it('rejects a condition that holds when every input is missing (backstop)', () => {
+    expect(lint(withCondition({ '<': [{ '+': [1, 2] }, 5] })).join('\n')).toMatch(/fires when every input is missing/);
+    expect(lint(withCondition({ in: [{ var: 'airway' }, ['threatened']] }))).toEqual([]);
+  });
+
+  it('rejects bad rule metadata', () => {
+    const rule = ruleSet.rules[0];
+    expect(lint({ ...ruleSet, rules: [rule, rule] }).join('\n')).toMatch(/duplicate id/);
+    expect(lint({ ...ruleSet, rules: [{ ...rule, zone: 'black' }] }).join('\n')).toMatch(/bad zone/);
+    expect(lint({ ...ruleSet, rules: [{ ...rule, effect: 'lower' }] }).join('\n')).toMatch(/effect must be/);
+  });
+
+  it('lints required-input conditions too', () => {
+    const requiredInputs = [{ id: 'x', anyOf: ['spo2'], when: { '>': [{ var: 'ageMonths' }, 1] } }];
+    expect(lint({ ...ruleSet, requiredInputs }).join('\n')).toMatch(/required input x: > on ageMonths/);
+  });
+});

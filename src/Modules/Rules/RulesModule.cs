@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TriageHub.Modules.Rules.Contracts;
+using TriageHub.Modules.Rules.Internal;
 
 namespace TriageHub.Modules.Rules;
 
@@ -8,7 +10,8 @@ namespace TriageHub.Modules.Rules;
 /// <remarks>Other modules see only <c>Contracts</c>; everything else stays <c>internal</c> under <c>Internal</c>.</remarks>
 public static class RulesModule
 {
-    public static IServiceCollection AddRulesModule(this IServiceCollection services, IConfiguration configuration) => services;
+    public static IServiceCollection AddRulesModule(this IServiceCollection services, IConfiguration configuration) =>
+        services.AddSingleton<IRuleEvaluator, JintRuleEvaluator>();
 
     /// <param name="api">The <c>/api/v1</c> route group.</param>
     public static IEndpointRouteBuilder MapRulesModule(this IEndpointRouteBuilder api) => api;

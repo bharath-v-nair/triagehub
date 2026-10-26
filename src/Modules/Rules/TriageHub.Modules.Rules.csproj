@@ -2,4 +2,13 @@
   <ItemGroup>
     <ProjectReference Include="../../BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Jint (BSD-2-Clause) runs the same json-logic-js and evaluator files as the browser (ADR 0007). -->
+    <PackageReference Include="Jint" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Embedded straight from rules/, never copied: the bundle test checks the bytes against rules/vendor/SHA256SUMS. -->
+    <EmbeddedResource Include="../../../rules/vendor/json-logic.js" LogicalName="rules/vendor/json-logic.js" />
+    <EmbeddedResource Include="../../../rules/src/evaluator.js" LogicalName="rules/src/evaluator.js" />
+  </ItemGroup>
 </Project>

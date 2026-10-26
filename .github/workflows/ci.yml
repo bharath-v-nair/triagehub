@@ -17,7 +17,7 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,7 +37,8 @@ jobs:
           if ls *.sln *.slnx 2>/dev/null | grep -q .; then echo "dotnet=true" >> "$GITHUB_OUTPUT"; fi
           if [ -f web/package.json ]; then echo "web=true" >> "$GITHUB_OUTPUT"; fi
           if [ -f rules/package.json ]; then echo "rules=true" >> "$GITHUB_OUTPUT"; fi
-          if [ -f design/package.json ]; then echo "design=true" >> "$GITHUB_OUTPUT"; fi
+          # The design check installs browser fonts from a slow apt mirror (~12 min), so on a PR it runs only when design/ changed.
+          if [ -f design/package.json ] && { [ "${{ github.event_name }}" != "pull_request" ] || git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -q '^design/'; }; then echo "design=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Set up .NET
         if: steps.detect.outputs.dotnet == 'true'

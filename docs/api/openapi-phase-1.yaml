@@ -706,8 +706,8 @@ components:
       type: object
       description: G.O. 998/2020 Triage Format plus the inputs rule v1 needs (ADR 0007, ADR 0017). Missing = unknown. A new triage never copies an earlier triage's values.
       properties:
-        ageMonths: { type: integer }
-        pregnancy: { type: string, enum: [not_applicable, not_pregnant, pregnant, unknown], description: 'Asked for women 12-50: yes / no / not sure (= unknown) (ADR 0017)' }
+        ageMonths: { type: integer, minimum: 0, description: 'Derived from the patient record (birth date or age estimate, months allowed), not typed on the form; the evaluator also receives the patient''s sex from the record (S14)' }
+        pregnancy: { type: string, enum: [not_applicable, not_pregnant, pregnant, unknown], description: 'The single source of pregnancy status for the rules (S14). Asked for women 12-50 and for sex other / unknown aged 12-50: yes / no / not sure (= unknown) (ADR 0017); required for them, so a missing answer makes the suggestion incomplete' }
         gestationWeeks: { type: integer, nullable: true, description: When pregnant }
         gravida: { type: integer, nullable: true, description: Optional }
         parity: { type: integer, nullable: true, description: Optional }
@@ -890,12 +890,25 @@ components:
           items:
             type: object
             properties:
-              id: { type: string }
-              zone: { type: string, enum: [red, yellow, green] }
-              description: { type: string }
+              id: { type: string, description: 'The R12 form field id for a form item; gap_* / alert_* for gap fills' }
+              zone: { type: string, enum: [red, yellow, green], nullable: true, description: Null for an alert }
+              effect: { type: string, enum: [zone, screen, alert], description: 'zone sets the suggestion; screen = a Yellow / Green physiological checklist item, shown, no zone effect (ADR 0007); alert = shown to the doctor, no zone effect' }
+              section: { type: string, description: 'Form section, e.g. RED — A. PHYSIOLOGICAL' }
+              label: { type: string, description: The form's exact wording for a form item }
               source: { type: string }
               gapFill: { type: boolean }
-              condition: { type: object, description: JsonLogic (restricted operator set) }
+              appliesTo: { type: string, enum: [all, adult, child_under_1, child_1_to_5, child_6_to_12, child_13_to_17, pregnant] }
+              condition: { type: object, description: 'JsonLogic (restricted operator set, null-guarded; ADR 0015 B1)' }
+        inputs: { type: object, additionalProperties: true, description: 'Every input the rules read, with its type; the evaluator passes absent ones as null (ADR 0015 B1)' }
+        requiredInputs:
+          type: array
+          description: Missing ones make the suggestion incomplete unless a Red or Yellow rule fires (ADR 0015 B1)
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              anyOf: { type: array, items: { type: string } }
+              when: { type: object, description: JsonLogic; required only when it holds }
     BoardItem:
       type: object
       properties:

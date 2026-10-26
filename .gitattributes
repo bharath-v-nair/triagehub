@@ -1,0 +1,2 @@
+# The rule files are hashed and must be byte-identical on every machine (ADR 0015 B1).
+rules/** text eol=lf
