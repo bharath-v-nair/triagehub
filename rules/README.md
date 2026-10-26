@@ -5,7 +5,7 @@ Rule version 1 of the G.O. 998/2020 Triage Format and the one evaluator both hos
 
 | Path | What |
 |---|---|
-| `v1/rule-set.json` | The rule version: inputs and their types, required inputs, 121 rules (one per form item, 88, with the form's id, wording and section; plus 33 labelled gap fills and alerts) |
+| `v1/rule-set.json` | The rule version: inputs and their types, required inputs, 122 rules (one per form item, 88, with the form's id, wording and section; plus 34 labelled gap fills and alerts) |
 | `src/evaluator.js` | Lint (restricted operators, null guards, no condition that can hold for a missing value, checked again on all-null inputs), input normalisation (absent → `null`), required-input check, rule evaluation, highest zone wins. JSON text in, JSON text out |
 | `vendor/json-logic.js` | json-logic-js 2.0.5 (MIT), the exact npm file; `SHA256SUMS` pins it. .NET embeds this file and `src/evaluator.js` (Jint) |
 | `golden/v1-cases.json` | Golden cases: the spec for v1 |
@@ -20,9 +20,10 @@ After a reviewed rule change, `npm run snapshot` rewrites `golden/v1-results.jso
 - Otherwise Green only when a Green item fired, no required input is missing and no value is invalid; else **incomplete** (the nurse decides).
 - Invalid values (wrong type, outside the declared range, e.g. GCS outside 3–15, SpO2 over 100, or a list item no rule knows) are reported in `invalidInputs` and treated as missing.
 - The Yellow and Green physiological checklists are identical on the form, so they are `screen` items: shown, no zone effect.
-- Alerts (GRBS 54–69 mg/dL, neonate) are shown and never change the zone. Black is never suggested.
+- Alerts (GRBS 54–69 mg/dL, neonate, age not entered) are shown and never change the zone. Black is never suggested.
 - Inputs: `ageMonths` and `sex` come from the patient record (S14); `pregnancy` from the triage form is the only pregnancy source.
   Pregnancy is required for anyone not recorded as male aged 12–50 years (144–611 months).
+- Missing age fails safe (ADR 0007 note, 26 Oct 2026): the adult rules apply when `ageMonths` is null (age null or ≥ 216 months) and the alert `gap_age_missing` says so. Age stays a required input, so the result is never Green without it. Child bands and pregnancy rules still need the age or pregnancy value. The linter allows `=== null` only in that adult guard (exact shape) and in alerts, which never set the zone.
 
 ## Gap fills (provisional; sources in each rule's `source`)
 - Unassigned form values resolve upward (ADR 0015 B3): SpO2 95, SBP 90, GCS 12, SBC 15, 5 stairs, 3× height, 20% burn → Red; 10% burn → Yellow; airway threatened / obstructed → Red.

@@ -36,6 +36,28 @@ describe('null-guard linter (ADR 0015 B1)', () => {
     expect(lint(withCondition({ in: [{ var: 'airway' }, ['threatened']] }))).toEqual([]);
   });
 
+  describe('missing age uses adult limits (step 1.4b)', () => {
+    const ageNull = { '===': [{ var: 'ageMonths' }, null] };
+    const adultBand = { and: [guard('ageMonths'), { '>=': [{ var: 'ageMonths' }, 216] }] };
+    const spo2Low = { and: [guard('spo2'), { '<': [{ var: 'spo2' }, 95] }] };
+    const alertRule = (condition: unknown) => ({ ...ruleSet, rules: [{ ...ruleSet.rules[0], effect: 'alert', zone: null, condition }] });
+
+    it('allows the adult guard "age is null or >= 216" in front of a guarded check', () => {
+      expect(lint(withCondition({ and: [{ or: [ageNull, adultBand] }, spo2Low] }))).toEqual([]);
+    });
+    it.each([
+      ['a zone rule that holds when age alone is missing', ageNull],
+      ['age null or a vital check', { or: [ageNull, spo2Low] }],
+      ['age null or a child band', { and: [{ or: [ageNull, { and: [guard('ageMonths'), { '<': [{ var: 'ageMonths' }, 12] }] }] }, spo2Low] }],
+      ['age null on another input', { and: [{ or: [{ '===': [{ var: 'spo2' }, null] }, adultBand] }, spo2Low] }],
+    ])('rejects %s', (_, condition) => {
+      expect(lint(withCondition(condition)).join('\n')).toMatch(/can hold for a missing value|fires when every input is missing/);
+    });
+    it('lets an alert (never sets the zone) test for a missing age', () => {
+      expect(lint(alertRule(ageNull))).toEqual([]);
+    });
+  });
+
   it('rejects bad rule metadata', () => {
     const rule = ruleSet.rules[0];
     expect(lint({ ...ruleSet, rules: [rule, rule] }).join('\n')).toMatch(/duplicate id/);

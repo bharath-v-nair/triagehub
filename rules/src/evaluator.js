@@ -13,6 +13,10 @@
   var ZONES = ["red", "yellow", "green"];
   var DERIVED = { ageYears: "number" };
 
+  /** Step 1.4b: a missing age uses the adult limits, so "age is null or an adult" may open an adult rule (never any other null test). */
+  var AGE_NULL = JSON.stringify({ "===": [{ "var": "ageMonths" }, null] });
+  var ADULT_BAND = JSON.stringify({ "and": [{ "!==": [{ "var": "ageMonths" }, null] }, { ">=": [{ "var": "ageMonths" }, 216] }] });
+
   function isObject(x) { return x !== null && typeof x === "object" && !Array.isArray(x); }
   function opOf(node) { var keys = Object.keys(node); return keys.length === 1 ? keys[0] : null; }
   function operands(node, op) { var a = node[op]; return Array.isArray(a) ? a : [a]; }
@@ -54,7 +58,7 @@
   /**
    * Publish checks (ADR 0015 B1): only the restricted operators; known inputs; no truthiness tests; every ordering
    * comparison, numeric equality and arithmetic on `var X` sits inside an `and` that first checks X !== null.
-   * Rule conditions are strict: no `!`, no `=== null`, `!==` only as a null guard, equality only between a var and a
+   * Zone and screen conditions are strict (an alert never changes the zone, so it may test for a missing value): no `!`, no `=== null`, `!==` only as a null guard, equality only between a var and a
    * non-null literal, `in` only on a list input or a literal list, so no condition can hold because a value is missing.
    */
   function lintNode(node, guards, where, needBoolean, problems, known, strict) {
@@ -86,7 +90,8 @@
         scope = scope.concat(guardsProvided(a));
       });
     } else if (op === "or") {
-      lintArgs(true);
+      if (strict && args.length === 2 && JSON.stringify(args[0]) === AGE_NULL && JSON.stringify(args[1]) === ADULT_BAND) lintNode(args[1], guards, where, true, problems, known, strict);
+      else lintArgs(true);
     } else if (op === "!") {
       if (strict) problems.push(where + ": ! is not allowed in a rule condition");
       if (args.length !== 1) problems.push(where + ": ! takes one operand");
@@ -131,8 +136,9 @@
       if (rule.effect === "alert" ? rule.zone !== null : !has(ZONES, rule.zone)) problems.push(where + ": bad zone for effect " + rule.effect);
       if (typeof rule.label !== "string" || typeof rule.source !== "string") problems.push(where + ": needs a label and a source");
       var before = problems.length;
-      lintNode(rule.condition, [], where, true, problems, known, true);
-      if (problems.length === before && root.jsonLogic.apply(rule.condition, allNull) === true) problems.push(where + ": fires when every input is missing");
+      var isAlert = rule.effect === "alert";
+      lintNode(rule.condition, [], where, true, problems, known, !isAlert);
+      if (!isAlert && problems.length === before && root.jsonLogic.apply(rule.condition, allNull) === true) problems.push(where + ": fires when every input is missing");
     });
     def.requiredInputs.forEach(function (req, i) {
       var where = "required input " + (req && req.id ? req.id : "#" + i);

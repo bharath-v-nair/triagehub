@@ -56,6 +56,7 @@ Two findings shaped this version:
 - The rules workbench (S12) edits rules through forms, never raw JSON for clinicians.
 - The safety review (S13) can replay any past triage against any version.
 - Hazard log covers: wrong rule published, stale version on a device, missing value treated as normal, child evaluated with adult rules, unapproved gap-fill thresholds.
+- 26 Oct 2026: missing age → the adult limits apply and the alert `gap_age_missing` ("Age not entered: adult limits used; enter age or estimated age") is raised (fail-safe; extends the "unassigned values resolve to the more urgent zone" rule). The adult bands are the most sensitive, so a child is over-triaged, never under-triaged. Child bands and pregnancy rules are unchanged. Provisional.
 
 ## Defending it (likely drill-downs)
 - *How do you know the device and server agree?* They run the same evaluator code; golden cases prove it in both test suites; the server re-evaluates on sync and flags mismatches.
