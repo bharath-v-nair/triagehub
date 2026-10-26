@@ -1,0 +1,21 @@
+namespace TriageHub.Modules.Registration.Contracts;
+
+/// <summary>An arrival as other modules see it: no names or other identifying fields (N23).</summary>
+public sealed record ArrivalRef(Guid Id, Guid SiteId, string Token, DateOnly TokenDay, DateTimeOffset ArrivedAt, bool BroughtDeadFlag);
+
+/// <summary>
+/// Arrivals for the Triage and Board modules (ADR 0015 B8). Every call runs in the request transaction under its site
+/// scope, so an arrival of another site is never found.
+/// </summary>
+public interface IArrivals
+{
+    Task<ArrivalRef?> FindAsync(Guid arrivalId, CancellationToken cancellationToken);
+
+    /// <summary>The arrival with this token on the IST day of <paramref name="at"/>, at the caller's site (ADR 0015 B4 token-linked stub).</summary>
+    Task<ArrivalRef?> FindByTokenAsync(string token, DateTimeOffset at, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ArrivalRef>> ListAsync(IReadOnlyCollection<Guid> arrivalIds, CancellationToken cancellationToken);
+
+    /// <summary>A user-edited field changed elsewhere (the disposition): bumps <c>arrival.version</c> (ADR 0015 B7).</summary>
+    Task BumpVersionAsync(Guid arrivalId, CancellationToken cancellationToken);
+}

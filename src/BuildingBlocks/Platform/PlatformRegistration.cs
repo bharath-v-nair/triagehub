@@ -28,6 +28,7 @@ public static class PlatformRegistration
         services.Configure<ForwardedHeadersOptions>(options => ConfigureForwardedHeaders(options, configuration));
         services.TryAddScoped<AuditWriter>();
         services.TryAddScoped<Outbox>();
+        services.TryAddScoped<SyncConflicts>();
         services.TryAddSingleton<OutboxDispatcher>();
         if (configuration.GetValue("Outbox:Enabled", true))
         {

@@ -1,0 +1,221 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using TriageHub.BuildingBlocks.Persistence;
+using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Registration.Contracts;
+using TriageHub.Modules.Rules.Contracts;
+
+namespace TriageHub.Modules.Triage.Internal;
+
+internal sealed record RecordTriageRequest(
+    DateTimeOffset? PerformedAt, Guid? RuleVersionId, JsonElement? Inputs, string? SuggestedZone, string[]? FiredRules, string? ConfirmedZone,
+    string? OverrideReason, Guid? DraftAuthorId, string? StubToken);
+
+/// <summary>Recording a triage or re-triage (LLD §4.2): append-only, re-evaluated by the server, never rejected for its content.</summary>
+internal static class TriageEndpoints
+{
+    internal static readonly string[] ClinicalRoles = ["Nurse", "Doctor"];
+    private static readonly string[] Suggestions = ["red", "yellow", "green", "incomplete"];
+    private static readonly string[] Zones = ["red", "yellow", "green"];
+
+    public static void Map(IEndpointRouteBuilder api)
+    {
+        api.MapPost("/arrivals/{arrivalId:guid}/triages", RecordAsync);
+        DispositionEndpoints.Map(api);
+    }
+
+    private static async Task<IResult> RecordAsync(
+        Guid arrivalId, RecordTriageRequest body, HttpContext http, TriageDbContext db, RequestTransaction transaction, ICommandAuthor authors,
+        IArrivals arrivals, IRuleVersions versions, IRuleEvaluator evaluator, TimeProvider time, IIdGenerator ids, Outbox outbox, SyncConflicts conflicts,
+        CancellationToken cancel)
+    {
+        if (authors.Resolve(http) is not { } author || !author.InRole(ClinicalRoles))
+        {
+            return Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Only the nurse and the doctor record a triage");
+        }
+
+        if (body is not { PerformedAt: { } performedAt, RuleVersionId: { } ruleVersionId, Inputs: { ValueKind: JsonValueKind.Object } inputs }
+            || !Suggestions.Contains(body.SuggestedZone) || !Zones.Contains(body.ConfirmedZone))
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "performedAt, ruleVersionId, inputs and the zones are required");
+        }
+
+        var now = time.GetUtcNow();
+        var flags = new List<string>();
+        var clinicalAt = ClinicalTime.Resolve(performedAt, http.Request.Headers[ClinicalTime.DeviceTimeHeader], now, flags);
+
+        // A tablet that did not know the arrival sends its own stub id and the slip's token; it joins the desk's arrival (ADR 0015 B4).
+        Guid? stubId = null;
+        var arrival = await arrivals.FindAsync(arrivalId, cancel);
+        if (arrival is null && !string.IsNullOrWhiteSpace(body.StubToken))
+        {
+            stubId = arrivalId;
+            arrival = await arrivals.FindByTokenAsync(body.StubToken.Trim(), clinicalAt, cancel);
+            if (arrival is null)
+            {
+                flags.Add("stub_unmatched");
+            }
+        }
+        else if (arrival is null)
+        {
+            return Problems.Result(StatusCodes.Status404NotFound, "not_found", "Arrival not found");
+        }
+
+        var targetId = arrival?.Id ?? arrivalId;
+        await LockAsync(transaction, targetId, cancel);
+
+        var inputsJson = inputs.GetRawText();
+        var verdict = await ServerEvaluation.EvaluateAsync(versions, evaluator, author.SiteId, ruleVersionId, clinicalAt, inputsJson, flags, cancel);
+        if (!inputs.TryGetProperty("temperatureC", out var temperature) || temperature.ValueKind != JsonValueKind.Number)
+        {
+            if (!inputs.TryGetProperty("temperatureNotMeasured", out var notMeasured) || notMeasured.ValueKind != JsonValueKind.True)
+            {
+                flags.Add("temperature_missing");
+            }
+        }
+
+        if ((body.SuggestedZone == "incomplete" || body.ConfirmedZone != body.SuggestedZone) && string.IsNullOrWhiteSpace(body.OverrideReason))
+        {
+            flags.Add("override_reason_missing");
+        }
+
+        var disposed = await db.Dispositions.AnyAsync(d => d.ArrivalId == targetId, cancel);
+        if (disposed)
+        {
+            flags.Add("after_disposition");
+        }
+
+        var mismatch = verdict.Zone != body.SuggestedZone;
+        var moreUrgent = verdict.Zone is "red" or "yellow" && ServerEvaluation.Rank(verdict.Zone) > ServerEvaluation.Rank(body.ConfirmedZone);
+        var triage = new TriageRecord
+        {
+            Id = ids.NewId(),
+            ArrivalId = targetId,
+            SiteId = author.SiteId,
+            Seq = await db.Triages.Where(t => t.ArrivalId == targetId).Select(t => (int?)t.Seq).MaxAsync(cancel) + 1 ?? 1,
+            PerformedAt = performedAt,
+            ClinicalAt = clinicalAt,
+            ReceivedAt = now,
+            NurseId = author.StaffId,
+            EditorId = body.DraftAuthorId,
+            RuleVersionId = ruleVersionId,
+            Inputs = inputsJson,
+            ValidationFlags = [.. flags],
+            SuggestedZone = body.SuggestedZone!,
+            FiredRules = JsonSerializer.Serialize(body.FiredRules ?? []),
+            ConfirmedZone = body.ConfirmedZone!,
+            OverrideReason = body.OverrideReason,
+            ServerZone = verdict.Zone,
+            ServerRuleVersionId = verdict.RuleVersionId,
+            ServerResult = verdict.ResultJson,
+            MismatchFlag = mismatch,
+            Offline = now - clinicalAt > TimeSpan.FromMinutes(2),
+            StubArrivalId = stubId,
+            Signature = author.Signature,
+        };
+        db.Triages.Add(triage);
+        if (arrival is not null && !disposed)
+        {
+            await ApplyAsync(db, arrival, triage, verdict.Zone, verdict.RetriageMinutes, cancel);
+        }
+
+        await db.SaveChangesAsync(cancel);
+
+        var site = author.SiteId;
+        await outbox.EnqueueAsync(new OutboxEvent(site, "TriageRecorded", "arrival", targetId.ToString(),
+            new { arrivalId = targetId, triageId = triage.Id, triage.Seq, zone = triage.ConfirmedZone }), cancel);
+        string[] alertFlags = ["stale_rule_version", "unknown_rule_version", "no_rule_version_in_effect", "server_evaluation_failed", "stub_unmatched", "after_disposition"];
+        var reasons = (mismatch ? new[] { "mismatch" } : []).Concat(moreUrgent ? ["more_urgent"] : []).Concat(flags.Intersect(alertFlags)).ToArray();
+        if (reasons.Length > 0)
+        {
+            // Pushed to the board at once (review S11); the nurse's zone stands until a clinician acts.
+            await outbox.EnqueueAsync(new OutboxEvent(site, "TriageAlert", "arrival", targetId.ToString(),
+                new { arrivalId = targetId, triageId = triage.Id, reasons, confirmedZone = triage.ConfirmedZone, serverZone = verdict.Zone }), cancel);
+        }
+
+        if (stubId is { } stub && arrival is not null)
+        {
+            await outbox.EnqueueAsync(new OutboxEvent(site, "StubMerged", "arrival", targetId.ToString(), new { arrivalId = targetId, stubArrivalId = stub, triageId = triage.Id }), cancel);
+        }
+        else if (stubId is { } unmatched)
+        {
+            await conflicts.RecordAsync(site, unmatched, "stub_merge", body.StubToken!.Trim(), triage.Id.ToString(), new { triageId = triage.Id, token = body.StubToken.Trim(), zone = triage.ConfirmedZone }, cancel);
+        }
+
+        return TypedResults.Created($"/api/v1/arrivals/{targetId}/triages/{triage.Id}", new
+        {
+            triageId = triage.Id,
+            arrivalId = targetId,
+            seq = triage.Seq,
+            performedAt,
+            clinicalAt,
+            nurseId = triage.NurseId,
+            suggestedZone = triage.SuggestedZone,
+            confirmedZone = triage.ConfirmedZone,
+            serverZone = verdict.Zone,
+            serverRuleVersionId = verdict.RuleVersionId,
+            mismatch,
+            moreUrgent,
+            offline = triage.Offline,
+            validationFlags = triage.ValidationFlags,
+            firedRules = body.FiredRules ?? [],
+            inputs,
+        });
+    }
+
+    /// <summary>The latest triage by clinical time sets the zone and the next due time; an older one arriving late changes nothing.</summary>
+    internal static async Task ApplyAsync(
+        TriageDbContext db, ArrivalRef arrival, TriageRecord triage, string? serverZone, IReadOnlyDictionary<string, int> minutes, CancellationToken cancel)
+    {
+        var state = await StateAsync(db, arrival, cancel);
+        if (state.CurrentZoneAt is { } latest && triage.ClinicalAt < latest)
+        {
+            return;
+        }
+
+        state.CurrentZone = triage.ConfirmedZone;
+        state.CurrentZoneAt = triage.ClinicalAt;
+        // A more urgent server zone never changes the zone, but brings the next re-triage forward; with no server result, the shortest interval (fail safe).
+        var interval = serverZone is null ? minutes.Values.DefaultIfEmpty(15).Min()
+            : minutes.GetValueOrDefault(ServerEvaluation.Rank(serverZone) > ServerEvaluation.Rank(triage.ConfirmedZone) && serverZone != "incomplete" ? serverZone : triage.ConfirmedZone, 15);
+        state.NextRetriageDueAt = triage.ClinicalAt.AddMinutes(interval);
+        state.LatestTriageId = triage.Id;
+        using var document = JsonDocument.Parse(triage.Inputs);
+        var inputs = document.RootElement;
+        state.IsPregnant = inputs.TryGetProperty("pregnancy", out var pregnancy) && pregnancy.ValueKind == JsonValueKind.String && pregnancy.GetString() == "pregnant";
+        state.HasDrugAllergy = inputs.TryGetProperty("drugAllergy", out var allergy) && allergy.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(allergy.GetString());
+        if (state.Stage == "registered")
+        {
+            state.Stage = "triaged";
+        }
+    }
+
+    /// <summary>The arrival's state row, made on first use: waiting, or awaiting a doctor when the desk flagged brought dead (ADR 0015 B10).</summary>
+    internal static async Task<ArrivalState> StateAsync(TriageDbContext db, ArrivalRef arrival, CancellationToken cancel)
+    {
+        if (await db.States.FirstOrDefaultAsync(s => s.ArrivalId == arrival.Id, cancel) is { } state)
+        {
+            return state;
+        }
+
+        state = new ArrivalState
+        {
+            ArrivalId = arrival.Id,
+            SiteId = arrival.SiteId,
+            Stage = "registered",
+            Status = arrival.BroughtDeadFlag ? "awaiting_death_confirmation" : "waiting",
+        };
+        db.States.Add(state);
+        return state;
+    }
+
+    /// <summary>Serialises commands for one arrival (sequence numbers, the one-time disposition) until the request commits.</summary>
+    internal static async Task LockAsync(RequestTransaction transaction, Guid arrivalId, CancellationToken cancel)
+    {
+        await using var command = transaction.CreateCommand("select pg_advisory_xact_lock(hashtextextended($1, 0))", arrivalId.ToString());
+        await command.ExecuteNonQueryAsync(cancel);
+    }
+}

@@ -428,6 +428,8 @@ paths:
           description: Stored; includes the server re-evaluation
         '200': { $ref: '#/components/responses/Replayed' }
         '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'No arrival with this id at the site, and no stubToken sent', $ref: '#/components/responses/Problem' }
   /arrivals/{arrivalId}/seen:
     post:
       tags: [Board]
@@ -439,8 +441,17 @@ paths:
         - $ref: '#/components/parameters/CommandSignature'
         - $ref: '#/components/parameters/UserActivity'
         - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                performedAt: { type: string, format: date-time, nullable: true, description: Device time of first contact; defaults to receipt }
       responses:
-        '204': { description: Recorded (no-op if already set) }
+        '204': { description: 'Recorded: first doctor contact, status in_treatment (no-op if already set or closed)' }
+        '404': { $ref: '#/components/responses/Problem' }
   /arrivals/{arrivalId}/disposition:
     post:
       tags: [Board]
@@ -459,7 +470,7 @@ paths:
             schema: { $ref: '#/components/schemas/RecordDisposition' }
       responses:
         '201': { description: Closed }
-        '409': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'A disposition already exists; this one is kept as a sync_conflict row (ADR 0015 B7)', $ref: '#/components/responses/Problem' }
 
   /arrivals/{arrivalId}/previous-visits:
     get:
@@ -657,7 +668,7 @@ paths:
   /board/retriage:
     get:
       tags: [Board]
-      summary: Arrivals due or overdue for re-triage
+      summary: Open arrivals (waiting, in treatment, triaged but flagged brought dead) due within 5 minutes or overdue for re-triage (step 1.6a; review S12)
       responses:
         '200':
           content:
@@ -665,8 +676,8 @@ paths:
               schema:
                 type: object
                 properties:
-                  feedVersion: { type: integer, format: int64 }
-                  items: { type: array, items: { $ref: '#/components/schemas/BoardItem' } }
+                  feedVersion: { type: integer, format: int64, description: Added with the change feed (step 1.6b) }
+                  items: { type: array, items: { $ref: '#/components/schemas/RetriageItem' } }
           description: Re-triage list
 
   /display:
@@ -1016,6 +1027,7 @@ components:
           enum: [red, yellow, green]
         overrideReason: { type: string, nullable: true, description: Required when confirmedZone differs from suggestedZone or suggestion is incomplete }
         draftAuthorId: { type: string, format: uuid, nullable: true }
+        stubToken: { type: string, nullable: true, description: 'Token-linked stub (ADR 0015 B4): the slip token when the path id is the tablet''s own stub id' }
     Triage:
       type: object
       properties:
@@ -1025,8 +1037,13 @@ components:
         nurseId: { type: string, format: uuid }
         suggestedZone: { $ref: '#/components/schemas/SuggestedZone' }
         confirmedZone: { $ref: '#/components/schemas/Zone' }
-        serverZone: { $ref: '#/components/schemas/SuggestedZone' }
+        arrivalId: { type: string, format: uuid, description: 'The desk arrival a stub triage was merged into, else the path id' }
+        clinicalAt: { type: string, format: date-time, description: performedAt corrected for clock skew (review S3) }
+        serverZone: { $ref: '#/components/schemas/SuggestedZone', nullable: true, description: 'The more urgent of the device version and the version in effect at clinicalAt; never changes confirmedZone' }
+        serverRuleVersionId: { type: string, format: uuid, nullable: true }
         mismatch: { type: boolean }
+        moreUrgent: { type: boolean, description: Server zone Red or Yellow and above the confirmed zone; a board alert was raised }
+        validationFlags: { type: array, items: { type: string }, description: 'e.g. stale_rule_version, unknown_rule_version, clock_skew, temperature_missing (LLD §4.2)' }
         offline: { type: boolean }
         firedRules: { type: array, items: { type: string } }
         inputs: { $ref: '#/components/schemas/TriageInputs', description: Every nurse finding and vital, read-only on S5 (ADR 0017) }
@@ -1036,6 +1053,7 @@ components:
       properties:
         kind: { $ref: '#/components/schemas/DispositionKind' }
         note: { type: string, nullable: true }
+        performedAt: { type: string, format: date-time, nullable: true, description: Device time; defaults to receipt }
     PreviousVisit:
       type: object
       description: One earlier closed arrival of the same patient at this site (ADR 0017)
@@ -1190,6 +1208,16 @@ components:
         timerState: { type: string, enum: [on_time, due_soon, overdue, critical] }
         stage: { type: string, enum: [registered, triaged, seen, closed] }
         version: { type: integer }
+    RetriageItem:
+      type: object
+      properties:
+        arrivalId: { type: string, format: uuid }
+        token: { type: string }
+        zone: { $ref: '#/components/schemas/Zone', nullable: true }
+        status: { type: string, enum: [waiting, in_treatment, awaiting_death_confirmation] }
+        stage: { type: string, enum: [registered, triaged, seen, closed] }
+        nextRetriageDueAt: { type: string, format: date-time }
+        timerState: { type: string, enum: [on_time, due_soon, overdue, critical], description: 'due_soon from 5 min before, overdue from the due time, critical 15 min after (LLD §4.3)' }
     Change:
       type: object
       properties:

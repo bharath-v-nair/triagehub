@@ -10,5 +10,7 @@
     <!-- Embedded straight from rules/, never copied: the bundle test checks the bytes against rules/vendor/SHA256SUMS. -->
     <EmbeddedResource Include="../../../rules/vendor/json-logic.js" LogicalName="rules/vendor/json-logic.js" />
     <EmbeddedResource Include="../../../rules/src/evaluator.js" LogicalName="rules/src/evaluator.js" />
+    <!-- Version 1, inserted as a published rule version by the first Rules migration. -->
+    <EmbeddedResource Include="../../../rules/v1/rule-set.json" LogicalName="rules/v1/rule-set.json" />
   </ItemGroup>
 </Project>

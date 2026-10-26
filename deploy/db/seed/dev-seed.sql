@@ -4,7 +4,7 @@
 begin;
 select set_config('app.scope', 'system', true);
 
--- id blocks: 0000 sites, 0001 staff, 0002 staff roles, 0003 devices
+-- id blocks: 0000 sites, 0001 staff, 0002 staff roles, 0003 devices, 0010 rule versions (v1 comes from the Rules migration)
 insert into trial.site (id, code, name, district, is_lead, timezone)
 select ('01930000-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid,
        'S' || lpad(n::text, 2, '0'),
@@ -42,5 +42,11 @@ select ('01930000-0003-7000-8000-' || lpad((s.n * 10 + d.k)::text, 12, '0'))::uu
   from generate_series(1, 7) as s (n)
  cross join (values (1, 'tablet'), (2, 'desk'), (3, 'workstation'), (4, 'display')) as d (k, kind)
 on conflict (id) do nothing;
+
+-- Rule version 1 in effect at every site from 1 Jan 2026 (ADR 0007: rollout per site with an effective-from time).
+insert into rules.site_rule_rollout (site_id, rule_version_id, effective_from)
+select ('01930000-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, '01930000-0010-7000-8000-000000000001', '2026-01-01T00:00:00+05:30'
+  from generate_series(1, 7) as n
+on conflict do nothing;
 
 commit;

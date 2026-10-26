@@ -8,6 +8,7 @@ COPY src/ src/
 # The startup project builds the Rules module, which embeds files from rules/.
 COPY rules/vendor/json-logic.js rules/vendor/
 COPY rules/src/evaluator.js rules/src/
+COPY rules/v1/rule-set.json rules/v1/
 RUN dotnet tool restore && dotnet restore src/TriageHub.Api/TriageHub.Api.csproj
 # The numeric prefix is the order the bundles run in; add each new module context here.
 # The platform schema (receipts, outbox, change feed) lives in BuildingBlocks and comes first.
@@ -18,6 +19,8 @@ RUN set -e; \
     bundle Modules/Trial TrialDbContext 10-trial; \
     bundle Modules/Identity IdentityDbContext 20-identity; \
     bundle Modules/Registration RegistrationDbContext 25-registration; \
+    bundle Modules/Rules RulesDbContext 26-rules; \
+    bundle Modules/Triage TriageDbContext 27-triage; \
     bundle Modules/Audit AuditDbContext 30-audit
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0
