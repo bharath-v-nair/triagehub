@@ -115,6 +115,12 @@ jobs:
           curl -fsS http://localhost:8080/health/ready | grep -qx Healthy
           curl -fsS http://localhost:8080/ | grep -q TriageHub
 
+      - name: Web app served with its CSP (N3)
+        run: |
+          curl -fsS http://localhost:8080/triage | grep -q 'http-equiv="Content-Security-Policy"'
+          curl -fsSI http://localhost:8080/ | grep -qi "frame-ancestors 'none'"
+          curl -fsS http://localhost:8080/ngsw.json | grep -q '"index": "/index.html"'
+
       - name: Migrated, seeded and isolated
         # The app role sees nothing without a scope; the system role sees the seed only in its own scope.
         run: |

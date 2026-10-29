@@ -1,0 +1,23 @@
+@if (session.session()?.demo) {
+  <div class="synthetic-strip">Demo · synthetic data only</div>
+}
+<header class="bar">
+  <span class="brand">TriageHub</span>
+  @if (session.mode() === 'tour') {
+    <span class="tag">Tour · sample data, read-only</span>
+  }
+  <span class="spacer"></span>
+  <th-sync-status-chip [state]="live.state()" [lastDataAt]="live.lastDataAt()" [now]="now()" />
+</header>
+
+<div class="notices">
+  @if (storage() === 'not-protected') {
+    <div class="alert" data-tone="info" role="status">
+      <div>Storage not protected on this browser: send saved work before closing it.</div>
+    </div>
+  }
+</div>
+
+<main>
+  <router-outlet />
+</main>

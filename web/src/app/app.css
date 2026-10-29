@@ -1,0 +1,35 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  font-weight: 700;
+  font-size: 18px;
+}
+.tag {
+  color: var(--muted-foreground);
+}
+.spacer {
+  flex: 1;
+}
+.notices:not(:empty) {
+  display: grid;
+  gap: 8px;
+  padding: 8px 16px;
+}
+main {
+  flex: 1;
+}
+.locked {
+  padding: 48px 24px;
+  text-align: center;
+}

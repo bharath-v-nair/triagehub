@@ -1,0 +1,52 @@
+import { signal } from '@angular/core';
+import { HubConnectionBuilder, HubConnectionState, type HubConnection } from '@microsoft/signalr';
+import { API_BASE } from '../api/api';
+
+/** Live / Connecting / Offline / Updates every 10 s (LLD §3 status chip, ADR 0010). */
+export type LiveState = 'connecting' | 'live' | 'offline' | 'polling';
+
+/**
+ * The SignalR hub at /api/v1/hubs/live (ADR 0015 S25). The server picks the groups from the session. Missed changes are
+ * caught up from GET /changes by version (the screens' job); when the hub cannot connect while the network is up
+ * (WebSockets blocked), screens poll the feed every 10 s.
+ */
+export class LiveConnection {
+  readonly state = signal<LiveState>('connecting');
+  /** Last time data arrived from the server, for "data from 3 min ago". */
+  readonly lastDataAt = signal<number | null>(null);
+  #hub: HubConnection | undefined;
+
+  constructor(
+    private readonly online: () => boolean = () => globalThis.navigator?.onLine ?? true,
+  ) {}
+
+  async start(onChange: (name: string, payload: unknown) => void): Promise<void> {
+    const hub = new HubConnectionBuilder()
+      .withUrl(`${API_BASE}/hubs/live`)
+      .withAutomaticReconnect([0, 2_000, 5_000, 15_000])
+      .build();
+    this.#hub = hub;
+    for (const name of ['change', 'displayChanged']) {
+      hub.on(name, (payload: unknown) => {
+        this.lastDataAt.set(Date.now());
+        onChange(name, payload);
+      });
+    }
+    hub.onreconnecting(() => this.state.set(this.online() ? 'connecting' : 'offline'));
+    hub.onreconnected(() => this.state.set('live'));
+    hub.onclose(() => this.state.set(this.online() ? 'polling' : 'offline'));
+    this.state.set('connecting');
+    try {
+      await hub.start();
+      this.state.set('live');
+      this.lastDataAt.set(Date.now());
+    } catch {
+      if (hub.state === HubConnectionState.Disconnected)
+        this.state.set(this.online() ? 'polling' : 'offline');
+    }
+  }
+
+  async stop(): Promise<void> {
+    await this.#hub?.stop();
+  }
+}

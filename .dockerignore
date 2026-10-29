@@ -9,3 +9,5 @@ docs/
 research/
 .env
 .env.*
+**/dist/
+**/.angular/
