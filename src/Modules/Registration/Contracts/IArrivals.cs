@@ -4,7 +4,8 @@ namespace TriageHub.Modules.Registration.Contracts;
 public sealed record ArrivalRef(Guid Id, Guid SiteId, string Token, DateOnly TokenDay, DateTimeOffset ArrivedAt, bool BroughtDeadFlag);
 
 /// <summary>An arrival on the board (ADR 0018). Identifying (the name): never log it or put it in an event or an audit row.</summary>
-public sealed record ArrivalCard(Guid Id, string Token, string DisplayName, int AgeYears, string Sex, DateTimeOffset ArrivedAt, int Version);
+public sealed record ArrivalCard(Guid Id, string Token, string DisplayName, int AgeYears, string Sex, DateTimeOffset ArrivedAt, int Version,
+    Guid PatientId, bool IsUnknown);
 
 /// <summary>
 /// Arrivals for the Triage and Board modules (ADR 0015 B8). Every call runs in the request transaction under its site

@@ -270,7 +270,7 @@ internal static class DoctorEndpoints
         return result;
     }
 
-    private static object Assessment(DoctorAssessment a, bool superseded) => new
+    internal static object Assessment(DoctorAssessment a, bool superseded) => new
     {
         assessmentId = a.Id,
         a.Kind,

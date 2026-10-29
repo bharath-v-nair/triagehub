@@ -35,7 +35,7 @@ internal sealed class ArrivalDirectory(RegistrationDbContext db, TimeProvider ti
             .Join(db.Patients.AsNoTracking(), a => a.PatientId, p => p.Id, (a, p) => new { Arrival = a, Patient = p })
             .ToListAsync(cancellationToken);
         return [.. rows.Select(r => new ArrivalCard(r.Arrival.Id, r.Arrival.Token, Identity.Label(r.Patient, today), Identity.AgeYears(r.Patient, today),
-            r.Patient.Sex, r.Arrival.ArrivedAt, r.Arrival.Version))];
+            r.Patient.Sex, r.Arrival.ArrivedAt, r.Arrival.Version, r.Patient.Id, r.Patient.IsUnknown))];
     }
 
     public Task<string?> UhidAsync(Guid arrivalId, CancellationToken cancellationToken) =>

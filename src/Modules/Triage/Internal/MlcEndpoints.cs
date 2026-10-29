@@ -114,7 +114,7 @@ internal static class MlcEndpoints
         return mlc;
     }
 
-    private static object Event(MlcEvent m) => new
+    internal static object Event(MlcEvent m) => new
     {
         mlcEventId = m.Id,
         m.Action,
