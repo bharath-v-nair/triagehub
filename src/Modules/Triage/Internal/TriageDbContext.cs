@@ -115,6 +115,99 @@ internal sealed class Disposition
     public string? Signature { get; init; }
 }
 
+/// <summary>The doctor's assessment (ADR 0017); append-only: a correction is a new row with <see cref="SupersedesId"/> and a reason.</summary>
+internal sealed class DoctorAssessment
+{
+    public Guid Id { get; init; }
+
+    public Guid ArrivalId { get; init; }
+
+    public Guid SiteId { get; init; }
+
+    /// <summary>trauma (a–e) or medical (rs, cvs, cns, pa, local).</summary>
+    public required string Kind { get; init; }
+
+    /// <summary>Each finding as <c>{text, nad}</c>, keyed by the kind's sections.</summary>
+    public required string Findings { get; init; }
+
+    public string? ProvisionalDiagnosis { get; init; }
+
+    /// <summary>The device time, corrected for clock skew (review S3).</summary>
+    public DateTimeOffset PerformedAt { get; init; }
+
+    public DateTimeOffset ReceivedAt { get; init; }
+
+    public Guid DoctorId { get; init; }
+
+    public Guid? SupersedesId { get; init; }
+
+    public string? AmendReason { get; init; }
+
+    /// <summary>e.g. <c>amend_reason_missing</c>, <c>supersedes_unknown</c>, <c>after_disposition</c> (ADR 0015 B6).</summary>
+    public required string[] ValidationFlags { get; init; }
+
+    public string? Signature { get; init; }
+}
+
+/// <summary>What was given or done in the ED (ADR 0017); append-only: an amendment is a new row pointing at the original.</summary>
+internal sealed class TreatmentEntry
+{
+    public Guid Id { get; init; }
+
+    public Guid ArrivalId { get; init; }
+
+    public Guid SiteId { get; init; }
+
+    public required string What { get; init; }
+
+    public string? DoseRoute { get; init; }
+
+    public DateTimeOffset GivenAt { get; init; }
+
+    public Guid GivenBy { get; init; }
+
+    public Guid RecordedBy { get; init; }
+
+    public DateTimeOffset RecordedAt { get; init; }
+
+    public Guid? AmendsId { get; init; }
+
+    public string? AmendReason { get; init; }
+
+    public required string[] ValidationFlags { get; init; }
+
+    public string? Signature { get; init; }
+}
+
+/// <summary>One MLC action (ADR 0017); append-only. <see cref="Status"/> is the arrival's MLC status after it.</summary>
+internal sealed class MlcEvent
+{
+    public Guid Id { get; init; }
+
+    public Guid ArrivalId { get; init; }
+
+    public Guid SiteId { get; init; }
+
+    /// <summary>raised, confirmed, cleared.</summary>
+    public required string Action { get; init; }
+
+    public required string Status { get; init; }
+
+    public Guid ByStaffId { get; init; }
+
+    public required string Role { get; init; }
+
+    public DateTimeOffset At { get; init; }
+
+    public DateTimeOffset ReceivedAt { get; init; }
+
+    public string? Note { get; init; }
+
+    public required string[] ValidationFlags { get; init; }
+
+    public string? Signature { get; init; }
+}
+
 internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options, RequestTransaction? requestTransaction = null)
     : ModuleDbContext(options, requestTransaction)
 {
@@ -125,6 +218,12 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
     public DbSet<ArrivalState> States => Set<ArrivalState>();
 
     public DbSet<Disposition> Dispositions => Set<Disposition>();
+
+    public DbSet<DoctorAssessment> Assessments => Set<DoctorAssessment>();
+
+    public DbSet<TreatmentEntry> Treatments => Set<TreatmentEntry>();
+
+    public DbSet<MlcEvent> MlcEvents => Set<MlcEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -165,6 +264,35 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
             disposition.HasKey(d => d.ArrivalId);
             disposition.Property(d => d.ArrivalId).ValueGeneratedNever();
             disposition.Property(d => d.Note).IsIdentifying();
+        });
+        modelBuilder.Entity<DoctorAssessment>(assessment =>
+        {
+            assessment.ToTable("doctor_assessment", table => table.HasCheckConstraint("ck_doctor_assessment_kind", "kind in ('trauma', 'medical')"));
+            assessment.Property(a => a.Id).ValueGeneratedNever();
+            assessment.HasIndex(a => new { a.ArrivalId, a.PerformedAt });
+            assessment.Property(a => a.Findings).HasColumnType("jsonb").IsIdentifying();
+            assessment.Property(a => a.ProvisionalDiagnosis).IsIdentifying();
+            assessment.Property(a => a.AmendReason).IsIdentifying();
+        });
+        modelBuilder.Entity<TreatmentEntry>(entry =>
+        {
+            entry.ToTable("treatment_entry");
+            entry.Property(t => t.Id).ValueGeneratedNever();
+            entry.HasIndex(t => new { t.ArrivalId, t.GivenAt });
+            entry.Property(t => t.What).IsIdentifying();
+            entry.Property(t => t.DoseRoute).IsIdentifying();
+            entry.Property(t => t.AmendReason).IsIdentifying();
+        });
+        modelBuilder.Entity<MlcEvent>(mlc =>
+        {
+            mlc.ToTable("mlc_event", table =>
+            {
+                table.HasCheckConstraint("ck_mlc_event_action", "action in ('raised', 'confirmed', 'cleared')");
+                table.HasCheckConstraint("ck_mlc_event_status", "status in ('none', 'possible', 'confirmed', 'cleared')");
+            });
+            mlc.Property(m => m.Id).ValueGeneratedNever();
+            mlc.HasIndex(m => new { m.ArrivalId, m.At });
+            mlc.Property(m => m.Note).IsIdentifying();
         });
         base.OnModelCreating(modelBuilder);
     }

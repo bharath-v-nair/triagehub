@@ -503,6 +503,21 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
   /arrivals/{arrivalId}/assessments:
+    get:
+      tags: [Doctor]
+      summary: Assessments, newest first, superseded ones kept and marked (nurse, doctor; audited record view; step 1.6c)
+      parameters: [{ $ref: '#/components/parameters/ArrivalId' }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Assessment' } }
+          description: Listed
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
     post:
       tags: [Doctor]
       summary: Record the doctor's assessment and provisional diagnosis (doctor only; append-only)
@@ -532,6 +547,21 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
   /arrivals/{arrivalId}/treatments:
+    get:
+      tags: [Doctor]
+      summary: Treatment entries and amendments, by time given; each lists its amendments (nurse, doctor; audited record view; step 1.6c)
+      parameters: [{ $ref: '#/components/parameters/ArrivalId' }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/TreatmentEntry' } }
+          description: Listed
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
     post:
       tags: [Doctor]
       summary: Add a treatment entry (what was given or done in the ED; append-only)
@@ -587,6 +617,21 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
   /arrivals/{arrivalId}/mlc:
+    get:
+      tags: [Doctor]
+      summary: MLC events in order received (nurse, doctor; audited record view; step 1.6c)
+      parameters: [{ $ref: '#/components/parameters/ArrivalId' }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/MlcEvent' } }
+          description: Listed
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
     post:
       tags: [Doctor]
       summary: Raise possible MLC (DEO, nurse, doctor) or confirm / clear it (doctor only)
@@ -1182,7 +1227,8 @@ components:
             mlcEventId: { type: string, format: uuid }
             byStaffId: { type: string, format: uuid }
             role: { type: string }
-            status: { $ref: '#/components/schemas/MlcStatus' }
+            status: { $ref: '#/components/schemas/MlcStatus', description: 'After this event. A raise never lowers a confirmed MLC; a clear without a note is stored with the reason_missing flag and changes nothing (fail safe)' }
+            validationFlags: { type: array, items: { type: string } }
     DispositionKind:
       type: string
       description: Kerala words (ADR 0017); died_in_ed and brought_dead set Black

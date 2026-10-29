@@ -17,6 +17,12 @@ public sealed record ArrivalSeenChange(Guid ArrivalId, string? Status);
 
 public sealed record DispositionRecordedChange(Guid ArrivalId, string? Kind, string? Zone);
 
+public sealed record AssessmentRecordedChange(Guid ArrivalId, Guid AssessmentId, Guid? SupersedesId);
+
+public sealed record TreatmentRecordedChange(Guid ArrivalId, Guid EntryId, Guid? AmendsId);
+
+public sealed record MlcChangedChange(Guid ArrivalId, string? Action, string? Status);
+
 public sealed record ArrivalPatientLinkedChange(Guid ArrivalId, Guid PatientId);
 
 public sealed record RetriageDueChange(Guid ArrivalId, DateTimeOffset DueAt, string TimerState, string? Zone);
@@ -57,6 +63,9 @@ public static class Changes
         ["StubMerged"] = typeof(StubMergedChange),
         ["ArrivalSeen"] = typeof(ArrivalSeenChange),
         ["DispositionRecorded"] = typeof(DispositionRecordedChange),
+        ["AssessmentRecorded"] = typeof(AssessmentRecordedChange),
+        ["TreatmentRecorded"] = typeof(TreatmentRecordedChange),
+        ["MlcChanged"] = typeof(MlcChangedChange),
         ["ArrivalPatientLinked"] = typeof(ArrivalPatientLinkedChange),
         ["RetriageDue"] = typeof(RetriageDueChange),
     };

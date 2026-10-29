@@ -146,6 +146,209 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TriageHub.Modules.Triage.Internal.DoctorAssessment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AmendReason")
+                        .HasColumnType("text")
+                        .HasColumnName("amend_reason")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<Guid>("ArrivalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("arrival_id");
+
+                    b.Property<Guid>("DoctorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("doctor_id");
+
+                    b.Property<string>("Findings")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("findings")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("PerformedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("performed_at");
+
+                    b.Property<string>("ProvisionalDiagnosis")
+                        .HasColumnType("text")
+                        .HasColumnName("provisional_diagnosis")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Signature")
+                        .HasColumnType("text")
+                        .HasColumnName("signature");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<Guid?>("SupersedesId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supersedes_id");
+
+                    b.PrimitiveCollection<string[]>("ValidationFlags")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("validation_flags");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArrivalId", "PerformedAt");
+
+                    b.ToTable("doctor_assessment", "triage", t =>
+                        {
+                            t.HasCheckConstraint("ck_doctor_assessment_kind", "kind in ('trauma', 'medical')");
+                        });
+                });
+
+            modelBuilder.Entity("TriageHub.Modules.Triage.Internal.MlcEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("ArrivalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("arrival_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("ByStaffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("by_staff_id");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("role");
+
+                    b.Property<string>("Signature")
+                        .HasColumnType("text")
+                        .HasColumnName("signature");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.PrimitiveCollection<string[]>("ValidationFlags")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("validation_flags");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArrivalId", "At");
+
+                    b.ToTable("mlc_event", "triage", t =>
+                        {
+                            t.HasCheckConstraint("ck_mlc_event_action", "action in ('raised', 'confirmed', 'cleared')");
+
+                            t.HasCheckConstraint("ck_mlc_event_status", "status in ('none', 'possible', 'confirmed', 'cleared')");
+                        });
+                });
+
+            modelBuilder.Entity("TriageHub.Modules.Triage.Internal.TreatmentEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AmendReason")
+                        .HasColumnType("text")
+                        .HasColumnName("amend_reason")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<Guid?>("AmendsId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("amends_id");
+
+                    b.Property<Guid>("ArrivalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("arrival_id");
+
+                    b.Property<string>("DoseRoute")
+                        .HasColumnType("text")
+                        .HasColumnName("dose_route")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<DateTimeOffset>("GivenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("given_at");
+
+                    b.Property<Guid>("GivenBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("given_by");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid>("RecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by");
+
+                    b.Property<string>("Signature")
+                        .HasColumnType("text")
+                        .HasColumnName("signature");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.PrimitiveCollection<string[]>("ValidationFlags")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("validation_flags");
+
+                    b.Property<string>("What")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("what")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArrivalId", "GivenAt");
+
+                    b.ToTable("treatment_entry", "triage");
+                });
+
             modelBuilder.Entity("TriageHub.Modules.Triage.Internal.TriageRecord", b =>
                 {
                     b.Property<Guid>("Id")

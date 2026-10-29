@@ -25,6 +25,7 @@ internal static class TriageEndpoints
     {
         api.MapPost("/arrivals/{arrivalId:guid}/triages", RecordAsync);
         DispositionEndpoints.Map(api);
+        DoctorEndpoints.Map(api);
     }
 
     private static async Task<IResult> RecordAsync(

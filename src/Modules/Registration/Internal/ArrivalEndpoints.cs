@@ -180,7 +180,7 @@ internal static partial class ArrivalEndpoints
         }
 
         await outbox.EnqueueAsync(new OutboxEvent(author.SiteId, "ArrivalRegistered", "arrival", arrival.Id.ToString(),
-            new { arrivalId = arrival.Id, patientId, token, possibleMlc = body.PossibleMlc, broughtDead = body.BroughtDeadAwaitingDoctor, isUnknown = body.IsUnknown }), cancel);
+            new { arrivalId = arrival.Id, patientId, token, possibleMlc = body.PossibleMlc, registeredBy = author.StaffId, registeredRole = DeskRoles.First(author.Roles.Contains), broughtDead = body.BroughtDeadAwaitingDoctor, isUnknown = body.IsUnknown }), cancel);
         await outbox.EnqueueAsync(new OutboxEvent(author.SiteId, Changes.DisplayType, "display", arrival.Id.ToString(),
             Changes.ForDisplay(token, body.BroughtDeadAwaitingDoctor ? "awaiting_death_confirmation" : "waiting", null)), cancel);
         return TypedResults.Created($"/api/v1/arrivals/{arrival.Id}", Response(arrival, label));
