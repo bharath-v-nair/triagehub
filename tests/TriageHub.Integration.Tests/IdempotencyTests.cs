@@ -100,12 +100,12 @@ public class IdempotencyTests(PostgresFixture postgres) : IAsyncLifetime
         // The first request holds its uncommitted receipt while the handler waits at the gate.
         var firstTask = _host.Client.SendAsync(slow, Cancel);
         await WaitUntilAsync(async () => await Sql.ScalarAsync<long>(_database.Superuser,
-            "select count(*) from pg_stat_activity where state = 'idle in transaction' and usename = 'triagehub_app'") == 1);
+            "select count(*) from pg_stat_activity where state = 'idle in transaction' and usename = 'triagehub_app' and datname = current_database()") == 1);
 
         // The duplicate's receipt insert blocks on the first one's row lock.
         var duplicateTask = _host.Client.SendAsync(duplicate, Cancel);
         await WaitUntilAsync(async () => await Sql.ScalarAsync<long>(_database.Superuser,
-            "select count(*) from pg_stat_activity where wait_event_type = 'Lock' and usename = 'triagehub_app'") == 1);
+            "select count(*) from pg_stat_activity where wait_event_type = 'Lock' and usename = 'triagehub_app' and datname = current_database()") == 1);
 
         _host.Gate.SetResult();
         using var first = await firstTask;
@@ -127,10 +127,10 @@ public class IdempotencyTests(PostgresFixture postgres) : IAsyncLifetime
 
         var firstTask = _host.Client.SendAsync(Request(), Cancel);
         await WaitUntilAsync(async () => await Sql.ScalarAsync<long>(_database.Superuser,
-            "select count(*) from pg_stat_activity where state = 'idle in transaction' and usename = 'triagehub_app'") == 1);
+            "select count(*) from pg_stat_activity where state = 'idle in transaction' and usename = 'triagehub_app' and datname = current_database()") == 1);
         var duplicateTask = _host.Client.SendAsync(Request(), Cancel);
         await WaitUntilAsync(async () => await Sql.ScalarAsync<long>(_database.Superuser,
-            "select count(*) from pg_stat_activity where wait_event_type = 'Lock' and usename = 'triagehub_app'") == 1);
+            "select count(*) from pg_stat_activity where wait_event_type = 'Lock' and usename = 'triagehub_app' and datname = current_database()") == 1);
 
         _host.Gate.SetResult();
         using var first = await firstTask;

@@ -128,7 +128,7 @@ public class OutboxTests(PostgresFixture postgres) : IAsyncLifetime
 
         var takeover = NewDispatcher().DispatchBatchAsync(Cancel);
         await IdempotencyTests.WaitUntilAsync(async () => await Sql.ScalarAsync<long>(_database.Superuser,
-            "select count(*) from pg_stat_activity where wait_event_type = 'Lock' and usename = 'triagehub_system'") == 1);
+            "select count(*) from pg_stat_activity where wait_event_type = 'Lock' and usename = 'triagehub_system' and datname = current_database()") == 1);
         _handler.Release.SetResult();
 
         Assert.Equal(3, await firstBatch);
