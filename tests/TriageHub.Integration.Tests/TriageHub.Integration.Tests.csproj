@@ -6,5 +6,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/TriageHub.Api/TriageHub.Api.csproj" />
+    <ProjectReference Include="../../tools/Synthetic/TriageHub.Synthetic.csproj" />
   </ItemGroup>
 </Project>

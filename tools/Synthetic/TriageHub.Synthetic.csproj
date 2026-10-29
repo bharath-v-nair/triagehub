@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The real rule evaluator: generated vitals are kept only when rule version 1 gives the intended zone (ADR 0008). -->
+    <ProjectReference Include="../../src/Modules/Rules/TriageHub.Modules.Rules.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql" />
+    <!-- YamlDotNet (MIT) reads the labelled parameter file (ADR 0008). -->
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="parameters.yaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

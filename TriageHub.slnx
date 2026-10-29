@@ -14,9 +14,13 @@
     <Project Path="src/Modules/Triage/TriageHub.Modules.Triage.csproj" />
     <Project Path="src/Modules/Trial/TriageHub.Modules.Trial.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Synthetic/TriageHub.Synthetic.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TriageHub.Architecture.Tests/TriageHub.Architecture.Tests.csproj" />
     <Project Path="tests/TriageHub.Integration.Tests/TriageHub.Integration.Tests.csproj" />
     <Project Path="tests/TriageHub.Rules.Tests/TriageHub.Rules.Tests.csproj" />
+    <Project Path="tests/TriageHub.Synthetic.Tests/TriageHub.Synthetic.Tests.csproj" />
   </Folder>
 </Solution>

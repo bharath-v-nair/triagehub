@@ -1,0 +1,77 @@
+# Synthetic data parameters (ADR 0008). Every number carries a label saying where it comes from:
+#   "scaled from hospital OP volume", "national analogue", "Kerala study, private college", "Kannur ED" = from a cited source
+#   (internal research notes, r4-kerala-ed-volumes.md); "example" = invented and shown as such;
+#   "invented trial effect" = the synthetic intervention effect, never a finding.
+# Real numbers from the clinical team replace these values without code changes.
+
+profiles:
+  # 2 years x 7 sites, for the Mac (performance, dashboards).
+  full: { days: 730, scale: 1.0, endDate: 2026-10-28 }
+  # The hosted copy (ADR 0004: under 800 MB).
+  trimmed: { days: 120, scale: 1.0, endDate: 2026-10-28 }
+  # The last few hours at every site, ending now: gives the local screens a live-looking board.
+  demo: { hours: 8, scale: 1.0 }
+  # The static read-only tour before sign-in (review S22): one site, a few hours.
+  snapshot: { hours: 4, scale: 1.0, sites: 1 }
+
+sites:
+  # Arrivals per day; S01 is the lead site (TVM ~260/day), S07 is anchored on Kannur (~107/day).
+  - { code: S01, perDay: { value: 260, label: "scaled from hospital OP volume" } }
+  - { code: S02, perDay: { value: 180, label: "scaled from hospital OP volume" } }
+  - { code: S03, perDay: { value: 150, label: "scaled from hospital OP volume" } }
+  - { code: S04, perDay: { value: 130, label: "scaled from hospital OP volume" } }
+  - { code: S05, perDay: { value: 120, label: "scaled from hospital OP volume" } }
+  - { code: S06, perDay: { value: 110, label: "scaled from hospital OP volume" } }
+  - { code: S07, perDay: { value: 107, label: "Kannur ED" } }
+
+sundayFactor: { value: 1.456, label: "Kannur ED" }
+# Share of the day's arrivals in each hour 00..23 (IST): morning peak.
+hourWeights:
+  label: example
+  value: [2, 1.5, 1, 1, 1, 1.5, 3, 5, 7, 8, 8, 7, 6, 5.5, 5, 5, 5, 5, 5, 5, 4.5, 4, 3, 2.5]
+
+zoneSplit: { red: 0.11, yellow: 0.34, green: 0.55, label: "Kerala study, private college" }
+
+# Age bands for the vitals ranges and the paediatric rules.
+ageMix: { infant: 0.03, child1to5: 0.06, child6to12: 0.05, teen: 0.05, adult: 0.66, elderly: 0.15, label: "example" }
+femaleShare: { value: 0.45, label: "example" }
+pregnantShareOfWomen18to45: { value: 0.08, label: "example" }
+broughtDeadShare: { value: 0.003, label: "example" }
+unknownPatientShare: { value: 0.01, label: "example" }
+returningPatientShare: { value: 0.1, label: "example" }
+uhidShare: { value: 0.8, label: "example" }
+phoneShare: { value: 0.9, label: "example" }
+modeOfArrival: { walk_in: 0.7, ambulance: 0.15, referral: 0.12, police: 0.03, label: "example" }
+
+# Medians in minutes; each draw is the median times a log-normal spread.
+lengthOfStayMinutes: { red: 90, yellow: 200, green: 60, label: "national analogue" }
+doctorWaitMinutes: { red: 3, yellow: 25, green: 45, label: "example" }
+spread: { value: 0.5, label: "example" }
+
+# Stepped wedge: site n (S01 = 1) switches from control to TriageHub on trialStart + n x periodDays.
+trial:
+  trialStart: 2025-01-01
+  periodDays: { value: 90, label: "example" }
+  # Door-to-triage median per period; the gap is the synthetic trial effect.
+  doorToTriageMinutes: { control: 24, triagehub: 11, label: "invented trial effect" }
+
+# Fail-safe paths (a missing or unexpected input never lowers urgency): share of triages that take them.
+failSafe: { missingInput: 0.03, unexpectedInput: 0.01, label: "example" }
+
+# Nurse over-triage with a reason (an override up, never down; ADR 0008 "overrides at known rates").
+overrideWithReason: { value: 0.02, label: "example" }
+
+# Planted data-quality errors (each listed in manifest.json); share of arrivals per kind.
+plantedErrors:
+  label: example
+  temperature_missing: 0.01
+  impossible_vital: 0.005
+  late_entry: 0.01
+  phone_skip_reason_missing: 0.005
+  override_reason_missing: 0.005
+
+dispositionMix:
+  label: example
+  red: { admitted_icu: 0.3, admitted_ward: 0.5, referred_higher_centre: 0.1, died_in_ed: 0.05, lama_dama: 0.05 }
+  yellow: { admitted_ward: 0.35, discharged: 0.55, referred_higher_centre: 0.05, lama_dama: 0.05 }
+  green: { discharged: 0.85, sent_to_op_fast_track: 0.15 }
