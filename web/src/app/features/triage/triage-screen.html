@@ -1,0 +1,127 @@
+<div class="two-pane">
+  <nav class="list-pane" aria-labelledby="rt-title">
+    <div class="list-head">
+      <h2 id="rt-title" class="panel-title">Re-triage</h2>
+      <form class="token-row" (submit)="openToken($event)">
+        <label class="sr-only" for="rt-token">Slip token</label>
+        <input
+          id="rt-token"
+          class="input"
+          autocomplete="off"
+          placeholder="Slip token"
+          [value]="token()"
+          (input)="token.set(value($event))"
+        />
+        <button type="submit" class="btn btn-outline">Open</button>
+      </form>
+      <div class="tabs" role="tablist" aria-label="Filter">
+        <button
+          type="button"
+          class="tab"
+          role="tab"
+          [attr.aria-selected]="filter() === 'all'"
+          (click)="filter.set('all')"
+        >
+          All
+        </button>
+        <button
+          type="button"
+          class="tab"
+          role="tab"
+          [attr.aria-selected]="filter() === 'due'"
+          (click)="filter.set('due')"
+        >
+          Due and overdue · {{ dueCount() }}
+        </button>
+      </div>
+    </div>
+
+    @switch (listState()) {
+      @case ('error') {
+        <div class="alert" data-tone="warning" role="alert">
+          <div>
+            <div class="alert-title">Can't refresh the re-triage list</div>
+            Showing what this tablet knew {{ dataAge() }}; patients may be missing.
+            <button type="button" class="btn btn-outline" (click)="retry()">Try again</button>
+          </div>
+        </div>
+      }
+      @case ('offline') {
+        <div class="alert" data-tone="warning" role="status">
+          <div>Offline: times are worked out on this tablet from the list of {{ dataAge() }}.</div>
+        </div>
+      }
+      @case ('signin') {
+        <div class="alert" data-tone="warning" role="alert">
+          <div>Sign in again (Lock / Switch user) to refresh the list.</div>
+        </div>
+      }
+    }
+
+    @if (listState() === 'loading' && rows().length === 0) {
+      <p class="hint pad" role="status">Loading…</p>
+    } @else if (shown().length === 0 && listState() === 'ok') {
+      <p class="hint pad">Nobody is due for re-triage. Open a new patient by the slip token.</p>
+    }
+    <ul class="rt-list" aria-label="Patients by re-triage time">
+      @for (r of shown(); track r.arrivalId) {
+        <li>
+          <button
+            type="button"
+            class="rt-row zone-stripe"
+            data-testid="retriage-row"
+            [class]="'stripe-' + (r.zone ?? 'none')"
+            [attr.data-timer]="r.state.replace('_', '-')"
+            (click)="openRow(r)"
+          >
+            <span class="tok">{{ r.token }}</span>
+            <span class="zone-badge" [attr.data-zone]="r.zone ?? 'none'">{{
+              r.zone ? (r.zone | titlecase) : 'No zone'
+            }}</span>
+            <span class="timer" [attr.data-timer]="r.state.replace('_', '-')"
+              >{{ stateText[r.state] }} · {{ minutes(r.dueAt) }}</span
+            >
+            @if (r.unsent) {
+              <span class="hint">not sent yet</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  </nav>
+
+  <div class="form-pane">
+    @if (!ruleVersion() && ruleState() !== 'loading') {
+      <div class="alert" data-tone="critical-solid" role="alert">
+        <div>
+          <div class="alert-title">No rule version on this tablet</div>
+          The tablet cannot suggest a zone. Connect to the network, or record the triage on paper.
+          <button type="button" class="btn btn-outline" (click)="retry()">Try again</button>
+        </div>
+      </div>
+    }
+    @if (savedFor(); as s) {
+      <div class="alert" data-tone="info" role="status">
+        <div>
+          Triage saved for token {{ s.token }} ({{ s.zone | titlecase }}). It is sent from this
+          tablet's queue.
+        </div>
+      </div>
+      @if (!s.mlcQueued) {
+        <div class="alert" data-tone="warning" role="alert">
+          <div>Possible MLC was not saved for token {{ s.token }}. Tell the doctor.</div>
+        </div>
+      }
+    }
+    @if (patient(); as p) {
+      <th-triage-form [patient]="p" [ruleVersion]="ruleVersion()" (saved)="onSaved($event)" />
+    } @else {
+      <div class="empty">
+        <h2 class="panel-title">Choose a patient to triage</h2>
+        <p class="hint">
+          Pick from the list, or type the token from the slip. Overdue patients are at the top.
+        </p>
+      </div>
+    }
+  </div>
+</div>

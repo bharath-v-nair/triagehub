@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { liveQuery } from 'dexie';
 import type { LiveDb } from '../store/live-db';
 import { MAX_PIN_FAILURES, hashPin, pinMatches, type PinRecord } from './pin-hash';
 
@@ -20,6 +21,7 @@ export class LockService {
   readonly locked = signal(false);
   #idleMs = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
+  #otherTabs: { unsubscribe(): void } | undefined;
   readonly #onActivity = () => this.#arm();
   readonly #onVisibility = () => {
     if (document.visibilityState === 'hidden') void this.lock();
@@ -50,9 +52,17 @@ export class LockService {
     return this.db.setMeta(LOCKED_KEY, true);
   }
 
-  /** At start-up, before any screen renders. */
+  /** At start-up, before any screen renders. Then, for the app's lifetime, a lock in another tab of
+   * this device locks this one too (start/stop only arm the idle timer). */
   async restore(): Promise<void> {
     if (await this.db.getMeta<boolean>(LOCKED_KEY)) this.lock();
+    this.#otherTabs?.unsubscribe();
+    this.#otherTabs = liveQuery(() => this.db.getMeta<boolean>(LOCKED_KEY)).subscribe((locked) => {
+      if (locked === true && !this.locked()) {
+        clearTimeout(this.#timer);
+        this.locked.set(true);
+      }
+    });
   }
 
   /** A full shift sign-in from the lock screen also unlocks. */

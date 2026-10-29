@@ -86,4 +86,13 @@ describe('LockService (ADR 0009)', () => {
     await again.restore();
     expect(again.locked()).toBe(false);
   });
+
+  it('locks every other tab of the device when one tab locks', async () => {
+    const { db, lock } = setup();
+    const otherTab = new LockService(new LiveDb(db.name), async () => 'ok');
+    await otherTab.restore();
+    expect(otherTab.locked()).toBe(false);
+    await lock.lock();
+    await vi.waitFor(() => expect(otherTab.locked()).toBe(true));
+  });
 });

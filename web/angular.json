@@ -27,7 +27,10 @@
             "styles": [
               "src/styles.css"
             ],
-            "serviceWorker": "ngsw-config.json"
+            "serviceWorker": "ngsw-config.json",
+            "allowedCommonJsDependencies": [
+              "json-logic-js"
+            ]
           },
           "configurations": {
             "production": {

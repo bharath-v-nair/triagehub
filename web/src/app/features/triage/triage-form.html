@@ -1,0 +1,459 @@
+@let f = form();
+@let p = patient();
+@let e = evaluation();
+<form
+  class="tform"
+  aria-labelledby="tf-title"
+  [attr.inert]="pending() ? '' : null"
+  (submit)="$event.preventDefault(); review()"
+>
+  <div class="tform-body">
+    <h2 id="tf-title" class="panel-title">
+      {{ p.retriage ? 'Re-triage' : 'Triage' }} · token {{ p.token }}
+    </h2>
+    @if (p.stub) {
+      <div class="alert" data-tone="info" role="status">
+        <div>
+          Token {{ p.token }} isn't on this tablet. Check the slip: the triage is saved against the
+          token, and the server joins it to the desk's arrival.
+        </div>
+      </div>
+    }
+    @if (tickedItems().length > 0) {
+      <ul class="chips ticked" aria-label="Ticked items">
+        @for (t of tickedItems(); track t) {
+          <li class="chip">{{ t }}</li>
+        }
+      </ul>
+    }
+
+    <section class="tsec" aria-labelledby="sec-id">
+      <h3 id="sec-id">Patient</h3>
+      <div class="grid3">
+        <label class="field">
+          <span class="label">Name (as on the slip)</span>
+          <input
+            class="input"
+            autocomplete="off"
+            [value]="f.name"
+            (input)="set('name', value($event))"
+          />
+        </label>
+        <div class="field">
+          <label class="label" for="tf-age">Age</label>
+          <div class="age">
+            <input
+              id="tf-age"
+              class="input"
+              inputmode="numeric"
+              [value]="f.age"
+              (input)="set('age', value($event))"
+              [attr.aria-invalid]="hasError('age')"
+            />
+            <div class="chips" role="radiogroup" aria-label="Age in">
+              @for (u of ['years', 'months']; track u) {
+                <button
+                  type="button"
+                  class="chip"
+                  role="radio"
+                  [attr.aria-checked]="f.ageUnit === u"
+                  (click)="set('ageUnit', $any(u))"
+                >
+                  {{ u === 'years' ? 'Years' : 'Months' }}
+                </button>
+              }
+            </div>
+          </div>
+          @if (hasError('age')) {
+            <p class="err">Enter the age</p>
+          }
+        </div>
+        <div class="field">
+          <p class="label" id="tf-sex">Sex</p>
+          <div class="chips" role="radiogroup" aria-labelledby="tf-sex">
+            @for (s of sexes; track s.value) {
+              <button
+                type="button"
+                class="chip"
+                role="radio"
+                [attr.aria-checked]="f.sex === s.value"
+                (click)="set('sex', s.value)"
+              >
+                {{ s.label }}
+              </button>
+            }
+          </div>
+          @if (hasError('sex')) {
+            <p class="err">Choose the sex</p>
+          }
+        </div>
+      </div>
+      @if (askPregnancy()) {
+        <div class="field">
+          <p class="label" id="tf-preg">Pregnant</p>
+          <div class="chips" role="radiogroup" aria-labelledby="tf-preg">
+            @for (
+              o of [
+                ['pregnant', 'Yes'],
+                ['not_pregnant', 'No'],
+                ['unknown', 'Not sure'],
+              ];
+              track o[0]
+            ) {
+              <button
+                type="button"
+                class="chip"
+                role="radio"
+                [attr.aria-checked]="f.pregnancy === o[0]"
+                (click)="set('pregnancy', $any(o[0]))"
+              >
+                {{ o[1] }}
+              </button>
+            }
+          </div>
+        </div>
+        @if (f.pregnancy === 'pregnant') {
+          <div class="grid4">
+            <ng-container
+              *ngTemplateOutlet="
+                num;
+                context: { key: 'gestationWeeks', label: 'Weeks of gestation' }
+              "
+            />
+            <ng-container *ngTemplateOutlet="num; context: { key: 'gravida', label: 'Gravida' }" />
+            <ng-container *ngTemplateOutlet="num; context: { key: 'parity', label: 'Parity' }" />
+            <ng-container
+              *ngTemplateOutlet="
+                num;
+                context: { key: 'fetalHeartRate', label: 'Fetal heart rate (/min)' }
+              "
+            />
+          </div>
+        }
+      }
+    </section>
+
+    <section class="tsec" aria-labelledby="sec-ab">
+      <h3 id="sec-ab">Airway and breathing</h3>
+      <div class="chips" role="radiogroup" aria-label="Airway">
+        <button
+          type="button"
+          class="chip"
+          role="radio"
+          [attr.aria-checked]="f.airway === 'patent'"
+          (click)="set('airway', 'patent')"
+        >
+          Patent airway
+        </button>
+        <button
+          type="button"
+          class="chip"
+          role="radio"
+          [attr.aria-checked]="f.airway === 'stridor'"
+          (click)="set('airway', 'stridor')"
+        >
+          Noisy breathing / stridor
+        </button>
+      </div>
+      <div class="grid4">
+        <ng-container
+          *ngTemplateOutlet="num; context: { key: 'respiratoryRate', label: 'Resp. rate (/min)' }"
+        />
+        <ng-container *ngTemplateOutlet="num; context: { key: 'spo2', label: 'SpO2 (%)' }" />
+      </div>
+    </section>
+
+    <section class="tsec" aria-labelledby="sec-c">
+      <h3 id="sec-c">Circulation</h3>
+      <div class="grid4">
+        <ng-container
+          *ngTemplateOutlet="num; context: { key: 'heartRate', label: 'Pulse (/min)' }"
+        />
+        <ng-container
+          *ngTemplateOutlet="num; context: { key: 'systolicBp', label: 'Systolic BP (mmHg)' }"
+        />
+        <ng-container
+          *ngTemplateOutlet="num; context: { key: 'diastolicBp', label: 'Diastolic BP (mmHg)' }"
+        />
+      </div>
+    </section>
+
+    <section class="tsec" aria-labelledby="sec-d">
+      <h3 id="sec-d">Disability</h3>
+      <div class="chips" role="radiogroup" aria-label="AVPU">
+        @for (
+          a of [
+            ['alert', 'Alert'],
+            ['voice', 'Voice'],
+            ['pain', 'Pain'],
+            ['unresponsive', 'Unresponsive'],
+          ];
+          track a[0]
+        ) {
+          <button
+            type="button"
+            class="chip"
+            role="radio"
+            [attr.aria-checked]="f.avpu === a[0]"
+            (click)="set('avpu', $any(a[0]))"
+          >
+            {{ a[1] }}
+          </button>
+        }
+      </div>
+      <div class="grid4">
+        <ng-container *ngTemplateOutlet="num; context: { key: 'gcs', label: 'GCS (3–15)' }" />
+      </div>
+      <label class="check-row">
+        <input
+          type="checkbox"
+          [checked]="f.cervicalSpineInjury"
+          (change)="set('cervicalSpineInjury', !f.cervicalSpineInjury)"
+        />
+        Suspected cervical spine injury
+      </label>
+      @if (f.cervicalSpineInjury) {
+        <div class="grid4">
+          <ng-container
+            *ngTemplateOutlet="
+              num;
+              context: { key: 'singleBreathCount', label: 'Single breath count' }
+            "
+          />
+        </div>
+      }
+    </section>
+
+    <section class="tsec" aria-labelledby="sec-o">
+      <h3 id="sec-o">Other readings</h3>
+      <div class="grid4">
+        <div class="field">
+          <ng-container
+            *ngTemplateOutlet="num; context: { key: 'temperatureC', label: 'Temperature (°C)' }"
+          />
+          @if (e.suggestion === 'red' || f.temperatureNotMeasured) {
+            <label class="check-row">
+              <input
+                type="checkbox"
+                [checked]="f.temperatureNotMeasured"
+                (change)="set('temperatureNotMeasured', !f.temperatureNotMeasured)"
+              />
+              Could not measure
+            </label>
+          }
+          @if (hasError('temperature')) {
+            <p class="err">Enter the temperature</p>
+          }
+        </div>
+        <div class="field">
+          <ng-container
+            *ngTemplateOutlet="num; context: { key: 'grbsMgDl', label: 'GRBS (mg/dL)' }"
+          />
+          @if (promptGrbs() && f.grbsMgDl === '') {
+            <p class="hint warn">Check GRBS for this patient</p>
+          }
+        </div>
+        <ng-container
+          *ngTemplateOutlet="
+            num;
+            context: { key: 'painScore', label: 'Pain score (0–10), not in G.O.' }
+          "
+        />
+      </div>
+      <label class="check-row">
+        <input
+          type="checkbox"
+          [checked]="f.knownDiabetic"
+          (change)="set('knownDiabetic', !f.knownDiabetic)"
+        />
+        Known diabetic
+      </label>
+    </section>
+
+    @for (g of groups(); track g.title) {
+      <section class="tsec" [attr.aria-label]="g.title">
+        <h3>{{ g.title }}</h3>
+        @for (s of g.sections; track s.title) {
+          <p class="label">{{ s.title }}</p>
+          <div class="chips" role="group" [attr.aria-label]="s.title">
+            @for (i of s.items; track i.list + i.id) {
+              <button
+                type="button"
+                class="chip"
+                [attr.aria-pressed]="ticked(i.list, i.id)"
+                (click)="toggle(i)"
+              >
+                {{ i.label }}
+              </button>
+            }
+          </div>
+        }
+        @if (g.title === 'Trauma') {
+          <div class="grid4">
+            <ng-container
+              *ngTemplateOutlet="
+                num;
+                context: { key: 'burnBsaPercent', label: 'Burns (% body surface)' }
+              "
+            />
+            <ng-container
+              *ngTemplateOutlet="num; context: { key: 'fallStairs', label: 'Fall (stairs)' }"
+            />
+            <ng-container
+              *ngTemplateOutlet="
+                num;
+                context: { key: 'fallHeightMultiple', label: 'Fall (× own height)' }
+              "
+            />
+          </div>
+        }
+      </section>
+    }
+
+    <section class="tsec" aria-labelledby="sec-p">
+      <h3 id="sec-p">Patient factors</h3>
+      <div class="grid3">
+        <label class="field">
+          <span class="label">Other complaint (no rule)</span>
+          <input
+            class="input"
+            [value]="f.otherComplaint"
+            (input)="set('otherComplaint', value($event))"
+          />
+        </label>
+        <label class="field">
+          <span class="label">Drug allergy</span>
+          <input
+            class="input"
+            [value]="f.drugAllergy"
+            (input)="set('drugAllergy', value($event))"
+          />
+        </label>
+      </div>
+      @if (!p.stub) {
+        <label class="check-row">
+          <input
+            type="checkbox"
+            [checked]="f.possibleMlc"
+            (change)="set('possibleMlc', !f.possibleMlc)"
+          />
+          Possible MLC (the doctor confirms or clears it)
+        </label>
+      }
+    </section>
+  </div>
+
+  <div class="decision">
+    <div class="suggest" data-testid="suggestion" role="status">
+      <span class="zone-badge lg" [attr.data-zone]="e.suggestion">
+        Suggested: {{ e.suggestion === 'incomplete' ? 'Incomplete' : (e.suggestion | titlecase) }}
+      </span>
+      @if (e.firedRules.length > 0) {
+        <span class="hint"
+          >{{ label(e.firedRules[0]) }}
+          @if (e.firedRules.length > 1) {
+            + {{ e.firedRules.length - 1 }} more
+          }
+        </span>
+      }
+      @if (e.suggestion === 'incomplete' && missing(e)) {
+        <span class="hint">Missing: {{ missing(e) }}</span>
+      }
+      @for (a of e.alerts; track a) {
+        <span class="hint warn">{{ label(a) }}</span>
+      }
+    </div>
+    <div class="decide">
+      <div class="chips" role="radiogroup" aria-label="Zone">
+        @for (z of zones; track z.value) {
+          <button
+            type="button"
+            class="chip"
+            role="radio"
+            [attr.data-zone]="z.value"
+            [attr.aria-checked]="zone() === z.value"
+            (click)="chosenZone.set(z.value === e.suggestion ? null : z.value)"
+          >
+            {{ z.label }}
+          </button>
+        }
+      </div>
+      @if (e.suggestion === 'incomplete' || chosenZone() !== null) {
+        <label class="field">
+          <span class="label">Reason</span>
+          <select
+            class="input"
+            (change)="reason.set(value($event))"
+            [attr.aria-invalid]="hasError('reason')"
+          >
+            <option value="">Choose…</option>
+            @for (r of reasons; track r) {
+              <option [value]="r" [selected]="reason() === r">{{ r }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          <span class="label">Note</span>
+          <input class="input" [value]="note()" (input)="note.set(value($event))" />
+        </label>
+      }
+      <button type="submit" class="btn btn-primary btn-lg" [disabled]="!ruleVersion() || busy()">
+        Save triage
+      </button>
+    </div>
+    @if (hasError('zone')) {
+      <p class="err">Choose the zone</p>
+    }
+    @if (hasError('reason')) {
+      <p class="err">Give the reason for a different zone</p>
+    }
+    @if (errors().length > 0) {
+      <p class="err" role="alert">Not saved: check the marked items.</p>
+    }
+    @if (saveError(); as msg) {
+      <p class="err" role="alert">{{ msg }}</p>
+    }
+  </div>
+</form>
+
+@if (pending(); as pd) {
+  <div class="backdrop"></div>
+  <div class="dialog confirm" role="dialog" aria-modal="true" aria-labelledby="cp-title">
+    <h2 id="cp-title">Confirm patient before saving</h2>
+    <p>Check the slip or the wristband. Is this the patient in front of you?</p>
+    <dl class="who">
+      <dt>Token</dt>
+      <dd class="tok">{{ p.token }}</dd>
+      <dt>Name</dt>
+      <dd>{{ pd.identity.name || 'Not on this tablet' }}</dd>
+      <dt>Age</dt>
+      <dd>{{ pd.identity.age }} {{ pd.identity.ageUnit }}</dd>
+      <dt>Sex</dt>
+      <dd>{{ sexLabel(pd.identity.sex) }}</dd>
+      <dt>Zone</dt>
+      <dd>
+        <span class="zone-badge lg" [attr.data-zone]="pd.zone">{{ pd.zone | titlecase }}</span>
+      </dd>
+    </dl>
+    <div class="actions">
+      <button type="button" class="btn btn-primary btn-lg" [disabled]="busy()" (click)="confirm()">
+        Yes, this patient
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline btn-lg"
+        [disabled]="busy()"
+        (click)="wrongPatient()"
+      >
+        No, wrong patient
+      </button>
+    </div>
+  </div>
+}
+
+<ng-template #num let-key="key" let-label="label">
+  <label class="field">
+    <span class="label">{{ label }}</span>
+    <input class="input" inputmode="decimal" [value]="text(key)" (input)="vital(key, $event)" />
+  </label>
+</ng-template>

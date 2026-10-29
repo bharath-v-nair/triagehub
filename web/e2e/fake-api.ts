@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { Page, Request, Route } from '@playwright/test';
 
 /** Test-only sign-in values; nothing real. */
@@ -13,6 +15,12 @@ export interface FakeSession {
   deviceKind: string;
   idleHideSeconds: number;
   shiftExpiresAt: string;
+}
+
+/** The real rule set v1, as GET /rules/active serves it. */
+export function activeRules(): Record<string, unknown> {
+  const def = JSON.parse(readFileSync(resolve(__dirname, '../../rules/v1/rule-set.json'), 'utf8'));
+  return { ...def, ruleVersionId: randomUUID(), status: 'published' };
 }
 
 export function sessionFor(role: string, displayName = `Test ${role}`): FakeSession {
@@ -54,6 +62,8 @@ export class FakeApi {
   searchResults: unknown[] = [];
   directoryAvailable = true;
   nextToken = 56;
+  ruleVersion: Record<string, unknown> = activeRules();
+  retriage: unknown[] = [];
 
   constructor(readonly account: FakeSession) {}
 
@@ -120,6 +130,28 @@ export class FakeApi {
         },
       };
     }
+    if (method === 'GET' && path === '/rules/active')
+      return { status: 200, body: this.ruleVersion };
+    if (method === 'GET' && path === '/board/retriage')
+      return { status: 200, body: { items: this.retriage } };
+    const triage = /^\/arrivals\/([^/]+)\/triages$/.exec(path);
+    if (method === 'POST' && triage) {
+      const b = body as Body & { confirmedZone?: string; suggestedZone?: string };
+      return {
+        status: 201,
+        body: {
+          triageId: randomUUID(),
+          arrivalId: triage[1],
+          seq: 1,
+          confirmedZone: b.confirmedZone,
+          suggestedZone: b.suggestedZone,
+          serverZone: b.suggestedZone,
+          mismatch: false,
+          moreUrgent: false,
+          validationFlags: [],
+        },
+      };
+    }
     return problem(404, 'not_found');
   }
 }
@@ -144,4 +176,28 @@ export function collectConsole(page: Page): string[] {
   const lines: string[] = [];
   page.on('console', (m) => lines.push(m.text()));
   return lines;
+}
+
+/** The device outbox (IndexedDB), by kind and status: what the screens queued, whether or not it was sent yet. */
+export function outbox(page: Page): Promise<{ kind: string; status: string }[]> {
+  return page.evaluate(
+    () =>
+      new Promise<{ kind: string; status: string }[]>((done, fail) => {
+        const open = indexedDB.open('triagehub-live');
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const req = open.result.transaction('outbox').objectStore('outbox').getAll();
+          req.onsuccess = () => {
+            done(
+              req.result.map((e: { kind: string; status: string }) => ({
+                kind: e.kind,
+                status: e.status,
+              })),
+            );
+            open.result.close();
+          };
+          req.onerror = () => fail(req.error);
+        };
+      }),
+  );
 }

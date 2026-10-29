@@ -23,7 +23,8 @@ export const routes: Routes = [
   {
     path: 'triage',
     canMatch: [roleGuard(ROUTE_ROLES.triage)],
-    ...screen('Triage', 'S3 and S4, step 1.8.'),
+    // Lazy: the rule evaluator and the form stay out of the desk's and the doctor's first load.
+    loadComponent: () => import('./features/triage/triage-screen').then((m) => m.TriageScreen),
   },
   {
     path: 'board',

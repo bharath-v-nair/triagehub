@@ -1,0 +1,232 @@
+import type { Schemas } from '../../core/api/api';
+import type { Evaluation } from './rule-evaluator';
+
+export type Sex = 'male' | 'female' | 'other' | 'unknown';
+export type ConfirmedZone = Schemas['RecordTriage']['confirmedZone'];
+export type RecordTriage = Schemas['RecordTriage'];
+export type TriageError = 'age' | 'sex' | 'temperature' | 'zone' | 'reason';
+
+/** Numeric fields as typed; blank = not measured. */
+export const VITALS = [
+  'respiratoryRate',
+  'spo2',
+  'heartRate',
+  'systolicBp',
+  'diastolicBp',
+  'gcs',
+  'temperatureC',
+  'grbsMgDl',
+  'painScore',
+  'singleBreathCount',
+  'fetalHeartRate',
+  'burnBsaPercent',
+  'fallStairs',
+  'fallHeightMultiple',
+  'gestationWeeks',
+  'gravida',
+  'parity',
+] as const;
+export type Vital = (typeof VITALS)[number];
+export type ListInput = 'complaints' | 'injuries' | 'mechanism';
+
+export type TriageForm = Record<Vital, string> & {
+  /** G.O. form header. Name is only shown back in the confirm-patient step; it is never sent with the triage. */
+  name: string;
+  age: string;
+  ageUnit: 'years' | 'months';
+  sex: Sex | null;
+  pregnancy: 'pregnant' | 'not_pregnant' | 'unknown' | null;
+  /** The G.O. observation only (ADR 0017): "Noisy breathing / stridor" or "Patent airway". */
+  airway: 'stridor' | 'patent' | null;
+  avpu: 'alert' | 'voice' | 'pain' | 'unresponsive' | null;
+  cervicalSpineInjury: boolean;
+  knownDiabetic: boolean;
+  temperatureNotMeasured: boolean;
+  complaints: string[];
+  injuries: string[];
+  mechanism: string[];
+  otherComplaint: string;
+  drugAllergy: string;
+  possibleMlc: boolean;
+};
+
+/** Every triage and re-triage starts empty: no vitals are carried over (ADR 0017). */
+export function blankTriage(): TriageForm {
+  const vitals = Object.fromEntries(VITALS.map((v) => [v, ''])) as Record<Vital, string>;
+  return {
+    ...vitals,
+    name: '',
+    age: '',
+    ageUnit: 'years',
+    sex: null,
+    pregnancy: null,
+    airway: null,
+    avpu: null,
+    cervicalSpineInjury: false,
+    knownDiabetic: false,
+    temperatureNotMeasured: false,
+    complaints: [],
+    injuries: [],
+    mechanism: [],
+    otherComplaint: '',
+    drugAllergy: '',
+    possibleMlc: false,
+  };
+}
+
+/** Blank or unreadable is null (missing), never 0: a missing value can only make the suggestion incomplete (ADR 0015 B1). */
+function num(text: string): number | null {
+  // Plain decimals only: "0x10" or "1e2" is not a reading.
+  if (!/^\d+(\.\d+)?$/.test(text.trim())) return null;
+  return Number(text.trim());
+}
+
+export function ageMonths(f: TriageForm): number | null {
+  const n = num(f.age);
+  if (n === null || n < 0 || !Number.isInteger(n)) return null;
+  return f.ageUnit === 'months' ? n : n * 12;
+}
+
+/** Women, and sex other / unknown, aged 12–50; also when the age is not known yet (asking is the safe side). */
+export function pregnancyAsked(f: TriageForm): boolean {
+  const months = ageMonths(f);
+  return f.sex !== 'male' && (months === null || (months >= 144 && months < 612));
+}
+
+const orNull = (s: string) => (s.trim() === '' ? null : s.trim());
+
+/** The rule inputs. Age and sex come from the form header: the server does not add them yet (review S14). */
+export function buildInputs(f: TriageForm): Record<string, unknown> {
+  const v = Object.fromEntries(VITALS.map((k) => [k, num(f[k])])) as Record<Vital, number | null>;
+  const pregnant = pregnancyAsked(f) && f.pregnancy === 'pregnant';
+  return {
+    ...v,
+    ageMonths: ageMonths(f),
+    sex: f.sex,
+    pregnancy: pregnancyAsked(f) ? f.pregnancy : 'not_applicable',
+    gestationWeeks: pregnant ? v.gestationWeeks : null,
+    gravida: pregnant ? v.gravida : null,
+    parity: pregnant ? v.parity : null,
+    fetalHeartRate: pregnant ? v.fetalHeartRate : null,
+    airway: f.airway === 'patent' ? 'patent' : null,
+    stridor: f.airway === null ? null : f.airway === 'stridor',
+    avpu: f.avpu,
+    cervicalSpineInjury: f.cervicalSpineInjury,
+    singleBreathCount: f.cervicalSpineInjury ? v.singleBreathCount : null,
+    knownDiabetic: f.knownDiabetic,
+    temperatureC: f.temperatureNotMeasured ? null : v.temperatureC,
+    temperatureNotMeasured: f.temperatureNotMeasured,
+    complaints: [...f.complaints],
+    injuries: [...f.injuries],
+    mechanism: [...f.mechanism],
+    otherComplaint: orNull(f.otherComplaint),
+    drugAllergy: orNull(f.drugAllergy),
+  };
+}
+
+/** The suggestion stands unless the nurse chose a zone; an incomplete suggestion has none until she does. */
+export function confirmedZone(e: Evaluation, chosen: ConfirmedZone | null): ConfirmedZone | null {
+  return chosen ?? (e.suggestion === 'incomplete' ? null : e.suggestion);
+}
+
+export interface Decision {
+  zone: ConfirmedZone | null;
+  reason: string;
+}
+
+export function buildTriage(
+  f: TriageForm,
+  e: Evaluation,
+  d: Decision,
+  ids: { ruleVersionId: string; performedAt: string; stubToken?: string | null },
+): { errors: TriageError[]; body: RecordTriage | null } {
+  const errors: TriageError[] = [];
+  if (ageMonths(f) === null) errors.push('age');
+  if (!f.sex) errors.push('sex');
+  // "Could not measure" only for an unstable Red patient (ADR 0017).
+  const noTemp = f.temperatureNotMeasured ? e.suggestion !== 'red' : num(f.temperatureC) === null;
+  if (noTemp) errors.push('temperature');
+  const zone = confirmedZone(e, d.zone);
+  if (!zone) errors.push('zone');
+  const override = e.suggestion === 'incomplete' || (zone !== null && zone !== e.suggestion);
+  if (override && d.reason.trim() === '') errors.push('reason');
+  if (errors.length > 0) return { errors, body: null };
+
+  return {
+    errors: [],
+    body: {
+      performedAt: ids.performedAt,
+      ruleVersionId: ids.ruleVersionId,
+      inputs: buildInputs(f) as Schemas['TriageInputs'],
+      suggestedZone: e.suggestion,
+      firedRules: [...e.firedRules],
+      confirmedZone: zone!,
+      overrideReason: override ? d.reason.trim() : null,
+      stubToken: ids.stubToken ?? null,
+    },
+  };
+}
+
+export interface ComplaintItem {
+  id: string;
+  label: string;
+  list: ListInput;
+}
+export interface ComplaintGroup {
+  title: 'Medical' | 'Trauma';
+  sections: { title: string; items: ComplaintItem[] }[];
+}
+
+interface RuleLike {
+  section?: string;
+  label?: string;
+  effect?: string;
+  condition?: unknown;
+}
+
+/** `{"in": ["item", {"var": "complaints"}]}` pairs anywhere in a condition. */
+function listItems(node: unknown, out: { list: ListInput; id: string }[]): typeof out {
+  if (Array.isArray(node)) node.forEach((n) => listItems(n, out));
+  else if (node && typeof node === 'object') {
+    for (const [op, arg] of Object.entries(node)) {
+      const [item, ref] = Array.isArray(arg) ? arg : [];
+      const list = (ref as { var?: unknown } | undefined)?.var;
+      if (
+        op === 'in' &&
+        typeof item === 'string' &&
+        (list === 'complaints' || list === 'injuries' || list === 'mechanism')
+      ) {
+        out.push({ list, id: item });
+      } else listItems(arg, out);
+    }
+  }
+  return out;
+}
+
+/**
+ * The tappable form items, read from the rule version so screen and rules never disagree: Medical (complaints) and
+ * Trauma (injuries, mechanism of injury), in the form's order and wording, under the form's section headings.
+ */
+export function complaintGroups(ruleVersion: unknown): ComplaintGroup[] {
+  const rules = (ruleVersion as { rules?: RuleLike[] } | null)?.rules;
+  if (!Array.isArray(rules)) return [];
+  const groups: ComplaintGroup[] = [
+    { title: 'Medical', sections: [] },
+    { title: 'Trauma', sections: [] },
+  ];
+  const seen = new Set<string>();
+  for (const rule of rules) {
+    if (rule.effect !== 'zone') continue;
+    const items = listItems(rule.condition, []);
+    for (const { list, id } of items) {
+      if (seen.has(`${list}:${id}`)) continue;
+      seen.add(`${list}:${id}`);
+      const group = groups[list === 'complaints' ? 0 : 1];
+      const title = rule.section ?? '';
+      let section = group.sections.find((s) => s.title === title);
+      if (!section) group.sections.push((section = { title, items: [] }));
+      section.items.push({ id, list, label: items.length === 1 && rule.label ? rule.label : id });
+    }
+  }
+  return groups.filter((g) => g.sections.length > 0);
+}
