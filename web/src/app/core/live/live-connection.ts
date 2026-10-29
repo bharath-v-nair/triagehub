@@ -15,6 +15,7 @@ export class LiveConnection {
   /** Last time data arrived from the server, for "data from 3 min ago". */
   readonly lastDataAt = signal<number | null>(null);
   #hub: HubConnection | undefined;
+  readonly #listeners = new Set<(name: string, payload: unknown) => void>();
 
   constructor(
     private readonly online: () => boolean = () => globalThis.navigator?.onLine ?? true,
@@ -30,6 +31,7 @@ export class LiveConnection {
       hub.on(name, (payload: unknown) => {
         this.lastDataAt.set(Date.now());
         onChange(name, payload);
+        this.#listeners.forEach((l) => l(name, payload));
       });
     }
     hub.onreconnecting(() => this.state.set(this.online() ? 'connecting' : 'offline'));
@@ -44,6 +46,12 @@ export class LiveConnection {
       if (hub.state === HubConnectionState.Disconnected)
         this.state.set(this.online() ? 'polling' : 'offline');
     }
+  }
+
+  /** A screen's handler for hub pushes ("change", "displayChanged"); returns the unsubscribe. */
+  listen(listener: (name: string, payload: unknown) => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
   }
 
   async stop(): Promise<void> {

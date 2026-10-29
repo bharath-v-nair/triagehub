@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Page, Request, Route } from '@playwright/test';
+import type { Page, Request, Route, WebSocketRoute } from '@playwright/test';
 
 /** Test-only sign-in values; nothing real. */
 export const TEST_PASSWORD = 'test-only-password';
@@ -64,6 +64,14 @@ export class FakeApi {
   nextToken = 56;
   ruleVersion: Record<string, unknown> = activeRules();
   retriage: unknown[] = [];
+  board: Record<string, unknown>[] = [];
+  /** GET /arrivals/{id} by arrival id. */
+  readonly details = new Map<string, Record<string, unknown>>();
+  readonly previousVisits = new Map<string, unknown[]>();
+  feedVersion = 1;
+  /** Runs after a command is answered, e.g. to change the board and push a change through the hub. */
+  afterCommand: ((path: string, body: unknown) => void) | null = null;
+  hub: FakeHub | null = null;
 
   constructor(readonly account: FakeSession) {}
 
@@ -89,6 +97,7 @@ export class FakeApi {
       contentType: answer.status >= 400 ? 'application/problem+json' : 'application/json',
       body: answer.body === undefined ? '' : JSON.stringify(answer.body),
     });
+    if (req.method() === 'POST' && answer.status < 300) this.afterCommand?.(path, body);
   }
 
   #default(method: string, path: string, body: Body): { status: number; body?: unknown } {
@@ -134,6 +143,29 @@ export class FakeApi {
       return { status: 200, body: this.ruleVersion };
     if (method === 'GET' && path === '/board/retriage')
       return { status: 200, body: { items: this.retriage } };
+    if (method === 'POST' && path === '/hubs/live/negotiate' && this.hub)
+      return { status: 200, body: FakeHub.negotiate() };
+    if (method === 'GET' && path === '/board')
+      return { status: 200, body: { feedVersion: this.feedVersion, items: this.board } };
+    if (method === 'GET' && path === '/changes')
+      return { status: 200, body: { feedVersion: this.feedVersion, changes: [] } };
+    const arrival = /^\/arrivals\/([^/]+)(\/[a-z-]+)?(\/[^/]+\/amendments)?$/.exec(path);
+    if (arrival && method === 'GET' && !arrival[2]) {
+      const d = this.details.get(arrival[1]);
+      return d ? { status: 200, body: d } : problem(404, 'not_found');
+    }
+    if (arrival && method === 'GET' && arrival[2] === '/previous-visits')
+      return {
+        status: 200,
+        body: { items: this.previousVisits.get(arrival[1]) ?? [], ehealthLink: null },
+      };
+    if (arrival && method === 'POST' && arrival[2] === '/seen') return { status: 204 };
+    if (
+      arrival &&
+      method === 'POST' &&
+      ['/assessments', '/treatments', '/mlc', '/disposition'].includes(arrival[2] ?? '')
+    )
+      return { status: 201, body: { ...(body as object), id: randomUUID() } };
     const triage = /^\/arrivals\/([^/]+)\/triages$/.exec(path);
     if (method === 'POST' && triage) {
       const b = body as Body & { confirmedZone?: string; suggestedZone?: string };
@@ -153,6 +185,50 @@ export class FakeApi {
       };
     }
     return problem(404, 'not_found');
+  }
+}
+
+const RS = '\x1e';
+
+/**
+ * The SignalR hub (JSON protocol over a WebSocket) as the browser sees it: negotiate, handshake, then invocations the
+ * test pushes to every connected page, as the server's dispatcher does after a commit (ADR 0010).
+ */
+export class FakeHub {
+  readonly #sockets = new Set<WebSocketRoute>();
+
+  static negotiate() {
+    return {
+      negotiateVersion: 1,
+      connectionId: randomUUID(),
+      connectionToken: randomUUID(),
+      availableTransports: [{ transport: 'WebSockets', transferFormats: ['Text', 'Binary'] }],
+    };
+  }
+
+  async attach(page: Page, api: FakeApi): Promise<void> {
+    api.hub = this;
+    await page.routeWebSocket(/\/api\/v1\/hubs\/live/, (ws) => {
+      ws.onMessage((m) => {
+        for (const frame of String(m).split(RS).filter(Boolean)) {
+          const msg = JSON.parse(frame) as { protocol?: string; type?: number };
+          if (msg.protocol) {
+            ws.send(`{}${RS}`);
+            this.#sockets.add(ws);
+          }
+        }
+      });
+      ws.onClose(() => this.#sockets.delete(ws));
+    });
+  }
+
+  get connected(): number {
+    return this.#sockets.size;
+  }
+
+  push(target: 'change' | 'displayChanged', payload: unknown): void {
+    const frame = JSON.stringify({ type: 1, target, arguments: [payload] }) + RS;
+    this.#sockets.forEach((ws) => ws.send(frame));
   }
 }
 

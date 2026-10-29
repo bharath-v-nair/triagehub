@@ -1,0 +1,150 @@
+<div class="board">
+  <div class="filters">
+    <div class="tabs" role="tablist" aria-label="My zone">
+      @for (f of filters; track f.id) {
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          [attr.aria-selected]="filter() === f.id"
+          (click)="setFilter(f.id)"
+        >
+          {{ f.label }} <span class="num hint">{{ counts()[f.id] }}</span>
+        </button>
+      }
+    </div>
+    <p class="hint">
+      Not triaged first, then Red, Yellow, Green; longest wait first. "Needs attention" shows every
+      zone.
+    </p>
+  </div>
+
+  @switch (feed.state()) {
+    @case ('offline') {
+      <div class="alert" data-tone="warning" role="alert">
+        <div>
+          <div class="alert-title">Offline: board from {{ dataAge() }}</div>
+          New arrivals and triages since then are not shown. Timers keep counting on this
+          workstation. Check the Red area in person.
+        </div>
+      </div>
+    }
+    @case ('error') {
+      <div class="alert" data-tone="critical" role="alert">
+        <div>
+          <div class="alert-title">Can't refresh the board</div>
+          Nothing here is current. Check the Red area and the triage desk in person.
+          <button type="button" class="btn btn-outline btn-sm" (click)="feed.refresh()">
+            Try again
+          </button>
+        </div>
+      </div>
+    }
+    @case ('signin') {
+      <div class="alert" data-tone="warning" role="alert">
+        <div>Sign in again to load the board.</div>
+      </div>
+    }
+  }
+
+  @if (urgent().length > 0 || feed.offBoard().length > 0) {
+    <section class="panel attention" aria-labelledby="att-title" data-testid="attention">
+      <h2 id="att-title" class="panel-title">
+        Needs attention
+        <span class="num hint">{{ urgent().length + feed.offBoard().length }}</span>
+      </h2>
+      <ul>
+        @for (a of feed.offBoard(); track a.id) {
+          <li class="att-row" data-testid="attention-row">
+            <span class="zone-badge" [attr.data-zone]="a.serverZone ?? a.confirmedZone ?? 'none'">{{
+              a.serverZone ?? a.confirmedZone ?? 'No zone' | titlecase
+            }}</span>
+            <span class="tok">—</span>
+            <span class="who">Not on this board</span>
+            <span class="why"
+              >{{ alertText(a.reasons) }}. Find the patient with the triage nurse now.</span
+            >
+            <span></span>
+          </li>
+        }
+        @for (r of urgent(); track r.arrivalId) {
+          <li class="att-row" data-testid="attention-row">
+            <span class="zone-badge" [attr.data-zone]="r.zone ?? 'none'">{{
+              r.zone ? (r.zone | titlecase) : 'Not triaged'
+            }}</span>
+            <span class="tok">{{ r.token }}</span>
+            <span class="who">{{ r.name }}</span>
+            <span class="why">{{ why(r) }}</span>
+            <a class="btn btn-outline btn-sm" [routerLink]="['/board', r.arrivalId]"
+              >Open {{ r.token }}</a
+            >
+          </li>
+        }
+      </ul>
+    </section>
+  }
+  @if (urgentElsewhere() > 0) {
+    <p class="alert" data-tone="info" role="status" data-testid="urgent-elsewhere">
+      {{ urgentElsewhere() }} patient(s) outside this zone need attention: listed above.
+    </p>
+  }
+
+  @if (feed.state() === 'loading' && rows().length === 0) {
+    <p class="hint" role="status">Loading the board…</p>
+  } @else if (shown().length === 0 && feed.state() === 'ok') {
+    <p class="hint">No open arrivals{{ filter() === 'all' ? '' : ' in this zone' }}.</p>
+  }
+
+  @if (shown().length > 0) {
+    <table class="grid" aria-label="Open arrivals">
+      <thead>
+        <tr>
+          <th scope="col">Zone</th>
+          <th scope="col">Token</th>
+          <th scope="col">Patient</th>
+          <th scope="col">Complaint</th>
+          <th scope="col">Waiting</th>
+          <th scope="col">Re-triage</th>
+          <th scope="col">Stage</th>
+          <th scope="col"><span class="sr-only">Open</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of shown(); track r.arrivalId) {
+          <tr
+            data-testid="board-row"
+            class="zone-stripe"
+            [class]="'stripe-' + (r.zone ?? 'none')"
+            [attr.data-alert]="r.alert"
+          >
+            <td>
+              <span class="zone-badge" [attr.data-zone]="r.zone ?? 'none'">{{
+                r.zone ? (r.zone | titlecase) : 'Not triaged'
+              }}</span>
+            </td>
+            <td class="tok">{{ r.token }}</td>
+            <td>
+              <span class="who">{{ r.name }}</span>
+              <span class="hint">
+                {{ r.sex | titlecase }}{{ r.ageYears !== null ? ' ' + r.ageYears : '' }}</span
+              >
+            </td>
+            <td>{{ r.complaint ?? '—' }}</td>
+            <td class="num">{{ waitText(r.waitingMin) }}</td>
+            <td>
+              <span class="timer" [attr.data-timer]="r.timer.replace('_', '-')"
+                >{{ timerText[r.timer] }}{{ dueText(r) }}</span
+              >
+            </td>
+            <td>{{ r.stage | titlecase }}</td>
+            <td>
+              <a class="btn btn-outline btn-sm" [routerLink]="['/board', r.arrivalId]"
+                >Open {{ r.token }}</a
+              >
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>

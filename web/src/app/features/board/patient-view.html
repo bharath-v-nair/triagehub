@@ -1,0 +1,531 @@
+<div class="pv">
+  <a class="btn btn-ghost btn-sm back" routerLink="/board">← Board</a>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="hint" role="status">Loading the patient…</p>
+    }
+    @case ('notfound') {
+      <div class="alert" data-tone="warning" role="alert">
+        <div>This arrival isn't on this site's board. Go back to the board.</div>
+      </div>
+    }
+    @case ('offline') {
+      <div class="alert" data-tone="warning" role="alert">
+        <div>
+          <div class="alert-title">
+            Offline: {{ detail() ? 'showing the last copy' : "can't load" }}
+          </div>
+          Check the patient in person. What you record here is kept on this workstation and sent
+          when it reconnects.
+          <button type="button" class="btn btn-outline btn-sm" (click)="load()">Try again</button>
+        </div>
+      </div>
+    }
+    @case ('error') {
+      <div class="alert" data-tone="critical" role="alert">
+        <div>
+          <div class="alert-title">Can't load this patient</div>
+          <button type="button" class="btn btn-outline btn-sm" (click)="load()">Try again</button>
+        </div>
+      </div>
+    }
+  }
+
+  @if (detail(); as d) {
+    <header class="pv-head panel" aria-labelledby="pv-name">
+      <span class="tok-xl">{{ d.token }}</span>
+      <div class="pv-id">
+        <h1 id="pv-name">{{ d.patient?.name || d.patientLabel }}</h1>
+        <p>
+          {{ d.patient?.sex ?? '' | titlecase }}
+          @if (d.patient?.ageYears !== null && d.patient?.ageYears !== undefined) {
+            · {{ d.patient?.ageYears }} y
+          }
+          · {{ d.patient?.uhid ? 'UHID ' + d.patient?.uhid : 'UHID pending' }}
+        </p>
+      </div>
+      <span class="zone-badge lg" [attr.data-zone]="d.currentZone ?? 'none'">{{
+        d.currentZone ? (d.currentZone | titlecase) : 'Not triaged'
+      }}</span>
+      <div class="pv-times">
+        <p>
+          Arrived {{ time(d.arrivedAt) }} ·
+          @if (d.firstDoctorAt) {
+            seen {{ time(d.firstDoctorAt) }}
+          } @else {
+            waiting {{ waiting() }}
+          }
+        </p>
+        @if (retriage(); as r) {
+          <span class="timer" [attr.data-timer]="timerAttr(r)"
+            >Re-triage {{ timerText[r].toLowerCase() }} · {{ time(d.nextRetriageDueAt) }}</span
+          >
+        }
+      </div>
+      <ul class="flags" aria-label="Flags">
+        @if (d.flags?.pregnant) {
+          <li class="chip-flag">Pregnant</li>
+        }
+        @if (d.flags?.drugAllergy) {
+          <li class="chip-flag">Drug allergy</li>
+        }
+        @if (d.flags?.mlc === 'possible' || d.flags?.mlc === 'confirmed') {
+          <li class="chip-flag">{{ d.flags?.mlc === 'confirmed' ? 'MLC' : 'Possible MLC' }}</li>
+        }
+        @if (d.flags?.unknownPatient) {
+          <li class="chip-flag">Unknown patient</li>
+        }
+      </ul>
+      @if (!d.firstDoctorAt && !closed()) {
+        <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="markSeen()">
+          Mark seen now
+        </button>
+      }
+    </header>
+
+    @if (error(); as e) {
+      <div class="alert" data-tone="critical" role="alert">
+        <div>Not saved: {{ e }}</div>
+      </div>
+    }
+    @for (p of problems(); track p.id) {
+      <div class="alert" data-tone="warning" role="alert" data-testid="command-problem">
+        <div>
+          @if (p.status === 'conflict' && p.kind === 'RecordDisposition') {
+            <div class="alert-title">A disposition was already recorded</div>
+            Yours was kept as a conflict for review; the first disposition stands.
+          } @else {
+            {{ pendingLabel(p) }} was not accepted by the server. It is kept on this workstation;
+            tell the site admin.
+          }
+        </div>
+      </div>
+    }
+    @if (unsent().length > 0) {
+      <p class="alert" data-tone="info" role="status" data-testid="unsent">
+        Saved on this workstation, not sent yet:
+        @for (u of unsent(); track u.id; let last = $last) {
+          {{ pendingLabel(u) }}{{ last ? '' : ', ' }}
+        }
+      </p>
+    }
+
+    <div class="pv-grid">
+      <section class="panel sec" aria-labelledby="tri-t">
+        <h2 id="tri-t" class="panel-title">Triage</h2>
+        @for (t of triages(); track t.triageId; let first = $first) {
+          <article class="tri" [attr.data-latest]="first">
+            <p class="tri-head">
+              <time>{{ time(t.performedAt) }}</time>
+              <span class="zone-badge" [attr.data-zone]="t.confirmedZone ?? 'none'">{{
+                t.confirmedZone ? (t.confirmedZone | titlecase) : 'No zone'
+              }}</span>
+              {{ first ? 'Latest' : 'Earlier' }} triage
+              @if (t.moreUrgent) {
+                <span class="timer" data-timer="critical"
+                  >Rules: {{ t.serverZone | titlecase }}</span
+                >
+              }
+              @if (t.offline) {
+                <span class="hint">from an offline tablet</span>
+              }
+            </p>
+            @if (t.firedRules?.length) {
+              <p class="hint">Rules fired: {{ t.firedRules?.join(' · ') }}</p>
+            }
+            <dl class="inputs">
+              @for (i of inputs(t); track i.key) {
+                <div>
+                  <dt>{{ inputLabel(i.key) }}</dt>
+                  <dd>{{ i.value }}</dd>
+                </div>
+              }
+            </dl>
+            @if (t.validationFlags?.length) {
+              <p class="hint">Flags: {{ t.validationFlags?.join(', ') }}</p>
+            }
+          </article>
+        } @empty {
+          <p class="hint">Not triaged yet.</p>
+        }
+      </section>
+
+      <section class="panel sec" aria-labelledby="as-t">
+        <h2 id="as-t" class="panel-title">Assessment</h2>
+        @if (latestAssessment(); as a) {
+          <p class="hint">
+            {{ a.kind === 'trauma' ? 'Primary survey' : 'Systems' }} · {{ time(a.performedAt) }}
+            @if (a.supersedesId) {
+              · amended
+            }
+          </p>
+          <dl class="inputs">
+            @for (f of findings[a.kind]; track f.key) {
+              <div>
+                <dt>{{ f.label }}</dt>
+                <dd>{{ a.findings[f.key]?.nad ? 'NAD' : a.findings[f.key]?.text || '—' }}</dd>
+              </div>
+            }
+          </dl>
+          <p><strong>Provisional diagnosis:</strong> {{ a.provisionalDiagnosis || '—' }}</p>
+          @if (olderAssessments().length > 0) {
+            <details>
+              <summary>Earlier versions ({{ olderAssessments().length }})</summary>
+              @for (o of olderAssessments(); track o.assessmentId) {
+                <p class="hint">
+                  {{ time(o.performedAt) }} · {{ o.provisionalDiagnosis || 'no diagnosis' }}
+                  @if (o.amendReason) {
+                    · reason: {{ o.amendReason }}
+                  }
+                </p>
+              }
+            </details>
+          }
+        }
+        @if (assessment(); as f) {
+          <form class="form" (submit)="$event.preventDefault(); saveAssessment()">
+            <div class="tabs" role="radiogroup" aria-label="Assessment kind">
+              <button
+                type="button"
+                role="radio"
+                class="tab"
+                [attr.aria-checked]="f.kind === 'medical'"
+                [attr.aria-selected]="f.kind === 'medical'"
+                (click)="editAssessment({ kind: 'medical' })"
+              >
+                Medical
+              </button>
+              <button
+                type="button"
+                role="radio"
+                class="tab"
+                [attr.aria-checked]="f.kind === 'trauma'"
+                [attr.aria-selected]="f.kind === 'trauma'"
+                (click)="editAssessment({ kind: 'trauma' })"
+              >
+                Trauma
+              </button>
+            </div>
+            @for (k of findings[f.kind]; track k.key) {
+              <div class="finding">
+                <label class="label" [for]="'f-' + k.key">{{ k.label }}</label>
+                <input
+                  class="input"
+                  [id]="'f-' + k.key"
+                  [value]="f.findings[k.key]?.text ?? ''"
+                  [disabled]="!!f.findings[k.key]?.nad"
+                  (input)="editFinding(k.key, { text: value($event) })"
+                />
+                <button
+                  type="button"
+                  class="chip"
+                  [attr.aria-pressed]="!!f.findings[k.key]?.nad"
+                  [attr.aria-label]="k.label + ' NAD'"
+                  (click)="editFinding(k.key, { nad: !f.findings[k.key]?.nad })"
+                >
+                  NAD
+                </button>
+              </div>
+            }
+            <label class="label" for="dx">Provisional diagnosis</label>
+            <input
+              class="input"
+              id="dx"
+              [value]="f.diagnosis"
+              (input)="editAssessment({ diagnosis: value($event) })"
+            />
+            @if (latestAssessment()) {
+              <label class="label" for="as-reason">Reason for the correction</label>
+              <input
+                class="input"
+                id="as-reason"
+                [value]="f.reason"
+                [attr.aria-invalid]="assessmentErrors().includes('reason')"
+                (input)="editAssessment({ reason: value($event) })"
+              />
+              @if (assessmentErrors().includes('reason')) {
+                <p class="field-error">
+                  Say why the assessment is corrected; the original is kept.
+                </p>
+              }
+            }
+            <div class="actions">
+              <button type="submit" class="btn btn-primary" [disabled]="busy()">
+                Save assessment
+              </button>
+              <button type="button" class="btn btn-ghost" (click)="assessment.set(null)">
+                Cancel
+              </button>
+            </div>
+          </form>
+        } @else if (!closed()) {
+          <button type="button" class="btn btn-outline" (click)="startAssessment()">
+            {{ latestAssessment() ? 'Correct assessment' : 'Write assessment' }}
+          </button>
+        }
+      </section>
+
+      <section class="panel sec" aria-labelledby="tx-t">
+        <h2 id="tx-t" class="panel-title">Treatment in ED</h2>
+        <ol class="tx-list">
+          @for (e of treatments(); track e.entryId) {
+            <li data-testid="treatment" [attr.data-amended]="(e.amendedBy?.length ?? 0) > 0">
+              <time>{{ time(e.givenAt) }}</time>
+              <span [class.struck]="(e.amendedBy?.length ?? 0) > 0"
+                >{{ e.what }}{{ e.doseRoute ? ' · ' + e.doseRoute : '' }}</span
+              >
+              <span class="hint">by {{ by(e.givenBy) }}</span>
+              @if (e.amendsId) {
+                <span class="hint"
+                  >amendment · reason: {{ e.amendReason || 'reason missing' }}</span
+                >
+              }
+              @if ((e.amendedBy?.length ?? 0) > 0) {
+                <span class="hint">amended</span>
+              } @else if (!e.amendsId && !closed()) {
+                <button type="button" class="btn btn-ghost btn-sm" (click)="startAmend(e)">
+                  Amend
+                </button>
+              }
+              @if (amending() === e.entryId) {
+                <form class="form inline" (submit)="$event.preventDefault(); saveAmendment()">
+                  <input
+                    class="input"
+                    aria-label="Amended: what was given or done"
+                    [value]="amendment().what"
+                    (input)="editAmendment({ what: value($event) })"
+                  />
+                  <input
+                    class="input"
+                    aria-label="Amended: dose / route"
+                    [value]="amendment().doseRoute"
+                    (input)="editAmendment({ doseRoute: value($event) })"
+                  />
+                  <input
+                    class="input"
+                    aria-label="Reason for the amendment"
+                    placeholder="Reason"
+                    [value]="amendment().reason"
+                    [attr.aria-invalid]="amendErrors().includes('reason')"
+                    (input)="editAmendment({ reason: value($event) })"
+                  />
+                  <input
+                    class="input num"
+                    type="time"
+                    aria-label="Amended: time given"
+                    [value]="amendment().time"
+                    (input)="editAmendment({ time: value($event) })"
+                  />
+                  <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy()">
+                    Save amendment
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="amending.set(null)">
+                    Cancel
+                  </button>
+                  @if (amendErrors().length > 0) {
+                    <p class="field-error">
+                      {{
+                        amendErrors().includes('what')
+                          ? 'Say what was given or done.'
+                          : 'Say why it is amended; the original is kept.'
+                      }}
+                    </p>
+                  }
+                </form>
+              }
+            </li>
+          } @empty {
+            <li class="hint">Nothing recorded yet.</li>
+          }
+        </ol>
+        @if (!closed()) {
+          <form class="form tx-add" (submit)="$event.preventDefault(); saveTreatment()">
+            <div>
+              <label class="label" for="tx-what">Given or done</label>
+              <input
+                class="input"
+                id="tx-what"
+                [value]="treatment().what"
+                [attr.aria-invalid]="treatmentErrors().includes('what')"
+                (input)="editTreatment({ what: value($event) })"
+              />
+            </div>
+            <div>
+              <label class="label" for="tx-dose">Dose / route</label>
+              <input
+                class="input"
+                id="tx-dose"
+                [value]="treatment().doseRoute"
+                (input)="editTreatment({ doseRoute: value($event) })"
+              />
+            </div>
+            <div>
+              <label class="label" for="tx-time">Time (blank = now)</label>
+              <input
+                class="input num"
+                id="tx-time"
+                type="time"
+                [value]="treatment().time"
+                (input)="editTreatment({ time: value($event) })"
+              />
+            </div>
+            <button type="submit" class="btn btn-primary" [disabled]="busy()">Add entry</button>
+          </form>
+          @if (treatmentErrors().includes('what')) {
+            <p class="field-error">Say what was given or done.</p>
+          }
+        }
+      </section>
+
+      <section class="panel sec" aria-labelledby="pv-visits">
+        <h2 id="pv-visits" class="panel-title">Previous ED visits</h2>
+        @if (visits()?.ehealthLink ?? d.ehealthLink; as link) {
+          <a class="btn btn-outline btn-sm" [href]="link" target="_blank" rel="noopener noreferrer"
+            >Open in eHealth</a
+          >
+        } @else {
+          <p class="hint">UHID pending: no eHealth link yet.</p>
+        }
+        @if (visitsState() === 'ok') {
+          <ol class="visits">
+            @for (v of visits()?.items ?? []; track v.arrivalId) {
+              <li>
+                <p>
+                  <strong>Previous visit · {{ date(v.arrivedAt) }}</strong>
+                  <span class="zone-badge" [attr.data-zone]="v.zone ?? 'none'">{{
+                    v.zone ? (v.zone | titlecase) : 'No zone'
+                  }}</span>
+                  {{ dispositionLabel(v.disposition) }}
+                </p>
+                <p>{{ v.provisionalDiagnosis || 'No diagnosis recorded' }}</p>
+                @if (v.treatments?.length) {
+                  <p class="hint">Treatment: {{ v.treatments?.map((t) => t.what).join(' · ') }}</p>
+                }
+              </li>
+            } @empty {
+              <li class="hint">No earlier visits at this site.</li>
+            }
+          </ol>
+        } @else if (visitsState() !== 'loading') {
+          <p class="alert" data-tone="warning" role="alert">Can't load previous visits.</p>
+        }
+      </section>
+
+      <section class="panel sec" aria-labelledby="mlc-t">
+        <h2 id="mlc-t" class="panel-title">MLC</h2>
+        <p data-testid="mlc-status">
+          Status:
+          <strong>{{
+            (d.flags?.mlc ?? 'none') === 'none' ? 'Not raised' : (d.flags?.mlc | titlecase)
+          }}</strong>
+        </p>
+        @for (m of d.mlcEvents ?? []; track m.mlcEventId) {
+          <p class="hint">
+            {{ time(m.at) }} · {{ m.action | titlecase }} by {{ by(m.byStaffId)
+            }}{{ m.note ? ' · ' + m.note : '' }}
+          </p>
+        }
+        <label class="label" for="mlc-note">Note (needed to clear)</label>
+        <input
+          class="input"
+          id="mlc-note"
+          [value]="mlcNote()"
+          [attr.aria-invalid]="mlcErrors().includes('note')"
+          (input)="mlcNote.set(value($event))"
+        />
+        @if (mlcErrors().includes('note')) {
+          <p class="field-error">Say why the MLC is cleared.</p>
+        }
+        <div class="actions">
+          @if ((d.flags?.mlc ?? 'none') === 'none' || d.flags?.mlc === 'cleared') {
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="busy()"
+              (click)="mlc('raised')"
+            >
+              Raise possible MLC
+            </button>
+          }
+          @if (d.flags?.mlc === 'possible') {
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="busy()"
+              (click)="mlc('confirmed')"
+            >
+              Confirm MLC
+            </button>
+          }
+          @if (d.flags?.mlc === 'possible' || d.flags?.mlc === 'confirmed') {
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="busy()"
+              (click)="mlc('cleared')"
+            >
+              Clear MLC
+            </button>
+          }
+        </div>
+      </section>
+
+      <section class="panel sec" aria-labelledby="disp-t">
+        <h2 id="disp-t" class="panel-title">Disposition</h2>
+        @if (d.disposition) {
+          <p data-testid="disposition">
+            Recorded: <strong>{{ dispositionLabel(d.disposition) }}</strong>
+          </p>
+        } @else if (dispositionQueued(); as q) {
+          <p data-testid="disposition">
+            Recorded here: <strong>{{ dispositionLabel($any(q.body)?.kind) }}</strong>
+            {{ q.status === 'pending' ? '· not sent yet' : '' }}
+          </p>
+        } @else {
+          <div class="disp" role="radiogroup" aria-label="Disposition">
+            @for (o of dispositions; track o.kind) {
+              <button
+                type="button"
+                class="chip"
+                role="radio"
+                [attr.aria-checked]="disposition() === o.kind"
+                (click)="chooseDisposition(o.kind)"
+              >
+                {{ o.label }}
+              </button>
+            }
+          </div>
+          @if (confirmDeath()) {
+            <div class="alert" data-tone="critical" role="alert">
+              <div>
+                <div class="alert-title">
+                  Confirm: {{ dispositionLabel(disposition()) }} · token {{ d.token }}
+                </div>
+                This sets the zone to Black and closes the arrival. It can't be changed afterwards.
+              </div>
+            </div>
+          }
+          <div class="actions">
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="!disposition() || busy()"
+              (click)="recordDisposition()"
+            >
+              {{
+                confirmDeath() ? 'Confirm ' + dispositionLabel(disposition()) : 'Record disposition'
+              }}
+            </button>
+            @if (confirmDeath()) {
+              <button type="button" class="btn btn-ghost" (click)="confirmDeath.set(false)">
+                Go back
+              </button>
+            }
+            <span class="hint">Doctor-signed, recorded once; the first disposition stands.</span>
+          </div>
+        }
+      </section>
+    </div>
+  }
+</div>
