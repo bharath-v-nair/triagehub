@@ -1,5 +1,5 @@
 import type { Session } from '../api/api';
-import { hasAnyRole, homeFor } from './roles';
+import { hasAnyRole, homeFor, rerouteFor } from './roles';
 
 const staff = (roles: string[], deviceKind = 'tablet'): Session => ({
   staffId: crypto.randomUUID(),
@@ -32,5 +32,20 @@ describe('role routing', () => {
     expect(hasAnyRole(staff(['Nurse']), ['Nurse'])).toBe(true);
     expect(hasAnyRole(staff(['Nurse']), ['Doctor'])).toBe(false);
     expect(hasAnyRole(null, ['Nurse'])).toBe(false);
+  });
+
+  describe('after a person switch', () => {
+    it('sends the new person home when the screen on show is not theirs', () => {
+      expect(rerouteFor('/triage', staff(['DEO']))).toBe('/registration');
+      expect(rerouteFor('/board/0193-abc?tab=mlc', staff(['Nurse']))).toBe('/triage');
+      expect(rerouteFor('/no-access', staff(['Doctor']))).toBe('/board');
+    });
+
+    it('stays on a screen the new person may use, and on sign-in', () => {
+      expect(rerouteFor('/triage', staff(['Nurse']))).toBeNull();
+      expect(rerouteFor('/board/0193-abc', staff(['Doctor', 'Nurse']))).toBeNull();
+      expect(rerouteFor('/signin', staff(['DEO']))).toBeNull();
+      expect(rerouteFor('/no-access', staff(['Janitor']))).toBeNull();
+    });
   });
 });

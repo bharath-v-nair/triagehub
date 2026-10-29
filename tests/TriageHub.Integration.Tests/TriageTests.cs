@@ -22,14 +22,14 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
          "fallHeightMultiple": null, "complaints": ["fever"], "injuries": [], "mechanism": [], "temperatureC": 38.4}
         """)!.AsObject();
 
-    private static JsonObject Inputs(Action<JsonObject>? change = null)
+    internal static JsonObject Inputs(Action<JsonObject>? change = null)
     {
         var inputs = AdultFever.DeepClone().AsObject();
         change?.Invoke(inputs);
         return inputs;
     }
 
-    private static object Triage(DateTimeOffset performedAt, string suggested = "green", string confirmed = "green", JsonObject? inputs = null,
+    internal static object Triage(DateTimeOffset performedAt, string suggested = "green", string confirmed = "green", JsonObject? inputs = null,
         Guid? ruleVersionId = null, string? overrideReason = null, string? stubToken = null) => new
         {
             performedAt,
@@ -50,7 +50,7 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
         return browser;
     }
 
-    private static async Task<(Guid Id, string Token)> RegisterAsync(Browser desk)
+    internal static async Task<(Guid Id, string Token)> RegisterAsync(Browser desk)
     {
         var response = await desk.SendAsync(HttpMethod.Post, "/api/v1/arrivals", RegistrationTests.Register(), activity: true);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -58,7 +58,7 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
         return (body.GetProperty("arrivalId").GetGuid(), body.GetProperty("token").GetString()!);
     }
 
-    private static Task<HttpResponseMessage> PostAsync(Browser browser, string path, object body, DateTimeOffset? deviceTime = null, Guid? key = null) =>
+    internal static Task<HttpResponseMessage> PostAsync(Browser browser, string path, object body, DateTimeOffset? deviceTime = null, Guid? key = null) =>
         browser.SendAsync(HttpMethod.Post, path, body, activity: true, tweak: request =>
         {
             if (deviceTime is { } at)

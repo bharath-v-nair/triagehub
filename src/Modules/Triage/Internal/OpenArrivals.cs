@@ -1,0 +1,67 @@
+using System.Text.Json;
+using TriageHub.BuildingBlocks.Persistence;
+using TriageHub.Modules.Triage.Contracts;
+
+namespace TriageHub.Modules.Triage.Internal;
+
+/// <summary>
+/// The board's open arrivals (ADR 0018). An arrival has no <c>arrival_state</c> row until its first triage, <c>/seen</c> or
+/// disposition, so "open" is every registered arrival of the site without a closed state: one read of
+/// <c>registration.arrival</c>'s id, site and brought-dead flag, in the direction Triage already depends on. Fail safe: an
+/// arrival is left out only when its state says <c>closed</c>.
+/// </summary>
+internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArrivals
+{
+    public async Task<IReadOnlyList<OpenArrival>> ListAsync(Guid siteId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var command = transaction.CreateCommand("""
+            select a.id, s.current_zone, coalesce(s.stage, 'registered'),
+                   coalesce(s.status, case when a.brought_dead_flag then 'awaiting_death_confirmation' else 'waiting' end),
+                   s.next_retriage_due_at, s.current_zone_at, s.latest_triage_id,
+                   t.id, t.inputs::text, t.validation_flags, t.confirmed_zone, t.server_zone, t.mismatch_flag
+              from registration.arrival a
+              left join triage.arrival_state s on s.arrival_id = a.id
+              left join triage.triage t on t.id = s.latest_triage_id
+             where a.site_id = $1 and (s.status is null or s.status <> 'closed')
+            """, siteId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var open = new List<OpenArrival>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            DateTimeOffset? Time(int i) => reader.IsDBNull(i) ? null : reader.GetFieldValue<DateTimeOffset>(i);
+            var (nextDue, zoneAt) = (Time(4), Time(5));
+            // As GET /board/retriage: the timer runs once there is a triage or a due time.
+            var timer = reader.IsDBNull(6) && nextDue is null ? "on_time" : RetriageTimer.State(RetriageTimer.EffectiveDue(nextDue, zoneAt), now);
+            string? complaint = null;
+            TriageAlertRef? alert = null;
+            if (!reader.IsDBNull(7))
+            {
+                complaint = MainComplaint(reader.GetString(8));
+                var confirmed = reader.GetString(10);
+                var server = reader.IsDBNull(11) ? null : reader.GetString(11);
+                var reasons = TriageEndpoints.AlertReasons(reader.GetBoolean(12), server, confirmed, reader.GetFieldValue<string[]>(9));
+                alert = reasons.Length == 0 ? null : new TriageAlertRef(reader.GetGuid(7), reasons, confirmed, server);
+            }
+
+            open.Add(new OpenArrival(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetString(2), reader.GetString(3),
+                nextDue, timer, complaint, alert));
+        }
+
+        return open;
+    }
+
+    /// <summary>The nurse's free-text complaint, else the first complaint ticked on the form (a G.O. field id).</summary>
+    private static string? MainComplaint(string inputs)
+    {
+        using var document = JsonDocument.Parse(inputs);
+        var root = document.RootElement;
+        if (root.TryGetProperty("otherComplaint", out var other) && other.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(other.GetString()))
+        {
+            return other.GetString()!.Trim();
+        }
+
+        return root.TryGetProperty("complaints", out var ticked) && ticked.ValueKind == JsonValueKind.Array
+            ? ticked.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.String).Select(c => c.GetString()).FirstOrDefault()
+            : null;
+    }
+}

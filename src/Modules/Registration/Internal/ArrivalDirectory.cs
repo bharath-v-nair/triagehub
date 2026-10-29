@@ -3,7 +3,7 @@ using TriageHub.Modules.Registration.Contracts;
 
 namespace TriageHub.Modules.Registration.Internal;
 
-internal sealed class ArrivalDirectory(RegistrationDbContext db) : IArrivals
+internal sealed class ArrivalDirectory(RegistrationDbContext db, TimeProvider time) : IArrivals
 {
     private static readonly System.Linq.Expressions.Expression<Func<Arrival, ArrivalRef>> Ref =
         a => new ArrivalRef(a.Id, a.SiteId, a.Token, a.TokenDay, a.ArrivedAt, a.BroughtDeadFlag);
@@ -27,6 +27,16 @@ internal sealed class ArrivalDirectory(RegistrationDbContext db) : IArrivals
         await db.Arrivals.AsNoTracking()
             .Where(a => a.Id != arrivalId && db.Arrivals.Any(current => current.Id == arrivalId && current.PatientId == a.PatientId && current.SiteId == a.SiteId))
             .Select(Ref).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ArrivalCard>> ListCardsAsync(IReadOnlyCollection<Guid> arrivalIds, CancellationToken cancellationToken)
+    {
+        var today = Identity.IstDay(time.GetUtcNow());
+        var rows = await db.Arrivals.AsNoTracking().Where(a => arrivalIds.Contains(a.Id))
+            .Join(db.Patients.AsNoTracking(), a => a.PatientId, p => p.Id, (a, p) => new { Arrival = a, Patient = p })
+            .ToListAsync(cancellationToken);
+        return [.. rows.Select(r => new ArrivalCard(r.Arrival.Id, r.Arrival.Token, Identity.Label(r.Patient, today), Identity.AgeYears(r.Patient, today),
+            r.Patient.Sex, r.Arrival.ArrivedAt, r.Arrival.Version))];
+    }
 
     public Task<string?> UhidAsync(Guid arrivalId, CancellationToken cancellationToken) =>
         db.Arrivals.AsNoTracking().Where(a => a.Id == arrivalId).Join(db.Patients, a => a.PatientId, p => p.Id, (_, p) => p.Uhid).FirstOrDefaultAsync(cancellationToken);

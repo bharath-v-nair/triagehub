@@ -46,3 +46,21 @@ export function homeFor(session: Session | null): string {
 export function hasAnyRole(session: Session | null, roles: readonly string[]): boolean {
   return !!session?.staffId && (session.roles ?? []).some((r) => roles.includes(r));
 }
+
+/**
+ * After a person switch on a shared device (sign-in or resume): the new person's home when the screen on show is not
+ * one of theirs, else null (stay). Sign-in and the start page route themselves.
+ */
+export function rerouteFor(url: string, session: Session | null): string | null {
+  const first = url.split(/[?#]/)[0].split('/')[1] ?? '';
+  const roles: readonly string[] | undefined = (ROUTE_ROLES as Record<string, readonly string[]>)[
+    first
+  ];
+  const allowed = roles
+    ? hasAnyRole(session, roles)
+    : first === 'display'
+      ? session?.deviceKind === 'display'
+      : first !== 'no-access';
+  const home = homeFor(session);
+  return allowed || home === `/${first}` ? null : home;
+}

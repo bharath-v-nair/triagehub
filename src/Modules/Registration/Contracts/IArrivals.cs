@@ -3,6 +3,9 @@ namespace TriageHub.Modules.Registration.Contracts;
 /// <summary>An arrival as other modules see it: no names or other identifying fields (N23).</summary>
 public sealed record ArrivalRef(Guid Id, Guid SiteId, string Token, DateOnly TokenDay, DateTimeOffset ArrivedAt, bool BroughtDeadFlag);
 
+/// <summary>An arrival on the board (ADR 0018). Identifying (the name): never log it or put it in an event or an audit row.</summary>
+public sealed record ArrivalCard(Guid Id, string Token, string DisplayName, int AgeYears, string Sex, DateTimeOffset ArrivedAt, int Version);
+
 /// <summary>
 /// Arrivals for the Triage and Board modules (ADR 0015 B8). Every call runs in the request transaction under its site
 /// scope, so an arrival of another site is never found.
@@ -21,6 +24,9 @@ public interface IArrivals
 
     /// <summary>The other arrivals of this arrival's patient at its site (linked unknown-to-known patients share one patient), any order.</summary>
     Task<IReadOnlyList<ArrivalRef>> ListSamePatientAsync(Guid arrivalId, CancellationToken cancellationToken);
+
+    /// <summary>The board's cards for these arrivals; an unknown patient's name is "Unknown male ~40" (ADR 0017).</summary>
+    Task<IReadOnlyList<ArrivalCard>> ListCardsAsync(IReadOnlyCollection<Guid> arrivalIds, CancellationToken cancellationToken);
 
     /// <summary>The patient's UHID; null while it is pending. Identifying: never log it or put it in an event or an audit row.</summary>
     Task<string?> UhidAsync(Guid arrivalId, CancellationToken cancellationToken);

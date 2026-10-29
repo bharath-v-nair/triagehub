@@ -9,7 +9,8 @@ public sealed record ArrivalRegisteredChange(Guid ArrivalId, Guid? PatientId, st
 
 public sealed record TriageRecordedChange(Guid ArrivalId, Guid TriageId, int Seq, string? Zone);
 
-public sealed record TriageAlertChange(Guid ArrivalId, Guid TriageId, string[] Reasons, string? ConfirmedZone, string? ServerZone);
+/// <summary><see cref="StubToken"/>: the slip's token of a stub triage that matched no arrival, so the board can name it (LLD §4.5).</summary>
+public sealed record TriageAlertChange(Guid ArrivalId, Guid TriageId, string[] Reasons, string? ConfirmedZone, string? ServerZone, string? StubToken);
 
 public sealed record StubMergedChange(Guid ArrivalId, Guid? StubArrivalId, Guid? TriageId, string? Zone);
 

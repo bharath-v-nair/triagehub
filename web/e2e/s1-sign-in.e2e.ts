@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { TEST_PIN, fakeApiFor, signIn } from './fake-api';
+import { TEST_PIN, fakeApiFor, sessionFor, signIn } from './fake-api';
 
 test.describe('S1 sign-in and lock', () => {
   test('signs a DEO in and opens registration', async ({ page }) => {
@@ -58,5 +58,28 @@ test.describe('S1 sign-in and lock', () => {
     await page.getByRole('button', { name: 'Resume' }).click();
     await expect(page.getByLabel('Search name, UHID or phone')).toBeVisible();
     expect(api.sent('POST', '/session/resume').length).toBe(2);
+  });
+
+  test('a DEO signing in after a nurse on the same device lands on registration', async ({
+    page,
+  }) => {
+    const api = await fakeApiFor(page, 'Nurse', 'Test Nurse');
+    await signIn(page);
+    await expect(page).toHaveURL(/\/triage$/);
+
+    const deo = sessionFor('DEO', 'Test Desk Operator');
+    api.answers.set('POST /session', () => {
+      api.signedIn = deo;
+      return { status: 201, body: deo };
+    });
+    await page.getByRole('button', { name: 'Lock / Switch user' }).click();
+    await page.getByRole('button', { name: 'Shift sign-in', exact: true }).click();
+    await page.getByLabel('Username').fill('test.user');
+    await page.getByLabel('Password', { exact: true }).fill('test-only-password');
+    await page.getByLabel('PIN for this device').fill(TEST_PIN);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+
+    await expect(page).toHaveURL(/\/registration$/);
+    await expect(page.getByLabel('Search name, UHID or phone')).toBeVisible();
   });
 });

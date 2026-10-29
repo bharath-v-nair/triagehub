@@ -17,7 +17,8 @@ public static class TriageModule
         services.AddModuleDbContext<TriageDbContext>(TriageDbContext.Schema).AddScoped<IOutboxHandler, StubMergeHandler>()
             .AddScoped<IOutboxHandler, MlcRaisedAtRegistrationHandler>()
             .AddScoped<IOutboxHandler, VisitSummaryHandler>()
-            .AddSingleton<IRetriageDueChecker, RetriageDueChecker>();
+            .AddSingleton<IRetriageDueChecker, RetriageDueChecker>()
+            .AddScoped<IOpenArrivals, OpenArrivals>();
         if (RetriageDueCheckerService.Enabled(configuration))
         {
             services.AddHostedService<RetriageDueCheckerService>();

@@ -12,6 +12,8 @@ export interface Alert {
   reasons: string[];
   confirmedZone?: string;
   serverZone?: string | null;
+  /** The slip's token of an unmatched stub triage (it has no board row to show one). */
+  stubToken?: string | null;
 }
 interface AlertData extends Alert {
   arrivalId?: string;
@@ -38,8 +40,9 @@ const stateOf = (e: unknown): FeedState => {
 /**
  * The board's data: `GET /board` plus the due times from `GET /board/retriage`, refreshed on every staff change from
  * the hub, caught up from `GET /changes` by version, and kept on the workstation for an offline start. Triage alerts
- * come only from the feed, so they are kept here until a newer triage, a disposition or a stub merge of that arrival,
- * or until it leaves the board; an unmatched stub's alert stays although the stub is never on the board.
+ * come from the feed and from each item's `alert` (the latest triage's, ADR 0018, so a board opened later still shows
+ * it); they are kept until a newer triage, a disposition or a stub merge of that arrival, or until it leaves the board;
+ * an unmatched stub's alert stays although the stub is never on the board.
  */
 export class BoardFeed {
   readonly items = signal<BoardItem[]>([]);
@@ -54,6 +57,8 @@ export class BoardFeed {
   readonly state = signal<FeedState>('loading');
   readonly fetchedAt = signal<number | null>(null);
   #version: number | null = null;
+  /** Counts applied changes, so a load that a change overtook does not bring back an alert the change cleared. */
+  #changes = 0;
   #timer: ReturnType<typeof setInterval> | undefined;
   #inflight: Promise<void> | null = null;
   #again = false;
@@ -82,6 +87,7 @@ export class BoardFeed {
 
   /** Staff changes (hub "change" or GET /changes): note alerts, then reload the board. */
   async apply(changes: unknown[]): Promise<void> {
+    this.#changes++;
     const next = new Map(this.alerts());
     for (const c of changes as Schemas['Change'][]) {
       const data = (c?.data ?? {}) as AlertData;
@@ -93,6 +99,7 @@ export class BoardFeed {
           reasons: Array.isArray(data.reasons) ? data.reasons : [],
           confirmedZone: data.confirmedZone,
           serverZone: data.serverZone ?? null,
+          ...(data.stubToken ? { stubToken: data.stubToken } : {}),
         });
       else if (c.type === 'TriageRecorded' && next.get(id)?.triageId !== data.triageId)
         next.delete(id);
@@ -136,6 +143,7 @@ export class BoardFeed {
   }
 
   async #load(): Promise<void> {
+    const changesAtStart = this.#changes;
     try {
       const [board, retriage] = await Promise.all([
         firstValueFrom(
@@ -150,6 +158,21 @@ export class BoardFeed {
       const alerts = new Map(
         [...this.alerts()].filter(([id, a]) => open.has(id) || keepOffBoard(a)),
       );
+      // The server's alert is the latest triage's: it replaces an older one kept here. A load that a change overtook
+      // adds none (the change queued another load), so a cleared alert never comes back. A null keeps ours (fail safe).
+      for (const i of items)
+        if (
+          changesAtStart === this.#changes &&
+          i.arrivalId &&
+          i.alert &&
+          alerts.get(i.arrivalId)?.triageId !== i.alert.triageId
+        )
+          alerts.set(i.arrivalId, {
+            triageId: i.alert.triageId,
+            reasons: Array.isArray(i.alert.reasons) ? i.alert.reasons : [],
+            confirmedZone: i.alert.confirmedZone,
+            serverZone: i.alert.serverZone ?? null,
+          });
       const due = (retriage.items ?? []).map((i) => ({
         arrivalId: i.arrivalId,
         nextRetriageDueAt: i.nextRetriageDueAt,

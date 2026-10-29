@@ -90,7 +90,7 @@ internal static class TriageEndpoints
         }
 
         var mismatch = verdict.Zone != body.SuggestedZone;
-        var moreUrgent = verdict.Zone is "red" or "yellow" && ServerEvaluation.Rank(verdict.Zone) > ServerEvaluation.Rank(body.ConfirmedZone);
+        var moreUrgent = MoreUrgent(verdict.Zone, body.ConfirmedZone!);
         var triage = new TriageRecord
         {
             Id = ids.NewId(),
@@ -133,13 +133,12 @@ internal static class TriageEndpoints
             await DisplayEndpoints.EnqueueAsync(outbox, db, arrival, cancel);
         }
 
-        string[] alertFlags = ["stale_rule_version", "unknown_rule_version", "no_rule_version_in_effect", "server_evaluation_failed", "stub_unmatched", "after_disposition"];
-        var reasons = (mismatch ? new[] { "mismatch" } : []).Concat(moreUrgent ? ["more_urgent"] : []).Concat(flags.Intersect(alertFlags)).ToArray();
+        var reasons = AlertReasons(mismatch, verdict.Zone, triage.ConfirmedZone, flags);
         if (reasons.Length > 0)
         {
             // Pushed to the board at once (review S11); the nurse's zone stands until a clinician acts.
             await outbox.EnqueueAsync(new OutboxEvent(site, "TriageAlert", "arrival", targetId.ToString(),
-                new { arrivalId = targetId, triageId = triage.Id, reasons, confirmedZone = triage.ConfirmedZone, serverZone = verdict.Zone }), cancel);
+                new { arrivalId = targetId, triageId = triage.Id, reasons, confirmedZone = triage.ConfirmedZone, serverZone = verdict.Zone, stubToken = arrival is null ? body.StubToken?.Trim() : null }), cancel);
         }
 
         if (stubId is { } stub && arrival is not null)
@@ -198,6 +197,16 @@ internal static class TriageEndpoints
             state.Stage = "triaged";
         }
     }
+
+    private static readonly string[] AlertFlags = ["stale_rule_version", "unknown_rule_version", "no_rule_version_in_effect", "server_evaluation_failed", "stub_unmatched", "after_disposition"];
+
+    /// <summary>Server zone Red or Yellow and above the confirmed zone, also after a nurse's override (LLD §4.2).</summary>
+    internal static bool MoreUrgent(string? serverZone, string confirmedZone) =>
+        serverZone is "red" or "yellow" && ServerEvaluation.Rank(serverZone) > ServerEvaluation.Rank(confirmedZone);
+
+    /// <summary>A <c>TriageAlert</c>'s reasons; one rule for the change and for the board's reload (ADR 0018). Empty: no alert.</summary>
+    internal static string[] AlertReasons(bool mismatch, string? serverZone, string confirmedZone, IEnumerable<string> flags) =>
+        [.. (mismatch ? new[] { "mismatch" } : []).Concat(MoreUrgent(serverZone, confirmedZone) ? ["more_urgent"] : []).Concat(flags.Intersect(AlertFlags))];
 
     /// <summary>The arrival's state row, made on first use: waiting, or awaiting a doctor when the desk flagged brought dead (ADR 0015 B10).</summary>
     internal static async Task<ArrivalState> StateAsync(TriageDbContext db, ArrivalRef arrival, CancellationToken cancel)

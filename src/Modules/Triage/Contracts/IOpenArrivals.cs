@@ -1,0 +1,18 @@
+namespace TriageHub.Modules.Triage.Contracts;
+
+/// <summary>The alert of an arrival's latest triage, as the <c>TriageAlert</c> change carried it (LLD §4.2).</summary>
+public sealed record TriageAlertRef(Guid TriageId, string[] Reasons, string ConfirmedZone, string? ServerZone);
+
+/// <summary>
+/// An open arrival as the board sees it (ADR 0018): no names. <see cref="Zone"/> is null until the first triage;
+/// <see cref="TimerState"/> is the re-triage timer (LLD §4.3), <c>on_time</c> before the first triage.
+/// </summary>
+public sealed record OpenArrival(Guid ArrivalId, string? Zone, string Stage, string Status, DateTimeOffset? NextRetriageDueAt,
+    string TimerState, string? MainComplaint, TriageAlertRef? Alert);
+
+/// <summary>Every open arrival of a site for the board (ADR 0018); runs in the request transaction under its site scope.</summary>
+public interface IOpenArrivals
+{
+    /// <summary>Every arrival of the site that is not closed, triaged or not, in no order.</summary>
+    Task<IReadOnlyList<OpenArrival>> ListAsync(Guid siteId, DateTimeOffset now, CancellationToken cancellationToken);
+}

@@ -146,6 +146,31 @@ test.describe('S5 zone board', () => {
     );
   });
 
+  test('a board opened after a triage alert still pins the patient from GET /board', async ({
+    page,
+  }) => {
+    const api = await doctor(page);
+    api.board = [
+      item('041', 'green', {
+        alert: {
+          triageId: randomUUID(),
+          reasons: ['more_urgent'],
+          confirmedZone: 'green',
+          serverZone: 'red',
+        },
+      }),
+      item('042', 'green', { alert: null }),
+    ];
+    await signIn(page);
+
+    await expect(page.getByTestId('board-row')).toHaveCount(2);
+    const urgent = page.getByTestId('attention-row');
+    await expect(urgent).toHaveCount(1);
+    await expect(urgent.filter({ hasText: '041' })).toContainText(
+      'Triage alert: rules more urgent than the zone given',
+    );
+  });
+
   test('a disposition in one browser leaves the board in another within 2 s', async ({
     page,
     browser,

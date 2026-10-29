@@ -711,10 +711,13 @@ paths:
   /board:
     get:
       tags: [Board]
-      summary: Open arrivals for this site with zone, timers and stage
+      summary: Open arrivals for this site with zone, timers, stage and the latest triage's alert
+      description: 'Nurses and doctors of the site (ADR 0018). Every arrival without a closed state, triaged or not. Order: no zone (not triaged) first, then Red, Yellow, Green, Black; longest wait first within a zone. A zone filter keeps arrivals with no zone (fail safe).'
       parameters:
         - { name: zone, in: query, schema: { $ref: '#/components/schemas/Zone' } }
       responses:
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
         '200':
           content:
             application/json:
@@ -1296,6 +1299,19 @@ components:
         timerState: { type: string, enum: [on_time, due_soon, overdue, critical] }
         stage: { type: string, enum: [registered, triaged, seen, closed] }
         version: { type: integer }
+        alert:
+          description: 'The latest triage''s TriageAlert, so a board opened after the alert still shows it (ADR 0018); null when it raised none'
+          type: object
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/BoardAlert' }]
+    BoardAlert:
+      type: object
+      required: [triageId, reasons, confirmedZone]
+      properties:
+        triageId: { type: string, format: uuid }
+        reasons: { type: array, items: { type: string }, description: 'mismatch, more_urgent and the rule-version, stub and after_disposition flags (LLD §4.2); an unknown reason is shown as sent' }
+        confirmedZone: { type: string }
+        serverZone: { type: string, nullable: true }
     RetriageItem:
       type: object
       properties:
@@ -1336,7 +1352,7 @@ components:
       properties: { arrivalId: { type: string, format: uuid }, triageId: { type: string, format: uuid }, seq: { type: integer }, zone: { type: string } }
     TriageAlertChange:
       type: object
-      properties: { arrivalId: { type: string, format: uuid }, triageId: { type: string, format: uuid }, reasons: { type: array, items: { type: string } }, confirmedZone: { type: string }, serverZone: { type: string, nullable: true } }
+      properties: { arrivalId: { type: string, format: uuid }, triageId: { type: string, format: uuid }, reasons: { type: array, items: { type: string } }, confirmedZone: { type: string }, serverZone: { type: string, nullable: true }, stubToken: { type: string, nullable: true, description: 'The slip''s token of a stub triage that matched no arrival (stub_unmatched); null otherwise' } }
     StubMergedChange:
       type: object
       properties: { arrivalId: { type: string, format: uuid }, stubArrivalId: { type: string, format: uuid, nullable: true }, triageId: { type: string, format: uuid, nullable: true }, zone: { type: string, nullable: true } }

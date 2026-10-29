@@ -1574,7 +1574,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Open arrivals for this site with zone, timers and stage */
+        /**
+         * Open arrivals for this site with zone, timers, stage and the latest triage's alert
+         * @description Nurses and doctors of the site (ADR 0018). Every arrival without a closed state, triaged or not. Order: no zone (not triaged) first, then Red, Yellow, Green, Black; longest wait first within a zone. A zone filter keeps arrivals with no zone (fail safe).
+         */
         get: {
             parameters: {
                 query?: {
@@ -1599,6 +1602,8 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
             };
         };
         put?: never;
@@ -2419,6 +2424,16 @@ export interface components {
             /** @enum {string} */
             stage?: "registered" | "triaged" | "seen" | "closed";
             version?: number;
+            /** @description The latest triage's TriageAlert, so a board opened after the alert still shows it (ADR 0018); null when it raised none */
+            alert?: components["schemas"]["BoardAlert"] | null;
+        };
+        BoardAlert: {
+            /** Format: uuid */
+            triageId: string;
+            /** @description mismatch, more_urgent and the rule-version, stub and after_disposition flags (LLD §4.2); an unknown reason is shown as sent */
+            reasons: string[];
+            confirmedZone: string;
+            serverZone?: string | null;
         };
         RetriageItem: {
             /** Format: uuid */
@@ -2476,6 +2491,8 @@ export interface components {
             reasons?: string[];
             confirmedZone?: string;
             serverZone?: string | null;
+            /** @description The slip's token of a stub triage that matched no arrival (stub_unmatched); null otherwise */
+            stubToken?: string | null;
         };
         StubMergedChange: {
             /** Format: uuid */

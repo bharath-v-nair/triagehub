@@ -14,6 +14,7 @@ public static class BoardModule
     /// <param name="api">The <c>/api/v1</c> route group.</param>
     public static IEndpointRouteBuilder MapBoardModule(this IEndpointRouteBuilder api)
     {
+        BoardEndpoints.Map(api);
         ChangeEndpoints.Map(api);
         return api;
     }

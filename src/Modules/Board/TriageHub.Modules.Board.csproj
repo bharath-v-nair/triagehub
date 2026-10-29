@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../../BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
+    <ProjectReference Include="../Registration/TriageHub.Modules.Registration.csproj" />
+    <ProjectReference Include="../Triage/TriageHub.Modules.Triage.csproj" />
   </ItemGroup>
 </Project>

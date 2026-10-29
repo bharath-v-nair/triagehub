@@ -59,7 +59,7 @@
             <span class="zone-badge" [attr.data-zone]="a.serverZone ?? a.confirmedZone ?? 'none'">{{
               a.serverZone ?? a.confirmedZone ?? 'No zone' | titlecase
             }}</span>
-            <span class="tok">—</span>
+            <span class="tok">{{ a.stubToken ?? '—' }}</span>
             <span class="who">Not on this board</span>
             <span class="why"
               >{{ alertText(a.reasons) }}. Find the patient with the triage nurse now.</span
