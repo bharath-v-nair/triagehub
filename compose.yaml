@@ -1,4 +1,4 @@
-# Local stack: docker compose up --build, then open http://localhost:8080
+# Local stack: docker compose up --build, then open http://localhost:8080 (README, "Run locally")
 # Development only. Synthetic data only. The roles script runs only on a new volume: after changing it, docker compose down -v.
 # Order: postgres (roles) -> migrate (bundles, owner role) -> seed (system role) -> api (app and system roles).
 name: triagehub
@@ -67,7 +67,8 @@ services:
       context: .
       dockerfile: deploy/web/Dockerfile
     ports:
-      - "127.0.0.1:8080:8080"
+      # All interfaces, so a phone on the same Wi-Fi can open the app (synthetic data only); the database stays on loopback.
+      - "0.0.0.0:8080:8080"
     depends_on:
       - api
     healthcheck:

@@ -10,11 +10,15 @@ COPY rules/vendor/json-logic.js rules/vendor/
 COPY rules/src/evaluator.js rules/src/
 COPY rules/v1/rule-set.json rules/v1/
 RUN dotnet tool restore && dotnet restore src/TriageHub.Api/TriageHub.Api.csproj
+# The bundles are self-contained, so they must match the runtime image's architecture: BuildKit sets TARGETARCH
+# (amd64 on CI, arm64 on Apple silicon; the legacy builder leaves it empty, so fall back to uname). An x64 bundle on an arm64 image dies under emulation (exit 133).
+ARG TARGETARCH
 # The numeric prefix is the order the bundles run in; add each new module context here.
 # The platform schema (receipts, outbox, change feed) lives in BuildingBlocks and comes first.
 RUN set -e; \
+    case "${TARGETARCH:-$(uname -m)}" in amd64|x86_64) rid=linux-x64 ;; arm64|aarch64) rid=linux-arm64 ;; *) echo "Unsupported architecture" >&2; exit 1 ;; esac; \
     bundle() { dotnet ef migrations bundle --project "src/$1" --startup-project src/TriageHub.Api \
-        --context "$2" --configuration Release --self-contained -r linux-x64 -o "/bundles/$3"; }; \
+        --context "$2" --configuration Release --self-contained -r "$rid" -o "/bundles/$3"; }; \
     bundle BuildingBlocks PlatformDbContext 05-platform; \
     bundle Modules/Trial TrialDbContext 10-trial; \
     bundle Modules/Identity IdentityDbContext 20-identity; \
