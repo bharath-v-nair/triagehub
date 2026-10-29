@@ -27,6 +27,7 @@ describe('SyncStatusChip', () => {
     expect(render({ state: 'offline', pending: 4, conflicts: 1 })).toBe(
       'Offline · 4 to send · 1 conflict',
     );
+    expect(render({ state: 'live', rejected: 2 })).toBe('Live · 2 not accepted');
   });
 
   it('switches to the unsynced style while the alarm is on', () => {

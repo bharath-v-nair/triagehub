@@ -19,6 +19,9 @@ import type { LiveState } from '../core/live/live-connection';
       @if (conflicts() > 0) {
         <span> · {{ conflicts() }} conflict{{ conflicts() === 1 ? '' : 's' }}</span>
       }
+      @if (rejected() > 0) {
+        <span> · {{ rejected() }} not accepted</span>
+      }
     </span>
   `,
 })
@@ -26,6 +29,8 @@ export class SyncStatusChip {
   readonly state = input.required<LiveState>();
   readonly pending = input(0);
   readonly conflicts = input(0);
+  /** Commands the server refused as malformed (a bug): kept on the device. */
+  readonly rejected = input(0);
   /** A clinical command unsynced for over 60 s: the chip turns to the critical style. */
   readonly alarm = input(false);
   readonly lastDataAt = input<number | null>(null);

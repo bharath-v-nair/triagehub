@@ -1,19 +1,93 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   type EnvironmentProviders,
+  type Provider,
+  type Signal,
+  effect,
   inject,
   makeEnvironmentProviders,
+  untracked,
   provideAppInitializer,
 } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { API_BASE } from './api/api';
 import { LiveConnection } from './live/live-connection';
+import { LockService, type OnlineResume } from './lock/lock.service';
 import { SessionService } from './session/session.service';
+import { LiveDb } from './store/live-db';
+import { SnapshotStore } from './store/snapshot-store';
+import { CommandService } from './sync/command.service';
+import { HttpTransport } from './sync/http-transport';
+import { SyncWorker } from './sync/sync-worker';
 
-/** The device core: session and the live connection. */
+async function resumeOnline(http: HttpClient, staffId: string, pin: string): Promise<OnlineResume> {
+  try {
+    await firstValueFrom(
+      http.post(
+        `${API_BASE}/session/resume`,
+        { staffId, pin },
+        { headers: { 'X-User-Activity': '1' } },
+      ),
+    );
+    return 'ok';
+  } catch (e) {
+    // Only 401 is a wrong PIN and 423 a blocked one; anything else (400, 403 csrf, 429, 5xx, no response) is no
+    // answer about the PIN, so the local check decides and the server's refusal never counts as a failure.
+    if (e instanceof HttpErrorResponse && e.status === 401) return 'wrong';
+    if (e instanceof HttpErrorResponse && e.status === 423) return 'blocked';
+    return 'offline';
+  }
+}
+
+/** After a 401/403 the queue waits; a fresh sign-in sends the same commands again (ADR 0015 B6). Needs an injection context. */
+export function resumeSyncOnSignIn(
+  session: Signal<{ staffId?: string } | null>,
+  worker: SyncWorker,
+): void {
+  effect(() => {
+    if (session()?.staffId && untracked(worker.needsAuth)) void worker.resumeAfterAuth();
+  });
+}
+
+const services: Provider[] = [
+  { provide: LiveDb, useFactory: () => new LiveDb() },
+  { provide: SnapshotStore, useFactory: () => new SnapshotStore() },
+  { provide: SyncWorker, useFactory: () => new SyncWorker(inject(LiveDb), inject(HttpTransport)) },
+  {
+    provide: CommandService,
+    useFactory: () => {
+      const session = inject(SessionService);
+      const worker = inject(SyncWorker);
+      return new CommandService(
+        inject(LiveDb),
+        inject(SnapshotStore),
+        session.staffId,
+        () => void worker.drain(),
+      );
+    },
+  },
+  {
+    provide: LockService,
+    useFactory: () => {
+      const http = inject(HttpClient);
+      return new LockService(inject(LiveDb), (staffId, pin) => resumeOnline(http, staffId, pin));
+    },
+  },
+  { provide: LiveConnection, useFactory: () => new LiveConnection() },
+];
+
+/** The device core: stores, outbox and sync, session, lock and the live connection. */
 export function provideCore(): EnvironmentProviders {
   return makeEnvironmentProviders([
-    { provide: LiveConnection, useFactory: () => new LiveConnection() },
-    provideAppInitializer(() => {
-      // Render at once; the server check runs in the background (ADR 0004 cold start).
-      void inject(SessionService).refresh();
+    services,
+    provideAppInitializer(async () => {
+      const session = inject(SessionService);
+      const worker = inject(SyncWorker);
+      // Render from the cached session at once; the server check runs in the background (ADR 0004 cold start).
+      await session.restore();
+      void session.refresh();
+      worker.start();
+      resumeSyncOnSignIn(session.session, worker);
     }),
   ]);
 }

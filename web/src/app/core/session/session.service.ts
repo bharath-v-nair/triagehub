@@ -2,24 +2,38 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE, type Session } from '../api/api';
+import { LiveDb } from '../store/live-db';
+
+const CACHE_KEY = 'session';
 
 /**
- * Who is signed in on this device. No session = the read-only snapshot tour (S22).
- * Part 2 of this step caches the last session on the device, so the app also opens offline.
+ * Who is signed in on this device. Starts from the copy cached at the last online check, so the app opens offline
+ * (ADR 0005) and renders at once on a cold start (ADR 0004); `refresh()` then asks the server.
+ * No session = the read-only snapshot tour (S22).
  */
 @Injectable({ providedIn: 'root' })
 export class SessionService {
   readonly #http = inject(HttpClient);
+  readonly #db = inject(LiveDb);
   readonly session = signal<Session | null>(null);
   readonly staffId = computed(() => this.session()?.staffId ?? null);
   readonly mode = computed(() => (this.staffId() ? 'live' : 'tour'));
 
-  /** 401 clears the session; no response keeps the current one. */
+  async restore(): Promise<void> {
+    this.session.set((await this.#db.getMeta<Session>(CACHE_KEY)) ?? null);
+  }
+
+  /** 401 clears the session; no response keeps the cached one (offline). */
   async refresh(): Promise<void> {
     try {
-      this.session.set(await firstValueFrom(this.#http.get<Session>(`${API_BASE}/session`)));
+      const fresh = await firstValueFrom(this.#http.get<Session>(`${API_BASE}/session`));
+      this.session.set(fresh);
+      await this.#db.setMeta(CACHE_KEY, fresh);
     } catch (e) {
-      if (e instanceof HttpErrorResponse && e.status === 401) this.session.set(null);
+      if (e instanceof HttpErrorResponse && e.status === 401) {
+        this.session.set(null);
+        await this.#db.meta.delete(CACHE_KEY);
+      }
     }
   }
 }

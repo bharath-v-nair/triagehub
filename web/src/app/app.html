@@ -7,10 +7,46 @@
     <span class="tag">Tour · sample data, read-only</span>
   }
   <span class="spacer"></span>
-  <th-sync-status-chip [state]="live.state()" [lastDataAt]="live.lastDataAt()" [now]="now()" />
+  <th-sync-status-chip
+    [state]="live.state()"
+    [pending]="sync.pending()"
+    [conflicts]="sync.conflicts()"
+    [rejected]="sync.rejected()"
+    [alarm]="sync.alarm()"
+    [lastDataAt]="live.lastDataAt()"
+    [now]="now()"
+  />
+  @if (session.mode() === 'live') {
+    <button type="button" class="btn btn-secondary" (click)="lock.lock()">
+      Lock / Switch user
+    </button>
+  }
 </header>
 
 <div class="notices">
+  @if (sync.rejected() > 0) {
+    <div class="alert" data-tone="critical-solid" role="alert">
+      <div>
+        <div class="alert-title">
+          The server could not accept {{ sync.rejected() }} saved item(s)
+        </div>
+        They are kept on this device. Tell the site admin now; record the patient's care on paper
+        meanwhile.
+      </div>
+    </div>
+  } @else if (sync.alarm()) {
+    <div class="alert" data-tone="critical-solid" role="alert">
+      <div>
+        <div class="alert-title">Not sent for over a minute</div>
+        Saved on this device only. Keep it on and connected; tell the charge nurse if this stays.
+      </div>
+    </div>
+  }
+  @if (sync.needsAuth()) {
+    <div class="alert" data-tone="warning" role="alert">
+      <div>Sign in again to send saved work. Nothing is lost.</div>
+    </div>
+  }
   @if (storage() === 'not-protected') {
     <div class="alert" data-tone="info" role="status">
       <div>Storage not protected on this browser: send saved work before closing it.</div>
@@ -19,5 +55,12 @@
 </div>
 
 <main>
-  <router-outlet />
+  @if (lock.locked()) {
+    <section class="locked" aria-label="Locked">
+      <h1>Locked</h1>
+      <p>Patient data is hidden. Tap your name and enter your PIN to continue.</p>
+    </section>
+  } @else {
+    <router-outlet />
+  }
 </main>
