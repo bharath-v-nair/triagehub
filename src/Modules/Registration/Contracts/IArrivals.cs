@@ -19,6 +19,12 @@ public interface IArrivals
     /// <summary>A site's arrivals since a time, for the display's "waiting for triage" panel.</summary>
     Task<IReadOnlyList<ArrivalRef>> ListSinceAsync(Guid siteId, DateTimeOffset arrivedFrom, CancellationToken cancellationToken);
 
+    /// <summary>The other arrivals of this arrival's patient at its site (linked unknown-to-known patients share one patient), any order.</summary>
+    Task<IReadOnlyList<ArrivalRef>> ListSamePatientAsync(Guid arrivalId, CancellationToken cancellationToken);
+
+    /// <summary>The patient's UHID; null while it is pending. Identifying: never log it or put it in an event or an audit row.</summary>
+    Task<string?> UhidAsync(Guid arrivalId, CancellationToken cancellationToken);
+
     /// <summary>A user-edited field changed elsewhere (the disposition): bumps <c>arrival.version</c> (ADR 0015 B7).</summary>
     Task BumpVersionAsync(Guid arrivalId, CancellationToken cancellationToken);
 }

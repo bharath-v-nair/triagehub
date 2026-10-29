@@ -17,6 +17,7 @@ public static class IdentityModule
         services.AddSingleton<SystemWork>();
         services.AddScoped<CurrentDevice>();
         services.AddSingleton<Contracts.ISessionValidator, SessionValidator>();
+        services.AddScoped<Contracts.IStaffDirectory, StaffDirectory>();
         return services.AddModuleDbContext<IdentityDbContext>(IdentityDbContext.Schema);
     }
 

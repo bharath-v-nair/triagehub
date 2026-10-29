@@ -489,6 +489,8 @@ paths:
       description: |
         Matched by patient (which carries the UHID, including linked unknown-to-known patients), never by a UHID in the URL.
         Site-scoped like every read (ADR 0006, ADR 0015 B9). Read-only; never pre-fills a triage. ADR 0017.
+        Nurse and doctor; earlier arrivals (by arrival time) that have a disposition. Audited as `record.view` of
+        `triage.previous_visit` (ids and counts only).
       parameters: [{ $ref: '#/components/parameters/ArrivalId' }]
       responses:
         '200':
@@ -663,6 +665,7 @@ paths:
     get:
       tags: [Integration]
       summary: Status and payload of the FHIR-shaped visit summary sent to eHealth (fake adapter; doctor and admin; audited record view)
+      description: 404 when there is no summary yet (no disposition) or the arrival is another site's.
       parameters: [{ $ref: '#/components/parameters/ArrivalId' }]
       responses:
         '200':
@@ -674,7 +677,8 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
     post:
       tags: [Integration]
-      summary: Re-queue a failed visit summary (doctor or admin); sent automatically after disposition otherwise
+      summary: Re-queue a failed visit summary (doctor or admin of the site); sent automatically after disposition otherwise
+      description: 409 `not_failed` unless the status is `failed` (10 automatic attempts used). The all-sites scope is read only (403).
       parameters:
         - $ref: '#/components/parameters/ArrivalId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1173,7 +1177,7 @@ components:
             local: { $ref: '#/components/schemas/AssessmentFinding' }
         provisionalDiagnosis: { type: string, nullable: true }
         supersedesId: { type: string, format: uuid, nullable: true, description: Earlier assessment this one corrects }
-        amendReason: { type: string, nullable: true, description: 'Required with supersedesId; if missing, stored with a validation flag (ADR 0015 B6)' }
+        amendReason: { type: string, nullable: true, description: 'Required with supersedesId; if missing, stored with a validation flag (ADR 0015 B6). Sent without supersedesId, it is kept and flagged supersedes_missing' }
     Assessment:
       allOf:
         - $ref: '#/components/schemas/RecordAssessment'
@@ -1190,7 +1194,7 @@ components:
         what: { type: string, description: What was given or done }
         doseRoute: { type: string, nullable: true, description: Dose / route as text }
         givenAt: { type: string, format: date-time }
-        givenBy: { type: string, format: uuid, description: Staff id }
+        givenBy: { type: string, format: uuid, description: 'Staff id; one with no role at this site is stored with the flag given_by_unknown (ADR 0015 B6)' }
     AmendTreatment:
       allOf:
         - $ref: '#/components/schemas/RecordTreatment'

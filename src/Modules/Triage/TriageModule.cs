@@ -8,7 +8,7 @@ using TriageHub.Modules.Triage.Internal;
 
 namespace TriageHub.Modules.Triage;
 
-/// <summary>Triage: triages, overrides, dispositions, arrival state, the doctor's assessments, treatment entries and MLC events (schema "triage").</summary>
+/// <summary>Triage: triages, overrides, dispositions, arrival state, the doctor's assessments, treatment entries and MLC events, previous visits and the eHealth visit summary's content (schema "triage").</summary>
 /// <remarks>Other modules see only <c>Contracts</c>; everything else stays <c>internal</c> under <c>Internal</c>.</remarks>
 public static class TriageModule
 {
@@ -16,6 +16,7 @@ public static class TriageModule
     {
         services.AddModuleDbContext<TriageDbContext>(TriageDbContext.Schema).AddScoped<IOutboxHandler, StubMergeHandler>()
             .AddScoped<IOutboxHandler, MlcRaisedAtRegistrationHandler>()
+            .AddScoped<IOutboxHandler, VisitSummaryHandler>()
             .AddSingleton<IRetriageDueChecker, RetriageDueChecker>();
         if (RetriageDueCheckerService.Enabled(configuration))
         {

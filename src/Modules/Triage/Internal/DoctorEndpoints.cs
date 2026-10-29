@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using TriageHub.BuildingBlocks.Auditing;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Identity.Contracts;
 using TriageHub.Modules.Registration.Contracts;
 
 namespace TriageHub.Modules.Triage.Internal;
@@ -38,13 +39,14 @@ internal static class DoctorEndpoints
         api.MapPost("/arrivals/{arrivalId:guid}/assessments", AssessAsync);
         api.MapGet("/arrivals/{arrivalId:guid}/assessments", AssessmentsAsync);
         api.MapPost("/arrivals/{arrivalId:guid}/treatments", (Guid arrivalId, RecordTreatmentRequest body, HttpContext http, TriageDbContext db, RequestTransaction transaction,
-            ICommandAuthor authors, IArrivals arrivals, TimeProvider time, IIdGenerator ids, Outbox outbox, CancellationToken cancel) =>
-            TreatAsync(arrivalId, null, body, http, db, transaction, authors, arrivals, time, ids, outbox, cancel));
+            ICommandAuthor authors, IArrivals arrivals, IStaffDirectory staff, TimeProvider time, IIdGenerator ids, Outbox outbox, CancellationToken cancel) =>
+            TreatAsync(arrivalId, null, body, http, db, transaction, authors, arrivals, staff, time, ids, outbox, cancel));
         api.MapPost("/arrivals/{arrivalId:guid}/treatments/{entryId:guid}/amendments", (Guid arrivalId, Guid entryId, RecordTreatmentRequest body, HttpContext http,
-            TriageDbContext db, RequestTransaction transaction, ICommandAuthor authors, IArrivals arrivals, TimeProvider time, IIdGenerator ids, Outbox outbox,
-            CancellationToken cancel) => TreatAsync(arrivalId, entryId, body, http, db, transaction, authors, arrivals, time, ids, outbox, cancel));
+            TriageDbContext db, RequestTransaction transaction, ICommandAuthor authors, IArrivals arrivals, IStaffDirectory staff, TimeProvider time, IIdGenerator ids,
+            Outbox outbox, CancellationToken cancel) => TreatAsync(arrivalId, entryId, body, http, db, transaction, authors, arrivals, staff, time, ids, outbox, cancel));
         api.MapGet("/arrivals/{arrivalId:guid}/treatments", TreatmentsAsync);
         MlcEndpoints.Map(api);
+        PreviousVisitEndpoints.Map(api);
     }
 
     private static async Task<IResult> AssessAsync(
@@ -83,6 +85,11 @@ internal static class DoctorEndpoints
                 flags.Add("amend_reason_missing");
             }
         }
+        else if (!string.IsNullOrWhiteSpace(body.AmendReason))
+        {
+            // A correction whose original was not named: kept with its reason and flagged, so a reviewer can link it (ADR 0015 B6).
+            flags.Add("supersedes_missing");
+        }
 
         await TouchAsync(db, arrival, at, flags, cancel);
         var assessment = new DoctorAssessment
@@ -97,7 +104,7 @@ internal static class DoctorEndpoints
             ReceivedAt = now,
             DoctorId = author.StaffId,
             SupersedesId = body.SupersedesId,
-            AmendReason = body.SupersedesId is null ? null : body.AmendReason,
+            AmendReason = body.AmendReason,
             ValidationFlags = [.. flags],
             Signature = author.Signature,
         };
@@ -125,7 +132,7 @@ internal static class DoctorEndpoints
     /// <summary>A treatment entry, or an amendment of <paramref name="amends"/> (same arrival) with a reason; the original is never touched.</summary>
     private static async Task<IResult> TreatAsync(
         Guid arrivalId, Guid? amends, RecordTreatmentRequest body, HttpContext http, TriageDbContext db, RequestTransaction transaction, ICommandAuthor authors,
-        IArrivals arrivals, TimeProvider time, IIdGenerator ids, Outbox outbox, CancellationToken cancel)
+        IArrivals arrivals, IStaffDirectory staff, TimeProvider time, IIdGenerator ids, Outbox outbox, CancellationToken cancel)
     {
         if (authors.Resolve(http) is not { } author || !author.InRole(Doctor))
         {
@@ -150,6 +157,11 @@ internal static class DoctorEndpoints
         if (amends is not null && string.IsNullOrWhiteSpace(body.Reason))
         {
             flags.Add("amend_reason_missing");
+        }
+
+        if (!await staff.HoldsRoleAtSiteAsync(givenBy, author.SiteId, cancel))
+        {
+            flags.Add("given_by_unknown");
         }
 
         await TouchAsync(db, arrival, at, flags, cancel);
@@ -221,6 +233,13 @@ internal static class DoctorEndpoints
     internal static Task ViewedAsync(AuditWriter audit, string entity, Guid arrivalId, int count, CancellationToken cancel) =>
         audit.WriteAsync([new AuditEntry("record.view", entity, arrivalId.ToString(), null, null, new JsonObject { ["rows"] = count })], cancel);
 
+    /// <summary>The newest assessment no other one supersedes: the one the view and the eHealth summary show.</summary>
+    internal static DoctorAssessment? Latest(IReadOnlyCollection<DoctorAssessment> assessments)
+    {
+        var superseded = assessments.Where(a => a.SupersedesId is not null).Select(a => a.SupersedesId!.Value).ToHashSet();
+        return assessments.Where(a => !superseded.Contains(a.Id)).OrderByDescending(a => a.PerformedAt).ThenByDescending(a => a.Id).FirstOrDefault();
+    }
+
     /// <summary>The kind's sections as <c>{text, nad}</c>; null when a key is not the kind's or a value is not a finding (a malformed request).</summary>
     private static JsonObject? Findings(JsonElement? findings, string[] sections)
     {
@@ -266,7 +285,7 @@ internal static class DoctorEndpoints
         superseded,
     };
 
-    private static object Treatment(TreatmentEntry t, Guid[] amendedBy) => new
+    internal static object Treatment(TreatmentEntry t, Guid[] amendedBy) => new
     {
         entryId = t.Id,
         t.What,
