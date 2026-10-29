@@ -69,6 +69,10 @@ export class FakeApi {
   readonly details = new Map<string, Record<string, unknown>>();
   readonly previousVisits = new Map<string, unknown[]>();
   feedVersion = 1;
+  /** GET /display (S6). */
+  display: Record<string, unknown> = { feedVersion: 1, queues: [], withDoctor: [] };
+  /** Rows GET /display/changes returns after `since`. */
+  displayChanges: { version: number }[] = [];
   /** Runs after a command is answered, e.g. to change the board and push a change through the hub. */
   afterCommand: ((path: string, body: unknown) => void) | null = null;
   hub: FakeHub | null = null;
@@ -90,7 +94,7 @@ export class FakeApi {
     const body = (req.postData() ? req.postDataJSON() : undefined) as Body | undefined;
     this.received.push({ method: req.method(), path, headers: req.headers(), body });
     const custom = this.answers.get(`${req.method()} ${path}`);
-    const answer = custom ? custom(req) : this.#default(req.method(), path, body ?? {});
+    const answer = custom ? custom(req) : this.#default(req.method(), path, body ?? {}, url);
     if (answer.status === 0) return route.abort('connectionrefused');
     await route.fulfill({
       status: answer.status,
@@ -100,7 +104,7 @@ export class FakeApi {
     if (req.method() === 'POST' && answer.status < 300) this.afterCommand?.(path, body);
   }
 
-  #default(method: string, path: string, body: Body): { status: number; body?: unknown } {
+  #default(method: string, path: string, body: Body, url: URL): { status: number; body?: unknown } {
     const problem = (status: number, code: string) => ({
       status,
       body: { status, code, title: code },
@@ -147,6 +151,13 @@ export class FakeApi {
       return { status: 200, body: FakeHub.negotiate() };
     if (method === 'GET' && path === '/board')
       return { status: 200, body: { feedVersion: this.feedVersion, items: this.board } };
+    if (method === 'GET' && path === '/display') return { status: 200, body: this.display };
+    if (method === 'GET' && path === '/display/changes') {
+      const since = Number(url.searchParams.get('since'));
+      const changes = this.displayChanges.filter((c) => c.version > since);
+      const feedVersion = Math.max(since, ...changes.map((c) => c.version));
+      return { status: 200, body: { feedVersion, changes } };
+    }
     if (method === 'GET' && path === '/changes')
       return { status: 200, body: { feedVersion: this.feedVersion, changes: [] } };
     const arrival = /^\/arrivals\/([^/]+)(\/[a-z-]+)?(\/[^/]+\/amendments)?$/.exec(path);
@@ -220,6 +231,12 @@ export class FakeHub {
       });
       ws.onClose(() => this.#sockets.delete(ws));
     });
+  }
+
+  /** The server going away: every socket closes (the client then reconnects through negotiate). */
+  drop(): void {
+    this.#sockets.forEach((ws) => void ws.close());
+    this.#sockets.clear();
   }
 
   get connected(): number {

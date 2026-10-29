@@ -1,0 +1,213 @@
+/* S6 on a 43" TV read at 5–10 m (N28). Sizes in vh so the same layout fits 720p to 1080p. Dark, no fixed bright bars.
+   Polish from BACKLOG: clear gaps between banner, panels and the with-doctor line, light panel tints (not olive or
+   dark teal), and a grey "waiting to see a nurse" panel: never black (black means dead in Kerala EDs, ADR 0017). */
+:host {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2.2vh;
+  /* Burn-in drift (--dx, --dy) moves the content inside the margin; the margin itself never reaches 0. */
+  padding: calc(2vh + var(--dy, 0vh)) calc(3vw - var(--dx, 0vw)) calc(1.6vh - var(--dy, 0vh))
+    calc(3vw + var(--dx, 0vw));
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 3vh;
+  transition: padding 2s ease;
+  --triage-panel: #333c47;
+  --triage-edge: #a6b1bd;
+  /* Lifted off the page background so no panel reads as black; a light hint of the zone, not olive or dark teal. */
+  --panel-base: #222a33;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.block {
+  display: block;
+}
+.ml {
+  font-size: 1.06em;
+}
+h2 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.2;
+}
+p,
+ol {
+  margin: 0;
+}
+ol {
+  list-style: none;
+  padding: 0;
+}
+.pre {
+  font-size: 0.42em;
+}
+
+.display-banner {
+  height: 20vh;
+  padding: 1.6vh 2.2vw;
+}
+.banner-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2vw;
+}
+.banner-top h2 {
+  font-size: 3.6vh;
+  white-space: nowrap;
+}
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 1.5vw;
+  font-size: 2.4vh;
+  white-space: nowrap;
+}
+.meta time {
+  color: var(--foreground);
+  font-size: 3vh;
+  font-weight: 600;
+}
+.not-live,
+.polling {
+  font-size: 2.4vh;
+}
+.banner-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+}
+.waiting-call {
+  font-size: 3.6vh;
+  color: var(--muted-foreground);
+  line-height: 1.35;
+}
+.paused {
+  font-size: 3.6vh;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.queues {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.4vw;
+}
+.display-panel {
+  min-width: 0;
+  padding: 1.8vh 1.6vw;
+  border-top-width: 0.8vh;
+}
+.display-panel[data-panel='triage'] {
+  background: var(--triage-panel);
+  border-top-color: var(--triage-edge);
+}
+.display-panel[data-panel='yellow'] {
+  background: color-mix(in srgb, var(--zone-yellow-edge) 9%, var(--panel-base));
+}
+.display-panel[data-panel='green'] {
+  background: color-mix(in srgb, var(--zone-green-edge) 9%, var(--panel-base));
+}
+.display-panel header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1vw;
+  margin-bottom: 2vh;
+}
+.display-panel h2 {
+  font-size: 3.2vh;
+  align-items: flex-start;
+}
+.shape {
+  width: 3.2vh;
+  height: 3.2vh;
+  margin-top: 0.4vh;
+  flex: none;
+  fill: currentColor;
+}
+.tokens {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.6vh 2vw;
+}
+.display-token {
+  font-size: 10vh;
+}
+.pager {
+  font-size: 3.4vh;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.none {
+  font-size: 3.4vh;
+  color: var(--muted-foreground);
+}
+
+.with-doctor {
+  display: flex;
+  align-items: center;
+  gap: 2.4vw;
+  padding: 1.6vh 1.6vw;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+.with-doctor h2 {
+  flex: none;
+  font-size: 3vh;
+}
+.with-doctor ol {
+  display: flex;
+  gap: 2.6vw;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.with-doctor .none {
+  flex: 1;
+}
+
+.safety {
+  font-size: 3vh;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.message {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+  text-align: center;
+}
+.big {
+  font-size: 6vh;
+  font-weight: 600;
+}
+.sub {
+  font-size: 3.6vh;
+}
+.staff {
+  margin-top: 4vh;
+  max-width: 70vw;
+  font-size: 2.2vh;
+  color: var(--muted-foreground);
+}

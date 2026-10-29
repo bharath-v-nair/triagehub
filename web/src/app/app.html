@@ -1,61 +1,64 @@
-@if (session.session()?.demo) {
-  <div class="synthetic-strip">Demo · synthetic data only</div>
-}
-<header class="bar">
-  <span class="brand">TriageHub</span>
-  @if (session.mode() === 'tour') {
-    <span class="tag">Tour · sample data, read-only</span>
+<!-- A paired display (S6) is full screen: no staff header, sync notices or lock. -->
+@if (session.session()?.deviceKind !== 'display') {
+  @if (session.session()?.demo) {
+    <div class="synthetic-strip">Demo · synthetic data only</div>
   }
-  <span class="spacer"></span>
-  <th-sync-status-chip
-    [state]="live.state()"
-    [pending]="sync.pending()"
-    [conflicts]="sync.conflicts()"
-    [rejected]="sync.rejected()"
-    [alarm]="sync.alarm()"
-    [lastDataAt]="live.lastDataAt()"
-    [now]="now()"
-  />
-  @if (session.mode() === 'live') {
-    <button type="button" class="btn btn-secondary" (click)="lock.lock()">
-      Lock / Switch user
-    </button>
-  }
-</header>
+  <header class="bar">
+    <span class="brand">TriageHub</span>
+    @if (session.mode() === 'tour') {
+      <span class="tag">Tour · sample data, read-only</span>
+    }
+    <span class="spacer"></span>
+    <th-sync-status-chip
+      [state]="live.state()"
+      [pending]="sync.pending()"
+      [conflicts]="sync.conflicts()"
+      [rejected]="sync.rejected()"
+      [alarm]="sync.alarm()"
+      [lastDataAt]="live.lastDataAt()"
+      [now]="now()"
+    />
+    @if (session.mode() === 'live') {
+      <button type="button" class="btn btn-secondary" (click)="lock.lock()">
+        Lock / Switch user
+      </button>
+    }
+  </header>
 
-<div class="notices">
-  @if (sync.rejected() > 0) {
-    <div class="alert" data-tone="critical-solid" role="alert">
-      <div>
-        <div class="alert-title">
-          The server could not accept {{ sync.rejected() }} saved item(s)
+  <div class="notices">
+    @if (sync.rejected() > 0) {
+      <div class="alert" data-tone="critical-solid" role="alert">
+        <div>
+          <div class="alert-title">
+            The server could not accept {{ sync.rejected() }} saved item(s)
+          </div>
+          They are kept on this device. Tell the site admin now; record the patient's care on paper
+          meanwhile.
         </div>
-        They are kept on this device. Tell the site admin now; record the patient's care on paper
-        meanwhile.
       </div>
-    </div>
-  } @else if (sync.alarm()) {
-    <div class="alert" data-tone="critical-solid" role="alert">
-      <div>
-        <div class="alert-title">Not sent for over a minute</div>
-        Saved on this device only. Keep it on and connected; tell the charge nurse if this stays.
+    } @else if (sync.alarm()) {
+      <div class="alert" data-tone="critical-solid" role="alert">
+        <div>
+          <div class="alert-title">Not sent for over a minute</div>
+          Saved on this device only. Keep it on and connected; tell the charge nurse if this stays.
+        </div>
       </div>
-    </div>
-  }
-  @if (sync.needsAuth()) {
-    <div class="alert" data-tone="warning" role="alert">
-      <div>Sign in again to send saved work. Nothing is lost.</div>
-    </div>
-  }
-  @if (storage() === 'not-protected') {
-    <div class="alert" data-tone="info" role="status">
-      <div>Storage not protected on this browser: send saved work before closing it.</div>
-    </div>
-  }
-</div>
+    }
+    @if (sync.needsAuth()) {
+      <div class="alert" data-tone="warning" role="alert">
+        <div>Sign in again to send saved work. Nothing is lost.</div>
+      </div>
+    }
+    @if (storage() === 'not-protected') {
+      <div class="alert" data-tone="info" role="status">
+        <div>Storage not protected on this browser: send saved work before closing it.</div>
+      </div>
+    }
+  </div>
+}
 
 <main>
-  @if (lock.locked()) {
+  @if (lock.locked() && session.session()?.deviceKind !== 'display') {
     <th-lock-screen />
   } @else {
     <router-outlet />

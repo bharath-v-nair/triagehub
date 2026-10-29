@@ -36,7 +36,11 @@ export const routes: Routes = [
     canMatch: [roleGuard(ROUTE_ROLES.board)],
     loadComponent: () => import('./features/board/patient-view').then((m) => m.PatientView),
   },
-  { path: 'display', canMatch: [displayGuard], ...screen('Waiting-room display', 'S6, step 1.9.') },
+  {
+    path: 'display',
+    canMatch: [displayGuard],
+    loadComponent: () => import('./features/display/display-screen').then((m) => m.DisplayScreen),
+  },
   { path: 'ops', canMatch: [roleGuard(ROUTE_ROLES.ops)], ...screen('Live ops', 'S7, step 1.9.') },
   {
     path: 'overview',
