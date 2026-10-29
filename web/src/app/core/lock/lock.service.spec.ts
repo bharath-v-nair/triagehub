@@ -74,4 +74,16 @@ describe('LockService (ADR 0009)', () => {
     expect(await lock.resume(STAFF, '4821')).toBe('ok');
     expect(lock.locked()).toBe(false);
   });
+
+  it('comes back locked after a reload of a locked device, and unlocked once resumed', async () => {
+    const { db, lock } = setup('ok');
+    await lock.lock();
+    const reloaded = new LockService(db, async () => 'ok');
+    await reloaded.restore();
+    expect(reloaded.locked()).toBe(true);
+    expect(await reloaded.resume(STAFF, '4821')).toBe('ok');
+    const again = new LockService(db, async () => 'ok');
+    await again.restore();
+    expect(again.locked()).toBe(false);
+  });
 });

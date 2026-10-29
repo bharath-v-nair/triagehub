@@ -1,0 +1,77 @@
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 32rem);
+  gap: 16px;
+  padding: 16px;
+  align-items: start;
+}
+.left {
+  display: grid;
+  gap: 12px;
+}
+.search,
+.reg {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.actions,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.res-title {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+.results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.results li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+.results li:first-child {
+  border-top: 0;
+}
+.who {
+  flex: 1;
+  display: grid;
+}
+.meta {
+  color: var(--muted-foreground);
+}
+.check-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 48px;
+}
+.check-row input {
+  width: 24px;
+  height: 24px;
+}
+.token {
+  font-size: 64px;
+  font-weight: 700;
+  margin: 0;
+}
+.panel-title {
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .desk {
+    grid-template-columns: 1fr;
+  }
+}

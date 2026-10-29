@@ -1,4 +1,4 @@
-import { LiveDb } from '../store/live-db';
+import { LiveDb, type OutboxEntry } from '../store/live-db';
 import { UUID_V7 } from '../ids/uuidv7';
 import { CommandService } from './command.service';
 import { FakeServer, freshStores } from './testing';
@@ -197,5 +197,57 @@ describe('unsynced alarm (ADR 0015 B6)', () => {
     await vi.advanceTimersByTimeAsync(UNSYNCED_ALARM_MS * 2);
     expect(worker.alarm()).toBe(false);
     worker.stop();
+  });
+});
+
+describe('one sync worker per device (two tabs)', () => {
+  /** navigator.locks for two tabs of one browser: one holder at a time, the rest wait in order. */
+  function sharedDeviceLock() {
+    let tail = Promise.resolve();
+    return <T>(run: () => Promise<T>): Promise<T> => {
+      const result = tail.then(run);
+      tail = result.then(
+        () => undefined,
+        () => undefined,
+      );
+      return result;
+    };
+  }
+
+  it('never lets two tabs send the same queue at once', async () => {
+    const { live, liveName, server, triage } = setup();
+    for (let i = 0; i < 5; i++) await triage(`a${i}`);
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const slow = {
+      post: async (entry: OutboxEntry, headers: Record<string, string>) => {
+        maxInFlight = Math.max(maxInFlight, ++inFlight);
+        await new Promise((r) => setTimeout(r, 1));
+        inFlight--;
+        return server.post(entry, headers);
+      },
+    };
+    const deviceLock = sharedDeviceLock();
+    const tabA = new SyncWorker(live, slow, Date.now, deviceLock);
+    const tabB = new SyncWorker(new LiveDb(liveName), slow, Date.now, deviceLock);
+
+    await Promise.all([tabA.drain(), tabB.drain()]);
+
+    expect(maxInFlight).toBe(1);
+    const keys = server.received.map((r) => r.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toHaveLength(5);
+  });
+});
+
+describe('server answer', () => {
+  it('keeps the body of a stored command for the screen that sent it', async () => {
+    const { live, server, worker, triage } = setup();
+    server.script.push({ status: 201, body: { token: '056' } });
+    const entry = await triage('a1');
+    await worker.drain();
+    expect((await live.outbox.where('id').equals(entry.id).first())?.result).toEqual({
+      token: '056',
+    });
   });
 });

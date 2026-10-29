@@ -25,6 +25,8 @@ export interface OutboxEntry {
   /** Problem `code` or `title` from the server; never patient data. */
   problem?: string;
   syncedAt?: number;
+  /** The server's answer to a stored command (e.g. the arrival with its token), for the screen that sent it. */
+  result?: unknown;
 }
 
 export interface ArrivalRow {

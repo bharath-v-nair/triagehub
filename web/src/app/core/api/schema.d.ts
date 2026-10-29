@@ -1088,6 +1088,8 @@ export interface paths {
          * Previous ED visits of this arrival's patient at this site (TriageHub data only; audited record view)
          * @description Matched by patient (which carries the UHID, including linked unknown-to-known patients), never by a UHID in the URL.
          *     Site-scoped like every read (ADR 0006, ADR 0015 B9). Read-only; never pre-fills a triage. ADR 0017.
+         *     Nurse and doctor; earlier arrivals (by arrival time) that have a disposition. Audited as `record.view` of
+         *     `triage.previous_visit` (ids and counts only).
          */
         get: {
             parameters: {
@@ -1135,7 +1137,33 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Assessments, newest first, superseded ones kept and marked (nurse, doctor; audited record view; step 1.6c) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    arrivalId: components["parameters"]["ArrivalId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Listed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["Assessment"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
         put?: never;
         /**
          * Record the doctor's assessment and provisional diagnosis (doctor only; append-only)
@@ -1197,7 +1225,33 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Treatment entries and amendments, by time given; each lists its amendments (nurse, doctor; audited record view; step 1.6c) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    arrivalId: components["parameters"]["ArrivalId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Listed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["TreatmentEntry"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
         put?: never;
         /** Add a treatment entry (what was given or done in the ED; append-only) */
         post: {
@@ -1314,7 +1368,33 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** MLC events in order received (nurse, doctor; audited record view; step 1.6c) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    arrivalId: components["parameters"]["ArrivalId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Listed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["MlcEvent"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
         put?: never;
         /**
          * Raise possible MLC (DEO, nurse, doctor) or confirm / clear it (doctor only)
@@ -1375,7 +1455,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Status and payload of the FHIR-shaped visit summary sent to eHealth (fake adapter; doctor and admin; audited record view) */
+        /**
+         * Status and payload of the FHIR-shaped visit summary sent to eHealth (fake adapter; doctor and admin; audited record view)
+         * @description 404 when there is no summary yet (no disposition) or the arrival is another site's.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1401,7 +1484,10 @@ export interface paths {
             };
         };
         put?: never;
-        /** Re-queue a failed visit summary (doctor or admin); sent automatically after disposition otherwise */
+        /**
+         * Re-queue a failed visit summary (doctor or admin of the site); sent automatically after disposition otherwise
+         * @description 409 `not_failed` unless the status is `failed` (10 automatic attempts used). The all-sites scope is read only (403).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -2190,7 +2276,7 @@ export interface components {
              * @description Earlier assessment this one corrects
              */
             supersedesId?: string | null;
-            /** @description Required with supersedesId; if missing, stored with a validation flag (ADR 0015 B6) */
+            /** @description Required with supersedesId; if missing, stored with a validation flag (ADR 0015 B6). Sent without supersedesId, it is kept and flagged supersedes_missing */
             amendReason?: string | null;
         };
         Assessment: components["schemas"]["RecordAssessment"] & {
@@ -2211,7 +2297,7 @@ export interface components {
             givenAt: string;
             /**
              * Format: uuid
-             * @description Staff id
+             * @description Staff id; one with no role at this site is stored with the flag given_by_unknown (ADR 0015 B6)
              */
             givenBy: string;
         };
@@ -2250,7 +2336,9 @@ export interface components {
             /** Format: uuid */
             byStaffId?: string;
             role?: string;
+            /** @description After this event. A raise never lowers a confirmed MLC; a clear without a note is stored with the reason_missing flag and changes nothing (fail safe) */
             status?: components["schemas"]["MlcStatus"];
+            validationFlags?: string[];
         };
         /**
          * @description Kerala words (ADR 0017); died_in_ed and brought_dead set Black

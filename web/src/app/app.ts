@@ -15,12 +15,13 @@ import {
 } from './core/platform/storage-persistence';
 import { SessionService } from './core/session/session.service';
 import { SyncWorker } from './core/sync/sync-worker';
+import { LockScreen } from './features/sign-in/lock-screen';
 import { SyncStatusChip } from './ui/sync-status-chip';
 
 /** The app shell: header with the status chip and Lock, the unsynced alarm, and the routed screen (hidden while locked). */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, SyncStatusChip],
+  imports: [RouterOutlet, SyncStatusChip, LockScreen],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
   styleUrl: './app.css',

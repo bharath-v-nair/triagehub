@@ -7,7 +7,8 @@
     "build": "ng build && node scripts/check-csp.mjs",
     "test": "ng test",
     "lint": "eslint .",
-    "api:generate": "npx --yes openapi-typescript@7.13.0 ../docs/api/openapi-phase-1.yaml -o src/app/core/api/schema.d.ts"
+    "api:generate": "npx --yes openapi-typescript@7.13.0 ../docs/api/openapi-phase-1.yaml -o src/app/core/api/schema.d.ts",
+    "e2e": "playwright test --reporter=line"
   },
   "private": true,
   "packageManager": "npm@10.9.8",
@@ -31,6 +32,7 @@
     "@angular/cli": "^22.2.3",
     "@angular/compiler-cli": "^22.2.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.63.0",
     "angular-eslint": "^22.6.0",
     "eslint": "^10.13.0",
     "fake-indexeddb": "^6.2.6",

@@ -16,6 +16,15 @@ export interface CommandTransport {
   post(entry: OutboxEntry, headers: Record<string, string>): Promise<CommandResponse>;
 }
 
+/** Runs `send` while holding the device-wide sync lock; other tabs wait their turn. */
+export type DeviceLock = <T>(send: () => Promise<T>) => Promise<T>;
+
+/** `navigator.locks` makes one tab at a time the sender (two tabs never post the same queue); without it, run as is. */
+export const browserDeviceLock: DeviceLock = (send) =>
+  globalThis.navigator?.locks
+    ? (globalThis.navigator.locks.request('triagehub-sync', send) as ReturnType<typeof send>)
+    : send();
+
 /** Statuses that are not yet on the server, for the alarm. */
 const unsynced = (e: OutboxEntry) => e.status === 'pending' || e.status === 'rejected';
 
@@ -52,6 +61,7 @@ export class SyncWorker {
     private readonly db: LiveDb,
     private readonly transport: CommandTransport,
     private readonly now: () => number = Date.now,
+    private readonly deviceLock: DeviceLock = browserDeviceLock,
   ) {}
 
   /** On reconnect, on focus, every 15 s (ADR 0005). */
@@ -85,7 +95,7 @@ export class SyncWorker {
       try {
         do {
           this.#again = false;
-          await this.#sendPending();
+          await this.deviceLock(() => this.#sendPending());
         } while (this.#again && !this.needsAuth() && !this.#retrying);
       } finally {
         this.#pass = null;
@@ -148,7 +158,8 @@ export class SyncWorker {
   ): Partial<OutboxEntry> {
     const base = { attempts: entry.attempts + 1, lastStatus: res.status };
     const problem = res.body as { code?: string; title?: string; conflictId?: string } | undefined;
-    if (outcome === 'done') return { ...base, status: 'synced', syncedAt: this.now() };
+    if (outcome === 'done')
+      return { ...base, status: 'synced', syncedAt: this.now(), result: res.body };
     if (outcome === 'conflict')
       return {
         ...base,

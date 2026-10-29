@@ -5,6 +5,13 @@ import { API_BASE, type Session } from '../api/api';
 import { LiveDb } from '../store/live-db';
 
 const CACHE_KEY = 'session';
+const ROSTER_KEY = 'roster';
+
+/** Someone signed in on this device this shift: who the lock screen offers to resume (ADR 0009). */
+export interface RosterEntry {
+  session: Session;
+  signedInAt: number;
+}
 
 /**
  * Who is signed in on this device. Starts from the copy cached at the last online check, so the app opens offline
@@ -21,6 +28,22 @@ export class SessionService {
 
   async restore(): Promise<void> {
     this.session.set((await this.#db.getMeta<Session>(CACHE_KEY)) ?? null);
+  }
+
+  /** A shift sign-in or a resume: this person is now the active user (and the author of new commands). */
+  async adopt(session: Session, now = Date.now()): Promise<void> {
+    this.session.set(session);
+    await this.#db.setMeta(CACHE_KEY, session);
+    const others = (await this.roster(now)).filter((r) => r.session.staffId !== session.staffId);
+    await this.#db.setMeta(ROSTER_KEY, [...others, { session, signedInAt: now }]);
+  }
+
+  /** Staff signed in on this device whose shift has not ended. */
+  async roster(now = Date.now()): Promise<RosterEntry[]> {
+    const all = (await this.#db.getMeta<RosterEntry[]>(ROSTER_KEY)) ?? [];
+    return all.filter(
+      (r) => !r.session.shiftExpiresAt || Date.parse(r.session.shiftExpiresAt) > now,
+    );
   }
 
   /** 401 clears the session; no response keeps the cached one (offline). */

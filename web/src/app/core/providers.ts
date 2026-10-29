@@ -83,11 +83,15 @@ export function provideCore(): EnvironmentProviders {
     provideAppInitializer(async () => {
       const session = inject(SessionService);
       const worker = inject(SyncWorker);
+      const lock = inject(LockService);
+      // inject() and effect() work only before the first await (injection context).
+      resumeSyncOnSignIn(session.session, worker);
       // Render from the cached session at once; the server check runs in the background (ADR 0004 cold start).
       await session.restore();
+      // A device that was locked before a reload opens locked (ADR 0009).
+      await lock.restore();
       void session.refresh();
       worker.start();
-      resumeSyncOnSignIn(session.session, worker);
     }),
   ]);
 }

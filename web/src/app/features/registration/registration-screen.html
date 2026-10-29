@@ -1,0 +1,348 @@
+<div class="desk">
+  <div class="left">
+    <section class="panel search" aria-label="Find the patient">
+      <label class="label" for="reg-q">Search name, UHID or phone</label>
+      <input
+        #searchBox
+        id="reg-q"
+        class="input"
+        autocomplete="off"
+        [value]="query()"
+        (input)="onQuery(value($event))"
+        placeholder="e.g. a name, or a UHID"
+      />
+      <p class="hint">
+        Partial names and phones search this hospital only. Other hospitals: exact UHID or full
+        phone.
+      </p>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" (click)="start('new')">
+          New patient <kbd class="kbd">F2</kbd>
+        </button>
+        <button type="button" class="btn btn-outline" (click)="start('unknown')">
+          Unknown patient <kbd class="kbd">F3</kbd>
+        </button>
+      </div>
+    </section>
+
+    @switch (searchState()) {
+      @case ('searching') {
+        <p class="hint" role="status">Searching…</p>
+      }
+      @case ('error') {
+        <div class="alert" data-tone="warning" role="alert">
+          <div>
+            Search failed, so it is not known whether this patient is registered. Search again
+            before registering as new.
+          </div>
+        </div>
+      }
+      @case ('signin') {
+        <div class="alert" data-tone="warning" role="alert">
+          <div>Search needs you to sign in again (Lock / Switch user, then your PIN).</div>
+        </div>
+      }
+      @case ('offline') {
+        <div class="alert" data-tone="warning" role="status">
+          <div>
+            Search needs the network. Register as a new patient; the UHID can be linked later.
+          </div>
+        </div>
+      }
+      @case ('done') {
+        @if (!directoryAvailable()) {
+          <div class="alert" data-tone="warning" role="status">
+            <div>
+              eHealth did not answer within 2 seconds. Showing TriageHub matches only; the UHID can
+              be linked later.
+            </div>
+          </div>
+        }
+        <section aria-labelledby="res-title">
+          <h2 id="res-title" class="res-title">{{ results().length }} found</h2>
+          <ul class="panel results">
+            @for (r of results(); track $index) {
+              <li>
+                <div class="who">
+                  <strong>{{ r.name }}</strong>
+                  <span class="meta">{{ r.sex }} · {{ r.ageYears ?? r.ageBand ?? '?' }} y</span>
+                  <span class="hint">
+                    @if (r.masked) {
+                      Another hospital in the trial · details hidden until selected
+                    } @else {
+                      UHID {{ r.uhid ?? 'pending' }} ·
+                      {{ r.source === 'ehealth' ? 'eHealth' : 'TriageHub' }}
+                    }
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-outline"
+                  [attr.aria-label]="'Register arrival for ' + r.name"
+                  (click)="start('found', r)"
+                >
+                  Register arrival
+                </button>
+              </li>
+            } @empty {
+              <li class="hint">No match. Register as a new patient ("UHID pending").</li>
+            }
+          </ul>
+        </section>
+      }
+    }
+  </div>
+
+  <div class="right">
+    @if (form(); as f) {
+      <form class="panel reg" (submit)="register($event)" novalidate aria-labelledby="reg-title">
+        <h2 id="reg-title" class="panel-title">
+          {{
+            f.kind === 'unknown'
+              ? 'Unknown patient'
+              : f.kind === 'found'
+                ? 'Register arrival'
+                : 'New patient'
+          }}
+        </h2>
+
+        @if (
+          f.kind === 'found' &&
+          f.found &&
+          (f.found.patientId || ((f.found.ageYears ?? null) !== null && f.found.sex))
+        ) {
+          <p class="identity">
+            <strong>{{ f.found.name }}</strong>
+            <span class="meta"
+              >{{ f.found.sex }} · {{ f.found.ageYears ?? f.found.ageBand ?? '?' }} y · UHID
+              {{ f.found.uhid ?? 'pending' }}</span
+            >
+          </p>
+        } @else {
+          @if (f.kind === 'new') {
+            <div>
+              <label class="label" for="reg-name">Name</label>
+              <input
+                class="input"
+                id="reg-name"
+                [value]="f.name"
+                (input)="set('name', value($event))"
+                [attr.aria-invalid]="hasError('name') || null"
+              />
+              @if (hasError('name')) {
+                <p class="field-error">Enter the name, or use Unknown patient</p>
+              }
+            </div>
+          }
+          <div class="row">
+            <div>
+              <label class="label" for="reg-age">{{
+                f.kind === 'unknown' ? 'Approximate age' : 'Age (years)'
+              }}</label>
+              <input
+                class="input num"
+                id="reg-age"
+                inputmode="numeric"
+                [value]="f.age"
+                (input)="set('age', value($event))"
+                [attr.aria-invalid]="hasError('age') || null"
+              />
+              @if (hasError('age')) {
+                <p class="field-error">Age 0 to 120</p>
+              }
+            </div>
+            <div>
+              <p class="label" id="reg-sex">Sex</p>
+              <div class="chips" role="radiogroup" aria-labelledby="reg-sex">
+                @for (s of sexes; track s.value) {
+                  <button
+                    type="button"
+                    class="chip"
+                    role="radio"
+                    [attr.aria-checked]="f.sex === s.value"
+                    (click)="set('sex', s.value)"
+                  >
+                    {{ s.label }}
+                  </button>
+                }
+              </div>
+              @if (hasError('sex')) {
+                <p class="field-error">Choose the sex</p>
+              }
+            </div>
+          </div>
+          @if (f.kind === 'unknown') {
+            <div>
+              <label class="label" for="reg-marks">Identifying marks</label>
+              <input
+                class="input"
+                id="reg-marks"
+                [value]="f.marks"
+                (input)="set('marks', value($event))"
+              />
+              <p class="hint">
+                Kept on the record, never on the display. Shown as "Unknown {{ f.sex ?? '' }} ~{{
+                  f.age
+                }}".
+              </p>
+            </div>
+          }
+        }
+
+        <div class="row">
+          @if (f.kind !== 'found' || !f.found?.patientId) {
+            <div>
+              <label class="label" for="reg-phone">Phone</label>
+              <input
+                class="input num"
+                id="reg-phone"
+                inputmode="tel"
+                [value]="f.found?.phone ?? f.phone"
+                (input)="set('phone', value($event))"
+              />
+            </div>
+          }
+          <div>
+            <label class="label" for="reg-phone-skip">Why is the phone blank?</label>
+            <select
+              class="input"
+              id="reg-phone-skip"
+              (change)="set('phoneSkipReason', skipValue($event))"
+              [attr.aria-invalid]="hasError('phone') || null"
+            >
+              <option value="">(phone given)</option>
+              @for (s of skips; track s.value) {
+                <option [value]="s.value">{{ s.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        @if (hasError('phone')) {
+          <p class="field-error">Give the phone or a reason it is blank</p>
+        }
+        <div class="row">
+          @if (f.kind !== 'found' || !f.found?.patientId) {
+            <div>
+              <label class="label" for="reg-address">Address</label>
+              <input
+                class="input"
+                id="reg-address"
+                [value]="f.address"
+                (input)="set('address', value($event))"
+              />
+            </div>
+          }
+          <div>
+            <label class="label" for="reg-address-skip">Why is the address blank?</label>
+            <select
+              class="input"
+              id="reg-address-skip"
+              (change)="set('addressSkipReason', skipValue($event))"
+              [attr.aria-invalid]="hasError('address') || null"
+            >
+              <option value="">(address given)</option>
+              @for (s of skips; track s.value) {
+                <option [value]="s.value">{{ s.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        @if (hasError('address')) {
+          <p class="field-error">Give the address or a reason it is blank</p>
+        }
+
+        <div>
+          <p class="label" id="reg-mode">Arrived by</p>
+          <div class="chips" role="radiogroup" aria-labelledby="reg-mode">
+            @for (m of modes; track m.value) {
+              <button
+                type="button"
+                class="chip"
+                role="radio"
+                [attr.aria-checked]="f.mode === m.value"
+                (click)="set('mode', m.value)"
+              >
+                {{ m.label }}
+              </button>
+            }
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label class="label" for="reg-bb">Brought by (name)</label>
+            <input
+              class="input"
+              id="reg-bb"
+              [value]="f.broughtByName"
+              (input)="set('broughtByName', value($event))"
+            />
+          </div>
+          <div>
+            <label class="label" for="reg-bbr">Relation</label>
+            <input
+              class="input"
+              id="reg-bbr"
+              [value]="f.broughtByRelation"
+              (input)="set('broughtByRelation', value($event))"
+            />
+          </div>
+        </div>
+        <label class="check-row"
+          ><input
+            type="checkbox"
+            [checked]="f.possibleMlc"
+            (change)="set('possibleMlc', !f.possibleMlc)"
+          />
+          Possible MLC (the doctor confirms or clears it)</label
+        >
+        <label class="check-row"
+          ><input
+            type="checkbox"
+            [checked]="f.broughtDead"
+            (change)="set('broughtDead', !f.broughtDead)"
+          />
+          Brought dead, awaiting doctor (no zone; only a doctor records the death)</label
+        >
+
+        @if (saveError(); as msg) {
+          <div class="alert" data-tone="critical" role="alert">
+            <div>{{ msg }}</div>
+          </div>
+        }
+        <div class="actions">
+          <button type="submit" class="btn btn-primary btn-lg" [disabled]="busy()">Register</button>
+          <button type="button" class="btn btn-ghost" (click)="next()">
+            Cancel <kbd class="kbd">Esc</kbd>
+          </button>
+        </div>
+      </form>
+    } @else if (issued(); as i) {
+      <section class="panel reg" aria-labelledby="ok-title">
+        <h2 id="ok-title" class="panel-title">Registered</h2>
+        <p class="hint">Token</p>
+        @if (i.token) {
+          <p class="token num" data-testid="issued-token">{{ i.token }}</p>
+          <p>{{ i.label }}</p>
+          <button type="button" class="btn btn-outline" (click)="printSlip(i.arrivalId)">
+            Print token slip
+          </button>
+        } @else {
+          <p class="pending" role="status">
+            Saved on this device. The token shows here once it is sent.
+          </p>
+          <p>{{ i.label }}</p>
+        }
+        <button type="button" class="btn btn-primary" (click)="next()">
+          Next patient <kbd class="kbd">Esc</kbd>
+        </button>
+      </section>
+    } @else {
+      <section class="panel reg empty">
+        <p class="hint">
+          Search first. No match: New patient (F2), or Unknown patient (F3) for someone who can't
+          give a name.
+        </p>
+      </section>
+    }
+  </div>
+</div>

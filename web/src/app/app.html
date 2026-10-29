@@ -56,10 +56,7 @@
 
 <main>
   @if (lock.locked()) {
-    <section class="locked" aria-label="Locked">
-      <h1>Locked</h1>
-      <p>Patient data is hidden. Tap your name and enter your PIN to continue.</p>
-    </section>
+    <th-lock-screen />
   } @else {
     <router-outlet />
   }

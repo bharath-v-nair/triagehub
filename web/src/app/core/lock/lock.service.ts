@@ -7,6 +7,8 @@ export type OnlineResume = 'ok' | 'wrong' | 'blocked' | 'offline';
 export type ResumeResult = 'ok' | 'wrong' | 'blocked' | 'unknown';
 
 const pinKey = (staffId: string) => `pin:${staffId}`;
+/** Kept in `meta` so a reload of a locked device comes back locked. */
+const LOCKED_KEY = 'locked';
 const ACTIVITY = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
 
 /**
@@ -20,7 +22,7 @@ export class LockService {
   #timer: ReturnType<typeof setTimeout> | undefined;
   readonly #onActivity = () => this.#arm();
   readonly #onVisibility = () => {
-    if (document.visibilityState === 'hidden') this.lock();
+    if (document.visibilityState === 'hidden') void this.lock();
   };
 
   constructor(
@@ -42,9 +44,22 @@ export class LockService {
     document.removeEventListener('visibilitychange', this.#onVisibility);
   }
 
-  lock(): void {
+  lock(): Promise<void> {
     clearTimeout(this.#timer);
     this.locked.set(true);
+    return this.db.setMeta(LOCKED_KEY, true);
+  }
+
+  /** At start-up, before any screen renders. */
+  async restore(): Promise<void> {
+    if (await this.db.getMeta<boolean>(LOCKED_KEY)) this.lock();
+  }
+
+  /** A full shift sign-in from the lock screen also unlocks. */
+  async unlockAfterSignIn(): Promise<void> {
+    await this.db.setMeta(LOCKED_KEY, false);
+    this.locked.set(false);
+    this.#arm();
   }
 
   /** Stores the offline PIN hash at shift sign-in. */
@@ -52,7 +67,12 @@ export class LockService {
     await this.db.setMeta(pinKey(staffId), await hashPin(pin));
   }
 
-  async resume(staffId: string, pin: string): Promise<ResumeResult> {
+  /** `beforeUnlock` runs on success before patient data shows (e.g. making the resumed person the author). */
+  async resume(
+    staffId: string,
+    pin: string,
+    beforeUnlock: () => Promise<void> = async () => undefined,
+  ): Promise<ResumeResult> {
     const record = await this.db.getMeta<PinRecord>(pinKey(staffId));
     if (record && record.failures >= MAX_PIN_FAILURES) return 'blocked';
     const online = await this.resumeOnline(staffId, pin);
@@ -68,6 +88,8 @@ export class LockService {
       if (failures >= MAX_PIN_FAILURES) result = 'blocked';
     }
     if (result === 'ok') {
+      await beforeUnlock();
+      await this.db.setMeta(LOCKED_KEY, false);
       this.locked.set(false);
       this.#arm();
     }
@@ -77,6 +99,6 @@ export class LockService {
   #arm(): void {
     clearTimeout(this.#timer);
     if (!this.locked() && this.#idleMs > 0)
-      this.#timer = setTimeout(() => this.lock(), this.#idleMs);
+      this.#timer = setTimeout(() => void this.lock(), this.#idleMs);
   }
 }

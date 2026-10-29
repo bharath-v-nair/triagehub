@@ -3,7 +3,9 @@ import type { Routes } from '@angular/router';
 import { displayGuard, roleGuard } from './core/session/role.guard';
 import { ROUTE_ROLES, homeFor } from './core/session/roles';
 import { SessionService } from './core/session/session.service';
+import { RegistrationScreen } from './features/registration/registration-screen';
 import { ScreenPlaceholder } from './features/screen-placeholder';
+import { SignInPage } from './features/sign-in/sign-in-page';
 
 const screen = (title: string, note: string) => ({
   component: ScreenPlaceholder,
@@ -12,14 +14,11 @@ const screen = (title: string, note: string) => ({
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: () => homeFor(inject(SessionService).session()) },
-  {
-    path: 'signin',
-    ...screen('Sign in', 'Shift sign-in and the sample-data tour (S1) arrive in step 1.8.'),
-  },
+  { path: 'signin', component: SignInPage },
   {
     path: 'registration',
     canMatch: [roleGuard(ROUTE_ROLES.registration)],
-    ...screen('Registration', 'S2, step 1.8.'),
+    component: RegistrationScreen,
   },
   {
     path: 'triage',

@@ -98,6 +98,13 @@ jobs:
           npm run build
           npm audit --audit-level=high
 
+      - name: Web screens at tablet and desk sizes (Playwright, step 1.8)
+        if: steps.detect.outputs.web == 'true'
+        working-directory: web
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+
   compose:
     # Builds the images, runs the migration bundles and the seed, and checks that the local stack starts
     # (steps 1.2a and 1.2b, N34). Runs beside "checks".
