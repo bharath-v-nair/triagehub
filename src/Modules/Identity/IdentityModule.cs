@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.Modules.Identity.Internal;
 
@@ -35,6 +36,11 @@ public static class IdentityModule
         if (api.ServiceProvider.GetRequiredService<SessionRules>().DemoMode)
         {
             DemoEndpoints.Map(api);
+        }
+
+        if (DevEndpoints.Enabled(api.ServiceProvider.GetRequiredService<IHostEnvironment>(), api.ServiceProvider.GetRequiredService<IConfiguration>()))
+        {
+            DevEndpoints.Map(api);
         }
 
         return api;

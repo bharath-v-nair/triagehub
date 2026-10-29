@@ -104,9 +104,15 @@ internal static class DeviceEndpoints
             return Problems.Result(StatusCodes.Status400BadRequest, "code_invalid", "Code not accepted");
         }
 
-        var now = time.GetUtcNow();
-        var enrolled = await work.RunAsync((sp, t) => RedeemAsync(sp, t, "secret_hash is null and code_hash = $2", Secrets.Hash(body.Code), now, null, ids, cancel), null, cancel);
+        var enrolled = await RedeemCodeAsync(body.Code, work, time, ids, cancel);
         return enrolled is null ? Problems.Result(StatusCodes.Status400BadRequest, "code_invalid", "Code not accepted") : Enrolled(http, enrolled, StatusCodes.Status201Created);
+    }
+
+    /// <summary>Redeems a one-time enrolment code (not a display pairing) and makes its device; null when the code is not accepted.</summary>
+    internal static Task<EnrolledDevice?> RedeemCodeAsync(string code, SystemWork work, TimeProvider time, IIdGenerator ids, CancellationToken cancel)
+    {
+        var now = time.GetUtcNow();
+        return work.RunAsync((sp, t) => RedeemAsync(sp, t, "secret_hash is null and code_hash = $2", Secrets.Hash(code), now, null, ids, cancel), null, cancel);
     }
 
     private static async Task<IResult> StartPairingAsync(SystemWork work, SessionRules rules, TimeProvider time, IIdGenerator ids, CancellationToken cancel)
@@ -191,7 +197,7 @@ internal static class DeviceEndpoints
             : TypedResults.NotFound();
     }
 
-    private sealed record EnrolledDevice(Guid DeviceId, Guid SiteId, string Kind, string Label, string Credential);
+    internal sealed record EnrolledDevice(Guid DeviceId, Guid SiteId, string Kind, string Label, string Credential);
 
     /// <summary>Marks a matching unused, unexpired, site-bound enrolment as used and makes its device; null when none matches.</summary>
     private static async Task<EnrolledDevice?> RedeemAsync(
@@ -226,9 +232,12 @@ internal static class DeviceEndpoints
         return new EnrolledDevice(device.Id, device.SiteId, device.Kind, device.Label, credential);
     }
 
+    internal static void SetDeviceCookie(HttpContext http, EnrolledDevice device) =>
+        Cookies.Set(http, SessionRules.DeviceCookie, device.Credential, httpOnly: true, maxAge: TimeSpan.FromDays(365));
+
     private static IResult Enrolled(HttpContext http, EnrolledDevice device, int status)
     {
-        Cookies.Set(http, SessionRules.DeviceCookie, device.Credential, httpOnly: true, maxAge: TimeSpan.FromDays(365));
+        SetDeviceCookie(http, device);
         return TypedResults.Json(new { deviceId = device.DeviceId, siteId = device.SiteId, kind = device.Kind, label = device.Label }, statusCode: status);
     }
 

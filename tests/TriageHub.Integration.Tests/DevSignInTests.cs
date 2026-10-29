@@ -1,0 +1,136 @@
+using System.Net;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Npgsql;
+
+namespace TriageHub.Integration.Tests;
+
+/// <summary>
+/// The local stack's test logins and dev enrolment (deploy/db/seed/dev-logins.sql, README "Sign in on the local stack"):
+/// the documented values work through the real sign-in, and the enrolment route exists only in Development with the switch on.
+/// Each test makes its own database, so a code one test redeems is never another's.
+/// </summary>
+public sealed class DevSignInTests(PostgresFixture postgres)
+{
+    private const string Password = "dev-only-pass";
+    private const string TotpSecret = "DEVONLYTOTPKEY23";
+    private static readonly Dictionary<string, string> On = new() { ["Dev:Enrolment"] = "true", ["RateLimits:IpPerMinute"] = "100000" };
+
+    private async Task<(TestDatabase Database, TestClock Clock)> DevDatabaseAsync()
+    {
+        var database = await postgres.CreateDatabaseAsync("devsignin", migrateAndSeed: true);
+        await LoadDevLoginsAsync(database);
+        return (database, new TestClock());
+    }
+
+    private static async Task LoadDevLoginsAsync(TestDatabase database)
+    {
+        await using var connection = new NpgsqlConnection(database.System);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = new NpgsqlCommand(await File.ReadAllTextAsync(Repository.Path("deploy", "db", "seed", "dev-logins.sql"), TestContext.Current.CancellationToken), connection);
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static ApiFactory Api(TestDatabase database, TestClock clock, Dictionary<string, string> settings) => new(database.App, database.System, clock, settings);
+
+    private static Browser NewBrowser(ApiFactory api, TestClock clock) =>
+        new(api.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, AllowAutoRedirect = false }), clock);
+
+    [Fact]
+    public async Task A_seeded_code_enrols_the_browser_and_the_documented_logins_sign_in()
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+        var laptop = NewBrowser(api, clock);
+
+        var enrolled = await laptop.GetAsync("/api/v1/dev/enrol?code=dev-laptop-1");
+
+        Assert.Equal(HttpStatusCode.Redirect, enrolled.StatusCode);
+        Assert.Equal("/", enrolled.Headers.Location?.OriginalString);
+        var cookie = laptop.RawSetCookies[Browser.DeviceCookie].ToLowerInvariant();
+        Assert.Contains("secure", cookie);
+        Assert.Contains("httponly", cookie);
+        Assert.Contains("samesite=strict", cookie);
+        Assert.Equal(HttpStatusCode.Created, (await laptop.SignInAsync("s01.nurse", password: Password)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await laptop.SignInAsync("s01.doctor", password: Password)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await laptop.SignInAsync("s01.nurse", password: "wrong-pass")).StatusCode);
+
+        var admin = NewBrowser(api, clock);
+        await admin.GetAsync("/api/v1/dev/enrol?code=dev-laptop-2");
+        var signIn = await admin.PostAsync("/api/v1/session", new
+        {
+            userName = "central.admin",
+            password = Password,
+            totp = SessionEnvironment.TotpAt(clock.GetUtcNow(), TotpSecret),
+        });
+        Assert.Equal(HttpStatusCode.Created, signIn.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_code_works_once_and_an_unknown_code_enrols_nothing()
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+
+        var first = await NewBrowser(api, clock).GetAsync("/api/v1/dev/enrol?code=dev-phone-1");
+        var phone = NewBrowser(api, clock);
+        var again = await phone.GetAsync("/api/v1/dev/enrol?code=dev-phone-1");
+        var unknown = await phone.GetAsync("/api/v1/dev/enrol?code=dev-phone-99");
+        var none = await phone.GetAsync("/api/v1/dev/enrol");
+
+        Assert.Equal(HttpStatusCode.Redirect, first.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+        Assert.Null(phone.Cookie(Browser.DeviceCookie));
+    }
+
+    [Fact]
+    public async Task Loading_the_logins_again_on_the_next_start_keeps_used_codes_used()
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+        await NewBrowser(api, clock).GetAsync("/api/v1/dev/enrol?code=dev-laptop-1");
+
+        await LoadDevLoginsAsync(database);
+
+        Assert.Equal(6L, await Sql.ScalarAsync<long>(database.Superuser, "select count(*) from identity.device_enrolment where id::text like '01930000-0004-%'"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await NewBrowser(api, clock).GetAsync("/api/v1/dev/enrol?code=dev-laptop-1")).StatusCode);
+        var laptop = NewBrowser(api, clock);
+        Assert.Equal(HttpStatusCode.Redirect, (await laptop.GetAsync("/api/v1/dev/enrol?code=dev-laptop-2")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await laptop.SignInAsync("s01.nurse", password: Password)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("cross-site")]
+    [InlineData("same-site")]
+    [InlineData("same-origin")]
+    public async Task A_link_from_a_page_cannot_redeem_a_code(string fetchSite)
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+        var browser = NewBrowser(api, clock);
+
+        var response = await browser.SendAsync(HttpMethod.Get, "/api/v1/dev/enrol?code=dev-laptop-1", xsrf: false, tweak: r => r.Headers.Add("Sec-Fetch-Site", fetchSite));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(browser.Cookie(Browser.DeviceCookie));
+        Assert.Equal(0L, await Sql.ScalarAsync<long>(database.Superuser, "select count(*) from identity.device_enrolment where used_at is not null"));
+    }
+
+    [Theory]
+    [InlineData("Production", "true")]
+    [InlineData("Staging", "true")]
+    [InlineData("Development", "false")]
+    public async Task Outside_Development_or_without_the_switch_the_route_does_not_exist(string environment, string enrolment)
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, new() { ["environment"] = environment, ["Dev:Enrolment"] = enrolment });
+        var browser = NewBrowser(api, clock);
+
+        var response = await browser.GetAsync("/api/v1/dev/enrol?code=dev-laptop-1");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Null(browser.Cookie(Browser.DeviceCookie));
+        Assert.Equal(0L, await Sql.ScalarAsync<long>(database.Superuser, "select count(*) from identity.device_enrolment where used_at is not null"));
+    }
+}

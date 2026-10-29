@@ -5,6 +5,8 @@ private/
 *.pem
 *.pfx
 appsettings.*.local.json
+# Local HTTPS CA and certificates of the Compose stack (compose.yaml, https)
+.dev-https/
 
 # Machine-local
 .DS_Store

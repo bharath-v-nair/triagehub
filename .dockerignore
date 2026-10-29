@@ -8,6 +8,7 @@ private/
 docs/
 research/
 .env
+.dev-https/
 .env.*
 **/dist/
 **/.angular/

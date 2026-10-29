@@ -1,0 +1,26 @@
+# Local HTTPS for the Compose stack, so a phone on the Wi-Fi keeps the __Host- (HTTPS-only) cookies and the app gets a
+# secure context (WebCrypto, service worker). Development only: Caddy's own local CA signs a certificate for localhost and
+# the Mac's LAN address (LAN_IP); the CA lives only in this machine's .dev-https folder (git-ignored). README "Sign in on the local stack".
+{
+	admin off
+	skip_install_trust
+	auto_https disable_redirects
+	# Phones send no SNI for an IP address; this picks the LAN certificate for them.
+	default_sni {$LAN_IP:127.0.0.1}
+}
+
+https://localhost:8443, https://{$LAN_IP:127.0.0.1}:8443 {
+	tls internal
+	reverse_proxy web:8080
+}
+
+# The CA certificate (public part only) for the phone to download and trust; nothing else is served here.
+http://:8081 {
+	handle /triagehub-dev-ca.crt {
+		rewrite * /root.crt
+		root * /data/caddy/pki/authorities/local
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+	respond 404
+}

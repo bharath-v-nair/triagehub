@@ -37,7 +37,8 @@ services:
 
   seed:
     image: postgres:18
-    command: ["psql", "-v", "ON_ERROR_STOP=1", "-q", "-f", "/seed/dev-seed.sql"]
+    # dev-logins.sql adds the test passwords and one-time device codes (deploy/db/seed/dev-logins.md).
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-q", "-f", "/seed/dev-seed.sql", "-f", "/seed/dev-logins.sql"]
     environment:
       PGHOST: postgres
       PGDATABASE: triagehub
@@ -58,6 +59,11 @@ services:
       ConnectionStrings__System: Host=postgres;Database=triagehub;Username=triagehub_system;Password=${TRIAGEHUB_SYSTEM_PASSWORD:-system-local}
       Database__MaxPoolSize: 20
       Telemetry__OtlpEndpoint: ${OTLP_ENDPOINT:-}
+      # Development only: maps /api/v1/dev/enrol for the seeded device codes. The API ignores Dev:Enrolment in any other environment.
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      Dev__Enrolment: "true"
+      # Every browser reaches the API from the web container's address, so all devices share one per-IP bucket.
+      RateLimits__IpPerMinute: "60"
     depends_on:
       seed:
         condition: service_completed_successfully
@@ -76,6 +82,21 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  https:
+    # Local HTTPS in front of web, for the phone (deploy/dev-https/Caddyfile). Put the Mac's Wi-Fi address in .env as LAN_IP.
+    image: caddy:2.10.2-alpine
+    environment:
+      LAN_IP: ${LAN_IP:-127.0.0.1}
+    ports:
+      - "0.0.0.0:8443:8443"
+      - "0.0.0.0:8081:8081"
+    volumes:
+      - ./deploy/dev-https/Caddyfile:/etc/caddy/Caddyfile:ro
+      # A folder, not a volume, so docker compose down -v keeps the CA the phone already trusts (git-ignored).
+      - ./.dev-https:/data
+    depends_on:
+      - web
 
 volumes:
   postgres-data:
