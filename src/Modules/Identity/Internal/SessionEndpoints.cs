@@ -30,6 +30,9 @@ internal static partial class SessionEndpoints
     private static readonly PasswordHasher<string> Hasher = new();
     private static readonly string DummyHash = Hasher.HashPassword("staff", "not-a-real-password");
 
+    /// <summary>The device PIN hash a shift keeps; shared with the Development quick sign-in.</summary>
+    internal static string HashPin(string userName, string pin) => Hasher.HashPassword(userName, pin);
+
     [GeneratedRegex("^[0-9]{4}$")]
     private static partial Regex FourDigits();
 
@@ -79,7 +82,7 @@ internal static partial class SessionEndpoints
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "Set a 4-digit PIN for this device");
         }
 
-        var dto = await StartShiftAsync(staff!, roles, device, central ? null : Hasher.HashPassword(staff!.UserName, body.Pin!), body.OfflinePublicKey, db, actor, audit, ids, rules, now, http, cancel);
+        var dto = await StartShiftAsync(staff!, roles, device, central ? null : HashPin(staff!.UserName, body.Pin!), body.OfflinePublicKey, db, actor, audit, ids, rules, now, http, cancel);
         return TypedResults.Created("/api/v1/session", dto);
     }
 

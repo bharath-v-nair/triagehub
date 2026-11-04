@@ -1,5 +1,8 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace TriageHub.Integration.Tests;
@@ -12,6 +15,7 @@ namespace TriageHub.Integration.Tests;
 public sealed class DevSignInTests(PostgresFixture postgres)
 {
     private const string Password = "dev-only-pass";
+    private const string DevPin = "4821";
     private const string TotpSecret = "DEVONLYTOTPKEY23";
     private static readonly Dictionary<string, string> On = new() { ["Dev:Enrolment"] = "true", ["RateLimits:IpPerMinute"] = "100000" };
 
@@ -103,8 +107,7 @@ public sealed class DevSignInTests(PostgresFixture postgres)
     [Theory]
     [InlineData("cross-site")]
     [InlineData("same-site")]
-    [InlineData("same-origin")]
-    public async Task A_link_from_a_page_cannot_redeem_a_code(string fetchSite)
+    public async Task A_link_from_another_site_cannot_redeem_a_code(string fetchSite)
     {
         var (database, clock) = await DevDatabaseAsync();
         await using var api = Api(database, clock, On);
@@ -117,19 +120,101 @@ public sealed class DevSignInTests(PostgresFixture postgres)
         Assert.Equal(0L, await Sql.ScalarAsync<long>(database.Superuser, "select count(*) from identity.device_enrolment where used_at is not null"));
     }
 
+    [Fact]
+    public async Task A_typed_address_the_service_worker_refetches_still_redeems_a_code()
+    {
+        // Once the app's service worker is installed it re-fetches typed navigations itself, so they arrive as same-origin.
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+        var browser = NewBrowser(api, clock);
+
+        var response = await browser.SendAsync(HttpMethod.Get, "/api/v1/dev/enrol?code=dev-laptop-1", xsrf: false, tweak: r => r.Headers.Add("Sec-Fetch-Site", "same-origin"));
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.NotNull(browser.Cookie(Browser.DeviceCookie));
+        Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync("s01.nurse", password: Password)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_quick_sign_in_page_shows_the_buttons_and_the_dev_pin()
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+
+        var page = await NewBrowser(api, clock).GetAsync("/api/v1/dev");
+
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.Equal("text/html", page.Content.Headers.ContentType?.MediaType);
+        var html = await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.Contains(DevPin, html);
+        foreach (var kind in new[] { "desk", "tablet", "laptop" })
+        {
+            Assert.Contains($"data-kind=\"{kind}\"", html);
+        }
+
+        foreach (var role in new[] { "DEO", "Nurse", "Doctor", "HospitalManager" })
+        {
+            Assert.Contains($"data-role=\"{role}\"", html);
+        }
+    }
+
+    [Theory]
+    [InlineData("desk", "DEO")]
+    [InlineData("tablet", "Nurse")]
+    [InlineData("laptop", "Doctor")]
+    [InlineData("laptop", "HospitalManager")]
+    public async Task One_click_enrols_the_browser_and_signs_in_a_role_with_the_dev_pin(string kind, string role)
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+        var browser = NewBrowser(api, clock);
+
+        var enrolled = await browser.PostAsync("/api/v1/dev/device", new { kind });
+        var signedIn = await browser.PostAsync("/api/v1/dev/session", new { role });
+
+        Assert.Equal(HttpStatusCode.Created, enrolled.StatusCode);
+        Assert.Equal(kind, (await Browser.JsonAsync(enrolled)).GetProperty("kind").GetString());
+        Assert.Equal(HttpStatusCode.Created, signedIn.StatusCode);
+        var session = await Browser.JsonAsync(await browser.GetAsync("/api/v1/session"));
+        Assert.Equal(role, session.GetProperty("roles")[0].GetString());
+        Assert.Equal(kind, session.GetProperty("deviceKind").GetString());
+        var staffId = session.GetProperty("staffId").GetGuid();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.PostAsync("/api/v1/session/resume", new { staffId, pin = "0001" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await browser.PostAsync("/api/v1/session/resume", new { staffId, pin = DevPin })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Quick_sign_in_refuses_an_unknown_kind_or_role_and_needs_an_enrolled_browser()
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+        var stranger = NewBrowser(api, clock);
+        var browser = NewBrowser(api, clock);
+        await browser.PostAsync("/api/v1/dev/device", new { kind = "tablet" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/device", new { kind = "display" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/session", new { role = "Admin" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsync("/api/v1/dev/session", new { role = "Nurse" })).StatusCode);
+    }
+
     [Theory]
     [InlineData("Production", "true")]
     [InlineData("Staging", "true")]
     [InlineData("Development", "false")]
-    public async Task Outside_Development_or_without_the_switch_the_route_does_not_exist(string environment, string enrolment)
+    public async Task Outside_Development_or_without_the_switch_the_routes_do_not_exist(string environment, string enrolment)
     {
         var (database, clock) = await DevDatabaseAsync();
         await using var api = Api(database, clock, new() { ["environment"] = environment, ["Dev:Enrolment"] = enrolment });
         var browser = NewBrowser(api, clock);
+        var routes = api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Select(e => e.RoutePattern.RawText ?? "").ToList();
 
         var response = await browser.GetAsync("/api/v1/dev/enrol?code=dev-laptop-1");
 
+        Assert.DoesNotContain(routes, route => Regex.IsMatch(route, "/dev(/|$)", RegexOptions.IgnoreCase));
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync("/api/v1/dev")).StatusCode);
+        Assert.NotEqual(HttpStatusCode.Created, (await browser.PostAsync("/api/v1/dev/device", new { kind = "laptop" })).StatusCode);
+        Assert.Null(browser.Cookie(Browser.DeviceCookie));
         Assert.Null(browser.Cookie(Browser.DeviceCookie));
         Assert.Equal(0L, await Sql.ScalarAsync<long>(database.Superuser, "select count(*) from identity.device_enrolment where used_at is not null"));
     }

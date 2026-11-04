@@ -59,7 +59,7 @@ services:
       ConnectionStrings__System: Host=postgres;Database=triagehub;Username=triagehub_system;Password=${TRIAGEHUB_SYSTEM_PASSWORD:-system-local}
       Database__MaxPoolSize: 20
       Telemetry__OtlpEndpoint: ${OTLP_ENDPOINT:-}
-      # Development only: maps /api/v1/dev/enrol for the seeded device codes. The API ignores Dev:Enrolment in any other environment.
+      # Development only: maps the /api/v1/dev sign-in shortcuts (quick sign-in page, seeded device codes). The API ignores Dev:Enrolment in any other environment.
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       Dev__Enrolment: "true"
       # Every browser reaches the API from the web container's address, so all devices share one per-IP bucket.

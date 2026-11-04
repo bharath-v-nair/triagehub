@@ -1,9 +1,26 @@
 # Test logins for the local stack (Development only)
 
 Fake values for the synthetic local stack that `docker compose up` builds; `dev-logins.sql` loads them. They exist in no
-other environment, and the device-code route answers only when the API runs as Development (`compose.yaml`).
+other environment, and the dev routes answer only when the API runs as Development (`compose.yaml`).
 
-## Staff (site S01, "Trial site S01 (lead)")
+## Quickest: the Dev sign-in page
+
+No codes, passwords or PIN to choose. In the browser's address bar type the page's address and press Enter:
+
+- on the Mac: `localhost:8080/api/v1/dev`
+- on the phone: `https://<Mac address>:8443/api/v1/dev` (the README's phone steps first, for the certificate)
+
+1. **Step 1: use this browser as…** click **Registration desk**, **Tablet / phone** or **Laptop**. Once per browser; again
+   after `docker compose down -v`.
+2. **Step 2: sign in as…** click **DEO**, **Nurse**, **Doctor** or **Manager**. The app opens, signed in.
+3. When the screen locks, the PIN is **`4821`** for everyone signed in this way.
+
+To change person, open the page again and click another Step 2 button. The central roles (Admin, Coordinator) are not on
+the page; sign them in on the real screen below.
+
+## Real sign-in (to test the sign-in screens themselves)
+
+### Staff (site S01, "Trial site S01 (lead)")
 
 Every account below has the password **`dev-only-pass`**.
 
@@ -19,12 +36,12 @@ Every account below has the password **`dev-only-pass`**.
 Authenticator for the central roles: in Google Authenticator tap **+** → **Enter a setup key**, account name
 `TriageHub dev`, key **`DEVONLYTOTPKEY23`**, type **Time based** → **Add**.
 
-## Device codes (one-time)
+### Device codes (one-time)
 
 A browser must be an enrolled device of the site before anyone can sign in on it. Type or paste this address into the address bar once in each
 browser, with one unused code (each code works once; `docker compose down -v` makes them all new again):
 
-`<app address>/api/v1/dev/enrol?code=<code>`
+`<app address>/api/v1/dev/enrol?code=<code>`, e.g. `localhost:8080/api/v1/dev/enrol?code=dev-laptop-1`
 
 | Codes | Device kind |
 |---|---|

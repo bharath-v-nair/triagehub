@@ -196,7 +196,10 @@ test.describe('S5 zone board', () => {
     const other = await (await browser.newContext({ viewport: page.viewportSize() })).newPage();
     await doctor(other, api, hub);
     await signIn(page);
-    await signIn(other);
+    // Both browsers share the fake server's session, so the second opens the app already signed in: the start-up
+    // server check takes it from the cached "nobody" to the doctor's board.
+    await other.goto('/');
+    await expect(other).toHaveURL(/\/board$/);
     await expect(other.getByTestId('board-row')).toHaveCount(2);
     await expect.poll(() => hub.connected).toBe(2);
 

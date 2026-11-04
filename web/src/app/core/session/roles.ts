@@ -84,3 +84,19 @@ export function rerouteFor(url: string, session: Session | null): string | null 
   const home = homeFor(session);
   return allowed || home === `/${first}` ? null : home;
 }
+
+/**
+ * After the start-up server check: the app first renders from the cached session, so a person who signed in outside this
+ * tab (another tab, or the local stack's dev sign-in page) would stay on the cached person's screen or on sign-in. When the
+ * server names someone else, go to their home unless the screen on show is theirs; the same person stays put (sign-in
+ * may be open on purpose to add a second person).
+ */
+export function rerouteAfterRefresh(
+  url: string,
+  cachedStaffId: string | null,
+  fresh: Session | null,
+): string | null {
+  if (!fresh?.staffId || fresh.staffId === cachedStaffId) return null;
+  const path = url.split(/[?#]/)[0];
+  return path === '/' || path === '/signin' ? homeFor(fresh) : rerouteFor(url, fresh);
+}

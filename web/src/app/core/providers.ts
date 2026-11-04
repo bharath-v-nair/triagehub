@@ -9,10 +9,12 @@ import {
   untracked,
   provideAppInitializer,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from './api/api';
 import { LiveConnection } from './live/live-connection';
 import { LockService, type OnlineResume } from './lock/lock.service';
+import { rerouteAfterRefresh } from './session/roles';
 import { SessionService } from './session/session.service';
 import { LiveDb } from './store/live-db';
 import { SnapshotStore } from './store/snapshot-store';
@@ -84,13 +86,18 @@ export function provideCore(): EnvironmentProviders {
       const session = inject(SessionService);
       const worker = inject(SyncWorker);
       const lock = inject(LockService);
+      const router = inject(Router);
       // inject() and effect() work only before the first await (injection context).
       resumeSyncOnSignIn(session.session, worker);
       // Render from the cached session at once; the server check runs in the background (ADR 0004 cold start).
       await session.restore();
       // A device that was locked before a reload opens locked (ADR 0009).
       await lock.restore();
-      void session.refresh();
+      const cached = session.staffId();
+      void session.refresh().then(() => {
+        const target = rerouteAfterRefresh(router.url, cached, session.session());
+        if (target) void router.navigateByUrl(target);
+      });
       worker.start();
     }),
   ]);

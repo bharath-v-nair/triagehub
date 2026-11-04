@@ -28,12 +28,16 @@ Works on Intel and Apple-silicon Macs and on Linux: the images build for the mac
 Only the web ports listen on the network (8080 plain, 8443 HTTPS, 8081 the CA certificate download); the database stays on `127.0.0.1:5432`. Everything served is synthetic, but anyone on the same Wi-Fi can open it: use a trusted home network and run `docker compose down` when finished.
 
 ### Sign in on the local stack
-Test logins and one-time device codes: `deploy/db/seed/dev-logins.md` (all passwords `dev-only-pass`). Each browser must first be enrolled as a device of site S01 with one unused code, and then staff sign in on it. Several staff can sign in on one device in turn (shared device; the lock screen switches between them).
+The quickest way is the **Dev sign-in** page, which exists only on this local stack: `http://localhost:8080/api/v1/dev`. It has two rows of buttons. **Step 1** makes this browser a device of site S01 (a registration desk, a tablet/phone or a laptop; once per browser). **Step 2** signs you in as the DEO, Nurse, Doctor or Manager and opens the app. When the screen locks, unlock with the dev PIN **`4821`** (the page shows it). Several staff can sign in on one device in turn (shared device; the lock screen switches between them).
+
+The real screens still work, for testing them: logins and one-time device codes are in `deploy/db/seed/dev-logins.md` (all passwords `dev-only-pass`).
 
 Laptop (Chrome; Firefox works too, Safari does not keep the HTTPS-only cookies on `http://localhost`):
-1. Type or paste `http://localhost:8080/api/v1/dev/enrol?code=dev-laptop-1` into the address bar (a clicked link is refused). The app opens on the sign-in screen. (If it says "Code not accepted", use `dev-laptop-2`.)
-2. Sign in: user name `s01.nurse`, password `dev-only-pass`, a PIN of your choice (e.g. `4821`).
-3. To be the doctor at the same time, open a second Chrome window as a guest (profile icon, top right → **Guest**), enrol it with `dev-laptop-2`, and sign in as `s01.doctor`.
+1. Click Chrome's address bar, type `localhost:8080/api/v1/dev` and press Enter. The **Dev sign-in** page opens.
+2. Under **Step 1**, click **Laptop** (or **Registration desk** to test the desk). The line under the buttons says "This browser is now a laptop of site S01".
+3. Under **Step 2**, click **Nurse**. The app opens, signed in as the nurse.
+4. To be someone else, type `localhost:8080/api/v1/dev` again and click another role under Step 2 (no need to repeat Step 1).
+5. To be the doctor at the same time, open a second Chrome window as a guest (profile icon, top right → **Guest**) and do steps 1 to 3 there with **Doctor**.
 
 Phone (Android, Chrome, same Wi-Fi as the Mac). Plain `http://` to the Mac cannot keep a session (the cookies are HTTPS-only and the PIN lock needs a secure page), so the phone uses `https://<Mac address>:8443`. Below, `192.168.1.4` stands for the address in `.env`.
 1. Trust the stack's certificate, once per phone (it survives `docker compose down -v`; the CA lives in the git-ignored `.dev-https/` folder):
@@ -42,14 +46,16 @@ Phone (Android, Chrome, same Wi-Fi as the Mac). Plain `http://` to the Mac canno
    3. Open **Settings**, search for **CA certificate**, tap it (path: Security & privacy → More security & privacy → Encryption & credentials → Install a certificate → CA certificate), tap **Install anyway**, enter the screen lock, and pick `triagehub-dev-ca.crt` from Downloads. "CA certificate installed" appears.
    4. Close Chrome fully (recent apps → swipe it away) and open it again.
    No time for that? Skip it: in step 2 Chrome says "Your connection is not private"; tap **Advanced** → **Proceed to 192.168.1.4 (unsafe)**. Sign-in works; only the offline copy (service worker) does not.
-2. Type `https://192.168.1.4:8443/api/v1/dev/enrol?code=dev-phone-1` into Chrome's address bar. The app opens on the sign-in screen.
-3. Sign in as `s01.nurse`, password `dev-only-pass`, with a PIN.
+2. Type `https://192.168.1.4:8443/api/v1/dev` into Chrome's address bar. The **Dev sign-in** page opens.
+3. Tap **Tablet / phone** under Step 1, then **Nurse** (or any role) under Step 2. The app opens, signed in. The PIN is `4821`.
 4. If the page does not load at all, allow incoming connections for Docker on the Mac: System Settings → Network → Firewall → Options.
 
+If a button says "Do step 1 first", this browser is not set up yet (or the database was reset with `docker compose down -v`): click a Step 1 button, then try again.
+
 Try a visit (registration is the DEO's screen, triage the nurse's, the board the doctor's):
-1. On one device, sign in as `s01.deo` and register a patient (e.g. **Unknown patient**, age 40, Male, phone and address "Not known", **Register**). Note the token, e.g. `001`.
-2. As `s01.nurse` (another device, or **Lock / Switch user** → **Shift sign-in** on this one), type the token in **Slip token** → **Open**, fill the observations, pick a zone and reason, **Save triage** → **Yes, this patient**.
-3. As `s01.doctor`, open `/board`.
+1. On one device, sign in as the DEO and register a patient (e.g. **Unknown patient**, age 40, Male, phone and address "Not known", **Register**). Note the token, e.g. `001`.
+2. As the nurse (another device, or the **Nurse** button on the Dev sign-in page of this one), type the token in **Slip token** → **Open**, fill the observations, pick a zone and reason, **Save triage** → **Yes, this patient**.
+3. As the doctor, open `/board`.
 After switching user on one device the app may stay on the previous person's screen: reload the page on the new person's screen (`/registration`, `/triage` or `/board`), tap your name and enter your PIN.
 
 Remove the certificate from the phone when finished with the project: Settings → search **Trusted credentials** → **User** tab → **Caddy Local Authority - 20xx ECC Root** → **Remove**.

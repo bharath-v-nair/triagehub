@@ -1,5 +1,5 @@
 import type { Session } from '../api/api';
-import { hasAnyRole, homeFor, rerouteFor, roleLabel } from './roles';
+import { hasAnyRole, homeFor, rerouteAfterRefresh, rerouteFor, roleLabel } from './roles';
 
 const staff = (roles: string[], deviceKind = 'tablet'): Session => ({
   staffId: crypto.randomUUID(),
@@ -46,6 +46,22 @@ describe('role routing', () => {
       expect(rerouteFor('/board/0193-abc', staff(['Doctor', 'Nurse']))).toBeNull();
       expect(rerouteFor('/signin', staff(['DEO']))).toBeNull();
       expect(rerouteFor('/no-access', staff(['Janitor']))).toBeNull();
+    });
+  });
+
+  describe('after the start-up server check', () => {
+    it('sends a person signed in outside this tab to their home when the screen on show is not theirs', () => {
+      const deo = staff(['DEO']);
+      expect(rerouteAfterRefresh('/signin', null, deo)).toBe('/registration');
+      expect(rerouteAfterRefresh('/', null, deo)).toBe('/registration');
+      expect(rerouteAfterRefresh('/registration', deo.staffId!, staff(['Nurse']))).toBe('/triage');
+    });
+
+    it('stays put for the same person, for nobody, and on a screen the new person may use', () => {
+      const nurse = staff(['Nurse']);
+      expect(rerouteAfterRefresh('/signin', nurse.staffId!, nurse)).toBeNull();
+      expect(rerouteAfterRefresh('/triage', nurse.staffId!, null)).toBeNull();
+      expect(rerouteAfterRefresh('/triage', null, nurse)).toBeNull();
     });
   });
 });
