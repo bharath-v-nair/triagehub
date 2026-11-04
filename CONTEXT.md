@@ -23,7 +23,7 @@ An arrival whose patient has no UHID yet (not found in eHealth, or the directory
 The state system that owns who the patient is (UHID) and their hospital record (labs, imaging, prescriptions, discharge summaries). TriageHub links out to it by UHID ("Open in eHealth") and sends it a visit summary; it never copies or shows the hospital record (ADR 0017).
 
 **Unknown patient**:
-A patient registered without name or UHID (unconscious, unidentified), with estimated age, sex and identifying marks. Triaged first; linked to a real identity later (unknown→known, audited) (ADR 0017).
+A patient registered without name or UHID (unconscious, unidentified), with estimated age, sex and identifying marks. Triaged first; linked to a real identity later (unknown→known, audited) (ADR 0017). Sex may be "Not sure", sent as `other` so the pregnancy question is still asked; the label then leaves sex out ("Unknown ~40").
 _Avoid_: John Doe, anonymous
 
 **Registration**:
@@ -84,7 +84,7 @@ Left against medical advice / discharged against medical advice, after being see
 Left the ED without telling staff. A doctor records it as the disposition.
 
 **Brought dead**:
-Dead on arrival. The DEO may flag "brought dead – awaiting doctor" (no zone); only a doctor's disposition makes it Black. Kept separate from died in ED.
+Dead on arrival. The DEO may flag "brought dead – awaiting doctor" (no zone); only a doctor's disposition makes it Black. Kept separate from died in ED. On screens, before a doctor's disposition, it reads **"No signs of life · doctor now"** (ADR 0019 §12; the registration desk's F4); "dead" appears only after the disposition.
 
 **MLC**:
 Medico-legal case. Nurse or registration may raise **possible MLC** on the arrival; only a doctor confirms or clears it, with time. MLC registers, wound certificates and police intimation stay outside TriageHub (ADR 0017).

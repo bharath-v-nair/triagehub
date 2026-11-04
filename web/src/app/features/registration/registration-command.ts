@@ -2,6 +2,8 @@ import type { Schemas } from '../../core/api/api';
 
 export type RegistrationKind = 'new' | 'unknown' | 'found';
 export type Sex = 'male' | 'female' | 'other';
+/** What the desk can pick. "Not sure" (an unknown patient) is sent as `other`, so the rules still ask about pregnancy. */
+export type FormSex = Sex | 'not_sure';
 export type SkipReason = 'no_phone' | 'unconscious' | 'refused' | 'not_known';
 export type ArrivalMode = Schemas['RegisterArrival']['modeOfArrival'];
 export type RegisterArrival = Schemas['RegisterArrival'];
@@ -15,7 +17,7 @@ export interface RegistrationForm {
   found: PatientSummary | null;
   name: string;
   age: string;
-  sex: Sex | null;
+  sex: FormSex | null;
   phone: string;
   phoneSkipReason: SkipReason | null;
   address: string;
@@ -52,6 +54,30 @@ export function blankForm(kind: RegistrationKind, query = ''): RegistrationForm 
 const orNull = (s: string) => (s.trim() === '' ? null : s.trim());
 
 /**
+ * F4, no signs of life (ADR 0015 B10, ADR 0019 §12): the short dialog's answers as a registration awaiting the doctor.
+ * No name makes it an unknown patient. Phone and address are recorded as not known: nobody stops for them while the
+ * doctor is called. Age and sex are still required (the doctor's view and the rules need them).
+ */
+export function noSignsOfLifeForm(a: {
+  name: string;
+  age: string;
+  sex: FormSex | null;
+  mode: ArrivalMode;
+}): RegistrationForm {
+  const named = a.name.trim() !== '';
+  return {
+    ...blankForm(named ? 'new' : 'unknown'),
+    name: named ? a.name.trim() : '',
+    age: a.age,
+    sex: a.sex,
+    mode: a.mode,
+    phoneSkipReason: 'not_known',
+    addressSkipReason: 'not_known',
+    broughtDead: true,
+  };
+}
+
+/**
  * The RegisterArrival command for the form (ADR 0017): name, age and sex are required unless unknown; phone and address
  * are asked every time and a blank one needs a skip reason. A found TriageHub patient is linked by id (the server knows
  * whether its record has a phone, so a reason is optional there); an eHealth match without one becomes a new patient
@@ -64,7 +90,8 @@ export function buildRegistration(
   const linked = f.kind === 'found' && f.found?.patientId ? f.found : null;
   const ehealth = f.kind === 'found' && !linked ? f.found : null;
   const name = ehealth?.name ?? f.name;
-  const sex = (ehealth?.sex as Sex | undefined) ?? f.sex;
+  const picked = (ehealth?.sex as Sex | undefined) ?? f.sex;
+  const sex: Sex | null = picked === 'not_sure' ? 'other' : picked;
   // An eHealth match may lack the age or phone; the form asks for what it lacks.
   const ageText = ehealth?.ageYears != null ? String(ehealth.ageYears) : f.age;
   const phone = ehealth?.phone || f.phone;
@@ -103,7 +130,12 @@ export function buildRegistration(
           uhid: ehealth?.uhid ?? null,
         },
     isUnknown: f.kind === 'unknown',
-    unknownLabel: f.kind === 'unknown' ? `Unknown ${sex} ~${age}` : null,
+    unknownLabel:
+      f.kind === 'unknown'
+        ? picked === 'not_sure'
+          ? `Unknown ~${age}`
+          : `Unknown ${sex} ~${age}`
+        : null,
     modeOfArrival: f.mode,
     phoneSkipReason: phone.trim() === '' ? f.phoneSkipReason : null,
     addressSkipReason: f.address.trim() === '' ? f.addressSkipReason : null,

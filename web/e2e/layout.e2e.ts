@@ -139,7 +139,7 @@ test.describe('layout integrity', () => {
     await new FakeApi(sessionFor('DEO')).attach(page);
     await signIn(page);
     await page.getByRole('button', { name: /Unknown patient/ }).click();
-    await expect(page.getByLabel('Approximate age')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Approximate age' })).toBeVisible();
     await expectCleanLayout(page, 'S2 unknown patient');
   });
 
@@ -149,6 +149,27 @@ test.describe('layout integrity', () => {
     await page.getByRole('button', { name: /New patient/ }).click();
     await expect(page.getByLabel('Name', { exact: true })).toBeVisible();
     await expectCleanLayout(page, 'S2 new patient');
+  });
+
+  test('S2 registration, registered with the slip preview', async ({ page }) => {
+    await new FakeApi(sessionFor('DEO')).attach(page);
+    await signIn(page);
+    await page.getByRole('button', { name: /Unknown patient/ }).click();
+    await page.getByRole('radio', { name: 'Male', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Approximate age' }).fill('40');
+    await page.getByLabel('Why is the phone blank?').selectOption('unconscious');
+    await page.getByLabel('Why is the address blank?').selectOption('unconscious');
+    await page.getByRole('button', { name: /^Register and print/ }).click();
+    await expect(page.locator('iframe[title="Token slip preview"]')).toBeVisible();
+    await expectCleanLayout(page, 'S2 registered');
+  });
+
+  test('S2 registration, no signs of life dialog', async ({ page }) => {
+    await new FakeApi(sessionFor('DEO')).attach(page);
+    await signIn(page);
+    await page.getByRole('button', { name: /No signs of life/ }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expectCleanLayout(page, 'S2 no signs of life');
   });
 
   test('S3 triage form', async ({ page }) => {

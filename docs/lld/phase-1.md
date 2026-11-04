@@ -86,6 +86,8 @@ Built in step 1.5: `POST /arrivals` (DEO, nurse), `GET /patients/search`, `POST 
 
 Identity rules (ADR 0017): name, age and sex are required unless unknown; phone and address are asked every time and a blank one needs a skip reason (no phone, unconscious, refused, not known). The search goes to eHealth by UHID / phone / name; a match prefills identity; no match or a directory timeout → "UHID pending", registration goes on. TriageHub never issues a UHID and never asks for Aadhaar. Brought by (name, relation) is kept for any patient. The DEO may tick "possible MLC" (an `mlc_event` raised, same transaction).
 
+Desk (S2, rebuilt in direction D, step U2b, 5 Nov 2026): keys `/` search, ↑ ↓ + Enter pick a match, F2 new, F3 unknown, F4 no signs of life, Esc clears (a filled form needs a second Esc). F4 is a short dialog: age (required), sex (starts at "Not sure"), name if known, arrived by; it sends `broughtDeadAwaitingDoctor = true` with phone and address skip reasons `not_known`. An unknown patient's "Not sure" sex is sent as `other` (the pregnancy question is still asked). The slip is previewed and printed from a frame of `GET /arrivals/{id}/slip` once the token is issued (nginx allows only that path to be framed by the site: `frame-ancestors 'self'`). "Registered today" lists this device's own `arrivals` store for the IST day; no server list (ADR 0018). No main complaint at registration: the nurse records it at triage.
+
 ### 4.2 Triage (nurse, online or offline)
 ```mermaid
 sequenceDiagram

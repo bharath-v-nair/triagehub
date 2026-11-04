@@ -77,6 +77,9 @@ export class FakeApi {
   afterCommand: ((path: string, body: unknown) => void) | null = null;
   hub: FakeHub | null = null;
 
+  /** Token issued per arrival id, for the slip page. */
+  readonly #tokens = new Map<string, string>();
+
   constructor(readonly account: FakeSession) {}
 
   async attach(page: Page): Promise<void> {
@@ -94,6 +97,18 @@ export class FakeApi {
     const body = (req.postData() ? req.postDataJSON() : undefined) as Body | undefined;
     this.received.push({ method: req.method(), path, headers: req.headers(), body });
     const custom = this.answers.get(`${req.method()} ${path}`);
+    const slip = /^\/arrivals\/([^/]+)\/slip$/.exec(path);
+    if (!custom && req.method() === 'GET' && slip) {
+      // The server's slip is an 80 mm HTML page; the fake prints only the token it issued.
+      const token = this.#tokens.get(decodeURIComponent(slip[1]));
+      return token
+        ? route.fulfill({
+            status: 200,
+            contentType: 'text/html',
+            body: `<!doctype html><title>Token ${token}</title><body style="width:80mm;margin:0"><p data-slip-token>${token}</p></body>`,
+          })
+        : route.fulfill({ status: 404, contentType: 'application/problem+json', body: '{}' });
+    }
     const answer = custom ? custom(req) : this.#default(req.method(), path, body ?? {}, url);
     if (answer.status === 0) return route.abort('connectionrefused');
     await route.fulfill({
@@ -129,6 +144,7 @@ export class FakeApi {
       };
     if (method === 'POST' && path === '/arrivals') {
       const token = String(this.nextToken++).padStart(3, '0');
+      if (body.arrivalId) this.#tokens.set(body.arrivalId, token);
       return {
         status: 201,
         body: {

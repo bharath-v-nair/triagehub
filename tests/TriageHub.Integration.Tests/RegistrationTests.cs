@@ -427,6 +427,8 @@ public sealed partial class RegistrationTests(SessionEnvironment env) : IClassFi
         Assert.Matches(PageSize80Mm(), html);
         Assert.Contains(created.GetProperty("token").GetString()!, html);
         Assert.DoesNotContain(name, html);
+        // Phase 1 prints synthetic data only: every slip says so (ADR 0019 §8).
+        Assert.Contains(">Synthetic<", html);
         Assert.Equal(HttpStatusCode.NotFound, (await desk.GetAsync($"/api/v1/arrivals/{Guid.CreateVersion7()}/slip")).StatusCode);
     }
 

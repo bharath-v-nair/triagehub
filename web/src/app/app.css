@@ -8,7 +8,10 @@
   gap: 8px;
   padding: 8px 16px;
 }
+/* A column, so a screen can fill exactly the height left under the header and notices (S2 desk: flex: 1 1 0). */
 main {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 }

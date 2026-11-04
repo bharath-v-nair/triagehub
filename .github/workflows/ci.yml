@@ -127,6 +127,9 @@ jobs:
         run: |
           curl -fsS http://localhost:8080/triage | grep -q 'http-equiv="Content-Security-Policy"'
           curl -fsSI http://localhost:8080/ | grep -qi "frame-ancestors 'none'"
+          # Only the token slip may be framed, by this site (the desk previews and prints it); other API paths stay 'none'.
+          curl -sSI http://localhost:8080/api/v1/arrivals/0190a000-0000-7000-8000-000000000000/slip | grep -qi "frame-ancestors 'self'"
+          curl -sSI http://localhost:8080/api/v1/session | grep -qi "frame-ancestors 'none'"
           curl -fsS http://localhost:8080/ngsw.json | grep -q '"index": "/index.html"'
 
       - name: Migrated, seeded and isolated

@@ -1,4 +1,9 @@
-import { type RegistrationForm, blankForm, buildRegistration } from './registration-command';
+import {
+  type RegistrationForm,
+  blankForm,
+  buildRegistration,
+  noSignsOfLifeForm,
+} from './registration-command';
 
 const ids = {
   arrivalId: crypto.randomUUID(),
@@ -172,5 +177,67 @@ describe('buildRegistration (ADR 0017 identity rules)', () => {
       ids,
     );
     expect(typed.body?.newPatient).toMatchObject({ ageEstimateYears: 44, phone: '9000000004' });
+  });
+});
+
+describe('unknown sex "Not sure" (audit 4 Nov, S2)', () => {
+  const unknown = (over: Partial<RegistrationForm>): RegistrationForm => ({
+    ...blankForm('unknown'),
+    age: '40',
+    phoneSkipReason: 'unconscious',
+    addressSkipReason: 'unconscious',
+    ...over,
+  });
+
+  it('sends sex other, so the pregnancy question is still asked, and leaves sex out of the label', () => {
+    const r = buildRegistration(unknown({ sex: 'not_sure' }), ids);
+    expect(r.errors).toEqual([]);
+    expect(r.body).toMatchObject({
+      isUnknown: true,
+      unknownLabel: 'Unknown ~40',
+      newPatient: { sex: 'other', ageEstimateYears: 40 },
+    });
+  });
+
+  it('still needs a sex choice: "Not sure" is an answer, a blank is not', () => {
+    expect(buildRegistration(unknown({}), ids).errors).toEqual(['sex']);
+  });
+});
+
+describe('noSignsOfLifeForm (F4, ADR 0015 B10, ADR 0019 §12)', () => {
+  it('registers an unnamed arrival as unknown, awaiting the doctor, phone and address not known', () => {
+    const f = noSignsOfLifeForm({ name: ' ', age: '25', sex: 'male', mode: 'police' });
+    const r = buildRegistration(f, ids);
+    expect(r.errors).toEqual([]);
+    expect(r.body).toMatchObject({
+      isUnknown: true,
+      unknownLabel: 'Unknown male ~25',
+      broughtDeadAwaitingDoctor: true,
+      modeOfArrival: 'police',
+      phoneSkipReason: 'not_known',
+      addressSkipReason: 'not_known',
+      newPatient: { name: '', sex: 'male', ageEstimateYears: 25 },
+    });
+  });
+
+  it('keeps a known name as a named new patient', () => {
+    const f = noSignsOfLifeForm({
+      name: 'Synthetic Ravi',
+      age: '70',
+      sex: 'not_sure',
+      mode: 'ambulance',
+    });
+    expect(buildRegistration(f, ids).body).toMatchObject({
+      isUnknown: false,
+      broughtDeadAwaitingDoctor: true,
+      newPatient: { name: 'Synthetic Ravi', sex: 'other', ageEstimateYears: 70 },
+    });
+  });
+
+  it('never registers without the age and sex the doctor and the rules need', () => {
+    const f = noSignsOfLifeForm({ name: '', age: '', sex: null, mode: 'walk_in' });
+    const r = buildRegistration(f, ids);
+    expect(r.errors).toEqual(['age', 'sex']);
+    expect(r.body).toBeNull();
   });
 });

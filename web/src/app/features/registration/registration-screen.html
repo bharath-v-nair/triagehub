@@ -1,39 +1,58 @@
 <div class="desk">
-  <div class="left">
-    <section class="panel search" aria-label="Find the patient">
-      <label class="label" for="reg-q">Search name, UHID or phone</label>
-      <input
-        #searchBox
-        id="reg-q"
-        class="input"
-        autocomplete="off"
-        [value]="query()"
-        (input)="onQuery(value($event))"
-        placeholder="e.g. a name, or a UHID"
-      />
-      <p class="hint">
-        Partial names and phones search this hospital only. Other hospitals: exact UHID or full
-        phone.
-      </p>
-      <div class="actions">
+  <div class="min-h-0 flex flex-col gap-4">
+    <section class="panel p-4 grid gap-3" aria-label="Find the patient">
+      <div>
+        <label class="label text-base" for="reg-q">Search name, UHID or phone</label>
+        <div class="relative">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            #searchBox
+            id="reg-q"
+            class="input search-input"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="reg-results"
+            [attr.aria-expanded]="results().length > 0"
+            [attr.aria-activedescendant]="results().length > 0 ? 'reg-opt-' + active() : null"
+            autocomplete="off"
+            [value]="query()"
+            (input)="onQuery(value($event))"
+            placeholder="e.g. a name, or SYN-0417-2291"
+          />
+        </div>
+        <p class="hint mt-1">
+          Partial names and phones search this hospital only. Other hospitals: exact UHID or full
+          phone.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
         <button type="button" class="btn btn-primary" (click)="start('new')">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           New patient <kbd class="kbd">F2</kbd>
         </button>
         <button type="button" class="btn btn-outline" (click)="start('unknown')">
           Unknown patient <kbd class="kbd">F3</kbd>
+        </button>
+        <button type="button" class="btn btn-outline" (click)="openNoSigns()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          No signs of life <kbd class="kbd">F4</kbd>
         </button>
       </div>
     </section>
 
     @switch (searchState()) {
       @case ('searching') {
-        <p class="hint" role="status">Searching…</p>
+        <p class="hint px-1" role="status">Searching…</p>
       }
       @case ('error') {
         <div class="alert" data-tone="warning" role="alert">
           <div>
-            Search failed, so it is not known whether this patient is registered. Search again
-            before registering as new.
+            <div class="alert-title">Search failed</div>
+            It is not known whether this patient is registered. Search again before registering as
+            new.
           </div>
         </div>
       }
@@ -45,7 +64,8 @@
       @case ('offline') {
         <div class="alert" data-tone="warning" role="status">
           <div>
-            Search needs the network. Register as a new patient; the UHID can be linked later.
+            <div class="alert-title">Search needs the network</div>
+            Register as a new patient; the UHID can be linked later.
           </div>
         </div>
       }
@@ -53,108 +73,176 @@
         @if (!directoryAvailable()) {
           <div class="alert" data-tone="warning" role="status">
             <div>
-              eHealth did not answer within 2 seconds. Showing TriageHub matches only; the UHID can
-              be linked later.
+              <div class="alert-title">eHealth did not answer within 2 seconds</div>
+              Showing TriageHub matches only. Register as usual; the UHID can be linked later.
             </div>
+            <button type="button" class="btn btn-outline btn-sm shrink-0" (click)="retrySearch()">
+              Retry
+            </button>
           </div>
         }
-        <section aria-labelledby="res-title">
-          <h2 id="res-title" class="res-title">{{ results().length }} found</h2>
-          <ul class="panel results">
-            @for (r of results(); track $index) {
-              <li>
-                <div class="who">
-                  <strong>{{ r.name }}</strong>
-                  <span class="meta">{{ r.sex }} · {{ r.ageYears ?? r.ageBand ?? '?' }} y</span>
-                  <span class="hint">
-                    @if (r.masked) {
-                      Another hospital in the trial · details hidden until selected
-                    } @else {
-                      UHID {{ r.uhid ?? 'pending' }} ·
-                      {{ r.source === 'ehealth' ? 'eHealth' : 'TriageHub' }}
+        <section
+          class="results-wrap"
+          [attr.aria-labelledby]="results().length > 0 ? 'res-title' : null"
+        >
+          @if (results().length > 0) {
+            <h2 id="res-title" class="text-base font-semibold mb-2 px-1">
+              {{ results().length }} found
+            </h2>
+            <ul id="reg-results" class="panel results" role="listbox" aria-labelledby="res-title">
+              @for (r of results(); track $index; let i = $index) {
+                <li
+                  [id]="'reg-opt-' + i"
+                  role="option"
+                  [attr.aria-selected]="i === active()"
+                  tabindex="-1"
+                  (click)="start('found', r)"
+                  (keydown.enter)="start('found', r)"
+                  (mouseenter)="active.set(i)"
+                >
+                  @if (r.masked) {
+                    <span class="masked-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24">
+                        <path d="M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6z" />
+                      </svg>
+                    </span>
+                  }
+                  <div class="flex-1 min-w-0">
+                    <p class="font-semibold">
+                      {{ r.name }}
+                      <span class="text-muted-foreground font-normal"
+                        >{{ r.sex }} · {{ r.ageYears ?? r.ageBand ?? '?' }} y</span
+                      >
+                    </p>
+                    <p class="text-sm text-muted-foreground">
+                      @if (r.masked) {
+                        Another hospital in the trial · details hidden until selected
+                      } @else {
+                        UHID {{ r.uhid ?? 'pending' }} ·
+                        {{ r.source === 'ehealth' ? 'eHealth' : 'TriageHub' }}
+                      }
+                    </p>
+                  </div>
+                  <span class="pick" aria-hidden="true">
+                    {{ r.masked ? 'Select and link' : 'Register arrival' }}
+                    @if (i === active()) {
+                      <kbd class="kbd">Enter</kbd>
                     }
                   </span>
-                </div>
-                <button
-                  type="button"
-                  class="btn btn-outline"
-                  [attr.aria-label]="'Register arrival for ' + r.name"
-                  (click)="start('found', r)"
-                >
-                  Register arrival
-                </button>
-              </li>
-            } @empty {
-              <li class="hint">No match. Register as a new patient ("UHID pending").</li>
+                </li>
+              }
+            </ul>
+            @if (results().some((r) => r.masked)) {
+              <p class="hint mt-1 px-1">
+                Selecting shows the full record and is recorded in the audit log.
+              </p>
             }
-          </ul>
+          } @else {
+            <p class="panel p-3 text-muted-foreground">
+              No match. Register as a new patient (F2); the UHID can be linked later.
+            </p>
+          }
         </section>
       }
     }
+
+    @if (form() || issued()) {
+      <div class="flex-1 min-h-0">
+        <ng-container [ngTemplateOutlet]="todayPanel" />
+      </div>
+    }
+
+    <p class="hint legend mt-auto" aria-label="Keys">
+      <span><kbd class="kbd">/</kbd> search</span>
+      <span><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> choose</span>
+      <span><kbd class="kbd">Enter</kbd> register</span>
+      <span><kbd class="kbd">F2</kbd> new</span>
+      <span><kbd class="kbd">F3</kbd> unknown</span>
+      <span><kbd class="kbd">F4</kbd> no signs of life</span>
+      <span><kbd class="kbd">Esc</kbd> clear</span>
+    </p>
   </div>
 
-  <div class="right">
+  <div class="min-h-0">
     @if (form(); as f) {
-      <form class="panel reg" (submit)="register($event)" novalidate aria-labelledby="reg-title">
-        <h2 id="reg-title" class="panel-title">
-          {{
-            f.kind === 'unknown'
-              ? 'Unknown patient'
-              : f.kind === 'found'
-                ? 'Register arrival'
-                : 'New patient'
-          }}
-        </h2>
-
-        @if (
-          f.kind === 'found' &&
-          f.found &&
-          (f.found.patientId || ((f.found.ageYears ?? null) !== null && f.found.sex))
-        ) {
-          <p class="identity">
-            <strong>{{ f.found.name }}</strong>
-            <span class="meta"
-              >{{ f.found.sex }} · {{ f.found.ageYears ?? f.found.ageBand ?? '?' }} y · UHID
-              {{ f.found.uhid ?? 'pending' }}</span
-            >
-          </p>
-        } @else {
-          @if (f.kind === 'new') {
+      <form
+        #formEl
+        class="panel h-full flex flex-col min-h-0"
+        (submit)="register($event)"
+        novalidate
+        aria-labelledby="reg-title"
+      >
+        <div class="panel-head">
+          <h2 id="reg-title" class="panel-title">
+            {{
+              f.kind === 'unknown'
+                ? 'Unknown patient'
+                : f.kind === 'found'
+                  ? 'Register arrival'
+                  : 'New patient'
+            }}
+          </h2>
+        </div>
+        <div class="flex-1 min-h-0 overflow-auto p-4 grid gap-3 content-start">
+          @if (
+            f.kind === 'found' &&
+            f.found &&
+            (f.found.patientId || ((f.found.ageYears ?? null) !== null && f.found.sex))
+          ) {
             <div>
-              <label class="label" for="reg-name">Name</label>
-              <input
-                class="input"
-                id="reg-name"
-                [value]="f.name"
-                (input)="set('name', value($event))"
-                [attr.aria-invalid]="hasError('name') || null"
-              />
-              @if (hasError('name')) {
-                <p class="field-error">Enter the name, or use Unknown patient</p>
-              }
+              <p class="text-lg font-semibold">
+                {{ f.found.name }}
+                <span class="text-muted-foreground font-normal"
+                  >{{ f.found.sex }} · {{ f.found.ageYears ?? f.found.ageBand ?? '?' }} y</span
+                >
+              </p>
+              <p class="text-sm text-muted-foreground">UHID {{ f.found.uhid ?? 'pending' }}</p>
             </div>
-          }
-          <div class="row">
-            <div>
-              <label class="label" for="reg-age">{{
-                f.kind === 'unknown' ? 'Approximate age' : 'Age (years)'
-              }}</label>
-              <input
-                class="input num"
-                id="reg-age"
-                inputmode="numeric"
-                [value]="f.age"
-                (input)="set('age', value($event))"
-                [attr.aria-invalid]="hasError('age') || null"
-              />
-              @if (hasError('age')) {
-                <p class="field-error">Age 0 to 120</p>
+          } @else {
+            @if (f.kind === 'unknown') {
+              <p class="text-muted-foreground">
+                For a patient who can't give a name. Triage first; link the identity later.
+              </p>
+            }
+            <div class="grid gap-3" [class.name-age]="f.kind === 'new'">
+              @if (f.kind === 'new') {
+                <div>
+                  <label class="label" for="reg-name">Name</label>
+                  <input
+                    class="input"
+                    id="reg-name"
+                    autocomplete="off"
+                    [value]="f.name"
+                    (input)="set('name', value($event))"
+                    [attr.aria-invalid]="hasError('name') || null"
+                  />
+                  @if (hasError('name')) {
+                    <p class="field-error">Enter the name, or use Unknown patient</p>
+                  }
+                </div>
               }
+              <div [class.age-narrow]="f.kind !== 'new'">
+                <label class="label" for="reg-age">{{
+                  f.kind === 'unknown' ? 'Approximate age' : 'Age (years)'
+                }}</label>
+                <input
+                  class="input num"
+                  id="reg-age"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  [value]="f.age"
+                  (input)="set('age', value($event))"
+                  [attr.aria-invalid]="hasError('age') || null"
+                />
+                @if (hasError('age')) {
+                  <p class="field-error">Age 0 to 120</p>
+                }
+              </div>
             </div>
             <div>
               <p class="label" id="reg-sex">Sex</p>
-              <div class="chips" role="radiogroup" aria-labelledby="reg-sex">
-                @for (s of sexes; track s.value) {
+              <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="reg-sex">
+                @for (s of sexes(); track s.value) {
                   <button
                     type="button"
                     class="chip"
@@ -162,6 +250,9 @@
                     [attr.aria-checked]="f.sex === s.value"
                     (click)="set('sex', s.value)"
                   >
+                    <svg class="check" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m5 12 5 5L20 7" />
+                    </svg>
                     {{ s.label }}
                   </button>
                 }
@@ -170,179 +261,427 @@
                 <p class="field-error">Choose the sex</p>
               }
             </div>
-          </div>
-          @if (f.kind === 'unknown') {
-            <div>
-              <label class="label" for="reg-marks">Identifying marks</label>
-              <input
-                class="input"
-                id="reg-marks"
-                [value]="f.marks"
-                (input)="set('marks', value($event))"
-              />
-              <p class="hint">
-                Kept on the record, never on the display. Shown as "Unknown {{ f.sex ?? '' }} ~{{
-                  f.age
-                }}".
+            @if (f.kind === 'unknown') {
+              <p class="text-muted-foreground">
+                Shown as <strong class="text-foreground">{{ unknownLabel(f.sex, f.age) }}</strong>
               </p>
-            </div>
+              <div>
+                <label class="label" for="reg-marks">Identifying marks</label>
+                <input
+                  class="input"
+                  id="reg-marks"
+                  autocomplete="off"
+                  [value]="f.marks"
+                  (input)="set('marks', value($event))"
+                />
+                <p class="hint">Kept on the record, never on the display.</p>
+              </div>
+            }
           }
-        }
 
-        <div class="row">
-          @if (f.kind !== 'found' || !f.found?.patientId) {
-            <div>
-              <label class="label" for="reg-phone">Phone</label>
-              <input
-                class="input num"
-                id="reg-phone"
-                inputmode="tel"
-                [value]="f.found?.phone ?? f.phone"
-                (input)="set('phone', value($event))"
-              />
-            </div>
-          }
           <div>
-            <label class="label" for="reg-phone-skip">Why is the phone blank?</label>
-            <select
-              class="input"
-              id="reg-phone-skip"
-              (change)="set('phoneSkipReason', skipValue($event))"
-              [attr.aria-invalid]="hasError('phone') || null"
-            >
-              <option value="">(phone given)</option>
-              @for (s of skips; track s.value) {
-                <option [value]="s.value">{{ s.label }}</option>
+            <p class="label" id="reg-mode">Arrived by</p>
+            <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="reg-mode">
+              @for (m of modes; track m.value) {
+                <button
+                  type="button"
+                  class="chip"
+                  role="radio"
+                  [attr.aria-checked]="f.mode === m.value"
+                  (click)="set('mode', m.value)"
+                >
+                  <svg class="check" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m5 12 5 5L20 7" />
+                  </svg>
+                  {{ m.label }}
+                </button>
               }
-            </select>
+            </div>
           </div>
-        </div>
-        @if (hasError('phone')) {
-          <p class="field-error">Give the phone or a reason it is blank</p>
-        }
-        <div class="row">
-          @if (f.kind !== 'found' || !f.found?.patientId) {
+
+          <div class="grid grid-cols-2 gap-3">
+            @if (f.kind !== 'found' || !f.found?.patientId) {
+              <div>
+                <label class="label" for="reg-phone">Phone</label>
+                <input
+                  class="input num"
+                  id="reg-phone"
+                  inputmode="tel"
+                  autocomplete="off"
+                  [value]="f.found?.phone ?? f.phone"
+                  (input)="set('phone', value($event))"
+                />
+              </div>
+            }
             <div>
-              <label class="label" for="reg-address">Address</label>
+              <label class="label" for="reg-phone-skip">Why is the phone blank?</label>
+              <select
+                class="input"
+                id="reg-phone-skip"
+                (change)="set('phoneSkipReason', skipValue($event))"
+                [attr.aria-invalid]="hasError('phone') || null"
+              >
+                <option value="">
+                  {{ (f.found?.phone ?? f.phone).trim() ? 'Not needed' : 'Choose if left blank' }}
+                </option>
+                @for (s of skips; track s.value) {
+                  <option [value]="s.value">{{ s.label }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          @if (hasError('phone')) {
+            <p class="field-error">Give the phone or a reason it is blank</p>
+          }
+          <div class="grid grid-cols-2 gap-3">
+            @if (f.kind !== 'found' || !f.found?.patientId) {
+              <div>
+                <label class="label" for="reg-address">Address</label>
+                <input
+                  class="input"
+                  id="reg-address"
+                  autocomplete="off"
+                  [value]="f.address"
+                  (input)="set('address', value($event))"
+                />
+              </div>
+            }
+            <div>
+              <label class="label" for="reg-address-skip">Why is the address blank?</label>
+              <select
+                class="input"
+                id="reg-address-skip"
+                (change)="set('addressSkipReason', skipValue($event))"
+                [attr.aria-invalid]="hasError('address') || null"
+              >
+                <option value="">
+                  {{ f.address.trim() ? 'Not needed' : 'Choose if left blank' }}
+                </option>
+                @for (s of skips; track s.value) {
+                  <option [value]="s.value">{{ s.label }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          @if (hasError('address')) {
+            <p class="field-error">Give the address or a reason it is blank</p>
+          }
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="label" for="reg-bb">Brought by (name)</label>
               <input
                 class="input"
-                id="reg-address"
-                [value]="f.address"
-                (input)="set('address', value($event))"
+                id="reg-bb"
+                autocomplete="off"
+                [value]="f.broughtByName"
+                (input)="set('broughtByName', value($event))"
               />
             </div>
-          }
-          <div>
-            <label class="label" for="reg-address-skip">Why is the address blank?</label>
-            <select
-              class="input"
-              id="reg-address-skip"
-              (change)="set('addressSkipReason', skipValue($event))"
-              [attr.aria-invalid]="hasError('address') || null"
-            >
-              <option value="">(address given)</option>
-              @for (s of skips; track s.value) {
-                <option [value]="s.value">{{ s.label }}</option>
-              }
-            </select>
+            <div>
+              <label class="label" for="reg-bbr">Relation</label>
+              <input
+                class="input"
+                id="reg-bbr"
+                autocomplete="off"
+                [value]="f.broughtByRelation"
+                (input)="set('broughtByRelation', value($event))"
+              />
+            </div>
           </div>
+          <label class="check-row"
+            ><input
+              type="checkbox"
+              [checked]="f.possibleMlc"
+              (change)="set('possibleMlc', !f.possibleMlc)"
+            />
+            <span
+              >Possible MLC
+              <span class="block text-sm text-muted-foreground"
+                >The doctor confirms or clears it</span
+              ></span
+            ></label
+          >
+          <label class="check-row"
+            ><input
+              type="checkbox"
+              [checked]="f.broughtDead"
+              (change)="set('broughtDead', !f.broughtDead)"
+            />
+            <span
+              >No signs of life, doctor now
+              <span class="block text-sm text-muted-foreground"
+                >No zone; only a doctor records a death</span
+              ></span
+            ></label
+          >
         </div>
-        @if (hasError('address')) {
-          <p class="field-error">Give the address or a reason it is blank</p>
-        }
 
-        <div>
-          <p class="label" id="reg-mode">Arrived by</p>
-          <div class="chips" role="radiogroup" aria-labelledby="reg-mode">
-            @for (m of modes; track m.value) {
-              <button
-                type="button"
-                class="chip"
-                role="radio"
-                [attr.aria-checked]="f.mode === m.value"
-                (click)="set('mode', m.value)"
-              >
-                {{ m.label }}
-              </button>
+        <div class="footer">
+          @if (saveError(); as msg) {
+            <div class="alert" data-tone="critical" role="alert">
+              <div>{{ msg }}</div>
+            </div>
+          }
+          <div class="flex items-center gap-3">
+            <button type="submit" class="btn btn-primary btn-lg flex-1 min-w-0" [disabled]="busy()">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"
+                />
+                <path d="M7 14h10v7H7z" />
+              </svg>
+              Register and print <kbd class="kbd">Enter</kbd>
+            </button>
+            <button type="button" class="btn btn-ghost shrink-0" (click)="closeForm()">
+              Cancel <kbd class="kbd">Esc</kbd>
+            </button>
+          </div>
+          <!-- A second Esc throws away typed work, so the warning sits in the footer, in the warning tone. -->
+          <div role="status">
+            @if (escArmed()) {
+              <div class="alert esc-armed" data-tone="warning">
+                <div>Press Esc again to discard this form. Any other key keeps it.</div>
+              </div>
             }
           </div>
         </div>
-        <div class="row">
-          <div>
-            <label class="label" for="reg-bb">Brought by (name)</label>
-            <input
-              class="input"
-              id="reg-bb"
-              [value]="f.broughtByName"
-              (input)="set('broughtByName', value($event))"
-            />
-          </div>
-          <div>
-            <label class="label" for="reg-bbr">Relation</label>
-            <input
-              class="input"
-              id="reg-bbr"
-              [value]="f.broughtByRelation"
-              (input)="set('broughtByRelation', value($event))"
-            />
-          </div>
-        </div>
-        <label class="check-row"
-          ><input
-            type="checkbox"
-            [checked]="f.possibleMlc"
-            (change)="set('possibleMlc', !f.possibleMlc)"
-          />
-          Possible MLC (the doctor confirms or clears it)</label
-        >
-        <label class="check-row"
-          ><input
-            type="checkbox"
-            [checked]="f.broughtDead"
-            (change)="set('broughtDead', !f.broughtDead)"
-          />
-          Brought dead, awaiting doctor (no zone; only a doctor records the death)</label
-        >
-
-        @if (saveError(); as msg) {
-          <div class="alert" data-tone="critical" role="alert">
-            <div>{{ msg }}</div>
-          </div>
-        }
-        <div class="actions">
-          <button type="submit" class="btn btn-primary btn-lg" [disabled]="busy()">Register</button>
-          <button type="button" class="btn btn-ghost" (click)="next()">
-            Cancel <kbd class="kbd">Esc</kbd>
-          </button>
-        </div>
       </form>
     } @else if (issued(); as i) {
-      <section class="panel reg" aria-labelledby="ok-title">
-        <h2 id="ok-title" class="panel-title">Registered</h2>
-        <p class="hint">Token</p>
-        @if (i.token) {
-          <p class="token num" data-testid="issued-token">{{ i.token }}</p>
-          <p>{{ i.label }}</p>
-          <button type="button" class="btn btn-outline" (click)="printSlip(i.arrivalId)">
-            Print token slip
-          </button>
-        } @else {
-          <p class="pending" role="status">
-            Saved on this device. The token shows here once it is sent.
-          </p>
-          <p>{{ i.label }}</p>
-        }
-        <button type="button" class="btn btn-primary" (click)="next()">
-          Next patient <kbd class="kbd">Esc</kbd>
-        </button>
+      <section class="panel h-full flex flex-col min-h-0" aria-labelledby="ok-title">
+        <div class="panel-head">
+          <h2 id="ok-title" class="panel-title flex items-center gap-2">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m5 12 5 5L20 7" />
+            </svg>
+            Registered
+          </h2>
+          <span class="hint num">{{ i.time }}</span>
+        </div>
+        <div class="flex-1 min-h-0 overflow-auto p-4 issued">
+          <div class="slip-box">
+            @if (previewUrl(); as url) {
+              <iframe class="slip-frame" title="Token slip preview" [src]="url"></iframe>
+            } @else {
+              <p class="slip-wait">The slip prints once the token is issued.</p>
+            }
+          </div>
+          <div class="grid gap-2 content-start">
+            <p class="text-sm text-muted-foreground">Token</p>
+            @if (i.token) {
+              <p class="issued-token num" data-testid="issued-token">{{ i.token }}</p>
+            } @else {
+              <p class="font-semibold" role="status">
+                Saved on this device. The token shows here once it is sent.
+              </p>
+            }
+            <p class="text-lg font-semibold">
+              {{ i.label }} <span class="text-muted-foreground font-normal">{{ i.summary }}</span>
+            </p>
+            @if (i.noSignsOfLife) {
+              <p class="nsl-marker">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                No signs of life · doctor now
+              </p>
+            } @else if (i.token) {
+              <p class="text-muted-foreground">Sent to the nurse's list.</p>
+            }
+            <div class="grid gap-2 pt-2">
+              @if (i.token) {
+                <button type="button" class="btn btn-outline" (click)="print(i.arrivalId)">
+                  Print again
+                </button>
+              }
+              <button type="button" class="btn btn-primary" (click)="next()">
+                Next patient <kbd class="kbd">Esc</kbd>
+              </button>
+            </div>
+          </div>
+        </div>
       </section>
     } @else {
-      <section class="panel reg empty">
-        <p class="hint">
-          Search first. No match: New patient (F2), or Unknown patient (F3) for someone who can't
-          give a name.
-        </p>
-      </section>
+      <ng-container [ngTemplateOutlet]="todayPanel" />
     }
   </div>
 </div>
+
+<ng-template #todayPanel>
+  <!-- The scrolling list below is the named region; the panel itself stays unnamed so there is one "Registered today". -->
+  <section class="panel h-full flex flex-col min-h-0">
+    <div class="panel-head">
+      <h2 class="panel-title">Registered today</h2>
+      <span class="hint">this desk</span>
+    </div>
+    @if (today().length > 0) {
+      <div
+        class="flex-1 min-h-0 overflow-auto"
+        tabindex="0"
+        role="region"
+        aria-label="Registered today"
+      >
+        <table class="today">
+          <thead>
+            <tr>
+              <th scope="col">Token</th>
+              <th scope="col">Patient</th>
+              <th scope="col">Time</th>
+              <th scope="col"><span class="sr-only">Print</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of today(); track r.arrivalId) {
+              <tr>
+                <td class="num font-bold">{{ r.token ?? '—' }}</td>
+                <td>
+                  {{ r.label }} <span class="text-muted-foreground">{{ r.summary }}</span>
+                  <!-- Status only when it needs a look (ADR 0019 §7): an issued token shows as its Print button. -->
+                  @if (r.state === 'no_signs_of_life') {
+                    <span class="nsl-marker sm">No signs of life</span>
+                  } @else if (r.state === 'on_device') {
+                    <span class="block text-sm text-muted-foreground"
+                      >On this device, not sent yet</span
+                    >
+                  }
+                </td>
+                <td class="num">{{ r.time }}</td>
+                <td class="text-right">
+                  @if (r.token) {
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-sm"
+                      [attr.aria-label]="'Print slip ' + r.token"
+                      (click)="print(r.arrivalId)"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"
+                        />
+                        <path d="M7 14h10v7H7z" />
+                      </svg>
+                      Print
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="p-4 text-muted-foreground">No registrations on this desk today yet.</p>
+    }
+  </section>
+</ng-template>
+
+@if (printing(); as p) {
+  <iframe
+    class="print-frame"
+    title="Slip for printing"
+    aria-hidden="true"
+    tabindex="-1"
+    [src]="p.url"
+    (load)="printLoaded($event)"
+  ></iframe>
+}
+
+<!-- Always in the page, so F4 opens it and focuses the age in the same keystroke: keys typed straight after F4 are
+     never lost (a dialog rendered on the next tick dropped them). The inputs are not bound to [value]: opening resets
+     the form, so a late change detection can never overwrite what was already typed. -->
+@let d = noSigns();
+<dialog
+  #noSignsDialog
+  class="dialog nsl-dialog"
+  aria-labelledby="nsl-title"
+  (cancel)="closeNoSigns()"
+>
+  <form class="p-6 grid gap-4" (submit)="registerNoSigns($event)" novalidate>
+    <div>
+      <h2 id="nsl-title" class="text-xl">No signs of life · doctor now</h2>
+      <p class="mt-2">
+        Registers the arrival with no zone, first on the doctor's board. Only a doctor records a
+        death. Phone and address are recorded as not known. Type the age and press Enter.
+      </p>
+    </div>
+    <!-- Age first: it is the one required field, so F4, the age and Enter register (sex starts at "Not sure"). -->
+    <div class="grid grid-cols-[8rem_1fr] gap-3">
+      <div>
+        <label class="label" for="nsl-age">Approximate age</label>
+        <input
+          class="input num"
+          id="nsl-age"
+          inputmode="numeric"
+          autocomplete="off"
+          (input)="setNoSigns('age', value($event))"
+          [attr.aria-invalid]="noSignsErrors().includes('age') || null"
+        />
+        @if (noSignsErrors().includes('age')) {
+          <p class="field-error">Age 0 to 120</p>
+        }
+      </div>
+      <div>
+        <label class="label" for="nsl-name">Name, if known</label>
+        <input
+          class="input"
+          id="nsl-name"
+          autocomplete="off"
+          placeholder="Leave blank if unknown"
+          (input)="setNoSigns('name', value($event))"
+        />
+      </div>
+    </div>
+    <div>
+      <p class="label" id="nsl-sex">Sex</p>
+      <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="nsl-sex">
+        @for (s of unknownSexes; track s.value) {
+          <button
+            type="button"
+            class="chip"
+            role="radio"
+            [attr.aria-checked]="d.sex === s.value"
+            (click)="setNoSigns('sex', s.value)"
+          >
+            <svg class="check" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m5 12 5 5L20 7" />
+            </svg>
+            {{ s.label }}
+          </button>
+        }
+      </div>
+      @if (noSignsErrors().includes('sex')) {
+        <p class="field-error">Choose the sex</p>
+      }
+    </div>
+    <div>
+      <p class="label" id="nsl-mode">Arrived by</p>
+      <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="nsl-mode">
+        @for (m of modes; track m.value) {
+          <button
+            type="button"
+            class="chip"
+            role="radio"
+            [attr.aria-checked]="d.mode === m.value"
+            (click)="setNoSigns('mode', m.value)"
+          >
+            <svg class="check" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m5 12 5 5L20 7" />
+            </svg>
+            {{ m.label }}
+          </button>
+        }
+      </div>
+    </div>
+    @if (saveError(); as msg) {
+      <div class="alert" data-tone="critical" role="alert">
+        <div>{{ msg }}</div>
+      </div>
+    }
+    <div class="flex gap-3 justify-end pt-2">
+      <button type="button" class="btn btn-outline" (click)="closeNoSigns()">
+        Cancel <kbd class="kbd">Esc</kbd>
+      </button>
+      <button type="submit" class="btn btn-primary" [disabled]="busy()">
+        Register for the doctor now
+      </button>
+    </div>
+  </form>
+</dialog>

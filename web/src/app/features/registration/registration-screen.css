@@ -1,39 +1,55 @@
+/* The desk fills the window under the shell header and any notices (main is a flex column; a zero basis means the
+   desk's content never stretches the page), so the form's footer and Register stay on screen and only the panels
+   scroll (audit 4 Nov). Below 34rem of height the page scrolls instead of squeezing the panels. */
+:host {
+  display: block;
+  flex: 1 1 0;
+  min-height: 34rem;
+}
 .desk {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 32rem);
+  grid-template-columns: minmax(0, 1fr) 32rem;
+  grid-template-rows: minmax(0, 1fr);
   gap: 16px;
   padding: 16px;
-  align-items: start;
+  height: 100%;
 }
-.left {
-  display: grid;
-  gap: 12px;
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.search,
-.reg {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
+
+.search-icon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  translate: 0 -50%;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--muted-foreground);
+  pointer-events: none;
 }
-.actions,
-.chips {
+.search-input {
+  min-height: 3rem;
+  padding-left: 2.5rem;
+  font-size: 1.125rem;
+}
+
+.results-wrap {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.res-title {
-  font-size: 16px;
-  margin: 0 0 8px;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 45%;
+  flex: none;
 }
 .results {
   list-style: none;
   margin: 0;
   padding: 0;
+  overflow: auto;
 }
 .results li {
   display: flex;
@@ -41,37 +57,192 @@
   gap: 12px;
   padding: 10px 12px;
   border-top: 1px solid var(--border);
+  cursor: pointer;
 }
 .results li:first-child {
   border-top: 0;
 }
-.who {
-  flex: 1;
-  display: grid;
+.results li[aria-selected='true'] {
+  background: var(--accent);
+  box-shadow: inset 3px 0 0 var(--primary);
 }
-.meta {
-  color: var(--muted-foreground);
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  color: var(--primary);
+  white-space: nowrap;
+}
+.masked-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.masked-icon svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding: 0 0.25rem;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* Name and age on one row for a new patient; the age alone stays narrow. */
+.name-age {
+  grid-template-columns: minmax(0, 1fr) 6rem;
+}
+.age-narrow {
+  max-width: 8rem;
 }
 .check-row {
   display: flex;
   gap: 8px;
   align-items: center;
-  min-height: 48px;
+  min-height: 44px;
 }
 .check-row input {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
+  flex: none;
 }
-.token {
-  font-size: 64px;
+/* Form chips a little narrower than the kit's, so "Arrived by" fits one row in the 32rem column. */
+form .chip {
+  padding-inline: 0.7rem;
+}
+.esc-armed {
+  padding-block: 0.4rem;
+}
+/* The shadow over the scrolling fields says there is more above the fixed footer. */
+.footer {
+  position: relative;
+  box-shadow: 0 -10px 12px -10px rgb(0 0 0 / 0.25);
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px 8px;
+  border-top: 1px solid var(--border);
+}
+
+.issued {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+/* The server's 80 mm × 90 mm slip page, shown at 75 %. */
+.slip-box {
+  width: calc(80mm * 0.75);
+  height: calc(90mm * 0.75);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  background: #fff;
+}
+.slip-frame {
+  width: 80mm;
+  height: 90mm;
+  border: 0;
+  transform: scale(0.75);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.slip-wait {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 1rem;
+  text-align: center;
+  color: #4b5563;
+}
+.issued-token {
+  font-size: 3.75rem;
   font-weight: 700;
-  margin: 0;
+  line-height: 1;
+  margin-top: -0.25rem;
 }
-.panel-title {
-  margin: 0;
+/* ADR 0019 §12: the Black zone's neutral ✕ in a solid black-tinted outline; filled Black only after a doctor's disposition. */
+.nsl-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  padding: 0.2rem 0.6rem;
+  border: 2px solid var(--zone-black-edge);
+  border-radius: var(--radius-sm);
+  background: var(--zone-black-tint);
+  font-weight: 700;
 }
+.nsl-marker svg {
+  width: 1em;
+  height: 1em;
+}
+.nsl-marker.sm {
+  margin-left: 0.4rem;
+  padding: 0 0.4rem;
+  border-width: 1.5px;
+  font-size: 0.875em;
+}
+
+.today {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+}
+.today th {
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  padding: 6px 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+/* The patient column takes the spare width, so token, time and Print stay together at the edges. */
+.today td:nth-child(2) {
+  width: 100%;
+}
+.today td {
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.print-frame {
+  position: fixed;
+  width: 80mm;
+  height: 90mm;
+  left: -200mm;
+  top: 0;
+  border: 0;
+}
+
+.nsl-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0;
+}
+.nsl-dialog::backdrop {
+  background: rgb(8 12 16 / 0.6);
+}
+
 @media (max-width: 900px) {
+  :host {
+    flex: none;
+  }
   .desk {
     grid-template-columns: 1fr;
+    grid-template-rows: auto;
   }
 }
