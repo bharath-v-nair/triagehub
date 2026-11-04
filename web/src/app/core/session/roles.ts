@@ -39,6 +39,16 @@ export function roleLabel(session: Session | null | undefined): string {
   return role ? (ROLE_LABELS[role] ?? role) : '';
 }
 
+/** "Asha R" → "AR": the avatar on the header and the lock screen's name cards. */
+export function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+}
+
 /** Roles allowed on each screen route. */
 export const ROUTE_ROLES = {
   registration: ['DEO'],

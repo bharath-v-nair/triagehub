@@ -1,23 +1,47 @@
 import { expect, test } from '@playwright/test';
-import { TEST_PIN, fakeApiFor, sessionFor, signIn } from './fake-api';
+import { TEST_PASSWORD, TEST_PIN, fakeApiFor, sessionFor, signIn } from './fake-api';
 
 test.describe('S1 sign-in and lock', () => {
-  test('signs a DEO in and opens registration', async ({ page }) => {
+  test('signs a DEO in: password first, then a PIN on the keypad, then registration', async ({
+    page,
+  }) => {
     const api = await fakeApiFor(page, 'DEO');
-    await signIn(page);
+    await page.goto('/signin');
+    await page.getByLabel('Username').fill('test.user');
+    await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(
+      page.getByRole('heading', { name: 'Set a 4-digit PIN for this device' }),
+    ).toBeVisible();
+    expect(api.sent('POST', '/session')).toHaveLength(0);
+    const pad = page.getByRole('group', { name: 'PIN keypad' });
+    for (const d of TEST_PIN) await pad.getByRole('button', { name: d, exact: true }).click();
+    await expect(page.getByRole('img', { name: '4 of 4 digits entered' })).toBeVisible();
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
     await expect(page).toHaveURL(/\/registration$/);
     const [sent] = api.sent('POST', '/session');
     expect(sent.body).toMatchObject({ userName: 'test.user', pin: TEST_PIN });
   });
 
-  test('a wrong password says so without saying which part was wrong', async ({ page }) => {
-    const api = await fakeApiFor(page, 'Nurse');
+  test('Show password reveals what was typed', async ({ page }) => {
+    await fakeApiFor(page, 'Nurse');
     await page.goto('/signin');
-    await page.getByLabel('Username').fill('test.user');
-    await page.getByLabel('Password', { exact: true }).fill('not-the-password');
-    await page.getByLabel('PIN for this device').fill(TEST_PIN);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    const pass = page.getByLabel('Password', { exact: true });
+    await pass.fill('abc');
+    await expect(pass).toHaveAttribute('type', 'password');
+    await page.getByRole('button', { name: 'Show password' }).click();
+    await expect(pass).toHaveAttribute('type', 'text');
+  });
+
+  test('a wrong password says so without saying which part was wrong, and clears the PIN', async ({
+    page,
+  }) => {
+    const api = await fakeApiFor(page, 'Nurse');
+    await signIn(page, TEST_PIN, 'not-the-password');
     await expect(page.getByRole('alert')).toContainText('not recognised');
+    await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/signin$/);
     expect(api.signedIn).toBeNull();
   });
@@ -31,14 +55,48 @@ test.describe('S1 sign-in and lock', () => {
     await expect(page.getByRole('alert')).toContainText('not responding');
   });
 
-  test('a PIN must be 4 digits before sign-in is sent', async ({ page }) => {
+  test('sign-in is not sent until the PIN has 4 digits', async ({ page }) => {
     const api = await fakeApiFor(page, 'Nurse');
     await signIn(page, '12');
-    await expect(page.getByText('Enter a 4-digit PIN')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Enter 4 digits' })).toBeDisabled();
     expect(api.sent('POST', '/session')).toHaveLength(0);
   });
 
-  test('Lock hides the screen, survives a reload, and the PIN resumes', async ({ page }) => {
+  test('Delete removes the last digit and Clear empties the PIN', async ({ page }) => {
+    await fakeApiFor(page, 'Nurse');
+    await signIn(page, '482');
+    const pad = page.getByRole('group', { name: 'PIN keypad' });
+    await pad.getByRole('button', { name: 'Delete last digit' }).click();
+    await expect(page.getByRole('img', { name: '2 of 4 digits entered' })).toBeVisible();
+    await pad.getByRole('button', { name: 'Clear' }).click();
+    await expect(page.getByRole('img', { name: '0 of 4 digits entered' })).toBeVisible();
+  });
+
+  test('a central role signs in with the authenticator code and skips the PIN', async ({
+    page,
+  }) => {
+    const api = await fakeApiFor(page, 'Manager');
+    await page.goto('/signin');
+    await page.getByLabel('Username').fill('test.user');
+    await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+    await page.getByText('Central role (authenticator code instead of a PIN)').click();
+    await page.getByLabel('Authenticator code').fill('123456');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect.poll(() => api.sent('POST', '/session').length).toBe(1);
+    expect(api.sent('POST', '/session')[0].body).toMatchObject({ totp: '123456' });
+    expect(api.sent('POST', '/session')[0].body).not.toHaveProperty('pin');
+  });
+
+  test('the header carries a small Synthetic tag, not a full-width strip', async ({ page }) => {
+    await fakeApiFor(page, 'Nurse');
+    await page.goto('/signin');
+    await expect(page.locator('header').getByText('Synthetic', { exact: true })).toBeVisible();
+    await expect(page.getByText('demo only, not for clinical use')).toHaveCount(0);
+  });
+
+  test('Lock hides the screen, survives a reload, shows who is signed in, and the PIN resumes', async ({
+    page,
+  }) => {
     const api = await fakeApiFor(page, 'DEO', 'Test Desk Operator');
     await signIn(page);
     await expect(page).toHaveURL(/\/registration$/);
@@ -50,10 +108,14 @@ test.describe('S1 sign-in and lock', () => {
     await expect(page.getByRole('heading', { name: 'Locked · patient data hidden' })).toBeVisible();
     await expect(page.getByLabel('Search name, UHID or phone')).toHaveCount(0);
 
-    await page.getByRole('button', { name: /Test Desk Operator/ }).click();
+    const card = page.getByRole('button', { name: /Test Desk Operator/ });
+    await expect(card).toContainText(/DEO · since \d\d:\d\d/);
+    await card.click();
+    await expect(page.getByRole('heading', { name: 'Enter your PIN' })).toBeVisible();
     await page.getByLabel('PIN', { exact: true }).fill('0000');
     await page.getByRole('button', { name: 'Resume' }).click();
     await expect(page.getByRole('alert')).toContainText('Wrong PIN');
+    await expect(page.getByRole('alert')).toContainText('4 tries left');
     await page.getByLabel('PIN', { exact: true }).fill(TEST_PIN);
     await page.getByRole('button', { name: 'Resume' }).click();
     await expect(page.getByLabel('Search name, UHID or phone')).toBeVisible();
@@ -73,10 +135,11 @@ test.describe('S1 sign-in and lock', () => {
       return { status: 201, body: deo };
     });
     await page.getByRole('button', { name: 'Lock / Switch user' }).click();
-    await page.getByRole('button', { name: 'Shift sign-in', exact: true }).click();
+    await page.getByRole('button', { name: 'Someone else? Shift sign-in' }).click();
     await page.getByLabel('Username').fill('test.user');
-    await page.getByLabel('Password', { exact: true }).fill('test-only-password');
-    await page.getByLabel('PIN for this device').fill(TEST_PIN);
+    await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByLabel('PIN for this device', { exact: true }).fill(TEST_PIN);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     await expect(page).toHaveURL(/\/registration$/);

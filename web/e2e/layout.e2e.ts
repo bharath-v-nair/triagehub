@@ -124,8 +124,15 @@ test.describe('layout integrity', () => {
   test('S1 sign-in', async ({ page }) => {
     await new FakeApi(sessionFor('DEO')).attach(page);
     await page.goto('/signin');
-    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
     await expectCleanLayout(page, 'S1 sign-in');
+  });
+
+  test('S1 set PIN keypad', async ({ page }) => {
+    await new FakeApi(sessionFor('DEO')).attach(page);
+    await signIn(page, '48');
+    await expect(page.getByRole('group', { name: 'PIN keypad' })).toBeVisible();
+    await expectCleanLayout(page, 'S1 set PIN');
   });
 
   test('S2 registration, unknown patient form', async ({ page }) => {

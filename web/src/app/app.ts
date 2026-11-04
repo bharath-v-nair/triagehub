@@ -17,7 +17,7 @@ import {
   ensurePersistentStorage,
   type StorageProtection,
 } from './core/platform/storage-persistence';
-import { rerouteFor, roleLabel } from './core/session/roles';
+import { initials, rerouteFor, roleLabel } from './core/session/roles';
 import { SessionService } from './core/session/session.service';
 import { SyncWorker } from './core/sync/sync-worker';
 import { LockScreen } from './features/sign-in/lock-screen';
@@ -118,11 +118,3 @@ export class App {
   }
 }
 
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('');
-}

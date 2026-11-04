@@ -22,6 +22,10 @@
         </svg>
       </span>
       TriageHub
+      <!-- Phase 1 serves synthetic data only: a small tag on every screen (ADR 0019 §8). -->
+      <span class="synthetic-tag" title="Synthetic data · demo only, not for clinical use"
+        >Synthetic</span
+      >
     </span>
     @if (title()) {
       <span class="text-muted-foreground" aria-hidden="true">/</span>
@@ -37,6 +41,14 @@
       <span class="text-muted-foreground">Tour · sample data, read-only</span>
     }
     <div class="ml-auto flex items-center gap-3 shrink-0">
+      @if (storage() === 'not-protected') {
+        <span
+          class="chip text-xs"
+          role="status"
+          title="Storage not protected on this browser: send saved work before closing it."
+          >Storage not protected</span
+        >
+      }
       <th-sync-status-chip
         [state]="live.state()"
         [pending]="sync.pending()"
@@ -86,16 +98,6 @@
       }
     </div>
   </header>
-  <!-- Phase 1 serves synthetic data only (design brief: synthetic banner on every screen). -->
-  <div class="synthetic-strip">
-    <span><strong>Synthetic data</strong> · demo only, not for clinical use</span>
-    @if (storage() === 'not-protected') {
-      <span role="status"
-        >Storage not protected on this browser: send saved work before closing it.</span
-      >
-    }
-  </div>
-
   <div class="notices">
     @if (sync.rejected() > 0) {
       <div class="alert" data-tone="critical-solid" role="alert">

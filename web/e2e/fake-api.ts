@@ -264,13 +264,14 @@ export async function fakeApiFor(page: Page, role: string, displayName?: string)
   return api;
 }
 
-/** Shift sign-in through S1. */
-export async function signIn(page: Page, pin = TEST_PIN): Promise<void> {
+/** Shift sign-in through S1: username and password, Continue, then the PIN (typed, as on a desk keyboard). */
+export async function signIn(page: Page, pin = TEST_PIN, password = TEST_PASSWORD): Promise<void> {
   await page.goto('/signin');
   await page.getByLabel('Username').fill('test.user');
-  await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
-  await page.getByLabel('PIN for this device').fill(pin);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('PIN for this device', { exact: true }).fill(pin);
+  if (pin.length === 4) await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
 /** Console lines the app printed, to check that no patient identifier was logged. */

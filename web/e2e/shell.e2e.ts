@@ -8,7 +8,7 @@ test.describe('app shell', () => {
     await page.goto('/signin');
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
     await expect(page.getByText(/Tour/)).toHaveCount(0);
-    await expect(page.getByText('Synthetic data')).toBeVisible();
+    await expect(page.getByRole('banner').getByText('Synthetic', { exact: true })).toBeVisible();
   });
 
   test('a signed-in screen names the screen, the person and their role, with a clock', async ({
@@ -34,7 +34,7 @@ test.describe('app shell', () => {
     await expect(header.getByText(/Tour/)).toHaveCount(0);
     await expect(header.getByText('Asha R')).toHaveCount(0);
     await page.getByRole('button', { name: /Asha R/ }).click();
-    await page.getByLabel('PIN').fill(TEST_PIN);
+    await page.getByLabel('PIN', { exact: true }).fill(TEST_PIN);
     await page.getByRole('button', { name: 'Resume' }).click();
     await expect(header.getByRole('heading', { level: 1, name: 'Triage' })).toBeVisible();
   });
@@ -73,10 +73,11 @@ test.describe('app shell', () => {
       return { status: 201, body: deo };
     });
     await page.getByRole('button', { name: 'Lock / Switch user' }).click();
-    await page.getByRole('button', { name: 'Shift sign-in', exact: true }).click();
+    await page.getByRole('button', { name: 'Someone else? Shift sign-in' }).click();
     await page.getByLabel('Username').fill('test.user');
     await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
-    await page.getByLabel('PIN for this device').fill(TEST_PIN);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByLabel('PIN for this device', { exact: true }).fill(TEST_PIN);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/registration$/);
     await expect.poll(() => hub.connected).toBe(1);

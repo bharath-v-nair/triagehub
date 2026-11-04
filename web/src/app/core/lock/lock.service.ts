@@ -77,6 +77,12 @@ export class LockService {
     await this.db.setMeta(pinKey(staffId), await hashPin(pin));
   }
 
+  /** Wrong PINs left on this device before a full shift sign-in is needed (null when no PIN is stored here). */
+  async triesLeft(staffId: string): Promise<number | null> {
+    const record = await this.db.getMeta<PinRecord>(pinKey(staffId));
+    return record ? Math.max(0, MAX_PIN_FAILURES - record.failures) : null;
+  }
+
   /** `beforeUnlock` runs on success before patient data shows (e.g. making the resumed person the author). */
   async resume(
     staffId: string,

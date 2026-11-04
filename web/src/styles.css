@@ -5,6 +5,7 @@
 @import '../../design/tokens/generated/tokens.css';
 @import '../../design/tokens/generated/tailwind-theme.css';
 @import '../../design/src/kit.css';
+@import '../../design/src/board.css';
 @import '@fontsource/ibm-plex-sans/latin-400.css';
 @import '@fontsource/ibm-plex-sans/latin-600.css';
 @import '@fontsource/ibm-plex-sans/latin-700.css';

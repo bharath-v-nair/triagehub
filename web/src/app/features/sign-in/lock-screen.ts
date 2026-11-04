@@ -1,112 +1,199 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { LockService, type ResumeResult } from '../../core/lock/lock.service';
+import { initials, roleLabel } from '../../core/session/roles';
 import { type RosterEntry, SessionService } from '../../core/session/session.service';
+import { PinPad } from '../../ui/pin-pad';
 import { SignInForm } from './sign-in-form';
 
 /** S1 lock screen: patient data hidden; resume with name + PIN, or a full shift sign-in (ADR 0009, LLD §4.6). */
 @Component({
   selector: 'th-lock-screen',
-  imports: [SignInForm],
+  imports: [SignInForm, PinPad, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="lock" aria-labelledby="lock-title">
-      <h2 id="lock-title" class="text-2xl">Locked · patient data hidden</h2>
-      <p>
-        Tap your name and enter your PIN to continue. Nothing is lost; drafts stay with their
-        author.
-      </p>
+    <section class="h-full overflow-auto" aria-labelledby="lock-title">
       @if (fullSignIn()) {
-        <th-sign-in-form (signedIn)="afterSignIn()" />
-        <button type="button" class="btn btn-ghost" (click)="fullSignIn.set(false)">
-          Back to names
-        </button>
+        <div class="max-w-5xl mx-auto px-6 py-8 grid justify-items-center gap-4">
+          <th-sign-in-form (signedIn)="afterSignIn()" />
+          <button type="button" class="btn btn-ghost" (click)="fullSignIn.set(false)">
+            Back to names
+          </button>
+        </div>
       } @else if (chosen(); as who) {
-        <form class="panel pin" (submit)="resume($event, who)" novalidate>
-          <p class="who">{{ who.session.displayName }}</p>
-          <label class="label" for="lock-pin">PIN</label>
-          <input
-            class="input num"
-            id="lock-pin"
-            type="password"
-            inputmode="numeric"
-            maxlength="4"
-            autocomplete="off"
-            [value]="pin()"
-            (input)="pin.set(value($event))"
-          />
-          @switch (result()) {
-            @case ('wrong') {
-              <div class="alert" data-tone="critical" role="alert">
-                <div>Wrong PIN. After 5 wrong tries a full shift sign-in is needed.</div>
-              </div>
-            }
-            @case ('blocked') {
-              <div class="alert" data-tone="critical" role="alert">
-                <div>PIN blocked after 5 wrong tries. Sign in with your username and password.</div>
-              </div>
-            }
-            @case ('unknown') {
-              <div class="alert" data-tone="warning" role="alert">
+        <div class="max-w-4xl mx-auto px-6 py-8">
+          <div class="panel p-8 grid grid-cols-2 gap-10 items-start">
+            <div>
+              <h2 id="lock-title" class="sr-only">Locked · patient data hidden</h2>
+              <button type="button" class="btn btn-ghost min-h-12 -ml-3" (click)="choose(null)">
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <path d="m15 6-6 6 6 6" />
+                </svg>
+                Back to names
+              </button>
+              <div class="flex items-center gap-4 mt-4">
+                <span class="avatar w-16 h-16 text-2xl" aria-hidden="true">{{
+                  initialsOf(who)
+                }}</span>
                 <div>
-                  This PIN can't be checked offline on this device. Use shift sign-in when
-                  connected.
+                  <p class="text-2xl font-semibold">{{ who.session.displayName }}</p>
+                  <p class="text-muted-foreground">
+                    {{ role(who) }} · signed in since {{ who.signedInAt | date: 'HH:mm' }}
+                  </p>
                 </div>
               </div>
-            }
-          }
-          <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="busy()">
-            Resume
-          </button>
-          <button type="button" class="btn btn-ghost" (click)="choose(null)">Back to names</button>
-        </form>
-      } @else {
-        <ul class="names">
-          @for (r of roster(); track r.session.staffId) {
-            <li>
-              <button type="button" class="btn btn-outline btn-lg btn-block" (click)="choose(r)">
-                {{ r.session.displayName }}
+              <h3 class="text-xl mt-8" [id]="'pin-title'">
+                {{ result() === 'blocked' ? 'PIN blocked' : 'Enter your PIN' }}
+              </h3>
+            </div>
+            <form (submit)="resume($event, who)" novalidate>
+              <th-pin-pad
+                label="PIN"
+                inputId="lock-pin"
+                [(value)]="pin"
+                [error]="result() === 'wrong'"
+                [disabled]="busy() || result() === 'blocked'"
+              >
+                <div class="mt-5" aria-live="polite">
+                  @switch (result()) {
+                    @case ('wrong') {
+                      <div class="alert" data-tone="critical" role="alert">
+                        <div>
+                          <div class="alert-title">Wrong PIN</div>
+                          Try again. {{ triesLeft() }}
+                          {{ triesLeft() === 1 ? 'try' : 'tries' }} left, then
+                          {{ who.session.displayName }} needs a full shift sign-in.
+                        </div>
+                      </div>
+                    }
+                    @case ('blocked') {
+                      <div class="alert" data-tone="critical" role="alert">
+                        <div>
+                          <div class="alert-title">PIN blocked after 5 wrong tries</div>
+                          Sign in with your username and password to set a new PIN. The attempts are
+                          recorded.
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        class="btn btn-primary btn-lg mt-4"
+                        (click)="fullSignIn.set(true)"
+                      >
+                        Shift sign-in
+                      </button>
+                    }
+                    @case ('unknown') {
+                      <div class="alert" data-tone="warning" role="alert">
+                        <div>
+                          This PIN can't be checked offline on this device. Use shift sign-in when
+                          connected.
+                        </div>
+                      </div>
+                    }
+                  }
+                </div>
+              </th-pin-pad>
+              <button
+                type="submit"
+                class="btn btn-primary btn-lg btn-block mt-6"
+                [disabled]="busy() || result() === 'blocked' || pin().length !== 4"
+              >
+                Resume
               </button>
-            </li>
-          } @empty {
-            <li class="hint">Nobody is signed in on this device this shift.</li>
-          }
-        </ul>
-        <button type="button" class="btn btn-secondary" (click)="fullSignIn.set(true)">
-          Shift sign-in
-        </button>
+            </form>
+          </div>
+        </div>
+      } @else {
+        <div class="max-w-3xl mx-auto px-6 py-8">
+          <div class="panel p-8">
+            <div class="flex items-center gap-3">
+              <span
+                class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-muted"
+                aria-hidden="true"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  class="w-6 h-6"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="4" y="10" width="16" height="11" rx="2" />
+                  <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                </svg>
+              </span>
+              <div>
+                <h2 id="lock-title" class="text-2xl">Locked · patient data hidden</h2>
+                <p class="text-muted-foreground">Nothing is lost; drafts stay with their author.</p>
+              </div>
+            </div>
+            @if (roster().length) {
+              <h3 class="mt-8 mb-3 font-semibold">Tap your name to resume</h3>
+              <ul
+                class="grid gap-3"
+                [class.grid-cols-3]="roster().length > 2"
+                [class.grid-cols-2]="roster().length <= 2"
+              >
+                @for (r of roster(); track r.session.staffId) {
+                  <li>
+                    <button
+                      type="button"
+                      class="w-full text-left panel p-4 min-h-20 flex items-center gap-3 hover:bg-muted"
+                      (click)="choose(r)"
+                    >
+                      <span class="avatar w-12 h-12 text-lg" aria-hidden="true">{{
+                        initialsOf(r)
+                      }}</span>
+                      <span>
+                        <span class="block font-semibold text-lg">{{ r.session.displayName }}</span>
+                        <span class="block text-muted-foreground text-sm"
+                          >{{ role(r) }} · since {{ r.signedInAt | date: 'HH:mm' }}</span
+                        >
+                      </span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <div class="mt-8 panel p-6">
+                <p class="font-semibold">Nobody is signed in on this device this shift.</p>
+                <p class="text-muted-foreground mt-1">
+                  Start with a shift sign-in (username and password, once per shift).
+                </p>
+              </div>
+            }
+            <div class="mt-8 flex flex-wrap items-center gap-3">
+              <button type="button" class="btn btn-outline btn-lg" (click)="fullSignIn.set(true)">
+                Someone else? Shift sign-in
+              </button>
+            </div>
+          </div>
+        </div>
       }
     </section>
   `,
   styles: `
-    .lock {
-      display: grid;
-      justify-items: center;
-      gap: 16px;
-      padding: 48px 16px;
-      text-align: center;
+    :host {
+      display: block;
+      height: 100%;
     }
-    h2 {
-      margin: 0;
-    }
-    .names {
-      list-style: none;
-      padding: 0;
-      margin: 0;
-      display: grid;
-      gap: 8px;
-      min-width: 20rem;
-    }
-    .pin {
-      display: grid;
-      gap: 12px;
-      padding: 24px;
-      min-width: 20rem;
-      text-align: left;
-    }
-    .who {
-      font-size: 22px;
+    .avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      border-radius: 999px;
+      background: var(--secondary);
       font-weight: 600;
-      margin: 0;
     }
   `,
 })
@@ -117,6 +204,7 @@ export class LockScreen {
   protected readonly chosen = signal<RosterEntry | null>(null);
   protected readonly pin = signal('');
   protected readonly result = signal<ResumeResult | null>(null);
+  protected readonly triesLeft = signal<number | null>(null);
   protected readonly busy = signal(false);
   protected readonly fullSignIn = signal(false);
 
@@ -124,8 +212,12 @@ export class LockScreen {
     void this.#session.roster().then((r) => this.roster.set(r));
   }
 
-  protected value(e: Event): string {
-    return (e.target as HTMLInputElement).value;
+  protected role(r: RosterEntry): string {
+    return roleLabel(r.session);
+  }
+
+  protected initialsOf(r: RosterEntry): string {
+    return initials(r.session.displayName ?? '');
   }
 
   protected choose(r: RosterEntry | null): void {
@@ -137,7 +229,7 @@ export class LockScreen {
   protected async resume(e: Event, who: RosterEntry): Promise<void> {
     e.preventDefault();
     const staffId = who.session.staffId;
-    if (!staffId || this.busy()) return;
+    if (!staffId || this.busy() || this.pin().length !== 4) return;
     this.busy.set(true);
     try {
       // The resumed person becomes the author of new commands before any patient data shows.
@@ -145,6 +237,7 @@ export class LockScreen {
         this.#session.adopt(who.session),
       );
       this.pin.set('');
+      this.triesLeft.set(await this.#lock.triesLeft(staffId));
       this.result.set(result);
       if (result === 'ok') void this.#session.refresh();
     } finally {

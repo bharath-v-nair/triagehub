@@ -6,6 +6,7 @@ RUN npm ci --no-audit --no-fund
 # The app imports the step 1.1 tokens and UI kit from design/.
 COPY design/tokens/generated/ /repo/design/tokens/generated/
 COPY design/src/kit.css /repo/design/src/kit.css
+COPY design/src/board.css /repo/design/src/board.css
 # The triage screen runs the shared rule evaluator (rules/src/evaluator.js) unchanged, as the API does in Jint.
 COPY rules/package.json /repo/rules/package.json
 COPY rules/src/ /repo/rules/src/
