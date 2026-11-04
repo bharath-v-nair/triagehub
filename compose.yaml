@@ -64,9 +64,27 @@ services:
       Dev__Enrolment: "true"
       # Every browser reaches the API from the web container's address, so all devices share one per-IP bucket.
       RateLimits__IpPerMinute: "60"
+      # eHealth through the HTTP adapter and the stand-in below (ADR 0012); Ehealth__Adapter: Fake uses the in-process fakes.
+      # The public URL is what "Open in eHealth" opens in a browser; for the phone, set EHEALTH_PUBLIC_URL=http://<LAN_IP>:8090.
+      Ehealth__Adapter: ${EHEALTH_ADAPTER:-Http}
+      Ehealth__BaseUrl: http://ehealth:8080/
+      Ehealth__PublicBaseUrl: ${EHEALTH_PUBLIC_URL:-http://localhost:8090/}
     depends_on:
       seed:
         condition: service_completed_successfully
+      # Started, not healthy: TriageHub must run with eHealth slow or down (docker compose stop ehealth to show it).
+      ehealth:
+        condition: service_started
+
+  ehealth:
+    # A stand-in for eHealth Kerala: synthetic patient directory, receives visit summaries, page at http://localhost:8090
+    # (tools/EhealthStandIn/README.md). In memory: a restart forgets what it received.
+    build:
+      context: .
+      dockerfile: tools/EhealthStandIn/Dockerfile
+    ports:
+      # All interfaces, so the phone can open "Open in eHealth" and the stand-in page (synthetic data only).
+      - "0.0.0.0:8090:8080"
 
   web:
     build:

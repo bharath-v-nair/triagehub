@@ -15,6 +15,7 @@
     <Project Path="src/Modules/Trial/TriageHub.Modules.Trial.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/EhealthStandIn/TriageHub.EhealthStandIn.csproj" />
     <Project Path="tools/Synthetic/TriageHub.Synthetic.csproj" />
   </Folder>
   <Folder Name="/tests/">

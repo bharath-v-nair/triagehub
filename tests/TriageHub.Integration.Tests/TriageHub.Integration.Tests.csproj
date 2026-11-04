@@ -7,5 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/TriageHub.Api/TriageHub.Api.csproj" />
     <ProjectReference Include="../../tools/Synthetic/TriageHub.Synthetic.csproj" />
+    <ProjectReference Include="../../tools/EhealthStandIn/TriageHub.EhealthStandIn.csproj" />
   </ItemGroup>
 </Project>

@@ -121,6 +121,7 @@ jobs:
           curl -fsS http://localhost:8080/health/live | grep -qx Healthy
           curl -fsS http://localhost:8080/health/ready | grep -qx Healthy
           curl -fsS http://localhost:8080/ | grep -q TriageHub
+          curl -fsS http://localhost:8090/health | grep -qx Healthy
 
       - name: Web app served with its CSP (N3)
         run: |
