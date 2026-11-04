@@ -3,6 +3,8 @@
 25 Oct 2026; ADR 0017 applied 26 Oct 2026 (doctor workstation viewports, full patient view, S3 layout, display panel colour). Input to the Phase 1 design step (frontend-design skill + a separate design-review agent before any screen is called done). Stack: spartan/ui + Tailwind, AG Grid Community, ECharts (ADR 0001).
 
 ## Direction
+**4 Nov 2026: ADR 0019 (direction D, grouped board, violet timer states, units, staff wall board) wins over this brief where they differ.** Reference renders: `design/directions/?d=d`.
+
 **"Clinical instrument, not admin template."** Calm, dense, fast to scan under stress, like a well-made ED tracker board (Epic, FirstNet, OpenMRS O3 patterns) with NHS-level clarity. Every screen answers one question in under 3 seconds: *who needs attention next, and why?* Avoid: gradient hero cards, generic dashboard tiles, purple-blue SaaS palettes, decorative icons, Inter-everywhere.
 
 ## References (`internal research notes`)

@@ -212,6 +212,14 @@ _Avoid_: Logout, timeout
 Unlocking a locked device by choosing your name and entering your PIN (or passkey).
 _Avoid_: Re-login
 
+**Staff wall board**:
+A read-only screen at the nurses' station showing tokens per zone with wait, re-triage due and the responsible doctor, never names or complaints (ADR 0019).
+_Avoid_: Wall mode, staff TV
+
+**Responsible doctor**:
+The doctor who has taken an arrival (first `/seen` or assessment author); shown as "With" on the board.
+_Avoid_: Owner, assignee
+
 **Waiting-room display**:
 A screen in the waiting area showing tokens per zone, never names.
 _Avoid_: TV board, kiosk

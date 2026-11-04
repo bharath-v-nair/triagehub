@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TriageHub directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Public+Sans:wght@400;500;600;700;800&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="directions.css">
+</head>
+<body>
+<!-- D1 design directions: the same S5 board and S3 triage content in three looks.
+     Throwaway decision material; the chosen look is rebuilt in design/mockups on spartan/ui + AG Grid.
+     ?d=a|b|c  ?s=board|triage  ?bare (no toolbar, native size: for screenshots). -->
+<nav class="picker" id="picker" aria-label="Choose a direction and a screen"></nav>
+<main class="stage" id="stage"><div class="frame" id="frame"></div></main>
+<script type="module" src="render.js"></script>
+</body>
+</html>
