@@ -62,6 +62,10 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("next_retriage_due_at");
 
+                    b.Property<Guid?>("ResponsibleDoctorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsible_doctor_id");
+
                     b.Property<Guid>("SiteId")
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
@@ -213,6 +217,77 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                     b.ToTable("doctor_assessment", "triage", t =>
                         {
                             t.HasCheckConstraint("ck_doctor_assessment_kind", "kind in ('trauma', 'medical')");
+                        });
+                });
+
+            modelBuilder.Entity("TriageHub.Modules.Triage.Internal.DoctorContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AmendReason")
+                        .HasColumnType("text")
+                        .HasColumnName("amend_reason")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<Guid?>("AmendsId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("amends_id");
+
+                    b.Property<bool>("Applied")
+                        .HasColumnType("boolean")
+                        .HasColumnName("applied");
+
+                    b.Property<Guid>("ArrivalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("arrival_id");
+
+                    b.Property<Guid>("DoctorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("doctor_id");
+
+                    b.Property<DateTimeOffset>("EnteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("entered_at");
+
+                    b.Property<Guid>("EnteredBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entered_by");
+
+                    b.Property<string>("EnteredByRole")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("entered_by_role");
+
+                    b.Property<DateTimeOffset>("PerformedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("performed_at");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Signature")
+                        .HasColumnType("text")
+                        .HasColumnName("signature");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.PrimitiveCollection<string[]>("ValidationFlags")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("validation_flags");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArrivalId", "ReceivedAt");
+
+                    b.ToTable("doctor_contact", "triage", t =>
+                        {
+                            t.HasCheckConstraint("ck_doctor_contact_role", "entered_by_role in ('Nurse', 'Doctor')");
                         });
                 });
 
@@ -407,6 +482,11 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                     b.Property<DateTimeOffset>("ReceivedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("received_at");
+
+                    b.Property<string>("Remark")
+                        .HasColumnType("text")
+                        .HasColumnName("remark")
+                        .HasAnnotation("TriageHub:Identifying", true);
 
                     b.Property<Guid>("RuleVersionId")
                         .HasColumnType("uuid")

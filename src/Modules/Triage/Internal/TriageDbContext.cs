@@ -57,6 +57,9 @@ internal sealed class TriageRecord
     /// <summary>The offline tablet's own id for the arrival, when the triage came from a token-linked stub (ADR 0015 B4).</summary>
     public Guid? StubArrivalId { get; init; }
 
+    /// <summary>The nurse's optional short note on a re-triage (ADR 0020 §5): plain text, drives no rule, kept whole (flagged over 280 characters).</summary>
+    public string? Remark { get; init; }
+
     public string? Signature { get; init; }
 }
 
@@ -87,7 +90,51 @@ internal sealed class ArrivalState
 
     public DateTimeOffset? FirstDoctorAt { get; set; }
 
+    /// <summary>The doctor who has taken the arrival ("With" on the board): the applied doctor contact, else the first assessment's author (ADR 0020 §3).</summary>
+    public Guid? ResponsibleDoctorId { get; set; }
+
     public Guid? LatestTriageId { get; set; }
+}
+
+/// <summary>
+/// First doctor contact (ADR 0020 §3), by the doctor or entered by a nurse for a named doctor; append-only: a correction is a
+/// new row pointing at the original. Every row is kept; only an <see cref="Applied"/> one changes the arrival (fail safe: an
+/// entry that cannot be trusted leaves it "not seen"). Both <see cref="PerformedAt"/> and <see cref="EnteredAt"/> are kept so the
+/// trial analysis can measure entry lag (hazard H28).
+/// </summary>
+internal sealed class DoctorContact
+{
+    public Guid Id { get; init; }
+
+    public Guid ArrivalId { get; init; }
+
+    public Guid SiteId { get; init; }
+
+    public Guid DoctorId { get; init; }
+
+    /// <summary>When the contact happened (device time, corrected for clock skew).</summary>
+    public DateTimeOffset PerformedAt { get; init; }
+
+    /// <summary>When it was entered on the device (corrected for clock skew); the server's receipt time when not sent.</summary>
+    public DateTimeOffset EnteredAt { get; init; }
+
+    public DateTimeOffset ReceivedAt { get; init; }
+
+    public Guid EnteredBy { get; init; }
+
+    /// <summary>Nurse or Doctor.</summary>
+    public required string EnteredByRole { get; init; }
+
+    public Guid? AmendsId { get; init; }
+
+    public string? AmendReason { get; init; }
+
+    public bool Applied { get; init; }
+
+    /// <summary>e.g. <c>doctor_not_on_shift</c>, <c>performed_over_60_min_before_entry</c>, <c>performed_at_in_future</c> (ADR 0015 B6).</summary>
+    public required string[] ValidationFlags { get; init; }
+
+    public string? Signature { get; init; }
 }
 
 /// <summary>One per arrival, by a doctor (ADR 0015 B7, ADR 0017); a second one is a <c>sync_conflict</c> row, never an update.</summary>
@@ -225,6 +272,8 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
 
     public DbSet<MlcEvent> MlcEvents => Set<MlcEvent>();
 
+    public DbSet<DoctorContact> Contacts => Set<DoctorContact>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -243,6 +292,7 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
             triage.Property(t => t.FiredRules).HasColumnType("jsonb");
             triage.Property(t => t.ServerResult).HasColumnType("jsonb");
             triage.Property(t => t.OverrideReason).IsIdentifying();
+            triage.Property(t => t.Remark).IsIdentifying();
         });
         modelBuilder.Entity<ArrivalState>(state =>
         {
@@ -293,6 +343,13 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
             mlc.Property(m => m.Id).ValueGeneratedNever();
             mlc.HasIndex(m => new { m.ArrivalId, m.At });
             mlc.Property(m => m.Note).IsIdentifying();
+        });
+        modelBuilder.Entity<DoctorContact>(contact =>
+        {
+            contact.ToTable("doctor_contact", table => table.HasCheckConstraint("ck_doctor_contact_role", "entered_by_role in ('Nurse', 'Doctor')"));
+            contact.Property(c => c.Id).ValueGeneratedNever();
+            contact.HasIndex(c => new { c.ArrivalId, c.ReceivedAt });
+            contact.Property(c => c.AmendReason).IsIdentifying();
         });
         base.OnModelCreating(modelBuilder);
     }

@@ -3,7 +3,7 @@ using TriageHub.BuildingBlocks.Persistence;
 
 namespace TriageHub.Modules.Identity.Internal;
 
-internal sealed record DeviceInfo(Guid Id, Guid SiteId, string Kind, bool Revoked);
+internal sealed record DeviceInfo(Guid Id, Guid SiteId, string Kind, bool Revoked, string[]? CareAreas = null);
 
 internal sealed record RoleInfo(string Role, Guid? SiteId);
 
@@ -18,9 +18,11 @@ internal static class Lookups
 {
     public static async Task<DeviceInfo?> FindDeviceAsync(RequestTransaction tx, string credentialHash, CancellationToken cancel)
     {
-        await using var command = tx.CreateCommand("select id, site_id, kind, revoked_at is not null from identity.device where credential_hash = $1", credentialHash);
+        await using var command = tx.CreateCommand("select id, site_id, kind, revoked_at is not null, care_areas from identity.device where credential_hash = $1", credentialHash);
         await using var reader = await command.ExecuteReaderAsync(cancel);
-        return await reader.ReadAsync(cancel) ? new DeviceInfo(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetBoolean(3)) : null;
+        return await reader.ReadAsync(cancel)
+            ? new DeviceInfo(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetBoolean(3), reader.IsDBNull(4) ? null : reader.GetFieldValue<string[]>(4))
+            : null;
     }
 
     public static Task<StaffInfo?> FindStaffByUserNameAsync(RequestTransaction tx, string userName, DateTimeOffset now, CancellationToken cancel) =>

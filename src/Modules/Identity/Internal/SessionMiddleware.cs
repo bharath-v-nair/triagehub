@@ -105,7 +105,7 @@ internal static class SessionMiddleware
         actor.Set(staff.Id, roles[0], device.Id);
         var session = services.GetRequiredService<RequestSession>();
         session.Set(outcome.SessionId, staff.Id, staff.DisplayName, roles, central, device.Id, device.Kind, device.SiteId, outcome.ShiftExpiresAt,
-            outcome.Roles.Any(r => r.SiteId is null && r.Role == "Admin"));
+            outcome.Roles.Any(r => r.SiteId is null && r.Role == "Admin"), device.CareAreas);
         context.User = session.ToPrincipal();
         var transaction = services.GetRequiredService<RequestTransaction>();
         if (transaction.IsActive)

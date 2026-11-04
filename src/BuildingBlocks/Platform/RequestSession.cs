@@ -23,6 +23,9 @@ public sealed class RequestSession
 
     public string? DeviceKind { get; private set; }
 
+    /// <summary>The device's care-area setting (ADR 0020 §2), <c>all</c> when none is set.</summary>
+    public IReadOnlyList<string> DeviceCareAreas { get; private set; } = [CareAreas.All];
+
     /// <summary>The device's site; central roles read all sites but still sign in on a device at one.</summary>
     public Guid? SiteId { get; private set; }
 
@@ -37,8 +40,9 @@ public sealed class RequestSession
     public bool IsDisplay { get; private set; }
 
     public void Set(Guid sessionId, Guid staffId, string displayName, IReadOnlyList<string> roles, bool isCentral,
-        Guid deviceId, string deviceKind, Guid siteId, DateTimeOffset shiftExpiresAt, bool isCentralAdmin = false)
+        Guid deviceId, string deviceKind, Guid siteId, DateTimeOffset shiftExpiresAt, bool isCentralAdmin = false, string[]? careAreas = null)
     {
+        DeviceCareAreas = CareAreas.Effective(careAreas);
         IsCentralAdmin = isCentralAdmin;
         SessionId = sessionId;
         StaffId = staffId;

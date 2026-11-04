@@ -33,6 +33,7 @@ public static class IdentityModule
     {
         SessionEndpoints.Map(api);
         DeviceEndpoints.Map(api);
+        StaffDirectory.Map(api);
         if (api.ServiceProvider.GetRequiredService<SessionRules>().DemoMode)
         {
             DemoEndpoints.Map(api);

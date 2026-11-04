@@ -19,7 +19,53 @@ internal static class BoardEndpoints
 
     private static readonly Dictionary<string, int> ZoneRank = new() { ["red"] = 1, ["yellow"] = 2, ["green"] = 3, ["black"] = 4 };
 
-    public static void Map(IEndpointRouteBuilder api) => api.MapGet("/board", BoardAsync);
+    public static void Map(IEndpointRouteBuilder api)
+    {
+        api.MapGet("/board", BoardAsync);
+        api.MapGet("/board/attention", AttentionAsync);
+    }
+
+    /// <summary>
+    /// The cross-area banner (ADR 0020 §2, hazard H26): open arrivals outside the areas on screen (<paramref name="areas"/>, else the
+    /// device's care-area setting) that are Red and not yet seen by a doctor, or whose re-triage is critical. Whatever the filter,
+    /// every device shows it. Tokens and zones only, no names.
+    /// </summary>
+    private static async Task<IResult> AttentionAsync(string? areas, HttpContext http, ICommandAuthor authors, RequestSession session,
+        IOpenArrivals open, IArrivals arrivals, TimeProvider time, CancellationToken cancel)
+    {
+        if (authors.Resolve(http) is not { } author || !author.InRole(Readers))
+        {
+            return Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Nurses and doctors only");
+        }
+
+        if ((areas is null ? [.. session.DeviceCareAreas] : CareAreas.Parse(areas)) is not { } filter)
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_care_area", "areas is all, or one or more of triage_desk, red, yellow, green");
+        }
+
+        var attention = (await open.ListAsync(author.SiteId, time.GetUtcNow(), cancel))
+            .Select(s => (State: s, Area: CareAreas.OfZone(s.Zone), Reasons: Reasons(s)))
+            .Where(a => a.Reasons.Length > 0 && !CareAreas.Shows(filter, a.Area))
+            .ToList();
+        var tokens = (await arrivals.ListCardsAsync([.. attention.Select(a => a.State.ArrivalId)], cancel)).ToDictionary(c => c.Id, c => c.Token);
+        return TypedResults.Ok(new
+        {
+            areas = filter,
+            count = attention.Count,
+            items = attention.OrderBy(a => Rank(a.State.Zone)).Select(a => new
+            {
+                arrivalId = a.State.ArrivalId,
+                token = tokens.GetValueOrDefault(a.State.ArrivalId, ""),
+                zone = a.State.Zone,
+                careArea = a.Area,
+                timerState = a.State.TimerState,
+                reasons = a.Reasons,
+            }),
+        });
+    }
+
+    private static string[] Reasons(OpenArrival s) =>
+        [.. new[] { s.Zone == "red" && s.FirstDoctorAt is null ? "red_not_seen" : null, s.TimerState == "critical" ? "retriage_critical" : null }.OfType<string>()];
 
     private static async Task<IResult> BoardAsync(string? zone, HttpContext http, ICommandAuthor authors, RequestTransaction transaction,
         IOpenArrivals open, IArrivals arrivals, TimeProvider time, CancellationToken cancel)
@@ -58,6 +104,8 @@ internal static class BoardEndpoints
                 sex = i.Card?.Sex ?? "",
                 mainComplaint = i.State.MainComplaint,
                 zone = i.State.Zone,
+                careArea = CareAreas.OfZone(i.State.Zone),
+                responsibleDoctorId = i.State.ResponsibleDoctorId,
                 arrivedAt = i.Card?.ArrivedAt,
                 waitingMinutes = i.Card is { } card ? Math.Max(0, (int)(now - card.ArrivedAt).TotalMinutes) : 0,
                 timerState = i.State.TimerState,

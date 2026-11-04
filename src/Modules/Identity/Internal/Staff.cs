@@ -57,6 +57,9 @@ internal sealed class Device
 
     public DateTimeOffset? LastSeenAt { get; init; }
 
+    /// <summary>The care-area setting (ADR 0020 §2); null until an admin sets one (the device then shows everything).</summary>
+    public string[]? CareAreas { get; init; }
+
     public DateTimeOffset CreatedAt { get; init; }
 }
 
@@ -124,6 +127,9 @@ internal sealed class DeviceEnrolment
     public Guid? DeviceId { get; init; }
 
     public Guid? CreatedBy { get; init; }
+
+    /// <summary>The care-area setting the enrolled device starts with (ADR 0020 §2).</summary>
+    public string[]? CareAreas { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
 }

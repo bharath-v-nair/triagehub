@@ -10,8 +10,6 @@ namespace TriageHub.Modules.Triage.Internal;
 
 internal sealed record RecordDispositionRequest(string? Kind, string? Note, DateTimeOffset? PerformedAt);
 
-internal sealed record SeenRequest(DateTimeOffset? PerformedAt);
-
 /// <summary>
 /// The status state machine (review S12; LLD §4.3): first triage → <c>waiting</c>; first doctor contact (<c>/seen</c>) →
 /// <c>in_treatment</c>; disposition → <c>closed</c>. A desk "brought dead" flag starts at <c>awaiting_death_confirmation</c>
@@ -27,41 +25,10 @@ internal static class DispositionEndpoints
 
     public static void Map(IEndpointRouteBuilder api)
     {
-        api.MapPost("/arrivals/{arrivalId:guid}/seen", SeenAsync);
+        DoctorContactEndpoints.Map(api);
         api.MapPost("/arrivals/{arrivalId:guid}/disposition", DisposeAsync);
         api.MapGet("/board/retriage", RetriageListAsync);
         DisplayEndpoints.Map(api);
-    }
-
-    private static async Task<IResult> SeenAsync(
-        Guid arrivalId, SeenRequest? body, HttpContext http, TriageDbContext db, RequestTransaction transaction, ICommandAuthor authors, IArrivals arrivals,
-        TimeProvider time, Outbox outbox, CancellationToken cancel)
-    {
-        if (authors.Resolve(http) is not { } author || !author.InRole(Doctor))
-        {
-            return Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Only a doctor records first contact");
-        }
-
-        if (await arrivals.FindAsync(arrivalId, cancel) is not { } arrival)
-        {
-            return Problems.Result(StatusCodes.Status404NotFound, "not_found", "Arrival not found");
-        }
-
-        await TriageEndpoints.LockAsync(transaction, arrivalId, cancel);
-        var state = await TriageEndpoints.StateAsync(db, arrival, cancel);
-        if (state.Status == "closed" || state.FirstDoctorAt is not null)
-        {
-            return TypedResults.NoContent();
-        }
-
-        var now = time.GetUtcNow();
-        state.FirstDoctorAt = ClinicalTime.Resolve(body?.PerformedAt ?? now, http.Request.Headers[ClinicalTime.DeviceTimeHeader], now, []);
-        state.Status = state.Status == "waiting" ? "in_treatment" : state.Status;
-        state.Stage = "seen";
-        await db.SaveChangesAsync(cancel);
-        await outbox.EnqueueAsync(new OutboxEvent(author.SiteId, "ArrivalSeen", "arrival", arrivalId.ToString(), new { arrivalId, status = state.Status }), cancel);
-        await DisplayEndpoints.EnqueueAsync(outbox, db, arrival, cancel);
-        return TypedResults.NoContent();
     }
 
     /// <summary>One-time append by a doctor (ADR 0015 B7): the first wins; a second gets 409 and a <c>sync_conflict</c> row, committed with the 409.</summary>

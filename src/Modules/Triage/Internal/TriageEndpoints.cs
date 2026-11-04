@@ -12,7 +12,7 @@ namespace TriageHub.Modules.Triage.Internal;
 
 internal sealed record RecordTriageRequest(
     DateTimeOffset? PerformedAt, Guid? RuleVersionId, JsonElement? Inputs, string? SuggestedZone, string[]? FiredRules, string? ConfirmedZone,
-    string? OverrideReason, Guid? DraftAuthorId, string? StubToken);
+    string? OverrideReason, Guid? DraftAuthorId, string? StubToken, string? Remark = null);
 
 /// <summary>Recording a triage or re-triage (LLD §4.2): append-only, re-evaluated by the server, never rejected for its content.</summary>
 internal static class TriageEndpoints
@@ -84,6 +84,13 @@ internal static class TriageEndpoints
             flags.Add("override_reason_missing");
         }
 
+        // A re-triage remark (ADR 0020 §5) is plain text that drives no rule; one over 280 characters is kept whole and flagged.
+        var remark = string.IsNullOrWhiteSpace(body.Remark) ? null : body.Remark.Trim();
+        if (remark?.Length > 280)
+        {
+            flags.Add("remark_too_long");
+        }
+
         var disposed = await db.Dispositions.AnyAsync(d => d.ArrivalId == targetId, cancel);
         if (disposed)
         {
@@ -116,6 +123,7 @@ internal static class TriageEndpoints
             MismatchFlag = mismatch,
             Offline = now - clinicalAt > TimeSpan.FromMinutes(2),
             StubArrivalId = stubId,
+            Remark = remark,
             Signature = author.Signature,
         };
         db.Triages.Add(triage);

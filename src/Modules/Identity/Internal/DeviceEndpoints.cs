@@ -12,7 +12,9 @@ namespace TriageHub.Modules.Identity.Internal;
 
 internal sealed record EnrolRequest(string? Code);
 
-internal sealed record NewCodeRequest(Guid SiteId, string? Kind, string? Label);
+internal sealed record NewCodeRequest(Guid SiteId, string? Kind, string? Label, string[]? CareAreas);
+
+internal sealed record CareAreasRequest(string[]? CareAreas);
 
 internal sealed record BindPairingRequest(string? Code, Guid SiteId, string? Label);
 
@@ -39,6 +41,44 @@ internal static class DeviceEndpoints
         admin.MapPost("/display-pairings", BindPairingAsync);
         admin.MapPost("/staff/{id:guid}/totp", EnrolTotpAsync);
         admin.MapPost("/devices/{id:guid}/revoke", RevokeAsync);
+        admin.MapPut("/devices/{id:guid}/care-areas", SetCareAreasAsync);
+    }
+
+    /// <summary>
+    /// Changes a device's care-area setting (ADR 0020 §2), for a device of the admin's site (any site for a central Admin); it takes
+    /// effect at the device's next sign-in, where the list filter resets to it. Another site's device reads as not found.
+    /// </summary>
+    private static async Task<IResult> SetCareAreasAsync(Guid id, CareAreasRequest body, RequestSession session, RequestActor actor, SystemWork work, CancellationToken cancel)
+    {
+        var outcome = await work.RunAsync(async (sp, t) =>
+        {
+            await using var find = t.CreateCommand(
+                "select kind, site_id from identity.device where id = $1 and revoked_at is null and ($2 or site_id = $3) for update", id, session.IsCentralAdmin, session.SiteId!.Value);
+            await using (var reader = await find.ExecuteReaderAsync(cancel))
+            {
+                if (!await reader.ReadAsync(cancel))
+                {
+                    return StatusCodes.Status404NotFound;
+                }
+
+                if (!CareAreas.ValidFor(reader.GetString(0), body.CareAreas))
+                {
+                    return StatusCodes.Status400BadRequest;
+                }
+            }
+
+            await using var update = t.CreateCommand("update identity.device set care_areas = $2 where id = $1 returning site_id", id, body.CareAreas!);
+            var site = (Guid)(await update.ExecuteScalarAsync(cancel))!;
+            await sp.GetRequiredService<AuditWriter>().WriteAsync(
+                [new AuditEntry("device.care_areas_changed", "identity.device", id.ToString(), site, null, new JsonObject { ["careAreas"] = new JsonArray([.. body.CareAreas!.Select(a => JsonValue.Create(a))]) })], cancel);
+            return StatusCodes.Status204NoContent;
+        }, actor, cancel);
+        return outcome switch
+        {
+            StatusCodes.Status404NotFound => Problems.Result(outcome, "not_found", "No such device at this site"),
+            StatusCodes.Status400BadRequest => Problems.Result(outcome, "invalid_care_areas", "A tablet has one care area; a workstation one or more, or all; other devices none"),
+            _ => TypedResults.NoContent(),
+        };
     }
 
     /// <summary>
@@ -81,14 +121,19 @@ internal static class DeviceEndpoints
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "A site and a device kind are required");
         }
 
+        if (body.CareAreas is not null && !CareAreas.ValidFor(body.Kind, body.CareAreas))
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_care_areas", "A tablet has one care area; a workstation one or more, or all; other devices none");
+        }
+
         var now = time.GetUtcNow();
         var code = Secrets.NewCode(10);
         var id = ids.NewId();
         await work.RunAsync(async (sp, t) =>
         {
             await using var insert = t.CreateCommand(
-                "insert into identity.device_enrolment (id, site_id, kind, label, code_hash, expires_at, created_by) values ($1, $2, $3, $4, $5, $6, $7)",
-                id, body.SiteId, body.Kind, body.Label, Secrets.Hash(code), now + rules.CodeLifetime, actor.StaffId);
+                "insert into identity.device_enrolment (id, site_id, kind, label, code_hash, expires_at, created_by, care_areas) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+                id, body.SiteId, body.Kind, body.Label, Secrets.Hash(code), now + rules.CodeLifetime, actor.StaffId, body.CareAreas);
             await insert.ExecuteNonQueryAsync(cancel);
             await sp.GetRequiredService<AuditWriter>().WriteAsync(
                 [new AuditEntry("device.enrolment_code_created", "identity.device_enrolment", id.ToString(), body.SiteId, null, new JsonObject { ["kind"] = body.Kind })], cancel);
@@ -203,14 +248,14 @@ internal static class DeviceEndpoints
     private static async Task<EnrolledDevice?> RedeemAsync(
         IServiceProvider sp, RequestTransaction t, string where, object key, DateTimeOffset now, object? unused, IIdGenerator ids, CancellationToken cancel)
     {
-        (Guid Id, Guid SiteId, string Kind, string? Label)? row = null;
+        (Guid Id, Guid SiteId, string Kind, string? Label, string[]? CareAreas)? row = null;
         await using (var find = t.CreateCommand(
-            $"select id, site_id, kind, label from identity.device_enrolment where used_at is null and expires_at > $1 and site_id is not null and {where} for update", now, key))
+            $"select id, site_id, kind, label, care_areas from identity.device_enrolment where used_at is null and expires_at > $1 and site_id is not null and {where} for update", now, key))
         {
             await using var reader = await find.ExecuteReaderAsync(cancel);
             if (await reader.ReadAsync(cancel))
             {
-                row = (reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3));
+                row = (reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetFieldValue<string[]>(4));
             }
         }
 
@@ -220,7 +265,16 @@ internal static class DeviceEndpoints
         }
 
         var credential = Secrets.NewToken();
-        var device = new Device { Id = ids.NewId(), SiteId = found.SiteId, Kind = found.Kind, Label = found.Label ?? found.Kind, CredentialHash = Secrets.Hash(credential), EnrolledAt = now };
+        var device = new Device
+        {
+            Id = ids.NewId(),
+            SiteId = found.SiteId,
+            Kind = found.Kind,
+            Label = found.Label ?? found.Kind,
+            CredentialHash = Secrets.Hash(credential),
+            EnrolledAt = now,
+            CareAreas = found.CareAreas
+        };
         sp.GetRequiredService<RequestActor>().SetDevice(device.Id);
         var db = sp.GetRequiredService<IdentityDbContext>();
         db.Devices.Add(device);

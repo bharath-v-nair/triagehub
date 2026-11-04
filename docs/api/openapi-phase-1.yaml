@@ -192,6 +192,7 @@ paths:
                 siteId: { type: string, format: uuid }
                 kind: { type: string, enum: [tablet, desk, workstation, display, laptop] }
                 label: { type: string }
+                careAreas: { $ref: '#/components/schemas/CareAreas' }
       responses:
         '201':
           description: The code is shown once; only its hash is stored
@@ -232,6 +233,44 @@ paths:
         '204': { description: Revoked (also when it already was) }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /admin/devices/{id}/care-areas:
+    put:
+      tags: [Session]
+      summary: Admin sets a device's care areas (ADR 0020 §2); takes effect at the next sign-in, where the list filter resets to it
+      description: 'A device of the admin''s site (any site for a central admin); audited as device.care_areas_changed. Another site''s or a revoked device reads as 404.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [careAreas]
+              properties:
+                careAreas: { $ref: '#/components/schemas/CareAreas' }
+      responses:
+        '204': { description: Set }
+        '400': { description: 'Not valid for the device kind (code: invalid_care_areas)', $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /staff/doctors-on-shift:
+    get:
+      tags: [Board]
+      summary: The site's doctors on shift now, for the "doctor seen" pick list (ADR 0020 §3, hazard H27)
+      description: 'Nurses and doctors of the site. On shift = an active doctor with the Doctor role at the site and a shift sign-in there that has not ended or expired (there is no roster).'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { type: object, properties: { staffId: { type: string, format: uuid }, displayName: { type: string } } }
+          description: By name
+        '403': { $ref: '#/components/responses/Problem' }
   /admin/staff/{id}/totp:
     post:
       tags: [Session]
@@ -443,7 +482,8 @@ paths:
   /arrivals/{arrivalId}/seen:
     post:
       tags: [Board]
-      summary: Record first doctor contact
+      summary: Record first doctor contact, by the doctor or by a nurse for a named doctor (ADR 0020 §3)
+      description: 'Every entry is stored as a doctor_contact row (ADR 0015 B6). One that breaks a rule is kept with a flag and not applied, so the arrival stays "not seen" (fail safe, hazard H27): performed_at_in_future, performed_over_60_min_before_entry (enteredAt − performedAt), doctor_not_on_shift (not on shift at performedAt nor at enteredAt, or another site''s). An applied entry names the responsible doctor, sets firstDoctorAt (the earliest doctor record wins) and status in_treatment. A second "seen" once one is applied, or after the disposition, is a no-op: corrections are amendments.'
       parameters:
         - $ref: '#/components/parameters/ArrivalId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -459,8 +499,63 @@ paths:
               type: object
               properties:
                 performedAt: { type: string, format: date-time, nullable: true, description: Device time of first contact; defaults to receipt }
+                doctorId: { type: string, format: uuid, nullable: true, description: 'The doctor seen; required from a nurse, defaults to the author for a doctor' }
+                enteredAt: { type: string, format: date-time, nullable: true, description: 'Device time the entry was made (an offline device sends it); defaults to receipt. Kept with performedAt for the entry-lag analysis (H28)' }
       responses:
-        '204': { description: 'Recorded: first doctor contact, status in_treatment (no-op if already set or closed)' }
+        '204': { description: 'Stored (applied or flagged), or a no-op when contact is already applied or the arrival is closed' }
+        '400': { description: 'A nurse sent no doctorId', $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/doctor-contacts:
+    get:
+      tags: [Board]
+      summary: Every doctor contact entry of the arrival, applied or flagged, oldest first, with what amended each
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DoctorContact' } }
+          description: Contacts
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/doctor-contacts/{contactId}/amendments:
+    post:
+      tags: [Board]
+      summary: Correct the doctor or the time of a contact (ADR 0020 §3); a new row, the original is never changed
+      description: 'The doctor, or a nurse with a reason. A missing reason is flagged amend_reason_missing; from a nurse it is also not applied. The same checks as /seen apply except the 60-minute window (a correction may come later); an applied amendment becomes the arrival''s contact (responsible doctor; firstDoctorAt recomputed, the earliest doctor record still wins). After the disposition it is stored with after_disposition and not applied.'
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - { name: contactId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+        - $ref: '#/components/parameters/DeviceTime'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                doctorId: { type: string, format: uuid, nullable: true, description: 'Defaults to the original''s' }
+                performedAt: { type: string, format: date-time, nullable: true, description: 'Defaults to the original''s' }
+                enteredAt: { type: string, format: date-time, nullable: true }
+                reason: { type: string, nullable: true }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DoctorContact' }
+          description: Amendment stored (applied or flagged)
+        '200': { $ref: '#/components/responses/Replayed' }
+        '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
   /arrivals/{arrivalId}/disposition:
     post:
@@ -727,6 +822,36 @@ paths:
                   feedVersion: { type: integer, format: int64 }
                   items: { type: array, items: { $ref: '#/components/schemas/BoardItem' } }
           description: Board
+  /board/attention:
+    get:
+      tags: [Board]
+      summary: Cross-area banner (ADR 0020 §2, hazard H26), open arrivals outside the areas on screen that need attention
+      description: 'Nurses and doctors of the site. Counts open arrivals whose care area (from the zone) is not in `areas` and that are Red with no doctor contact (red_not_seen) or whose re-triage timer is critical (retriage_critical). Untriaged arrivals are in every filter, so never counted; `all` counts nothing. Tokens and zones only, no names.'
+      parameters:
+        - { name: areas, in: query, required: false, schema: { type: string }, description: 'The areas on screen, comma-separated (triage_desk, red, yellow, green) or all; defaults to the device''s care areas', example: 'red,yellow' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  areas: { type: array, items: { type: string } }
+                  count: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        arrivalId: { type: string, format: uuid }
+                        token: { type: string }
+                        zone: { $ref: '#/components/schemas/Zone', nullable: true }
+                        careArea: { type: string, nullable: true }
+                        timerState: { type: string, enum: [on_time, due_soon, overdue, critical] }
+                        reasons: { type: array, items: { type: string, enum: [red_not_seen, retriage_critical] } }
+          description: Attention items, Red first
+        '400': { description: 'An unknown area (code: invalid_care_area)', $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /board/retriage:
     get:
       tags: [Board]
@@ -971,6 +1096,26 @@ components:
         idleHideSeconds: { type: integer }
         shiftExpiresAt: { type: string, format: date-time }
         demo: { type: boolean, description: True only in a DEMO_MODE deployment (show the demo banner) }
+        careAreas: { $ref: '#/components/schemas/CareAreas', description: 'The device''s care areas; the list filter resets to them at every sign-in (ADR 0020 §2); [all] when none is set' }
+    CareAreas:
+      type: array
+      description: 'ADR 0020 §2. A tablet: exactly one of triage_desk, red, yellow, green. A workstation or laptop: one or more of those, or [all]. Other kinds: none.'
+      items: { type: string, enum: [triage_desk, red, yellow, green, all] }
+    DoctorContact:
+      type: object
+      properties:
+        contactId: { type: string, format: uuid }
+        doctorId: { type: string, format: uuid }
+        performedAt: { type: string, format: date-time, description: When the contact happened (skew-corrected) }
+        enteredAt: { type: string, format: date-time, description: When it was entered on the device (skew-corrected) }
+        receivedAt: { type: string, format: date-time }
+        enteredBy: { type: string, format: uuid }
+        enteredByRole: { type: string, enum: [Nurse, Doctor] }
+        amendsId: { type: string, format: uuid, nullable: true }
+        amendReason: { type: string, nullable: true }
+        applied: { type: boolean, description: False when a flag kept it from changing the arrival (it stays "not seen") }
+        validationFlags: { type: array, items: { type: string } }
+        amendedBy: { type: array, items: { type: string, format: uuid } }
     EnrolledDevice:
       type: object
       properties:
@@ -1055,6 +1200,7 @@ components:
             patient: { $ref: '#/components/schemas/PatientSummary' }
             triages: { type: array, items: { $ref: '#/components/schemas/Triage' }, description: Every triage with its inputs (re-triage timeline) }
             firstDoctorAt: { type: string, format: date-time, nullable: true }
+            responsibleDoctorId: { type: string, format: uuid, nullable: true, description: 'The applied doctor contact''s doctor, else the first assessment''s author ("With", ADR 0020 §3)' }
             flags:
               type: object
               description: Header flags (ADR 0017)
@@ -1118,6 +1264,7 @@ components:
         overrideReason: { type: string, nullable: true, description: Required when confirmedZone differs from suggestedZone or suggestion is incomplete }
         draftAuthorId: { type: string, format: uuid, nullable: true }
         stubToken: { type: string, nullable: true, description: 'Token-linked stub (ADR 0015 B4): the slip token when the path id is the tablet''s own stub id' }
+        remark: { type: string, nullable: true, description: 'Optional short note on a re-triage (ADR 0020 §5), up to 280 characters; plain text that drives no rule. Longer is kept whole and flagged remark_too_long (never rejected for content)' }
     Triage:
       type: object
       properties:
@@ -1135,6 +1282,7 @@ components:
         moreUrgent: { type: boolean, description: Server zone Red or Yellow and above the confirmed zone; a board alert was raised }
         validationFlags: { type: array, items: { type: string }, description: 'e.g. stale_rule_version, unknown_rule_version, clock_skew, temperature_missing (LLD §4.2)' }
         offline: { type: boolean }
+        remark: { type: string, nullable: true, description: 'Re-triage remark (ADR 0020 §5): plain text, drives no rule' }
         firedRules: { type: array, items: { type: string } }
         inputs: { $ref: '#/components/schemas/TriageInputs', description: Every nurse finding and vital, read-only on S5 (ADR 0017) }
     RecordDisposition:
@@ -1294,6 +1442,8 @@ components:
         sex: { type: string }
         mainComplaint: { type: string, nullable: true }
         zone: { $ref: '#/components/schemas/Zone', nullable: true }
+        careArea: { type: string, nullable: true, description: 'From the zone (red, yellow, green); null before triage, which is in every filter (ADR 0020 §2)' }
+        responsibleDoctorId: { type: string, format: uuid, nullable: true, description: '"With" (ADR 0020 §3)' }
         arrivedAt: { type: string, format: date-time }
         waitingMinutes: { type: integer }
         timerState: { type: string, enum: [on_time, due_soon, overdue, critical] }

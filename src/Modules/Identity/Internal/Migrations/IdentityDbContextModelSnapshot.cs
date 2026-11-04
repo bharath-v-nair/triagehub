@@ -30,6 +30,10 @@ namespace TriageHub.Modules.Identity.Internal.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.PrimitiveCollection<string[]>("CareAreas")
+                        .HasColumnType("text[]")
+                        .HasColumnName("care_areas");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -86,6 +90,10 @@ namespace TriageHub.Modules.Identity.Internal.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.PrimitiveCollection<string[]>("CareAreas")
+                        .HasColumnType("text[]")
+                        .HasColumnName("care_areas");
 
                     b.Property<string>("CodeHash")
                         .IsRequired()

@@ -18,7 +18,8 @@ internal sealed record SignInRequest(string? UserName, string? Password, string?
 internal sealed record ResumeRequest(Guid StaffId, string? Pin, string? Password);
 
 internal sealed record SessionDto(
-    Guid StaffId, string DisplayName, string[] Roles, Guid SiteId, string DeviceKind, int IdleHideSeconds, DateTimeOffset ShiftExpiresAt, bool Demo);
+    Guid StaffId, string DisplayName, string[] Roles, Guid SiteId, string DeviceKind, int IdleHideSeconds, DateTimeOffset ShiftExpiresAt, bool Demo,
+    string[] CareAreas);
 
 /// <summary>
 /// Shift sign-in, resume, lock and sign-out (ADR 0009, ADR 0015 B5). Sign-in and resume need only the registered device;
@@ -47,7 +48,7 @@ internal static partial class SessionEndpoints
 
     public static SessionDto ToDto(RequestSession session, SessionRules rules) => new(
         session.StaffId!.Value, session.DisplayName, [.. session.Roles], session.SiteId!.Value, session.DeviceKind!,
-        rules.IdleHideSeconds(session.DeviceKind!), session.ShiftExpiresAt, rules.DemoMode);
+        rules.IdleHideSeconds(session.DeviceKind!), session.ShiftExpiresAt, rules.DemoMode, [.. session.DeviceCareAreas]);
 
     private static Ok<SessionDto> Current(RequestSession session, SessionRules rules) => TypedResults.Ok(ToDto(session, rules));
 
@@ -119,7 +120,8 @@ internal static partial class SessionEndpoints
         await audit.WriteAsync([new AuditEntry("session.sign_in", "identity.device_session", session.Id.ToString(), device.SiteId, null, null)], cancel);
 
         Cookies.Set(http, SessionRules.SessionCookie, token, httpOnly: true, maxAge: null);
-        return new SessionDto(staff.Id, staff.DisplayName, roleNames, device.SiteId, device.Kind, rules.IdleHideSeconds(device.Kind), session.ExpiresAt, rules.DemoMode);
+        return new SessionDto(staff.Id, staff.DisplayName, roleNames, device.SiteId, device.Kind, rules.IdleHideSeconds(device.Kind), session.ExpiresAt, rules.DemoMode,
+            CareAreas.Effective(device.CareAreas));
     }
 
     private static (string? Failure, IReadOnlyList<RoleInfo> Roles) Check(StaffInfo? staff, SignInRequest body, DeviceInfo device, DateTimeOffset now)
@@ -216,7 +218,8 @@ internal static partial class SessionEndpoints
         await db.SaveChangesAsync(cancel);
         await audit.WriteAsync([new AuditEntry("session.resume", "identity.device_session", session.Id.ToString(), device.SiteId, null, null)], cancel);
         Cookies.Set(http, SessionRules.SessionCookie, token, httpOnly: true, maxAge: null);
-        return TypedResults.Ok(new SessionDto(staff.Id, staff.DisplayName, [.. roles.Select(r => r.Role).Distinct()], device.SiteId, device.Kind, rules.IdleHideSeconds(device.Kind), session.ExpiresAt, rules.DemoMode));
+        return TypedResults.Ok(new SessionDto(staff.Id, staff.DisplayName, [.. roles.Select(r => r.Role).Distinct()], device.SiteId, device.Kind, rules.IdleHideSeconds(device.Kind), session.ExpiresAt, rules.DemoMode,
+            CareAreas.Effective(device.CareAreas)));
     }
 
     private static async Task<NoContent> LockAsync(RequestSession session, AuditWriter audit, CancellationToken cancel)

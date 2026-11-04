@@ -61,6 +61,7 @@ internal static class ArrivalDetailEndpoints
             patient = new { patientId = card.PatientId, uhid, name = card.DisplayName, sex = card.Sex, ageYears = card.AgeYears, source = "local", masked = false },
             triages = triages.Select(Triage),
             firstDoctorAt = state?.FirstDoctorAt,
+            responsibleDoctorId = state?.ResponsibleDoctorId,
             flags = new
             {
                 pregnant = state?.IsPregnant ?? false,
@@ -93,6 +94,7 @@ internal static class ArrivalDetailEndpoints
         moreUrgent = TriageEndpoints.MoreUrgent(t.ServerZone, t.ConfirmedZone),
         validationFlags = t.ValidationFlags,
         offline = t.Offline,
+        remark = t.Remark,
         firedRules = JsonNode.Parse(t.FiredRules),
         inputs = JsonNode.Parse(t.Inputs),
     };

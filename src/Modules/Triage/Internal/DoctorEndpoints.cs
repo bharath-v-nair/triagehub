@@ -91,7 +91,7 @@ internal static class DoctorEndpoints
             flags.Add("supersedes_missing");
         }
 
-        await TouchAsync(db, arrival, at, flags, cancel);
+        await TouchAsync(db, arrival, at, flags, cancel, author.StaffId);
         var assessment = new DoctorAssessment
         {
             Id = ids.NewId(),
@@ -204,9 +204,10 @@ internal static class DoctorEndpoints
 
     /// <summary>
     /// The earliest assessment or treatment entry is first doctor contact (LLD §4.4) when it is earlier than the one recorded; a note after the
-    /// disposition is kept and flagged. The status and the zone are left alone (LLD §4.3).
+    /// disposition is kept and flagged. An assessment's author becomes the responsible doctor when none is named yet. The status and the zone are
+    /// left alone (LLD §4.3).
     /// </summary>
-    private static async Task TouchAsync(TriageDbContext db, ArrivalRef arrival, DateTimeOffset at, List<string> flags, CancellationToken cancel)
+    private static async Task TouchAsync(TriageDbContext db, ArrivalRef arrival, DateTimeOffset at, List<string> flags, CancellationToken cancel, Guid? assessedBy = null)
     {
         var state = await TriageEndpoints.StateAsync(db, arrival, cancel);
         if (state.Status == "closed")
@@ -216,6 +217,7 @@ internal static class DoctorEndpoints
         }
 
         state.FirstDoctorAt = state.FirstDoctorAt is { } first && first <= at ? first : at;
+        state.ResponsibleDoctorId ??= assessedBy; // no "seen" yet: the assessing doctor has taken the arrival (ADR 0020 §3)
     }
 
     /// <summary>Clinical staff of the arrival's site (RLS hides another site's arrival: 404).</summary>
