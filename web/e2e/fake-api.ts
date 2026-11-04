@@ -239,6 +239,15 @@ export class FakeHub {
     this.#sockets.clear();
   }
 
+  /** The server ending the connection on purpose (a Close message, as LiveHub's Abort does): the client doesn't retry. */
+  close(): void {
+    this.#sockets.forEach((ws) => {
+      ws.send(JSON.stringify({ type: 7 }) + RS);
+      void ws.close();
+    });
+    this.#sockets.clear();
+  }
+
   get connected(): number {
     return this.#sockets.size;
   }

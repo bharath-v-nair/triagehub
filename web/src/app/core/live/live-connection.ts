@@ -1,6 +1,13 @@
 import { signal } from '@angular/core';
-import { HubConnectionBuilder, HubConnectionState, type HubConnection } from '@microsoft/signalr';
+import {
+  DefaultHttpClient,
+  HubConnectionBuilder,
+  HubConnectionState,
+  NullLogger,
+  type HubConnection,
+} from '@microsoft/signalr';
 import { API_BASE } from '../api/api';
+import { XsrfHttpClient } from './xsrf-http-client';
 
 /** Live / Connecting / Offline / Updates every 10 s (LLD §3 status chip, ADR 0010). */
 export type LiveState = 'connecting' | 'live' | 'offline' | 'polling';
@@ -23,7 +30,9 @@ export class LiveConnection {
 
   async start(onChange: (name: string, payload: unknown) => void): Promise<void> {
     const hub = new HubConnectionBuilder()
-      .withUrl(`${API_BASE}/hubs/live`)
+      .withUrl(`${API_BASE}/hubs/live`, {
+        httpClient: new XsrfHttpClient(new DefaultHttpClient(NullLogger.instance)),
+      })
       .withAutomaticReconnect([0, 2_000, 5_000, 15_000])
       .build();
     this.#hub = hub;

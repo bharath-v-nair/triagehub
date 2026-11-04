@@ -43,11 +43,11 @@ test.describe('S1 sign-in and lock', () => {
     await signIn(page);
     await expect(page).toHaveURL(/\/registration$/);
     await page.getByRole('button', { name: 'Lock / Switch user' }).click();
-    await expect(page.getByRole('heading', { name: 'Locked' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Locked · patient data hidden' })).toBeVisible();
     await expect(page.getByLabel('Search name, UHID or phone')).toHaveCount(0);
 
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Locked' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Locked · patient data hidden' })).toBeVisible();
     await expect(page.getByLabel('Search name, UHID or phone')).toHaveCount(0);
 
     await page.getByRole('button', { name: /Test Desk Operator/ }).click();

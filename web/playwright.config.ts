@@ -5,6 +5,8 @@ import { defineConfig } from '@playwright/test';
 // Anchored to the file name: the checkout path itself may contain "s5-".
 const WORKSTATION = /[\\/]s[56]-[^\\/]*\.e2e\.ts$/;
 const DISPLAY = /[\\/]s6-[^\\/]*\.e2e\.ts$/;
+// Layout integrity sets its own widths (1280, 1440, 1920), so it runs once.
+const LAYOUT = /[\\/]layout\.e2e\.ts$/;
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.e2e.ts',
@@ -14,10 +16,15 @@ export default defineConfig({
   projects: [
     {
       name: 'tablet',
-      testIgnore: WORKSTATION,
+      testIgnore: [WORKSTATION, LAYOUT],
       use: { viewport: { width: 1280, height: 800 }, hasTouch: true },
     },
-    { name: 'desk', testIgnore: WORKSTATION, use: { viewport: { width: 1366, height: 768 } } },
+    {
+      name: 'desk',
+      testIgnore: [WORKSTATION, LAYOUT],
+      use: { viewport: { width: 1366, height: 768 } },
+    },
+    { name: 'layout', testMatch: LAYOUT },
     {
       name: 'workstation-1536',
       testMatch: WORKSTATION,

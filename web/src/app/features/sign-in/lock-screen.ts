@@ -10,8 +10,11 @@ import { SignInForm } from './sign-in-form';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="lock" aria-labelledby="lock-title">
-      <h1 id="lock-title">Locked</h1>
-      <p>Patient data is hidden. Tap your name and enter your PIN to continue.</p>
+      <h2 id="lock-title" class="text-2xl">Locked · patient data hidden</h2>
+      <p>
+        Tap your name and enter your PIN to continue. Nothing is lost; drafts stay with their
+        author.
+      </p>
       @if (fullSignIn()) {
         <th-sign-in-form (signedIn)="afterSignIn()" />
         <button type="button" class="btn btn-ghost" (click)="fullSignIn.set(false)">
@@ -82,7 +85,7 @@ import { SignInForm } from './sign-in-form';
       padding: 48px 16px;
       text-align: center;
     }
-    h1 {
+    h2 {
       margin: 0;
     }
     .names {

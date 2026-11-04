@@ -46,25 +46,25 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.grid {
+.board-table {
   width: 100%;
   border-collapse: collapse;
   background: var(--card);
   font-size: 15px;
 }
-.grid th {
+.board-table th {
   text-align: left;
   font-weight: 600;
   padding: 8px;
   border-bottom: 2px solid var(--border);
   background: var(--muted);
 }
-.grid td {
+.board-table td {
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
-.grid tr[data-alert='true'] {
+.board-table tr[data-alert='true'] {
   outline: 2px solid var(--alert-critical-fill);
   outline-offset: -2px;
 }

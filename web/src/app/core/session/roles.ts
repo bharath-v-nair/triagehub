@@ -19,6 +19,26 @@ const HOME: readonly { roles: readonly string[]; path: string }[] = [
   { roles: ['Admin', 'HospitalManager'], path: '/ops' },
 ];
 
+const ROLE_LABELS: Record<string, string> = {
+  Nurse: 'Triage nurse',
+  Doctor: 'ED doctor',
+  DEO: 'DEO',
+  HospitalManager: 'Hospital manager',
+  Admin: 'System admin',
+  PI: 'Principal investigator',
+  Coordinator: 'Project coordinator',
+  FieldCoordinator: 'Field coordinator',
+  ClinicalArchitect: 'Clinical architect',
+  Biostatistician: 'Biostatistician',
+  Analyst: 'Analyst',
+};
+
+/** The first role as the header shows it (mockup shell: "Asha R · Triage nurse"). */
+export function roleLabel(session: Session | null | undefined): string {
+  const role = session?.roles?.[0];
+  return role ? (ROLE_LABELS[role] ?? role) : '';
+}
+
 /** Roles allowed on each screen route. */
 export const ROUTE_ROLES = {
   registration: ['DEO'],

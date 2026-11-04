@@ -289,7 +289,7 @@
                 </button>
               }
               @if (amending() === e.entryId) {
-                <form class="form inline" (submit)="$event.preventDefault(); saveAmendment()">
+                <form class="form form-inline" (submit)="$event.preventDefault(); saveAmendment()">
                   <input
                     class="input"
                     aria-label="Amended: what was given or done"

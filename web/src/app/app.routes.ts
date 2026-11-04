@@ -14,41 +14,53 @@ const screen = (title: string, note: string) => ({
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: () => homeFor(inject(SessionService).session()) },
-  { path: 'signin', component: SignInPage },
+  { path: 'signin', title: 'Sign in', component: SignInPage },
   {
     path: 'registration',
+    title: 'Registration',
     canMatch: [roleGuard(ROUTE_ROLES.registration)],
     component: RegistrationScreen,
   },
   {
     path: 'triage',
+    title: 'Triage',
     canMatch: [roleGuard(ROUTE_ROLES.triage)],
     // Lazy: the rule evaluator and the form stay out of the desk's and the doctor's first load.
     loadComponent: () => import('./features/triage/triage-screen').then((m) => m.TriageScreen),
   },
   {
     path: 'board',
+    title: 'Zone board',
     canMatch: [roleGuard(ROUTE_ROLES.board)],
     loadComponent: () => import('./features/board/board-screen').then((m) => m.BoardScreen),
   },
   {
     path: 'board/:arrivalId',
+    title: 'Patient',
     canMatch: [roleGuard(ROUTE_ROLES.board)],
     loadComponent: () => import('./features/board/patient-view').then((m) => m.PatientView),
   },
   {
     path: 'display',
+    title: 'Display',
     canMatch: [displayGuard],
     loadComponent: () => import('./features/display/display-screen').then((m) => m.DisplayScreen),
   },
-  { path: 'ops', canMatch: [roleGuard(ROUTE_ROLES.ops)], ...screen('Live ops', 'S7, step 1.9.') },
+  {
+    path: 'ops',
+    title: 'Live ops',
+    canMatch: [roleGuard(ROUTE_ROLES.ops)],
+    ...screen('Live ops', 'S7, step 1.9.'),
+  },
   {
     path: 'overview',
+    title: 'Seven-site overview',
     canMatch: [roleGuard(ROUTE_ROLES.overview)],
     ...screen('Seven-site overview', 'S8, step 1.9.'),
   },
   {
     path: 'no-access',
+    title: 'No access',
     ...screen('No screen for your role', 'Ask the site admin to check your role.'),
   },
   { path: '**', redirectTo: '' },

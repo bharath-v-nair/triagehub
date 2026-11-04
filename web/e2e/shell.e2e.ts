@@ -1,0 +1,85 @@
+import { expect, test } from '@playwright/test';
+import { FakeApi, FakeHub, TEST_PASSWORD, TEST_PIN, sessionFor, signIn } from './fake-api';
+
+// The app header on every staff screen (mockup shell.js topBar and strip; audit 4 Nov 2026).
+test.describe('app shell', () => {
+  test('the sign-in screen is not called a tour', async ({ page }) => {
+    await new FakeApi(sessionFor('DEO')).attach(page);
+    await page.goto('/signin');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    await expect(page.getByText(/Tour/)).toHaveCount(0);
+    await expect(page.getByText('Synthetic data')).toBeVisible();
+  });
+
+  test('a signed-in screen names the screen, the person and their role, with a clock', async ({
+    page,
+  }) => {
+    await new FakeApi(sessionFor('DEO', 'Shabna T')).attach(page);
+    await signIn(page);
+    const header = page.getByRole('banner');
+    await expect(header.getByRole('heading', { level: 1, name: 'Registration' })).toBeVisible();
+    await expect(header.getByText('Shabna T')).toBeVisible();
+    await expect(header.getByText('DEO')).toBeVisible();
+    await expect(header.locator('time')).toHaveText(/^\d{2}:\d{2}$/);
+    await expect(header.getByRole('button', { name: 'Lock / Switch user' })).toBeVisible();
+  });
+
+  test('the lock screen hides the lock button and the person', async ({ page }) => {
+    await new FakeApi(sessionFor('Nurse', 'Asha R')).attach(page);
+    await signIn(page);
+    await page.getByRole('button', { name: 'Lock / Switch user' }).click();
+    const header = page.getByRole('banner');
+    await expect(header.getByRole('heading', { level: 1, name: 'Locked' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'Lock / Switch user' })).toHaveCount(0);
+    await expect(header.getByText(/Tour/)).toHaveCount(0);
+    await expect(header.getByText('Asha R')).toHaveCount(0);
+    await page.getByRole('button', { name: /Asha R/ }).click();
+    await page.getByLabel('PIN').fill(TEST_PIN);
+    await page.getByRole('button', { name: 'Resume' }).click();
+    await expect(header.getByRole('heading', { level: 1, name: 'Triage' })).toBeVisible();
+  });
+
+  test('a tablet gets the comfortable density and the taller header; a desk the compact one', async ({
+    page,
+  }) => {
+    for (const [role, density, height] of [
+      ['Nurse', 'comfortable', 64],
+      ['DEO', 'compact', 48],
+    ] as const) {
+      await new FakeApi(sessionFor(role)).attach(page);
+      await signIn(page);
+      await expect(page.locator('html')).toHaveAttribute('data-density', density);
+      const box = await page.getByRole('banner').boundingBox();
+      expect(box?.height, role).toBe(height);
+      await page.context().clearCookies();
+      await page.evaluate(() => localStorage.clear());
+    }
+  });
+
+  test('live updates reconnect for the next person on a shared device', async ({ page }) => {
+    const api = new FakeApi(sessionFor('Nurse'));
+    await api.attach(page);
+    const hub = new FakeHub();
+    await hub.attach(page, api);
+    await signIn(page);
+    const chip = page.getByRole('banner').locator('.status-chip');
+    await expect(chip).toHaveText('Live');
+
+    // The server ties a hub connection to one session and closes it when another person signs in (LiveHub).
+    const deo = sessionFor('DEO');
+    api.answers.set('POST /session', () => {
+      api.signedIn = deo;
+      hub.close();
+      return { status: 201, body: deo };
+    });
+    await page.getByRole('button', { name: 'Lock / Switch user' }).click();
+    await page.getByRole('button', { name: 'Shift sign-in', exact: true }).click();
+    await page.getByLabel('Username').fill('test.user');
+    await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+    await page.getByLabel('PIN for this device').fill(TEST_PIN);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page).toHaveURL(/\/registration$/);
+    await expect.poll(() => hub.connected).toBe(1);
+    await expect(chip).toHaveText('Live');
+  });
+});

@@ -1,5 +1,5 @@
 import type { Session } from '../api/api';
-import { hasAnyRole, homeFor, rerouteFor } from './roles';
+import { hasAnyRole, homeFor, rerouteFor, roleLabel } from './roles';
 
 const staff = (roles: string[], deviceKind = 'tablet'): Session => ({
   staffId: crypto.randomUUID(),
@@ -47,5 +47,22 @@ describe('role routing', () => {
       expect(rerouteFor('/signin', staff(['DEO']))).toBeNull();
       expect(rerouteFor('/no-access', staff(['Janitor']))).toBeNull();
     });
+  });
+});
+
+describe('role label in the header', () => {
+  it.each([
+    [['Nurse'], 'Triage nurse'],
+    [['Doctor'], 'ED doctor'],
+    [['DEO'], 'DEO'],
+    [['HospitalManager'], 'Hospital manager'],
+    [['Coordinator'], 'Project coordinator'],
+  ])('%j reads %s', (roles, label) => {
+    expect(roleLabel(staff(roles))).toBe(label);
+  });
+
+  it('shows an unknown role as it is, and nothing without a session', () => {
+    expect(roleLabel(staff(['Janitor']))).toBe('Janitor');
+    expect(roleLabel(null)).toBe('');
   });
 });

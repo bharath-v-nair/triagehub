@@ -1,5 +1,9 @@
-/* Step 1.1 design tokens and UI kit (design/), plus the self-hosted fonts (R11). */
+/* The same stylesheet base as the mockups (design/src/styles.css): Tailwind (its reset makes padding count inside a
+   box's width and lets inputs and buttons inherit the font), the design tokens, the UI kit, and the self-hosted fonts
+   (R11). The kit markup uses Tailwind utilities, so a screen copied from a mockup renders the same here. */
+@import 'tailwindcss';
 @import '../../design/tokens/generated/tokens.css';
+@import '../../design/tokens/generated/tailwind-theme.css';
 @import '../../design/src/kit.css';
 @import '@fontsource/ibm-plex-sans/latin-400.css';
 @import '@fontsource/ibm-plex-sans/latin-600.css';
@@ -7,11 +11,14 @@
 @import '@fontsource/noto-sans-malayalam/malayalam-400.css';
 @import '@fontsource/noto-sans-malayalam/malayalam-600.css';
 
+@source './app';
+@custom-variant dark (&:where(.dark, .dark *));
+
 html,
 body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-  font-size: 16px;
 }
+/* Font size comes from the density tokens (kit base: body uses --density-body; app.ts sets data-density). */

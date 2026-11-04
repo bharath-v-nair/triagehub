@@ -10,7 +10,6 @@
   /* Burn-in drift (--dx, --dy) moves the content inside the margin; the margin itself never reaches 0. */
   padding: calc(2vh + var(--dy, 0vh)) calc(3vw - var(--dx, 0vw)) calc(1.6vh - var(--dy, 0vh))
     calc(3vw + var(--dx, 0vw));
-  box-sizing: border-box;
   overflow: hidden;
   background: var(--background);
   color: var(--foreground);

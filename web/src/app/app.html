@@ -1,29 +1,100 @@
 <!-- A paired display (S6) is full screen: no staff header, sync notices or lock. -->
 @if (session.session()?.deviceKind !== 'display') {
-  @if (session.session()?.demo) {
-    <div class="synthetic-strip">Demo · synthetic data only</div>
-  }
-  <header class="bar">
-    <span class="brand">TriageHub</span>
-    @if (session.mode() === 'tour') {
-      <span class="tag">Tour · sample data, read-only</span>
+  <header
+    class="flex items-center gap-3 px-4 bg-card border-b border-border"
+    [class.h-16]="comfortable()"
+    [class.h-12]="!comfortable()"
+  >
+    <span class="font-bold tracking-tight flex items-center gap-2">
+      <span
+        class="inline-flex items-center justify-center w-6 h-6 rounded bg-foreground text-background"
+        aria-hidden="true"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          class="w-4 h-4"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </span>
+      TriageHub
+    </span>
+    @if (title()) {
+      <span class="text-muted-foreground" aria-hidden="true">/</span>
+      <h1
+        class="ml-1 truncate min-w-0"
+        [class.text-lg]="comfortable()"
+        [class.text-base]="!comfortable()"
+      >
+        {{ title() }}
+      </h1>
     }
-    <span class="spacer"></span>
-    <th-sync-status-chip
-      [state]="live.state()"
-      [pending]="sync.pending()"
-      [conflicts]="sync.conflicts()"
-      [rejected]="sync.rejected()"
-      [alarm]="sync.alarm()"
-      [lastDataAt]="live.lastDataAt()"
-      [now]="now()"
-    />
-    @if (session.mode() === 'live') {
-      <button type="button" class="btn btn-secondary" (click)="lock.lock()">
-        Lock / Switch user
-      </button>
+    @if (tour()) {
+      <span class="text-muted-foreground">Tour · sample data, read-only</span>
     }
+    <div class="ml-auto flex items-center gap-3 shrink-0">
+      <th-sync-status-chip
+        [state]="live.state()"
+        [pending]="sync.pending()"
+        [conflicts]="sync.conflicts()"
+        [rejected]="sync.rejected()"
+        [alarm]="sync.alarm()"
+        [lastDataAt]="live.lastDataAt()"
+        [now]="now()"
+      />
+      <time class="num text-muted-foreground" [attr.datetime]="now() | date: 'yyyy-MM-ddTHH:mm'">{{
+        clock()
+      }}</time>
+      @if (person(); as p) {
+        <span class="hidden lg:flex items-center gap-2 text-sm">
+          <span
+            class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-muted font-semibold"
+            aria-hidden="true"
+            >{{ p.initials }}</span
+          >
+          <span
+            ><span class="font-semibold">{{ p.name }}</span>
+            <span class="text-muted-foreground"> · {{ p.role }}</span></span
+          >
+        </span>
+      }
+      @if (session.mode() === 'live' && !locked()) {
+        <button
+          type="button"
+          class="btn btn-outline"
+          [class.btn-sm]="!comfortable()"
+          (click)="lock.lock()"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="4" y="10" width="16" height="11" rx="2" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+          </svg>
+          <span>Lock / Switch user</span>
+        </button>
+      }
+    </div>
   </header>
+  <!-- Phase 1 serves synthetic data only (design brief: synthetic banner on every screen). -->
+  <div class="synthetic-strip">
+    <span><strong>Synthetic data</strong> · demo only, not for clinical use</span>
+    @if (storage() === 'not-protected') {
+      <span role="status"
+        >Storage not protected on this browser: send saved work before closing it.</span
+      >
+    }
+  </div>
 
   <div class="notices">
     @if (sync.rejected() > 0) {
@@ -49,16 +120,11 @@
         <div>Sign in again to send saved work. Nothing is lost.</div>
       </div>
     }
-    @if (storage() === 'not-protected') {
-      <div class="alert" data-tone="info" role="status">
-        <div>Storage not protected on this browser: send saved work before closing it.</div>
-      </div>
-    }
   </div>
 }
 
 <main>
-  @if (lock.locked() && session.session()?.deviceKind !== 'display') {
+  @if (locked()) {
     <th-lock-screen />
   } @else {
     <router-outlet />
