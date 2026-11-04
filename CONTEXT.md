@@ -216,8 +216,12 @@ _Avoid_: Re-login
 A read-only screen at the nurses' station showing tokens per zone with wait, re-triage due and the responsible doctor, never names or complaints (ADR 0019).
 _Avoid_: Wall mode, staff TV
 
+**Care area**:
+The physical part of the ED where a zone's patients are cared for: triage desk, Red area, Yellow area, Green area. Each tablet and workstation has a care-area setting (ADR 0020); lists open filtered to it, never locked.
+_Avoid_: Zone (that is the acuity category), ward, section
+
 **Responsible doctor**:
-The doctor who has taken an arrival (first `/seen` or assessment author); shown as "With" on the board.
+The doctor who has taken an arrival (first `/seen`, including one a nurse records for that doctor (ADR 0020), or assessment author); shown as "With" on the board.
 _Avoid_: Owner, assignee
 
 **Waiting-room display**:
