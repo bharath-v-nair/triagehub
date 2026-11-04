@@ -42,6 +42,8 @@
   [data-density="comfortable"] .touch-target { display: inline-flex; align-items: center; min-height: var(--density-control); }
   .btn-block { width: 100%; }
   .btn[disabled], .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+  .btn-primary[aria-disabled="true"], .btn-primary[disabled] { background: var(--muted); color: var(--muted-foreground); border-color: var(--border); opacity: 1; }
+  .btn[aria-current="location"] { box-shadow: inset 0 -3px 0 var(--primary); color: var(--foreground); }
 
   /* ---------- Form fields (spartan hlmInput / hlmLabel) ---------- */
   .label { display: block; font-weight: 600; font-size: var(--density-small); color: var(--foreground); margin-bottom: 0.25rem; }

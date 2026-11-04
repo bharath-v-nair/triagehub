@@ -18,6 +18,10 @@ for (const w of [400, 500, 600, 700]) {
   const f = `ibm-plex-sans-latin-${w}-normal.woff2`;
   cpSync(at(`node_modules/@fontsource/ibm-plex-sans/files/${f}`), at(`dist/assets/fonts/${f}`));
 }
+for (const w of [400, 500, 600]) {
+  const f = `ibm-plex-mono-latin-${w}-normal.woff2`;
+  cpSync(at(`node_modules/@fontsource/ibm-plex-mono/files/${f}`), at(`dist/assets/fonts/${f}`));
+}
 for (const w of [400, 600]) {
   const f = `noto-sans-malayalam-malayalam-${w}-normal.woff2`;
   cpSync(at(`node_modules/@fontsource/noto-sans-malayalam/files/${f}`), at(`dist/assets/fonts/${f}`));

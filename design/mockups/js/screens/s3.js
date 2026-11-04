@@ -1,10 +1,13 @@
 // S3 Triage form. Follows the G.O. 998/2020 Triage Format order: airway, breathing, circulation,
 // disability, complaints, trauma, mechanism. Suggested zone shows the rule(s) that fired (ADR 0007);
-// a confirm-patient step runs before save (hazard H8, review S23).
+// a confirm-patient step runs before save (hazard H8, review S23). Direction D (ADR 0019): temperature in °F
+// by default with a per-entry °C switch and a unit-slip question (§9, H25); GRBS in mg/dL; an explicit
+// "No pulse" finding with AVPU U shows the brought-dead marker instead of a zone (§12, H24).
 import { html, icon, zoneBadge, zoneText, alert, errorState, statusChip, loadingLabel } from '../ui.js';
 import { shell } from '../shell.js';
 import { retriageList, listSkeleton, twoPane, nurse, tabletDenied } from './s4.js';
-import { arrivals, ruleVersion } from '../data.js';
+import { arrivals } from '../data.js';
+import { zoneChip, deadMarker } from '../board.js';
 
 const patient = arrivals.find((a) => a.token === '047');
 
@@ -24,9 +27,12 @@ const mechanism = {
   yellow: ['Suspected Child or Elderly Abuse', 'Stable spine injury (Any)', 'Pregnancy with Injury'],
 };
 
-const empty = { airway: null, stridor: null, rr: null, spo2: null, pr: null, sbp: null, dbp: null, avpu: null, gcs: null, cspine: null, sbc: null, glucose: null, temp: null, pain: null, pregnant: null, ticks: [] };
-const filled = { airway: 'Patent', stridor: 'No', rr: 26, spo2: 91, pr: 118, sbp: 104, dbp: 68, avpu: 'A', gcs: null, cspine: 'No', sbc: null, glucose: 6.1, temp: 37.4, pain: 3, pregnant: 'No', ticks: ['H/o Syncope'] };
+const empty = { airway: null, stridor: null, rr: null, spo2: null, pr: null, sbp: null, dbp: null, avpu: null, gcs: null, cspine: null, sbc: null, glucose: null, temp: null, tempUnit: 'F', noPulse: false, pain: null, pregnant: null, ticks: [] };
+const filled = { airway: 'Patent', stridor: 'No', rr: 26, spo2: 91, pr: 118, sbp: 104, dbp: 68, avpu: 'A', gcs: null, cspine: 'No', sbc: null, glucose: 110, temp: 99.3, tempUnit: 'F', noPulse: false, pain: 3, pregnant: 'No', ticks: ['H/o Syncope'] };
 const partial = { ...filled, rr: 20, spo2: null, pr: 92, sbp: null, dbp: null, ticks: [] };
+const unitSlip = { ...filled, temp: 37.4 };
+const pulseless = { ...empty, airway: 'Obstructed', avpu: 'U', noPulse: true };
+const pulselessPatient = { token: '070', name: 'Unknown male ~70', sex: 'M', age: 70, complaint: 'Collapsed at the bus stand, brought by the public', arrived: '10:41', waiting: 1 };
 const fired = { rr: 'RR > 24', spo2: 'SpO2 < 95%', pr: 'PR > 100' };
 
 function chipGroup(label, options, value, { id }) {
@@ -40,6 +46,22 @@ function vital(label, unit, value, { firedRule, expanded, gap, missing } = {}) {
     <span>${value == null ? html`<span class="v-empty">${missing ? html`<span class="font-semibold text-alert-warning-fg">Needed</span>` : 'Tap to enter'}</span>` : html`<span class="v-value">${value}</span><span class="v-unit">${unit}</span>`}
     ${firedRule ? html`<span class="v-fired flex mt-0.5">${icon('triangle')}Red · ${firedRule}</span>` : ''}</span>
   </button>`;
+}
+
+// Temperature: °F by default, °C per entry; the unit is stored with the reading and never auto-converted.
+function temperature(v, { slip } = {}) {
+  const u = v.tempUnit;
+  return html`<div id="temp-field" class="${slip ? 'col-span-3 flex gap-3 items-stretch' : ''}"><div class="flex flex-col gap-1.5">${vital('Temperature', `°${u}`, v.temp, { missing: slip })}
+    <div class="seg self-start" role="radiogroup" aria-label="Temperature unit">${['F', 'C'].map((x) => html`<button class="seg-b" role="radio" aria-checked="${u === x}">°${x}</button>`)}</div></div>
+    ${slip ? html`<div class="alert flex-1" data-tone="warning" role="alert">${icon('alert')}<div class="flex-1"><p class="alert-title">${v.temp} °F? Did you mean ${v.temp} °C?</p>
+      <p class="mt-0.5">${v.temp} °F isn't a living body temperature; ${v.temp} °C is. Pick one: nothing is converted for you.</p>
+      <div class="mt-2 flex gap-2"><button class="btn btn-primary">Yes, ${v.temp} °C</button><button class="btn btn-outline">Re-enter in °F</button></div></div></div>` : ''}</div>`;
+}
+
+// Pulse: a number, or the explicit finding "No pulse" (a blank pulse never counts as no pulse, H24).
+function pulse(v, firedRule) {
+  return html`<div class="flex flex-col gap-1.5">${v.noPulse ? html`<button class="vital" aria-haspopup="dialog"><span class="v-label">Pulse</span><span><span class="v-value">No pulse</span></span></button>` : vital('Pulse', '/min', v.pr, { firedRule })}
+    <button class="chip text-sm self-start" aria-pressed="${v.noPulse}">${icon('check', 'check')}No pulse felt</button></div>`;
 }
 
 function tickList(title, lists, ticks, id, extra = '') {
@@ -58,11 +80,11 @@ function formBody(ctx, v, { keypadFor } = {}) {
       <div class="grid grid-cols-4 gap-3">${vital('Resp. rate', '/min', v.rr, { firedRule: f('rr'), expanded: keypadFor === 'rr' })}${vital('SpO2', '%', v.spo2, { firedRule: f('spo2'), missing: m('spo2') })}</div>
     </section>
     <section aria-labelledby="sec-c" class="space-y-4"><h3 id="sec-c" class="text-lg">Circulation</h3>
-      <div class="grid grid-cols-4 gap-3">${vital('Pulse', '/min', v.pr, { firedRule: f('pr') })}${vital('Systolic BP', 'mmHg', v.sbp, { missing: m('sbp') })}${vital('Diastolic BP', 'mmHg', v.dbp, { missing: m('dbp') })}</div>
+      <div class="grid grid-cols-4 gap-3 items-start">${pulse(v, f('pr'))}${vital('Systolic BP', 'mmHg', v.sbp, { missing: m('sbp') })}${vital('Diastolic BP', 'mmHg', v.dbp, { missing: m('dbp') })}</div>
     </section>
     <section aria-labelledby="sec-d" class="space-y-4"><h3 id="sec-d" class="text-lg">Disability</h3>
       <div class="grid grid-cols-2 gap-6">${chipGroup('AVPU', ['A', 'V', 'P', 'U'], v.avpu, { id: 'l-avpu' })}${chipGroup('Cervical spine injury', ['No', 'Yes'], v.cspine, { id: 'l-cspine' })}</div>
-      <div class="grid grid-cols-4 gap-3">${vital('GCS (optional)', '/15', v.gcs)}${vital('Single breath count', '', v.sbc)}${vital('Glucose', 'mmol/L', v.glucose, { gap: true })}</div>
+      <div class="grid grid-cols-4 gap-3">${vital('GCS (optional)', '/15', v.gcs)}${vital('Single breath count', '', v.sbc)}${vital('GRBS', 'mg/dL', v.glucose, { gap: true })}</div>
     </section>
     ${tickList('Medical complaints', medical, v.ticks, 'm', html`<div class="grid grid-cols-4 gap-3">${vital('Burn', '% BSA', null)}</div>`)}
     ${tickList('Trauma: injuries identified', injuries, v.ticks, 'i')}
@@ -74,8 +96,7 @@ function formBody(ctx, v, { keypadFor } = {}) {
     <section aria-labelledby="sec-p" class="space-y-4"><h3 id="sec-p" class="text-lg">Patient factors and other readings</h3>
       <div class="grid grid-cols-2 gap-6">${chipGroup('Pregnant', ['No', 'Yes', 'Not applicable'], v.pregnant, { id: 'l-preg' })}
         <div><p class="label">Age (from registration)</p><p class="min-h-12 flex items-center"><strong class="text-lg num">${patient.age} years</strong><span class="text-muted-foreground ml-2">adult rules</span></p></div></div>
-      <div class="grid grid-cols-4 gap-3">${vital('Temperature', '°C', v.temp)}${vital('Pain (0–10)', '', v.pain)}</div>
-      <p class="hint">Temperature and pain are recorded; they don't drive a rule (the form's fever and pain items do).</p>
+      <div class="grid grid-cols-4 gap-3">${temperature(v, { slip: ctx.state === 'unit-slip' })}${vital('Pain (0–10)', '', v.pain)}</div>
     </section>
   </div>`;
 }
@@ -95,23 +116,27 @@ function sectionNav() {
 }
 
 function decisionBar(kind) {
-  const ruleLine = html`<p class="hint mt-1">Rules ${ruleVersion}</p>`;
   if (kind === 'none') {
     return html`<div class="flex items-center gap-4"><span class="zone-badge lg" data-zone="none">No suggestion yet</span>
-      <div class="flex-1"><p>Enter airway, breathing, circulation and AVPU to see a suggested zone.</p>${ruleLine}</div>
+      <div class="flex-1"><p>Enter airway, breathing, circulation and AVPU to see a suggested zone.</p></div>
       <button class="btn btn-primary btn-lg" aria-disabled="true">Confirm zone</button></div>`;
   }
   if (kind === 'suggested') {
     return html`<div class="flex items-center gap-5"><div><p class="eyebrow">Suggested zone</p><div class="mt-1">${zoneBadge('red', { size: 'xl' })}</div></div>
-      <div class="flex-1 min-w-0"><p class="font-semibold">4 rules fired; highest zone wins</p>
-        <ul class="text-sm mt-0.5 grid grid-cols-2 gap-x-4 gap-y-0.5"><li>${zoneText('red', 'SpO2 <95% · 91')}</li><li>${zoneText('red', 'RR < 10 or > 24 · 26')}</li><li>${zoneText('red', 'PR <60 or >100 · 118')}</li><li>${zoneText('red', 'H/o Syncope · ticked')}</li></ul>${ruleLine}</div>
-      <div class="flex flex-col gap-2 shrink-0"><button class="btn btn-primary btn-lg">Confirm Red</button><button class="btn btn-outline">Choose another zone</button></div></div>`;
+      <div class="flex-1 min-w-0"><p class="font-semibold">4 findings point to Red</p>
+        <ul class="text-sm mt-0.5 grid grid-cols-2 gap-x-4 gap-y-0.5"><li>${zoneText('red', 'SpO2 <95% · 91')}</li><li>${zoneText('red', 'RR < 10 or > 24 · 26')}</li><li>${zoneText('red', 'PR <60 or >100 · 118')}</li><li>${zoneText('red', 'H/o Syncope · ticked')}</li></ul></div>
+      <div class="flex flex-col gap-2 shrink-0"><button class="btn btn-primary btn-lg">Confirm ${zoneChip('red')}</button><button class="btn btn-outline">Choose another zone</button></div></div>`;
   }
   if (kind === 'incomplete') {
     return html`<div class="flex items-center gap-5"><div><p class="eyebrow">Suggested zone</p><div class="mt-1">${zoneBadge('incomplete', { size: 'xl' })}</div></div>
-      <div class="flex-1 min-w-0"><p class="font-semibold">Missing: SpO2, systolic and diastolic BP <span class="font-normal text-muted-foreground">(highlighted in the form)</span></p><p class="text-sm">No Red or Yellow rule fired. Enter them, or choose the zone yourself (not an override; Green with readings missing asks for a reason).</p>${ruleLine}</div>
+      <div class="flex-1 min-w-0"><p class="font-semibold">Missing: SpO2, systolic and diastolic BP <span class="font-normal text-muted-foreground">(highlighted in the form)</span></p><p class="text-sm">No Red or Yellow rule fired. Enter them, or choose the zone yourself (not an override; Green with readings missing asks for a reason).</p></div>
       <div class="flex flex-col gap-2 shrink-0"><button class="btn btn-primary btn-lg">Enter SpO2</button>
       <div class="flex gap-2" role="radiogroup" aria-label="Or choose the zone">${['red', 'yellow', 'green'].map((z) => html`<button class="chip !min-h-12" role="radio" aria-checked="false">${zoneText(z)}</button>`)}</div></div></div>`;
+  }
+  if (kind === 'no-pulse') {
+    return html`<div class="flex items-center gap-5">${deadMarker()}
+      <div class="flex-1 min-w-0"><p class="font-semibold">Unresponsive, no pulse: top of the doctor's board now.</p><p class="text-sm">Only a doctor records death (Black) or moves the patient to Red for resuscitation.</p></div>
+      <button class="btn btn-primary btn-lg shrink-0">Send to doctor now</button></div>`;
   }
   return '';
 }
@@ -159,10 +184,10 @@ function confirmPatient() {
   </div>`;
 }
 
-function formPane(ctx, { values, bar, keypadFor, overlay = '', top = '', retriage }) {
+function formPane(ctx, { values, bar, keypadFor, overlay = '', top = '', retriage, who = patient }) {
   return html`<div class="h-full flex flex-col">
     ${top}
-    ${identity(patient, { retriage })}
+    ${identity(who, { retriage })}
     ${sectionNav()}
     <div class="flex-1 min-h-0 overflow-auto px-6 py-6" tabindex="0" role="region" aria-label="Triage form">${formBody(ctx, values, { keypadFor })}</div>
     <div class="border-t-2 border-border bg-card px-6 py-4">${bar}</div>
@@ -185,11 +210,13 @@ export function render(ctx) {
   const s = ctx.state;
   let left = retriageList(ctx, { selected: '047' });
   let right;
-  ctx.showFired = ['suggested', 'confirm-patient', 'override', 'offline'].includes(s);
+  ctx.showFired = ['suggested', 'confirm-patient', 'override', 'offline', 'unit-slip'].includes(s);
   if (s === 'default' || s === 'cold-start') right = formPane(ctx, { values: empty, bar: decisionBar('none') });
   else if (s === 'keypad') right = formPane(ctx, { values: { ...empty, airway: 'Patent', stridor: 'No' }, bar: decisionBar('none'), keypadFor: 'rr', overlay: keypad() });
   else if (s === 'suggested') right = formPane(ctx, { values: filled, bar: decisionBar('suggested') });
   else if (s === 'incomplete') right = formPane(ctx, { values: partial, bar: decisionBar('incomplete') });
+  else if (s === 'unit-slip') right = formPane(ctx, { values: unitSlip, bar: decisionBar('suggested') });
+  else if (s === 'no-pulse') right = formPane(ctx, { values: pulseless, bar: decisionBar('no-pulse'), who: pulselessPatient });
   else if (s === 'override') right = formPane(ctx, { values: filled, bar: overridePanel() });
   else if (s === 'confirm-patient') right = formPane(ctx, { values: filled, bar: decisionBar('suggested'), overlay: confirmPatient() });
   else if (s === 'offline') right = formPane(ctx, { values: filled, bar: decisionBar('suggested'), top: html`<div class="px-6 pt-3 pb-3 bg-card">${alert('warning', 'Offline: you can keep triaging', 'Triages are saved and signed on this tablet first, then sent in order when the connection returns. Zone suggestions work offline.')}</div>` });
@@ -212,4 +239,9 @@ export function render(ctx) {
     });
   }
   return shell(ctx, { title: 'Triage', user: nurse, main: twoPane(left, right), denied: tabletDenied });
+}
+
+// Unit slip: show the temperature question in view.
+export function mount(ctx) {
+  if (ctx.state === 'unit-slip') document.getElementById('temp-field')?.scrollIntoView({ block: 'center' });
 }

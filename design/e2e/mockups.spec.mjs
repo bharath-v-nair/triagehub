@@ -4,7 +4,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { cases, kit, devices } from '../mockups/js/manifest.js';
-import { patientNames } from '../mockups/js/data.js';
+import { patientNames, arrivals, peakExtra } from '../mockups/js/data.js';
 
 const interactive = [
   'button', 'a[href]', 'input:not([type=hidden])', 'select', 'textarea',
@@ -58,6 +58,13 @@ for (const c of cases()) {
       expect(shown, 'patient names visible').toEqual([]);
     }
 
+    if (c.screen === 'wb') {
+      // ADR 0019 §10: tokens only on the staff wall board; no names, no complaints.
+      expect(patientNames.filter((n) => bodyText.includes(n)), 'patient names on the wall board').toEqual([]);
+      const complaints = [...new Set(arrivals.concat(peakExtra).map((a) => a.complaint))];
+      expect(complaints.filter((t) => bodyText.includes(t)), 'complaints on the wall board').toEqual([]);
+    }
+
     if (c.screen === 's6') {
       // ADR 0016: no Red panel or count; at most 3 rows (6 tokens) per panel; the call banner never pages.
       expect(await page.locator('[data-zone=red], [data-panel=red]').count(), 'Red shown on the display').toBe(0);
@@ -103,7 +110,8 @@ test('the token slip is 80 mm wide with the token as its largest text', async ({
 });
 
 test('the critical pulse plays once and is off under reduced motion', async ({ page }) => {
-  await open(page, 'screen.html?s=s5&state=default&theme=light&device=workstation', devices.workstation);
+  // The UI kit shows every timer state (realistic board data has no critical wait, F21).
+  await open(page, 'kit.html?theme=light&device=laptop', devices.laptop);
   const pulse = page.locator('[data-timer=critical]').first();
   expect(await pulse.evaluate((el) => getComputedStyle(el).animationIterationCount)).toBe('1');
   await page.emulateMedia({ reducedMotion: 'reduce' });

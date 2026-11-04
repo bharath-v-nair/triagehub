@@ -14,96 +14,96 @@ export const echartsThemes = {
     "backgroundColor": "transparent",
     "textStyle": {
       "fontFamily": "\"IBM Plex Sans\", \"Noto Sans Malayalam\", system-ui, sans-serif",
-      "color": "#15191E"
+      "color": "#1C1F23"
     },
     "title": {
       "textStyle": {
-        "color": "#15191E",
+        "color": "#1C1F23",
         "fontWeight": 600
       },
       "subtextStyle": {
-        "color": "#4A5561"
+        "color": "#565A61"
       }
     },
     "legend": {
       "textStyle": {
-        "color": "#4A5561"
+        "color": "#565A61"
       }
     },
     "tooltip": {
       "backgroundColor": "#FFFFFF",
-      "borderColor": "#D3D9E0",
+      "borderColor": "#E3DFD8",
       "textStyle": {
-        "color": "#15191E"
+        "color": "#1C1F23"
       }
     },
     "categoryAxis": {
       "axisLine": {
         "show": true,
         "lineStyle": {
-          "color": "#788593"
+          "color": "#858077"
         }
       },
       "axisTick": {
         "show": false
       },
       "axisLabel": {
-        "color": "#4A5561",
+        "color": "#565A61",
         "fontSize": 12
       },
       "splitLine": {
         "show": false
       },
       "nameTextStyle": {
-        "color": "#4A5561"
+        "color": "#565A61"
       }
     },
     "valueAxis": {
       "axisLine": {
         "show": true,
         "lineStyle": {
-          "color": "#788593"
+          "color": "#858077"
         }
       },
       "axisTick": {
         "show": false
       },
       "axisLabel": {
-        "color": "#4A5561",
+        "color": "#565A61",
         "fontSize": 12
       },
       "splitLine": {
         "show": true,
         "lineStyle": {
-          "color": "#E1E6EB"
+          "color": "#E8E5DF"
         }
       },
       "nameTextStyle": {
-        "color": "#4A5561"
+        "color": "#565A61"
       }
     },
     "timeAxis": {
       "axisLine": {
         "show": true,
         "lineStyle": {
-          "color": "#788593"
+          "color": "#858077"
         }
       },
       "axisTick": {
         "show": false
       },
       "axisLabel": {
-        "color": "#4A5561",
+        "color": "#565A61",
         "fontSize": 12
       },
       "splitLine": {
         "show": true,
         "lineStyle": {
-          "color": "#E1E6EB"
+          "color": "#E8E5DF"
         }
       },
       "nameTextStyle": {
-        "color": "#4A5561"
+        "color": "#565A61"
       }
     },
     "line": {
@@ -119,7 +119,7 @@ export const echartsThemes = {
     },
     "visualMap": {
       "textStyle": {
-        "color": "#4A5561"
+        "color": "#565A61"
       }
     },
     "markLine": {
@@ -141,96 +141,96 @@ export const echartsThemes = {
     "backgroundColor": "transparent",
     "textStyle": {
       "fontFamily": "\"IBM Plex Sans\", \"Noto Sans Malayalam\", system-ui, sans-serif",
-      "color": "#E6EAEE"
+      "color": "#E8E6E1"
     },
     "title": {
       "textStyle": {
-        "color": "#E6EAEE",
+        "color": "#E8E6E1",
         "fontWeight": 600
       },
       "subtextStyle": {
-        "color": "#A6B1BD"
+        "color": "#ABA79F"
       }
     },
     "legend": {
       "textStyle": {
-        "color": "#A6B1BD"
+        "color": "#ABA79F"
       }
     },
     "tooltip": {
-      "backgroundColor": "#1B222A",
-      "borderColor": "#2B343F",
+      "backgroundColor": "#212226",
+      "borderColor": "#34353A",
       "textStyle": {
-        "color": "#E6EAEE"
+        "color": "#E8E6E1"
       }
     },
     "categoryAxis": {
       "axisLine": {
         "show": true,
         "lineStyle": {
-          "color": "#6E7B89"
+          "color": "#77767A"
         }
       },
       "axisTick": {
         "show": false
       },
       "axisLabel": {
-        "color": "#A6B1BD",
+        "color": "#ABA79F",
         "fontSize": 12
       },
       "splitLine": {
         "show": false
       },
       "nameTextStyle": {
-        "color": "#A6B1BD"
+        "color": "#ABA79F"
       }
     },
     "valueAxis": {
       "axisLine": {
         "show": true,
         "lineStyle": {
-          "color": "#6E7B89"
+          "color": "#77767A"
         }
       },
       "axisTick": {
         "show": false
       },
       "axisLabel": {
-        "color": "#A6B1BD",
+        "color": "#ABA79F",
         "fontSize": 12
       },
       "splitLine": {
         "show": true,
         "lineStyle": {
-          "color": "#262E38"
+          "color": "#2A2B2F"
         }
       },
       "nameTextStyle": {
-        "color": "#A6B1BD"
+        "color": "#ABA79F"
       }
     },
     "timeAxis": {
       "axisLine": {
         "show": true,
         "lineStyle": {
-          "color": "#6E7B89"
+          "color": "#77767A"
         }
       },
       "axisTick": {
         "show": false
       },
       "axisLabel": {
-        "color": "#A6B1BD",
+        "color": "#ABA79F",
         "fontSize": 12
       },
       "splitLine": {
         "show": true,
         "lineStyle": {
-          "color": "#262E38"
+          "color": "#2A2B2F"
         }
       },
       "nameTextStyle": {
-        "color": "#A6B1BD"
+        "color": "#ABA79F"
       }
     },
     "line": {
@@ -246,7 +246,7 @@ export const echartsThemes = {
     },
     "visualMap": {
       "textStyle": {
-        "color": "#A6B1BD"
+        "color": "#ABA79F"
       }
     },
     "markLine": {

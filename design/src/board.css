@@ -1,0 +1,156 @@
+/* Direction D (ADR 0019): the board pieces shared by S5 (table D and columns E), the staff wall board
+   and the triage screen. Every colour comes from tokens.css; zone colours only mean zones, and
+   every timer or urgency state is violet with words. */
+
+@layer components {
+  /* Late / critical text: solid violet on light, the lighter violet on dark (4.5:1 on cards). */
+  :root { --late-fg: var(--timer-overdue-fill); --crit-fg: var(--timer-critical-fill); --bar-track: var(--muted); --bar-ok: var(--input); }
+  .dark { --late-fg: var(--timer-due-soon-fg); --crit-fg: var(--alert-critical-fg); --bar-track: var(--secondary); }
+
+  .mono, .tok { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .tok { font-weight: 600; letter-spacing: -0.01em; }
+
+  /* Small "Synthetic" tag beside the product name (replaces the full-width strip, ADR 0019 §8). */
+  .synthetic-tag {
+    display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px;
+    border: 1px solid var(--border); background: var(--muted); color: var(--muted-foreground);
+    font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+  }
+
+  /* Segmented control: zone filter and the per-doctor Table / Columns switch. */
+  .seg { display: inline-flex; border: 1px solid var(--input); border-radius: var(--radius); overflow: hidden; background: var(--card); }
+  .seg-b { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; font-weight: 600; border-left: 1px solid var(--border); color: var(--foreground); }
+  .seg-b:first-child { border-left: 0; }
+  .seg-b svg { width: 0.8em; height: 0.8em; }
+  .seg-b .n { font-family: var(--font-mono); font-weight: 400; color: var(--muted-foreground); }
+  .seg-b[aria-pressed="true"], .seg-b[aria-checked="true"] { background: var(--foreground); color: var(--background); }
+  [data-density="comfortable"] .seg-b { min-height: var(--density-control); min-width: var(--density-control); justify-content: center; }
+  .seg-b[aria-pressed="true"] .n { color: inherit; opacity: 0.8; }
+  .zshape-red { color: var(--zone-red-fg); } .zshape-yellow { color: var(--zone-yellow-edge); } .zshape-green { color: var(--zone-green-fg); }
+
+  /* Wait for a doctor: minutes, a bar that fills to the zone's target, words when late. */
+  .wait { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 8px; min-width: 128px; }
+  .wait-n { font-family: var(--font-mono); font-weight: 600; font-size: 1.05em; }
+  .wait-n small { font-size: 0.75em; font-weight: 400; color: var(--muted-foreground); margin-left: 2px; }
+  .wait-bar { width: 88px; height: 4px; border-radius: 2px; background: var(--bar-track); overflow: hidden; align-self: center; }
+  .wait-bar i { display: block; height: 100%; border-radius: 2px; background: var(--bar-ok); }
+  .wait-note { grid-column: 1 / -1; font-size: var(--density-small); color: var(--muted-foreground); line-height: 1.25; }
+  .wait[data-s="seen"] { display: block; }
+  .wait[data-s="due"] .wait-bar i { background: var(--timer-due-soon-edge); }
+  .wait[data-s="over"] .wait-bar i { background: var(--timer-overdue-fill); }
+  .wait[data-s="critical"] .wait-bar i { background: var(--timer-critical-fill); }
+  .dark .wait[data-s="over"] .wait-bar i, .dark .wait[data-s="critical"] .wait-bar i { background: var(--timer-due-soon-edge); }
+  .wait[data-s="over"] .wait-n, .wait[data-s="over"] .wait-note { color: var(--late-fg); font-weight: 600; }
+  .wait[data-s="critical"] .wait-n, .wait[data-s="critical"] .wait-note { color: var(--crit-fg); font-weight: 700; }
+
+  /* Re-triage / status text: only when it needs action. */
+  .rt { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--muted-foreground); }
+  .rt svg { width: 1em; height: 1em; flex: none; }
+  .rt[data-s="due-soon"] { color: var(--late-fg); font-weight: 600; }
+  .rt[data-s="overdue"] { color: var(--late-fg); font-weight: 700; }
+  .rt[data-s="critical"] { color: var(--crit-fg); font-weight: 700; }
+
+  .flag { display: inline-flex; align-items: center; gap: 4px; color: var(--muted-foreground); font-size: var(--density-small); white-space: nowrap; }
+  .flag svg { width: 1em; height: 1em; }
+  .flag-hot { color: var(--timer-critical-ink); background: var(--timer-critical-fill); padding: 1px 7px; border-radius: var(--radius-sm); font-weight: 700; }
+  .dark .flag-hot { background: var(--timer-overdue-fill); }
+
+  /* Nurse vs rules mismatch (ADR 0019 §5). */
+  .mismatch { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .mismatch-k { font-size: 11px; font-weight: 600; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.04em; }
+
+  /* Brought dead / no pulse on arrival, awaiting a doctor (ADR 0019 §12): black dashed outline, never filled. */
+  .dead-marker {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: var(--radius-sm);
+    border: 2px solid var(--zone-black-edge); background: var(--zone-black-tint); color: var(--foreground); font-weight: 700; white-space: nowrap;
+  }
+  .btn-dark { background: var(--foreground); color: var(--background); }
+  .btn-dark:hover { opacity: 0.9; }
+  .dead-marker .x { font-size: 1.1em; line-height: 1; }
+
+  /* Doctor who has taken the patient ("With", ADR 0019 §3). */
+  .with { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .with .av { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 999px; background: var(--accent); color: var(--accent-foreground); font-size: 10.5px; font-weight: 700; }
+
+  /* "Needs doctor now": pinned above the board in both views. */
+  .needs { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--timer-critical-fill); border-radius: var(--radius); }
+  .dark .needs { border-left-color: var(--timer-due-soon-edge); }
+  .needs-h { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--border); }
+  .needs-h h2 { display: flex; align-items: center; gap: 8px; font-size: 1em; color: var(--crit-fg); }
+  .needs-h h2 svg { width: 1.1em; height: 1.1em; }
+  .needs-h .count { font-family: var(--font-mono); font-size: 12px; background: var(--timer-critical-fill); color: #fff; border-radius: 999px; padding: 0 7px; }
+  .needs li { display: grid; grid-template-columns: 300px 56px 230px minmax(0, 1fr) 160px 96px; align-items: center; gap: 12px; padding: 5px 14px; border-top: 1px solid var(--border); }
+  .needs li:first-child { border-top: 0; }
+  .needs .next { font-weight: 700; margin-right: 8px; }
+
+  /* Group header row (AG Grid full-width row; also the sticky copy above the grid). */
+  .grp-head { display: flex; align-items: center; gap: 10px; height: 100%; padding: 0 12px; background: var(--background); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: var(--density-small); }
+  .grp-head .n { font-family: var(--font-mono); font-weight: 600; color: var(--foreground); }
+  .grp-head .target { color: var(--muted-foreground); }
+  .grp-head .late { color: var(--late-fg); font-weight: 700; }
+  .grp-sticky { position: absolute; left: 1px; right: 1px; height: 34px; z-index: 3; pointer-events: none; box-shadow: 0 2px 4px rgb(0 0 0 / 0.06); }
+  .zone-badge.sm { font-size: 12.5px; padding: 0.1em 0.55em 0.1em 0.45em; }
+
+  /* Token cell: zone shape in the zone colour, then the token. */
+  .tk { display: inline-flex; align-items: center; gap: 8px; }
+  .tk svg { width: 0.8em; height: 0.8em; }
+  .tk .tok { font-size: 1.1em; }
+  .zs-none { display: inline-block; width: 0.8em; height: 0.8em; border: 1.5px dashed var(--input); border-radius: 2px; }
+  .ag-row.zr-red { box-shadow: inset 3px 0 0 var(--zone-red-fill); } .ag-row.zr-yellow { box-shadow: inset 3px 0 0 var(--zone-yellow-fill); }
+  .ag-row.zr-green { box-shadow: inset 3px 0 0 var(--zone-green-fill); } .ag-row.zr-none { box-shadow: inset 3px 0 0 var(--input); }
+  .ag-full-width-row { border-bottom: 0; }
+  .board-grid .ag-cell { display: flex; align-items: center; line-height: 1.3; }
+  .board-grid .wait { grid-template-columns: auto auto 1fr; }
+  .board-grid .wait-note { grid-column: auto; white-space: nowrap; }
+
+  /* Columns view E (per doctor). */
+  .zcols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; height: 100%; }
+  .zcol { display: flex; flex-direction: column; min-height: 0; background: var(--muted); border-radius: var(--radius-lg); }
+  .zcol-h { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 9px 12px; font-size: var(--density-small); }
+  .zcol-h .n { font-family: var(--font-mono); font-weight: 600; }
+  .zcol-h .target { color: var(--muted-foreground); }
+  .zcol-h .late { color: var(--late-fg); font-weight: 700; margin-left: auto; }
+  .zcol ul { flex: 1; min-height: 0; overflow: hidden; padding: 0 8px; display: flex; flex-direction: column; gap: 6px; }
+  .zcard { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--rail, var(--input)); border-radius: var(--radius); padding: 7px 10px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: center; }
+  .zcard[data-z="red"] { --rail: var(--zone-red-fill); } .zcard[data-z="yellow"] { --rail: var(--zone-yellow-fill); } .zcard[data-z="green"] { --rail: var(--zone-green-fill); }
+  .zcard .tok { font-size: 1.15em; }
+  .zcard .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .zcard .sub { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; color: var(--muted-foreground); font-size: var(--density-small); }
+  .zcard .sub > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .zcard .wait { min-width: 0; grid-template-columns: auto auto; }
+  .zcard .wait-note { text-align: right; }
+  .zcard .wait-bar { width: 64px; }
+  .zmore { margin: 6px 8px 8px; min-height: 32px; border-radius: var(--radius); border: 1px dashed var(--input); color: var(--foreground); font-weight: 600; background: var(--card); }
+
+  /* Staff wall board (ADR 0019 §10): tokens only, read across the room. Dark, like the display. */
+  .wall { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 18px 28px 22px; background: var(--background); color: var(--foreground); }
+  .wall-h { display: flex; align-items: center; gap: 18px; font-size: 26px; }
+  .wall-h .clock { margin-left: auto; font-family: var(--font-mono); font-size: 34px; font-weight: 600; }
+  .wall-needs { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 30px; padding: 12px 18px; border: 3px solid var(--timer-due-soon-edge); border-radius: var(--radius-lg); font-size: 28px; }
+  .wall-needs h2 { font-size: 26px; color: var(--crit-fg); display: flex; align-items: center; gap: 8px; }
+  .wall-needs .item { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; }
+  .wall-needs .tok { font-size: 42px; }
+  .wall-needs .zone-badge, .wall-needs .flag-hot { font-size: 24px; }
+  .wall-grp { display: grid; grid-template-columns: 210px 1fr; gap: 16px; align-items: start; border-top: 1px solid var(--border); padding-top: 10px; }
+  .wall-grp-h { display: flex; flex-direction: column; gap: 6px; font-size: 24px; }
+  .wall-grp-h .zone-badge { font-size: 28px; align-self: flex-start; }
+  .wall-grp-h .target { color: var(--muted-foreground); }
+  .wall-grp-h .late { color: var(--late-fg); font-weight: 700; }
+  .wall-items { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 12px; }
+  .wall-item { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; min-height: 84px; padding: 6px 12px; border-radius: var(--radius); background: var(--card); border-left: 6px solid var(--rail, var(--input)); }
+  .wall-item[data-z="red"] { --rail: var(--zone-red-fill); } .wall-item[data-z="yellow"] { --rail: var(--zone-yellow-fill); } .wall-item[data-z="green"] { --rail: var(--zone-green-fill); }
+  .wall-item .tok { font-size: 46px; line-height: 1; }
+  .wall-item .meta { display: flex; flex-direction: column; gap: 2px; font-size: 26px; min-width: 0; }
+  .wall-item .st { font-size: 23px; }
+  .wall-item .wait + .st { white-space: nowrap; }
+  .wall-item .wait { min-width: 0; font-size: 30px; grid-template-columns: auto 1fr; }
+  .wall-item .wait-note { font-size: 26px; }
+  .wall-item .wait-bar { width: 100%; max-width: 120px; height: 6px; }
+  .wall-item .st { color: var(--muted-foreground); line-height: 1.2; }
+  .wall-item .st.hot { color: var(--late-fg); font-weight: 700; }
+  .wall-legend { margin-top: auto; display: flex; gap: 28px; color: var(--muted-foreground); font-size: 22px; }
+  .wall-stale { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-radius: var(--radius-lg); background: var(--alert-warning-fill); color: var(--alert-warning-ink); font-size: 30px; font-weight: 700; }
+  .wall.stale .wall-item, .wall.stale .wall-needs { filter: grayscale(1); }
+  .wall.stale .tok, .wall.stale .wait-n, .wall.stale .st { color: var(--muted-foreground) !important; }
+  .wall.stale .wait-bar { opacity: 0.4; }
+}

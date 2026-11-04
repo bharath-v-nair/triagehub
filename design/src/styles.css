@@ -4,6 +4,7 @@
 @import "../tokens/generated/tailwind-theme.css";
 @import "./fonts.css";
 @import "./kit.css";
+@import "./board.css";
 
 @source "../mockups";
 @custom-variant dark (&:where(.dark, .dark *));

@@ -93,5 +93,5 @@ export function render(ctx) {
     main = twoPane(retriageList(ctx, { filter: s === 'due-only' ? 'due' : 'all' }), summary(ctx));
   }
   if (s === 'offline') ctx.dataAge = '3 min';
-  return shell(ctx, { title: 'Re-triage', user: nurse, main, denied: tabletDenied, stripRight: html`<span>Re-triage times: v1 provisional (Red 15, Yellow 15, Green 60 min)</span>` });
+  return shell(ctx, { title: 'Re-triage', user: nurse, main, denied: tabletDenied });
 }

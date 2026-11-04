@@ -1,4 +1,4 @@
-// App shell for staff screens: top bar, synthetic strip, and the states every screen shares
+// App shell for staff screens: top bar with the Synthetic tag (ADR 0019 §8), and the states every screen shares
 // (locked, permission denied, cold start). Screens pass their own main content per state.
 import { html, icon, statusChip, deniedState, alert } from './ui.js';
 import { site, staff, now } from './data.js';
@@ -17,7 +17,7 @@ function topBar(ctx, { title, user, locked }) {
   return html`<header class="flex items-center gap-3 px-4 ${big ? 'h-16' : 'h-12'} bg-card border-b border-border">
     <span class="font-bold tracking-tight flex items-center gap-2">
       <span class="inline-flex items-center justify-center w-6 h-6 rounded bg-foreground text-background" aria-hidden="true">${icon('plus', 'w-4 h-4')}</span>
-      <span class="${compactSite ? 'sr-only' : ''}">TriageHub</span></span>
+      <span class="${compactSite ? 'sr-only' : ''}">TriageHub</span><span class="synthetic-tag" title="Synthetic data · demo only, not for clinical use">Synthetic</span></span>
     <span class="text-muted-foreground ${compactSite ? 'hidden' : ''}" aria-hidden="true">/</span>
     <span class="text-muted-foreground truncate ${compactSite ? 'hidden' : ''}">${ctx.siteLabel ?? `${site.name} · ${site.unit}`}</span>
     <h1 class="${big ? 'text-lg' : 'text-base'} ml-1 truncate min-w-0">${title}</h1>
@@ -32,8 +32,9 @@ function topBar(ctx, { title, user, locked }) {
   </header>`;
 }
 
+// A thin strip only for screen-level links (central screens); the synthetic notice is the tag.
 function strip(ctx, right) {
-  return html`<div class="synthetic-strip"><span><strong>Synthetic data</strong> · demo only, not for clinical use</span>${right ?? ''}</div>`;
+  return right ? html`<div class="synthetic-strip justify-end">${right}</div>` : '';
 }
 
 // Lock = hide (ADR 0009): no patient data in the page, staff on this device listed for resume.

@@ -18,4 +18,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end('not found');
   }
-}).listen(port, '127.0.0.1', () => console.log(`mockups: http://127.0.0.1:${port}/`));
+}).listen(port, process.env.HOST ?? '127.0.0.1', () => console.log(`mockups: http://${process.env.HOST ?? '127.0.0.1'}:${port}/`));
