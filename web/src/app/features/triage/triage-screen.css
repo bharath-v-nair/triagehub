@@ -1,25 +1,50 @@
+/* The tablet fills the window under the shell header (main is a flex column; a zero basis keeps the page from
+   stretching), so only the list and the form scroll and the decision bar stays on screen (B5). */
+:host {
+  display: block;
+  flex: 1 1 0;
+  min-height: 34rem;
+}
 .two-pane {
   display: grid;
-  grid-template-columns: 22rem minmax(0, 1fr);
-  min-height: calc(100dvh - 64px);
+  grid-template-columns: 25rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
 }
+@media (max-width: 64rem) {
+  .two-pane {
+    grid-template-columns: 20rem minmax(0, 1fr);
+  }
+}
+.pad {
+  margin: 12px;
+}
+.mt {
+  margin-top: 8px;
+}
+
+/* ---------- S4 list ---------- */
 .list-pane {
-  position: sticky;
-  top: 0;
-  align-self: start;
-  max-height: 100dvh;
-  overflow: auto;
-  border-right: 1px solid var(--border);
-  background: var(--card);
+  /* Its sticky group headers stay inside the list, under the confirm dialog's backdrop. */
+  isolation: isolate;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  border-right: 1px solid var(--border);
+  background: var(--card);
 }
 .list-head {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   padding: 12px;
   border-bottom: 1px solid var(--border);
+}
+.list-title {
+  font-size: 1.125rem;
+}
+.count {
+  color: var(--muted-foreground);
+  font-weight: 400;
 }
 .token-row {
   display: flex;
@@ -32,175 +57,159 @@
   flex: 1;
   min-height: 48px;
 }
-.pad {
-  padding: 12px;
-}
 .rt-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   list-style: none;
   margin: 0;
   padding: 0;
-  overflow: auto;
+}
+.rt-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.group-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--muted);
+  border-bottom: 1px solid var(--border);
+  font-size: 1rem;
 }
 .rt-row {
   width: 100%;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   padding: 10px 12px;
-  min-height: 56px;
+  min-height: 64px;
   text-align: left;
+  color: var(--foreground);
   background: var(--card);
   border: 0;
   border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.rt-row:hover {
+  background: var(--muted);
+}
+.rt-row[aria-current='true'] {
+  background: var(--accent);
+}
+.rt-tok {
+  width: 4rem;
+  flex: none;
+  display: grid;
+  gap: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 .tok {
-  font-size: 24px;
+  font-size: 1.5rem;
   font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  min-width: 3.5rem;
 }
-.form-pane {
+.new {
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.rt-who {
+  flex: 1;
   min-width: 0;
   display: grid;
+  gap: 3px;
+}
+.name {
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+.unsent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--alert-warning-fg);
+}
+.unsent svg {
+  width: 1em;
+  height: 1em;
+}
+.rt-row .timer {
+  flex: none;
+}
+.rt-row .dead-marker {
+  justify-self: start;
+  font-size: var(--density-small);
+}
+.dead-marker svg {
+  width: 0.8em;
+  height: 0.8em;
+}
+.empty-list {
+  padding: 24px 16px;
+  color: var(--muted-foreground);
+}
+
+/* ---------- Right pane ---------- */
+.form-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+th-triage-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.rest {
+  overflow: auto;
+  display: grid;
   align-content: start;
-  gap: 12px;
-  padding: 16px;
+  gap: 16px;
+  padding: 24px;
+}
+.next {
+  max-width: 36rem;
+  padding: 20px 24px;
+}
+.next-who {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 1.25rem;
+  font-weight: 600;
 }
 .empty {
   padding: 48px 16px;
   text-align: center;
 }
-.tform {
-  display: grid;
-  gap: 16px;
+.empty h2 {
+  font-size: 1.25rem;
 }
-.tform-body {
-  display: grid;
-  gap: 20px;
-}
-.tsec {
-  display: grid;
-  gap: 12px;
-}
-.tsec h3 {
-  margin: 0;
-  font-size: 18px;
-}
-.grid3,
-.grid4 {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.grid4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.field {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  min-width: 0;
-}
-.field .input,
-.token-row .input {
-  width: 100%;
-  min-width: 0;
-}
-.age {
-  display: flex;
-  gap: 8px;
-}
-.age .input {
-  width: 6rem;
-  flex: none;
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.check-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 48px;
-}
-.check-row input {
-  width: 24px;
-  height: 24px;
-}
-.err {
-  color: var(--destructive);
-  margin: 0;
-  font-weight: 600;
-}
-.warn {
-  color: var(--alert-warning-fg);
-}
-.decision {
-  position: sticky;
-  bottom: 0;
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.suggest,
-.decide {
+.next-dead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-}
-.decide .field {
-  min-width: 12rem;
-}
-.confirm {
-  width: min(40rem, calc(100vw - 32px));
-  padding: 24px;
-  display: grid;
-  gap: 12px;
-  z-index: 40;
-}
-.backdrop {
-  z-index: 30;
-}
-.who {
-  display: grid;
-  grid-template-columns: 6rem 1fr;
   gap: 8px;
-  margin: 0;
-  font-size: 20px;
-}
-.who dt {
-  color: var(--muted-foreground);
-}
-.who dd {
-  margin: 0;
+  margin-top: 8px;
   font-weight: 600;
-}
-.actions {
-  display: flex;
-  gap: 12px;
-}
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-}
-@media (max-width: 1100px) {
-  .two-pane {
-    grid-template-columns: 18rem minmax(0, 1fr);
-  }
-  .grid4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }

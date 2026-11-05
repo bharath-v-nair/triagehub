@@ -172,13 +172,24 @@ test.describe('layout integrity', () => {
     await expectCleanLayout(page, 'S2 no signs of life');
   });
 
-  test('S3 triage form', async ({ page }) => {
-    await new FakeApi(sessionFor('Nurse')).attach(page);
+  test('S3 triage form and S4 list', async ({ page }) => {
+    const api = new FakeApi(sessionFor('Nurse'));
+    await api.attach(page);
+    api.board = [boardItem('040', null), boardItem('041', 'green'), boardItem('042', 'red')];
     await signIn(page);
+    await expect(page.getByTestId('retriage-row')).toHaveCount(3);
     await page.getByLabel('Slip token').fill('058');
     await page.getByRole('button', { name: 'Open', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save triage' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Triage form' })).toBeVisible();
     await expectCleanLayout(page, 'S3 triage');
+    // A Red suggestion with its findings and a unit-slip question: the fullest decision bar.
+    await page.getByLabel('Age', { exact: true }).fill('40');
+    await page.getByRole('radio', { name: 'Male', exact: true }).click();
+    await page.getByRole('radio', { name: 'Noisy breathing / stridor' }).click();
+    await page.getByLabel('SpO2 (%)', { exact: true }).fill('88');
+    await page.getByLabel('Temperature (°F)', { exact: true }).fill('37.4');
+    await expect(page.getByText('Did you mean °C?')).toBeVisible();
+    await expectCleanLayout(page, 'S3 triage, Red with a unit slip');
   });
 
   test('S5 board and patient view', async ({ page }) => {

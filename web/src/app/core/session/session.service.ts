@@ -52,6 +52,11 @@ export class SessionService {
       const fresh = await firstValueFrom(this.#http.get<Session>(`${API_BASE}/session`));
       this.session.set(fresh);
       await this.#db.setMeta(CACHE_KEY, fresh);
+      // A sign-in this app did not see (the Development sign-in page) still belongs on the lock screen, or a lock
+      // would leave nobody to resume with the PIN.
+      const roster = await this.roster();
+      if (fresh.staffId && !roster.some((r) => r.session.staffId === fresh.staffId))
+        await this.#db.setMeta(ROSTER_KEY, [...roster, { session: fresh, signedInAt: Date.now() }]);
     } catch (e) {
       if (e instanceof HttpErrorResponse && e.status === 401) {
         this.session.set(null);

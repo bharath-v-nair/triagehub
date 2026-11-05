@@ -1,7 +1,8 @@
-import { NgTemplateOutlet, TitleCasePipe } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -12,6 +13,9 @@ import {
 } from '@angular/core';
 import { uuidv7 } from '../../core/ids/uuidv7';
 import { CommandService } from '../../core/sync/command.service';
+import { Icon } from '../../ui/icon';
+import { ZoneChip, zoneWord } from '../../ui/zone-chip';
+import { type TempUnit, checkTemperature, TEMP_RANGE } from './temperature';
 import { type Zone, dueAfter } from './retriage';
 import { type Evaluation, evaluate } from './rule-evaluator';
 import {
@@ -31,14 +35,18 @@ import {
   pregnancyAsked,
 } from './triage-command';
 
-/** The arrival being triaged; identity is only what this tablet already knows (never earlier vitals). */
+/** The arrival being triaged; identity is the desk's (B3) or what this tablet knows, never earlier vitals. */
 export interface TriagePatient {
   arrivalId: string;
   token: string;
   /** Not known on this tablet: a token-linked stub the server joins to the desk's arrival (ADR 0015 B4). */
   stub: boolean;
   retriage: boolean;
+  /** Name, age and sex came from the desk: shown read-only, asked only where the desk left a gap. */
+  fromDesk?: boolean;
   name?: string;
+  /** From the desk, for the header ("arrived 10:33"), so the nurse can check it is the right patient. */
+  arrivedAt?: string | null;
   age?: string;
   ageUnit?: 'years' | 'months';
   sex?: Sex | null;
@@ -59,17 +67,30 @@ interface Pending {
   raiseMlc: boolean;
 }
 
+interface RuleInfo {
+  zone: string | null;
+  effect: string;
+  label: string;
+  /** The form fields its condition reads (age and sex are branch guards, not findings). */
+  fields: Set<string>;
+}
+export interface Finding {
+  zone: string;
+  label: string;
+}
+
 const ZONES: { value: ConfirmedZone; label: string }[] = [
   { value: 'red', label: 'Red' },
   { value: 'yellow', label: 'Yellow' },
   { value: 'green', label: 'Green' },
 ];
+const RANK: Record<string, number> = { red: 0, yellow: 1, green: 2 };
 const REASONS = ['Re-measured', 'Known baseline', 'Clinical judgement', 'Other'];
 const SEXES: { value: Sex; label: string }[] = [
   { value: 'male', label: 'Male' },
   { value: 'female', label: 'Female' },
   { value: 'other', label: 'Other' },
-  { value: 'unknown', label: 'Unknown' },
+  { value: 'unknown', label: 'Not sure' },
 ];
 const SEX_LABEL = Object.fromEntries(SEXES.map((s) => [s.value, s.label]));
 const INCOMPLETE: Evaluation = {
@@ -93,46 +114,153 @@ const INPUT_LABEL: Record<string, string> = {
   singleBreathCount: 'single breath count',
   pregnancy: 'pregnancy',
 };
+/** The element to focus for a missing rule input or a form error (B4: focus and name the first one). */
+const FIELD_ID: Record<string, string> = {
+  ageMonths: 'tf-age',
+  age: 'tf-age',
+  sex: 'tf-sex',
+  airway: 'tf-airway',
+  avpuOrGcs: 'tf-avpu',
+  pregnancy: 'tf-pregnancy',
+  temperature: 'tf-temperature',
+  zone: 'tf-zone',
+  reason: 'tf-reason',
+};
+const ERROR_TEXT: Record<TriageError, string> = {
+  age: 'Enter the age',
+  sex: 'Choose the sex',
+  temperature: 'Enter the temperature',
+  zone: 'Choose the zone',
+  reason: 'Choose the reason for a different zone',
+};
+const LIST_ZONE = /^(RED|YELLOW|GREEN)\s*[—-]\s*(.+)$/;
+const sentence = (t: string) => t.charAt(0) + t.slice(1).toLowerCase();
+/** Rule variables that are not a reading on the form, and the field a reading variable sits in. */
+const GUARDS = new Set(['ageMonths', 'sex', 'pregnancy', 'temperatureUnit']);
+const VAR_FIELD: Record<string, string> = { temperatureC: 'temperature', stridor: 'airway' };
+
+function vars(node: unknown, out: Set<string>): Set<string> {
+  if (Array.isArray(node)) node.forEach((n) => vars(n, out));
+  else if (node && typeof node === 'object')
+    for (const [op, arg] of Object.entries(node)) {
+      if (op === 'var' && typeof arg === 'string') {
+        if (!GUARDS.has(arg)) out.add(VAR_FIELD[arg] ?? arg);
+      } else vars(arg, out);
+    }
+  return out;
+}
 
 /**
- * S3 triage form (ADR 0017 §3, LLD §4.2): the G.O. Triage Format in its order and wording. The suggestion is the server's
- * rule version run on this tablet; the nurse confirms it or chooses another zone with a reason; nothing is saved until
- * the confirm-patient step (hazard H8, review S23) is answered "Yes, this patient".
+ * S3 triage form (ADR 0017 §3, LLD §4.2) in direction D (ADR 0019): the G.O. Triage Format in its order and wording,
+ * readings as value tiles flagged with the rule they fired. The suggestion is the server's rule version run on this
+ * tablet; the nurse confirms it or chooses another zone with a reason; nothing is saved until the confirm-patient step
+ * (hazard H8, review S23) is answered yes.
  */
 @Component({
   selector: 'th-triage-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, TitleCasePipe],
+  imports: [NgTemplateOutlet, Icon, ZoneChip],
   templateUrl: './triage-form.html',
-  styleUrl: './triage-screen.css',
+  styleUrl: './triage-form.css',
 })
 export class TriageForm {
   readonly #commands = inject(CommandService);
+  readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly patient = input.required<TriagePatient>();
   readonly ruleVersion = input<Record<string, unknown> | null>(null);
+  /** The site's default temperature unit (ADR 0019 §9), pre-selected on every new entry. */
+  readonly unit = input<TempUnit>('F');
   readonly saved = output<TriageSaved>();
 
   protected readonly sexes = SEXES;
   protected readonly zones = ZONES;
   protected readonly reasons = REASONS;
+  protected readonly range = TEMP_RANGE;
+  protected readonly zoneWord = zoneWord;
   protected readonly form = signal<Form>(blankTriage());
   protected readonly chosenZone = signal<ConfirmedZone | null>(null);
+  /** "Choose another zone" opens the override panel in the decision bar. */
+  protected readonly overriding = signal(false);
   protected readonly reason = signal('');
   protected readonly note = signal('');
+  protected readonly search = signal('');
   protected readonly errors = signal<TriageError[]>([]);
   protected readonly pending = signal<Pending | null>(null);
   protected readonly busy = signal(false);
   protected readonly saveError = signal<string | null>(null);
 
   protected readonly groups = computed(() => complaintGroups(this.ruleVersion()));
+  /** Complaint search: sections and groups with no match are left out; ticked items stay in the chips at the top. */
+  protected readonly shownGroups = computed(() => {
+    const q = this.search().trim().toLowerCase();
+    if (!q) return this.groups();
+    return this.groups()
+      .map((g) => ({
+        ...g,
+        sections: g.sections
+          .map((sec) => ({
+            ...sec,
+            items: sec.items.filter((i) => i.label.toLowerCase().includes(q)),
+          }))
+          .filter((sec) => sec.items.length > 0),
+      }))
+      .filter((g) => g.sections.length > 0);
+  });
   protected readonly evaluation = computed(() => {
     const version = this.ruleVersion();
     return version ? evaluate(version, buildInputs(this.form())) : INCOMPLETE;
   });
   protected readonly zone = computed(() => confirmedZone(this.evaluation(), this.chosenZone()));
-  protected readonly labels = computed(() => {
-    const rules = (this.ruleVersion()?.['rules'] ?? []) as { id: string; label: string }[];
-    return new Map(rules.map((r) => [r.id, r.label]));
+  protected readonly rules = computed(() => {
+    const list = (this.ruleVersion()?.['rules'] ?? []) as {
+      id: string;
+      label: string;
+      zone?: string;
+      effect?: string;
+      condition?: unknown;
+    }[];
+    return new Map<string, RuleInfo>(
+      list.map((r) => [
+        r.id,
+        {
+          zone: r.zone ?? null,
+          effect: r.effect ?? '',
+          label: r.label,
+          fields: vars(r.condition, new Set()),
+        },
+      ]),
+    );
+  });
+  /** The zone rules that fired, most urgent first: the bar lists them and each reading tile shows its own. */
+  protected readonly findings = computed(() =>
+    this.evaluation()
+      .firedRules.map((id) => ({ id, info: this.rules().get(id) }))
+      .filter((r) => r.info?.effect === 'zone' && r.info.zone)
+      .sort((a, b) => (RANK[a.info!.zone!] ?? 9) - (RANK[b.info!.zone!] ?? 9)),
+  );
+  protected readonly flags = computed(() => {
+    const out = new Map<string, Finding>();
+    for (const { info } of this.findings())
+      for (const field of info!.fields)
+        if (!out.has(field)) out.set(field, { zone: info!.zone!, label: info!.label });
+    return out;
+  });
+  /** Rule inputs the suggestion is waiting for, as tile keys (for the dashed "needed" tiles). */
+  protected readonly missingKeys = computed(() => new Set(this.evaluation().missingInputs));
+  protected readonly empty = computed(() =>
+    ['airway', 'respiratoryRate', 'heartRate'].every((k) => this.missingKeys().has(k)),
+  );
+  protected readonly temp = computed(() =>
+    checkTemperature(this.form().temperature, this.form().temperatureUnit),
+  );
+  /** Asked only where the desk left a gap (B3): age missing or under a year (months), sex unknown. */
+  protected readonly askAge = computed(() => {
+    const p = this.patient();
+    return !p.fromDesk || !p.age || p.age === '0';
+  });
+  protected readonly askSex = computed(() => {
+    const p = this.patient();
+    return !p.fromDesk || !p.sex || p.sex === 'unknown';
   });
   protected readonly askPregnancy = computed(() => pregnancyAsked(this.form()));
   protected readonly promptGrbs = computed(() => {
@@ -143,26 +271,64 @@ export class TriageForm {
       f.complaints.includes('active_seizure')
     );
   });
+  /** The form's sections in their order on screen; "Patient" only when something about the patient is asked. */
+  protected readonly navSections = computed(() => {
+    const patient =
+      this.askAge() || this.askSex() || !this.patient().fromDesk || this.askPregnancy();
+    return [
+      ...(patient ? [['Patient', 'id']] : []),
+      ['Airway', 'ab'],
+      ['Circulation', 'c'],
+      ['Disability', 'd'],
+      ['Other readings', 'o'],
+      ['Complaints', 'cx'],
+      ['Patient factors', 'p'],
+    ] as [string, string][];
+  });
+  /** "Needed" marks wait until the nurse has started (or tried to save): a blank form is not an error screen. */
+  protected readonly started = computed(() => !this.empty() || this.errors().length > 0);
+  protected readonly arrived = computed(() => {
+    const at = this.patient().arrivedAt;
+    const d = at ? new Date(at) : null;
+    return d && !Number.isNaN(d.getTime())
+      ? d.toLocaleTimeString('en-GB', {
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: 'Asia/Kolkata',
+        })
+      : '';
+  });
 
   constructor() {
-    // A new patient (or a re-triage) always starts from a blank form; only the identity the tablet knows carries over.
+    // A new patient (or a re-triage) always starts from a blank form; only the identity carries over.
     effect(() => {
       const p = this.patient();
+      const unit = this.unit();
       untracked(() => {
+        const infant = p.fromDesk && p.age === '0';
         this.form.set({
-          ...blankTriage(),
+          ...blankTriage(unit),
           name: p.name ?? '',
-          age: p.age ?? '',
-          ageUnit: p.ageUnit ?? 'years',
+          age: infant ? '' : (p.age ?? ''),
+          ageUnit: infant ? 'months' : (p.ageUnit ?? 'years'),
           sex: p.sex ?? null,
         });
         this.chosenZone.set(null);
+        this.overriding.set(false);
         this.reason.set('');
         this.note.set('');
+        this.search.set('');
         this.errors.set([]);
         this.pending.set(null);
         this.saveError.set(null);
       });
+    });
+    // The unit-slip question comes into view with its answers as soon as it appears.
+    effect(() => {
+      if (this.temp().kind !== 'slip') return;
+      queueMicrotask(() =>
+        this.#host.nativeElement.querySelector('.slip')?.scrollIntoView({ block: 'nearest' }),
+      );
     });
   }
 
@@ -198,27 +364,115 @@ export class TriageForm {
     return this.form()[list].includes(id);
   }
 
-  protected tickedItems(): string[] {
+  protected tickedItems(): ComplaintItem[] {
     const f = this.form();
-    return [...f.complaints, ...f.injuries, ...f.mechanism].map(
-      (id) => this.labels().get(id) ?? id,
-    );
+    const all = this.groups().flatMap((g) => g.sections.flatMap((sec) => sec.items));
+    const pick = (list: ListInput) => (id: string) =>
+      all.find((i) => i.list === list && i.id === id) ?? { id, list, label: this.label(id) };
+    return [
+      ...f.complaints.map(pick('complaints')),
+      ...f.injuries.map(pick('injuries')),
+      ...f.mechanism.map(pick('mechanism')),
+    ];
   }
 
   protected label(id: string): string {
-    return this.labels().get(id) ?? id;
+    return this.rules().get(id)?.label ?? id;
   }
 
   protected missing(e: Evaluation): string {
     return [...e.missingInputs, ...e.invalidInputs].map((i) => INPUT_LABEL[i] ?? i).join(', ');
   }
 
+  protected firstMissing(e: Evaluation): string | null {
+    return e.missingInputs.find((i) => INPUT_LABEL[i]) ?? null;
+  }
+
+  protected inputLabel(id: string): string {
+    return INPUT_LABEL[id] ?? id;
+  }
+
+  /** The reading a finding is about, for the bar ("SpO2 <95% · 88"); a ticked item says so. */
+  protected reading(id: string): string {
+    const info = this.rules().get(id);
+    const f = this.form() as unknown as Record<string, unknown>;
+    for (const field of info?.fields ?? []) {
+      const v = f[field];
+      if (typeof v === 'string' && /^\d/.test(v.trim())) return v.trim();
+    }
+    const items = [...this.form().complaints, ...this.form().injuries, ...this.form().mechanism];
+    return items.includes(id) ? 'ticked' : '';
+  }
+
+  protected needed(key: string): boolean {
+    return this.started() && this.missingKeys().has(key);
+  }
+
+  /** "RED — B. MEDICAL — FAST TRACK" as the zone's shape and word, then the rest in sentence case. */
+  protected listZone(title: string): { zone: string; label: string } | null {
+    const m = LIST_ZONE.exec(title.trim());
+    if (!m) return null;
+    return { zone: m[1].toLowerCase(), label: `${sentence(m[1])} · ${sentence(m[2])}` };
+  }
+
+  protected errorWord(e: TriageError): string {
+    if (e === 'temperature' && this.temp().kind === 'slip')
+      return 'Answer the temperature question';
+    return ERROR_TEXT[e];
+  }
+
   protected hasError(e: TriageError): boolean {
     return this.errors().includes(e);
   }
 
-  protected sexLabel(s: Sex | null): string {
+  protected sexLabel(s: Sex | null | undefined): string {
     return s ? SEX_LABEL[s] : '';
+  }
+
+  /** "Moving down: under-triage" (lower urgency than the rules) or "Moving up". */
+  protected direction(): 'down' | 'up' | null {
+    const s = this.evaluation().suggestion;
+    const z = this.chosenZone();
+    if (!z || s === 'incomplete' || z === s) return null;
+    return RANK[z] > RANK[s] ? 'down' : 'up';
+  }
+
+  protected pickZone(z: ConfirmedZone): void {
+    const s = this.evaluation().suggestion;
+    this.chosenZone.set(z === s ? null : z);
+    this.errors.update((e) => e.filter((x) => x !== 'zone'));
+  }
+
+  protected keepSuggestion(): void {
+    this.chosenZone.set(null);
+    this.overriding.set(false);
+    this.reason.set('');
+    this.note.set('');
+    this.errors.set([]);
+  }
+
+  /** The unit-slip question: "Yes, 37.4 °C" switches the unit; "Re-enter" clears the value. Nothing is converted. */
+  protected answerSlip(other: TempUnit | null): void {
+    if (other) this.set('temperatureUnit', other);
+    else {
+      this.set('temperature', '');
+      this.focus('tf-temperature');
+    }
+  }
+
+  protected jump(id: string): void {
+    this.#host.nativeElement
+      .querySelector(`#sec-${id}`)
+      ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+
+  protected focus(id: string | null | undefined): void {
+    if (!id) return;
+    const el = this.#host.nativeElement.querySelector<HTMLElement>(
+      `#${FIELD_ID[id] ?? `tf-${id}`}`,
+    );
+    el?.scrollIntoView({ block: 'center' });
+    el?.focus({ preventScroll: true });
   }
 
   /** Builds the command and opens the confirm-patient step; the only way to a save. */
@@ -242,6 +496,8 @@ export class TriageForm {
       },
     );
     this.errors.set(errors);
+    // B4: take the nurse to the first thing to fix, and name it.
+    if (errors.length > 0) queueMicrotask(() => this.focus(errors[0]));
     if (body)
       this.pending.set({
         body,

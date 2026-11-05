@@ -386,6 +386,7 @@ export interface paths {
                         /** @enum {string} */
                         kind: "tablet" | "desk" | "workstation" | "display" | "laptop";
                         label?: string;
+                        careAreas?: components["schemas"]["CareAreas"];
                     };
                 };
             };
@@ -489,6 +490,101 @@ export interface paths {
                 404: components["responses"]["Problem"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/devices/{id}/care-areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Admin sets a device's care areas (ADR 0020 §2); takes effect at the next sign-in, where the list filter resets to it
+         * @description A device of the admin's site (any site for a central admin); audited as device.care_areas_changed. Another site's or a revoked device reads as 404.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        careAreas: components["schemas"]["CareAreas"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Set */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not valid for the device kind (code: invalid_care_areas) */
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/doctors-on-shift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site's doctors on shift now, for the "doctor seen" pick list (ADR 0020 §3, hazard H27)
+         * @description Nurses and doctors of the site. On shift = an active doctor with the Doctor role at the site and a shift sign-in there that has not ended or expired (there is no roster).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description By name */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: {
+                                /** Format: uuid */
+                                staffId?: string;
+                                displayName?: string;
+                            }[];
+                        };
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -975,7 +1071,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record first doctor contact */
+        /**
+         * Record first doctor contact, by the doctor or by a nurse for a named doctor (ADR 0020 §3)
+         * @description Every entry is stored as a doctor_contact row (ADR 0015 B6). One that breaks a rule is kept with a flag and not applied, so the arrival stays "not seen" (fail safe, hazard H27): performed_at_in_future, performed_over_60_min_before_entry (enteredAt − performedAt), doctor_not_on_shift (not on shift at performedAt nor at enteredAt, or another site's). An applied entry names the responsible doctor, sets firstDoctorAt (the earliest doctor record wins) and status in_treatment. A second "seen" once one is applied, or after the disposition, is a no-op: corrections are amendments.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1004,17 +1103,147 @@ export interface paths {
                          * @description Device time of first contact; defaults to receipt
                          */
                         performedAt?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description The doctor seen; required from a nurse, defaults to the author for a doctor
+                         */
+                        doctorId?: string | null;
+                        /**
+                         * Format: date-time
+                         * @description Device time the entry was made (an offline device sends it); defaults to receipt. Kept with performedAt for the entry-lag analysis (H28)
+                         */
+                        enteredAt?: string | null;
                     };
                 };
             };
             responses: {
-                /** @description Recorded: first doctor contact, status in_treatment (no-op if already set or closed) */
+                /** @description Stored (applied or flagged), or a no-op when contact is already applied or the arrival is closed */
                 204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
+                /** @description A nurse sent no doctorId */
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/arrivals/{arrivalId}/doctor-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every doctor contact entry of the arrival, applied or flagged, oldest first, with what amended each */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    arrivalId: components["parameters"]["ArrivalId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Contacts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["DoctorContact"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/arrivals/{arrivalId}/doctor-contacts/{contactId}/amendments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct the doctor or the time of a contact (ADR 0020 §3); a new row, the original is never changed
+         * @description The doctor, or a nurse with a reason. A missing reason is flagged amend_reason_missing; from a nurse it is also not applied. The same checks as /seen apply except the 60-minute window (a correction may come later); an applied amendment becomes the arrival's contact (responsible doctor; firstDoctorAt recomputed, the earliest doctor record still wins). After the disposition it is stored with after_disposition and not applied.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-made UUIDv7 command id; a resend of the same request returns the first result (a stored 2xx as 200, with Idempotent-Replayed). The same key with a different method, path or body, or a key already used at another site, gets 422. A missing or non-UUIDv7 key gets 400. Receipts are kept 30 days. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                    /** @description Author of the command; authorised against the author's device_session as it stood at creation (ADR 0015 B5) */
+                    "X-Staff-Id": components["parameters"]["StaffId"];
+                    /** @description Signature over method, path, Idempotency-Key and body hash with the author's per-shift device-session key; sent online and offline */
+                    "X-Command-Signature": components["parameters"]["CommandSignature"];
+                    /** @description Sent only on user-initiated calls; only these reset the 15-minute idle timer (sync worker calls omit it) */
+                    "X-User-Activity"?: components["parameters"]["UserActivity"];
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                    "X-Device-Time": components["parameters"]["DeviceTime"];
+                };
+                path: {
+                    arrivalId: components["parameters"]["ArrivalId"];
+                    contactId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Defaults to the original's
+                         */
+                        doctorId?: string | null;
+                        /**
+                         * Format: date-time
+                         * @description Defaults to the original's
+                         */
+                        performedAt?: string | null;
+                        /** Format: date-time */
+                        enteredAt?: string | null;
+                        reason?: string | null;
+                    };
+                };
+            };
+            responses: {
+                200: components["responses"]["Replayed"];
+                /** @description Amendment stored (applied or flagged) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorContact"];
+                    };
+                };
+                403: components["responses"]["Problem"];
                 404: components["responses"]["Problem"];
             };
         };
@@ -1614,6 +1843,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/board/attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cross-area banner (ADR 0020 §2, hazard H26), open arrivals outside the areas on screen that need attention
+         * @description Nurses and doctors of the site. Counts open arrivals whose care area (from the zone) is not in `areas` and that are Red with no doctor contact (red_not_seen) or whose re-triage timer is critical (retriage_critical). Untriaged arrivals are in every filter, so never counted; `all` counts nothing. Tokens and zones only, no names.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /**
+                     * @description The areas on screen, comma-separated (triage_desk, red, yellow, green) or all; defaults to the device's care areas
+                     * @example red,yellow
+                     */
+                    areas?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Attention items, Red first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            areas?: string[];
+                            count?: number;
+                            items?: {
+                                /** Format: uuid */
+                                arrivalId?: string;
+                                token?: string;
+                                zone?: components["schemas"]["Zone"];
+                                careArea?: string | null;
+                                /** @enum {string} */
+                                timerState?: "on_time" | "due_soon" | "overdue" | "critical";
+                                reasons?: ("red_not_seen" | "retriage_critical")[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description An unknown area (code: invalid_care_area) */
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/board/retriage": {
         parameters: {
             query?: never;
@@ -1963,6 +2253,44 @@ export interface components {
             shiftExpiresAt?: string;
             /** @description True only in a DEMO_MODE deployment (show the demo banner) */
             demo?: boolean;
+            /** @description The device's care areas; the list filter resets to them at every sign-in (ADR 0020 §2); [all] when none is set */
+            careAreas?: components["schemas"]["CareAreas"];
+            /**
+             * @description The site's default temperature unit, pre-selected on the triage form (ADR 0019 §9). A configuration value (`Sites:<siteId>:TemperatureUnit`, else `Triage:TemperatureUnit`, else F) until the admin screen S18 exists
+             * @enum {string}
+             */
+            temperatureUnit?: "F" | "C";
+        };
+        /** @description ADR 0020 §2. A tablet: exactly one of triage_desk, red, yellow, green. A workstation or laptop: one or more of those, or [all]. Other kinds: none. */
+        CareAreas: ("triage_desk" | "red" | "yellow" | "green" | "all")[];
+        DoctorContact: {
+            /** Format: uuid */
+            contactId?: string;
+            /** Format: uuid */
+            doctorId?: string;
+            /**
+             * Format: date-time
+             * @description When the contact happened (skew-corrected)
+             */
+            performedAt?: string;
+            /**
+             * Format: date-time
+             * @description When it was entered on the device (skew-corrected)
+             */
+            enteredAt?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: uuid */
+            enteredBy?: string;
+            /** @enum {string} */
+            enteredByRole?: "Nurse" | "Doctor";
+            /** Format: uuid */
+            amendsId?: string | null;
+            amendReason?: string | null;
+            /** @description False when a flag kept it from changing the arrival (it stays "not seen") */
+            applied?: boolean;
+            validationFlags?: string[];
+            amendedBy?: string[];
         };
         EnrolledDevice: {
             /** Format: uuid */
@@ -2094,6 +2422,11 @@ export interface components {
             triages?: components["schemas"]["Triage"][];
             /** Format: date-time */
             firstDoctorAt?: string | null;
+            /**
+             * Format: uuid
+             * @description The applied doctor contact's doctor, else the first assessment's author ("With", ADR 0020 §3)
+             */
+            responsibleDoctorId?: string | null;
             /** @description Header flags (ADR 0017) */
             flags?: {
                 pregnant?: boolean;
@@ -2147,8 +2480,13 @@ export interface components {
             singleBreathCount?: number | null;
             cervicalSpineInjury?: boolean | null;
             heartRate?: number | null;
-            /** @description Required on the form; null only with temperatureNotMeasured (ADR 0017). Drives no rule */
+            /** @description Required on the form; null only with temperatureNotMeasured (ADR 0017). Drives no rule. In °C to 2 decimals, whatever unit it was entered in, so a one-decimal °F reading round-trips (ADR 0019 §9) */
             temperatureC?: number | null;
+            /**
+             * @description The unit the nurse entered the reading in (ADR 0019 §9); shown back in it. Absent on triages saved before step U3 (they were entered in °C)
+             * @enum {string|null}
+             */
+            temperatureUnit?: "F" | "C" | null;
             /**
              * @description "Could not measure", for an unstable Red patient
              * @default false
@@ -2192,6 +2530,8 @@ export interface components {
             draftAuthorId?: string | null;
             /** @description Token-linked stub (ADR 0015 B4): the slip token when the path id is the tablet's own stub id */
             stubToken?: string | null;
+            /** @description Optional short note on a re-triage (ADR 0020 §5), up to 280 characters; plain text that drives no rule. Longer is kept whole and flagged remark_too_long (never rejected for content) */
+            remark?: string | null;
         };
         Triage: {
             /** Format: uuid */
@@ -2223,6 +2563,8 @@ export interface components {
             /** @description e.g. stale_rule_version, unknown_rule_version, clock_skew, temperature_missing (LLD §4.2) */
             validationFlags?: string[];
             offline?: boolean;
+            /** @description Re-triage remark (ADR 0020 §5): plain text, drives no rule */
+            remark?: string | null;
             firedRules?: string[];
             /** @description Every nurse finding and vital */
             inputs?: components["schemas"]["TriageInputs"];
@@ -2416,13 +2758,30 @@ export interface components {
             sex?: string;
             mainComplaint?: string | null;
             zone?: components["schemas"]["Zone"];
+            /** @description From the zone (red, yellow, green); null before triage, which is in every filter (ADR 0020 §2) */
+            careArea?: string | null;
+            /**
+             * Format: uuid
+             * @description "With" (ADR 0020 §3)
+             */
+            responsibleDoctorId?: string | null;
             /** Format: date-time */
             arrivedAt?: string;
             waitingMinutes?: number;
             /** @enum {string} */
             timerState?: "on_time" | "due_soon" | "overdue" | "critical";
+            /**
+             * Format: date-time
+             * @description The due time the timer runs from (as GET /board/retriage, failing safe), so a device keeps counting offline (review S12); null before the first triage
+             */
+            nextRetriageDueAt?: string | null;
             /** @enum {string} */
             stage?: "registered" | "triaged" | "seen" | "closed";
+            /**
+             * @description awaiting_death_confirmation: flagged "no signs of life · doctor now" at the desk (ADR 0015 B10, ADR 0019 §12)
+             * @enum {string}
+             */
+            status?: "waiting" | "in_treatment" | "awaiting_death_confirmation";
             version?: number;
             /** @description The latest triage's TriageAlert, so a board opened after the alert still shows it (ADR 0018); null when it raised none */
             alert?: components["schemas"]["BoardAlert"] | null;

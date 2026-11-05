@@ -51,6 +51,7 @@ public sealed class SessionEnvironment(PostgresFixture postgres) : IAsyncLifetim
             ["RateLimits:WritesPerMinute"] = "100000",
             ["RateLimits:ReadsPerMinute"] = "100000",
         };
+        all[$"Sites:{Site2}:TemperatureUnit"] = "C";
         foreach (var (name, value) in settings ?? [])
         {
             all[name] = value;

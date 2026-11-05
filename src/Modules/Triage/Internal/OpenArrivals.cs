@@ -32,7 +32,8 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
             DateTimeOffset? Time(int i) => reader.IsDBNull(i) ? null : reader.GetFieldValue<DateTimeOffset>(i);
             var (nextDue, zoneAt) = (Time(4), Time(5));
             // As GET /board/retriage: the timer runs once there is a triage or a due time.
-            var timer = reader.IsDBNull(6) && nextDue is null ? "on_time" : RetriageTimer.State(RetriageTimer.EffectiveDue(nextDue, zoneAt), now);
+            DateTimeOffset? dueAt = reader.IsDBNull(6) && nextDue is null ? null : RetriageTimer.EffectiveDue(nextDue, zoneAt);
+            var timer = dueAt is { } due ? RetriageTimer.State(due, now) : "on_time";
             string? complaint = null;
             TriageAlertRef? alert = null;
             if (!reader.IsDBNull(7))
@@ -45,7 +46,7 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
             }
 
             open.Add(new OpenArrival(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetString(2), reader.GetString(3),
-                nextDue, timer, complaint, alert, Time(13), reader.IsDBNull(14) ? null : reader.GetGuid(14)));
+                nextDue, timer, complaint, alert, Time(13), reader.IsDBNull(14) ? null : reader.GetGuid(14), dueAt));
         }
 
         return open;

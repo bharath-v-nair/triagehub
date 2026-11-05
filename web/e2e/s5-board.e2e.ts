@@ -54,7 +54,8 @@ function detail(i: ReturnType<typeof item>) {
           spo2: 96,
           heartRate: 104,
           systolicBp: 118,
-          temperatureC: 38.4,
+          temperatureC: 38.39,
+          temperatureUnit: 'F',
         },
       },
     ],
@@ -259,7 +260,8 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
       'Disposition',
     ])
       await expect(page.getByRole('heading', { name: h, exact: true })).toBeVisible();
-    await expect(page.getByText('Temperature °C')).toBeVisible();
+    // Shown in the unit the nurse entered it in, never converted (ADR 0019 §9).
+    await expect(page.getByText('101.1 °F')).toBeVisible();
     await expect(page.getByText('Previous visit · 2 Aug 2026')).toBeVisible();
     await shot(page, 's5-patient-view');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

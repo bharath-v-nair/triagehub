@@ -37,6 +37,18 @@ describe('boardRows (timers on the workstation from server times)', () => {
     expect(rows.find((r) => r.arrivalId === b.arrivalId)!.timer).toBe('critical');
   });
 
+  it('counts from the board item due time too, so a row due later keeps counting offline', () => {
+    const [r] = boardRows([item({ nextRetriageDueAt: at(-2) })], [], new Set(), T);
+    expect(r).toMatchObject({ dueAt: at(-2), timer: 'overdue' });
+  });
+
+  it('carries the arrival status ("no signs of life" flag), waiting when absent', () => {
+    expect(boardRows([item({ status: 'awaiting_death_confirmation' })], [], new Set(), T)[0].status).toBe(
+      'awaiting_death_confirmation',
+    );
+    expect(boardRows([item()], [], new Set(), T)[0].status).toBe('waiting');
+  });
+
   it('treats a missing or unknown server timer state as critical', () => {
     const [r] = boardRows([item({ timerState: undefined })], [], new Set(), T);
     expect(r.timer).toBe('critical');

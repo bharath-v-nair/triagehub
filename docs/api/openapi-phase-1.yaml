@@ -1097,6 +1097,7 @@ components:
         shiftExpiresAt: { type: string, format: date-time }
         demo: { type: boolean, description: True only in a DEMO_MODE deployment (show the demo banner) }
         careAreas: { $ref: '#/components/schemas/CareAreas', description: 'The device''s care areas; the list filter resets to them at every sign-in (ADR 0020 §2); [all] when none is set' }
+        temperatureUnit: { type: string, enum: [F, C], description: 'The site''s default temperature unit, pre-selected on the triage form (ADR 0019 §9). A configuration value (`Sites:<siteId>:TemperatureUnit`, else `Triage:TemperatureUnit`, else F) until the admin screen S18 exists' }
     CareAreas:
       type: array
       description: 'ADR 0020 §2. A tablet: exactly one of triage_desk, red, yellow, green. A workstation or laptop: one or more of those, or [all]. Other kinds: none.'
@@ -1236,7 +1237,8 @@ components:
         singleBreathCount: { type: integer, nullable: true, description: 'Asked only when cervicalSpineInjury is true (G.O. form, ADR 0017); null otherwise' }
         cervicalSpineInjury: { type: boolean, nullable: true }
         heartRate: { type: integer, nullable: true }
-        temperatureC: { type: number, nullable: true, description: 'Required on the form; null only with temperatureNotMeasured (ADR 0017). Drives no rule' }
+        temperatureC: { type: number, nullable: true, description: 'Required on the form; null only with temperatureNotMeasured (ADR 0017). Drives no rule. In °C to 2 decimals, whatever unit it was entered in, so a one-decimal °F reading round-trips (ADR 0019 §9)' }
+        temperatureUnit: { type: string, enum: [F, C], nullable: true, description: 'The unit the nurse entered the reading in (ADR 0019 §9); shown back in it. Absent on triages saved before step U3 (they were entered in °C)' }
         temperatureNotMeasured: { type: boolean, default: false, description: '"Could not measure", for an unstable Red patient' }
         grbsMgDl: { type: integer, nullable: true, description: 'GRBS in mg/dL, optional; prompted for altered sensorium, seizure or known diabetic; < 54 fires the provisional Red gap-fill rule; 54–69 shows a doctor alert only. Replaces glucoseMmolL (ADR 0017, ADR 0007 note)' }
         knownDiabetic: { type: boolean, nullable: true, description: Prompts GRBS; drives no rule }
@@ -1447,7 +1449,9 @@ components:
         arrivedAt: { type: string, format: date-time }
         waitingMinutes: { type: integer }
         timerState: { type: string, enum: [on_time, due_soon, overdue, critical] }
+        nextRetriageDueAt: { type: string, format: date-time, nullable: true, description: 'The due time the timer runs from (as GET /board/retriage, failing safe), so a device keeps counting offline (review S12); null before the first triage' }
         stage: { type: string, enum: [registered, triaged, seen, closed] }
+        status: { type: string, enum: [waiting, in_treatment, awaiting_death_confirmation], description: 'awaiting_death_confirmation: flagged "no signs of life · doctor now" at the desk (ADR 0015 B10, ADR 0019 §12)' }
         version: { type: integer }
         alert:
           description: 'The latest triage''s TriageAlert, so a board opened after the alert still shows it (ADR 0018); null when it raised none'

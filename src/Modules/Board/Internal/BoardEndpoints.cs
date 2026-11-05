@@ -109,7 +109,9 @@ internal static class BoardEndpoints
                 arrivedAt = i.Card?.ArrivedAt,
                 waitingMinutes = i.Card is { } card ? Math.Max(0, (int)(now - card.ArrivedAt).TotalMinutes) : 0,
                 timerState = i.State.TimerState,
+                nextRetriageDueAt = i.State.RetriageDueAt,
                 stage = i.State.Stage,
+                status = i.State.Status,
                 version = i.Card?.Version ?? 0,
                 alert = i.State.Alert is { } alert ? new { alert.TriageId, alert.Reasons, alert.ConfirmedZone, alert.ServerZone } : null,
             });

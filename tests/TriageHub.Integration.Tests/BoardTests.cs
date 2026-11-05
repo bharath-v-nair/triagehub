@@ -123,6 +123,14 @@ public sealed class BoardTests(SessionEnvironment env) : IClassFixture<SessionEn
         var listed = retriage.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("arrivalId").GetGuid() == overdue);
         Assert.Equal(listed.GetProperty("timerState").GetString(), Item(items, overdue)!.Value.GetProperty("timerState").GetString());
         Assert.Equal("overdue", listed.GetProperty("timerState").GetString());
+
+        // The due time comes with every board item, so a tablet keeps counting offline (review S12); none before triage.
+        Assert.Equal(listed.GetProperty("nextRetriageDueAt").GetDateTimeOffset(),
+            Item(items, overdue)!.Value.GetProperty("nextRetriageDueAt").GetDateTimeOffset());
+        Assert.Equal(JsonValueKind.Null, seen.GetProperty("nextRetriageDueAt").ValueKind);
+        // The desk's "no signs of life" flag reaches the nurse list (ADR 0019 §12).
+        Assert.Equal("awaiting_death_confirmation", Item(items, broughtDead)!.Value.GetProperty("status").GetString());
+        Assert.Equal("waiting", Item(items, overdue)!.Value.GetProperty("status").GetString());
     }
 
     [Fact]

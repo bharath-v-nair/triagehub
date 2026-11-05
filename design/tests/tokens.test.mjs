@@ -180,3 +180,20 @@ test('tablet controls are at least 48 px and body text at least 16 px (N27, brie
 test('motion is functional only: every duration is 200 ms or less', () => {
   for (const [k, v] of Object.entries(tokens.motion.duration)) assert.ok(v <= 200, k);
 });
+
+test('form field errors use the warning family (icon + words), not the timer violet (ADR 0019 §4)', () => {
+  const kit = readFileSync(new URL('../src/kit.css', import.meta.url), 'utf8');
+  const rule = (sel) => kit.match(new RegExp(`${sel.replace(/[.[\]"=]/g, (m) => `\\${m}`)}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+  for (const sel of ['.input[aria-invalid="true"]', '.field-error', '.vital[data-missing="true"]']) {
+    const body = rule(sel);
+    assert.match(body, /--alert-warning-/, `${sel} uses the warning tokens`);
+    assert.doesNotMatch(body, /--alert-critical-|--timer-/, `${sel} uses no violet token`);
+  }
+  for (const theme of themes) {
+    const c = tokens.color[theme];
+    for (const bg of [c.background, c.card]) {
+      shape(c.alert.warning.fill, bg, `${theme}: invalid-field border`);
+      text(c.alert.warning.fg, bg, `${theme}: field error text`);
+    }
+  }
+});

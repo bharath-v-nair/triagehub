@@ -55,8 +55,9 @@
   }
   .input::placeholder { color: var(--muted-foreground); }
   .input:focus-visible { outline: 3px solid var(--ring); outline-offset: 0; border-color: var(--ring); }
-  .input[aria-invalid="true"] { border: 2px solid var(--alert-critical-fill); }
-  .field-error { display: flex; gap: 0.375rem; align-items: center; color: var(--alert-critical-fg); font-weight: 600; font-size: var(--density-small); margin-top: 0.25rem; }
+  /* Field errors are the warning family (icon + words): violet means timers only (ADR 0019 §4). */
+  .input[aria-invalid="true"] { border: 2px solid var(--alert-warning-fill); }
+  .field-error { display: flex; gap: 0.375rem; align-items: center; color: var(--alert-warning-fg); font-weight: 600; font-size: var(--density-small); margin-top: 0.25rem; }
   .field-error svg { width: 1em; height: 1em; }
   .kbd {
     display: inline-flex; align-items: center; min-width: 1.6em; justify-content: center;
@@ -155,7 +156,7 @@
   .vital .v-empty { color: var(--muted-foreground); font-weight: 500; font-size: 1rem; }
   .vital[aria-expanded="true"] { border: 2px solid var(--primary); background: var(--accent); }
   .vital[data-fired="true"] { border: 2px solid var(--zone-red-edge); }
-  .vital[data-missing="true"] { border: 2px dashed var(--timer-due-soon-edge); background: var(--timer-due-soon-tint); }
+  .vital[data-missing="true"] { border: 2px dashed var(--alert-warning-fill); background: var(--alert-warning-tint); }
   .vital .v-fired { display: inline-flex; gap: 0.25rem; align-items: center; font-size: var(--density-small); font-weight: 700; color: var(--zone-red-fg); }
   .vital .v-fired svg { width: 0.9em; height: 0.9em; }
 

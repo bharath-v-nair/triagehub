@@ -15,6 +15,8 @@ export interface FakeSession {
   deviceKind: string;
   idleHideSeconds: number;
   shiftExpiresAt: string;
+  /** The site's default temperature unit (ADR 0019 §9). */
+  temperatureUnit: 'F' | 'C';
 }
 
 /** The real rule set v1, as GET /rules/active serves it. */
@@ -32,6 +34,7 @@ export function sessionFor(role: string, displayName = `Test ${role}`): FakeSess
     deviceKind: role === 'DEO' ? 'desk' : 'tablet',
     idleHideSeconds: 300,
     shiftExpiresAt: new Date(Date.now() + 12 * 3600_000).toISOString(),
+    temperatureUnit: 'F',
   };
 }
 

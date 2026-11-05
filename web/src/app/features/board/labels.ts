@@ -28,7 +28,7 @@ const INPUT_LABELS: Record<string, string> = {
   diastolicBp: 'DBP',
   gcs: 'GCS',
   avpu: 'AVPU',
-  temperatureC: 'Temperature °C',
+  temperatureC: 'Temperature',
   grbsMgDl: 'GRBS mg/dL',
   painScore: 'Pain score',
   singleBreathCount: 'Single breath count',

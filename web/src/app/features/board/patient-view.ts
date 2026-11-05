@@ -34,6 +34,7 @@ import {
   mlcBody,
   treatmentBody,
 } from './doctor-command';
+import { showTemperature } from '../triage/temperature';
 import { TIMER_TEXT, dispositionLabel, inputLabel, timerAttr, waitText } from './labels';
 
 type Detail = Schemas['ArrivalDetail'];
@@ -365,20 +366,29 @@ export class PatientView {
   }
 
   protected inputs(t: Schemas['Triage']): { key: string; value: string }[] {
-    return Object.entries(t.inputs ?? {})
+    const all = (t.inputs ?? {}) as Record<string, unknown>;
+    return Object.entries(all)
       .filter(
-        ([, v]) =>
-          v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0),
+        ([k, v]) =>
+          k !== 'temperatureUnit' &&
+          v !== null &&
+          v !== undefined &&
+          v !== '' &&
+          !(Array.isArray(v) && v.length === 0),
       )
       .map(([key, v]) => ({
         key,
-        value: Array.isArray(v)
-          ? v.join(', ')
-          : typeof v === 'boolean'
-            ? v
-              ? 'Yes'
-              : 'No'
-            : String(v),
+        // In the unit the nurse entered it in (ADR 0019 §9), never converted for the reader.
+        value:
+          key === 'temperatureC'
+            ? showTemperature(v as number, all['temperatureUnit'])
+            : Array.isArray(v)
+              ? v.join(', ')
+              : typeof v === 'boolean'
+                ? v
+                  ? 'Yes'
+                  : 'No'
+                : String(v),
       }));
   }
 

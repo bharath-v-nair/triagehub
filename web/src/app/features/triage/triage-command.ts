@@ -1,5 +1,6 @@
 import type { Schemas } from '../../core/api/api';
 import type { Evaluation } from './rule-evaluator';
+import { type TempUnit, checkTemperature } from './temperature';
 
 export type Sex = 'male' | 'female' | 'other' | 'unknown';
 export type ConfirmedZone = Schemas['RecordTriage']['confirmedZone'];
@@ -14,7 +15,6 @@ export const VITALS = [
   'systolicBp',
   'diastolicBp',
   'gcs',
-  'temperatureC',
   'grbsMgDl',
   'painScore',
   'singleBreathCount',
@@ -41,6 +41,9 @@ export type TriageForm = Record<Vital, string> & {
   avpu: 'alert' | 'voice' | 'pain' | 'unresponsive' | null;
   cervicalSpineInjury: boolean;
   knownDiabetic: boolean;
+  /** As typed, in `temperatureUnit` (ADR 0019 §9); stored in °C with the unit. */
+  temperature: string;
+  temperatureUnit: TempUnit;
   temperatureNotMeasured: boolean;
   complaints: string[];
   injuries: string[];
@@ -51,7 +54,7 @@ export type TriageForm = Record<Vital, string> & {
 };
 
 /** Every triage and re-triage starts empty: no vitals are carried over (ADR 0017). */
-export function blankTriage(): TriageForm {
+export function blankTriage(unit: TempUnit = 'F'): TriageForm {
   const vitals = Object.fromEntries(VITALS.map((v) => [v, ''])) as Record<Vital, string>;
   return {
     ...vitals,
@@ -64,6 +67,8 @@ export function blankTriage(): TriageForm {
     avpu: null,
     cervicalSpineInjury: false,
     knownDiabetic: false,
+    temperature: '',
+    temperatureUnit: unit,
     temperatureNotMeasured: false,
     complaints: [],
     injuries: [],
@@ -95,6 +100,12 @@ export function pregnancyAsked(f: TriageForm): boolean {
 
 const orNull = (s: string) => (s.trim() === '' ? null : s.trim());
 
+/** °C to 2 decimals, or null while the reading needs a second look (unit slip, out of range): never a guess. */
+function temperatureC(f: TriageForm): number | null {
+  const t = checkTemperature(f.temperature, f.temperatureUnit);
+  return t.kind === 'ok' ? t.celsius : null;
+}
+
 /** The rule inputs. Age and sex come from the form header: the server does not add them yet (review S14). */
 export function buildInputs(f: TriageForm): Record<string, unknown> {
   const v = Object.fromEntries(VITALS.map((k) => [k, num(f[k])])) as Record<Vital, number | null>;
@@ -114,7 +125,8 @@ export function buildInputs(f: TriageForm): Record<string, unknown> {
     cervicalSpineInjury: f.cervicalSpineInjury,
     singleBreathCount: f.cervicalSpineInjury ? v.singleBreathCount : null,
     knownDiabetic: f.knownDiabetic,
-    temperatureC: f.temperatureNotMeasured ? null : v.temperatureC,
+    temperatureC: f.temperatureNotMeasured ? null : temperatureC(f),
+    temperatureUnit: f.temperatureNotMeasured ? null : f.temperatureUnit,
     temperatureNotMeasured: f.temperatureNotMeasured,
     complaints: [...f.complaints],
     injuries: [...f.injuries],
@@ -144,7 +156,7 @@ export function buildTriage(
   if (ageMonths(f) === null) errors.push('age');
   if (!f.sex) errors.push('sex');
   // "Could not measure" only for an unstable Red patient (ADR 0017).
-  const noTemp = f.temperatureNotMeasured ? e.suggestion !== 'red' : num(f.temperatureC) === null;
+  const noTemp = f.temperatureNotMeasured ? e.suggestion !== 'red' : temperatureC(f) === null;
   if (noTemp) errors.push('temperature');
   const zone = confirmedZone(e, d.zone);
   if (!zone) errors.push('zone');

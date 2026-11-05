@@ -90,6 +90,20 @@ public sealed class SessionTests(SessionEnvironment env) : IClassFixture<Session
     }
 
     [Fact]
+    public async Task The_session_carries_the_sites_temperature_unit_F_unless_the_site_chose_C()
+    {
+        var (browser, _, _) = await SignedInAsync();
+        Assert.Equal("F", (await Browser.JsonAsync(await browser.GetAsync("/api/v1/session"))).GetProperty("temperatureUnit").GetString());
+
+        // Site 2 is set to °C in the test configuration (ADR 0019 §9: a per-site value until S18).
+        var (other, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site2);
+        var staff = await env.NewStaffAsync("Nurse", SessionEnvironment.Site2);
+        var response = await other.SignInAsync(SessionEnvironment.UserName(staff));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("C", (await Browser.JsonAsync(response)).GetProperty("temperatureUnit").GetString());
+    }
+
+    [Fact]
     public async Task Site_staff_cannot_sign_in_on_another_sites_device()
     {
         var (browser, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site2);

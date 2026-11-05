@@ -1,14 +1,17 @@
 <div class="two-pane">
   <nav class="list-pane" aria-labelledby="rt-title">
     <div class="list-head">
-      <h2 id="rt-title" class="panel-title">Re-triage</h2>
+      <h2 id="rt-title" class="list-title">
+        Waiting <span class="count">{{ rows().length }}</span>
+      </h2>
       <form class="token-row" (submit)="openToken($event)">
         <label class="sr-only" for="rt-token">Slip token</label>
         <input
           id="rt-token"
           class="input"
           autocomplete="off"
-          placeholder="Slip token"
+          inputmode="numeric"
+          placeholder="Token on the slip"
           [value]="token()"
           (input)="token.set(value($event))"
         />
@@ -36,91 +39,176 @@
       </div>
     </div>
 
-    @switch (listState()) {
+    @switch (feed.state()) {
       @case ('error') {
-        <div class="alert" data-tone="warning" role="alert">
+        <div class="alert pad" data-tone="warning" role="alert">
+          <svg thIcon="alert"></svg>
           <div>
-            <div class="alert-title">Can't refresh the re-triage list</div>
-            Showing what this tablet knew {{ dataAge() }}; patients may be missing.
-            <button type="button" class="btn btn-outline" (click)="retry()">Try again</button>
+            <p class="alert-title">Can't refresh the list</p>
+            <p>Showing what this tablet knew {{ dataAge() }}; patients may be missing.</p>
+            <button type="button" class="btn btn-outline mt" (click)="retry()">Try again</button>
           </div>
         </div>
       }
       @case ('offline') {
-        <div class="alert" data-tone="warning" role="status">
-          <div>Offline: times are worked out on this tablet from the list of {{ dataAge() }}.</div>
+        <div class="alert pad" data-tone="warning" role="status">
+          <svg thIcon="alert"></svg>
+          <div>
+            <p class="alert-title">Offline</p>
+            <p>Times are worked out on this tablet from the list of {{ dataAge() }}.</p>
+          </div>
         </div>
       }
       @case ('signin') {
-        <div class="alert" data-tone="warning" role="alert">
+        <div class="alert pad" data-tone="warning" role="alert">
+          <svg thIcon="alert"></svg>
           <div>Sign in again (Lock / Switch user) to refresh the list.</div>
         </div>
       }
     }
 
-    @if (listState() === 'loading' && rows().length === 0) {
-      <p class="hint pad" role="status">Loading…</p>
-    } @else if (shown().length === 0 && listState() === 'ok') {
-      <p class="hint pad">Nobody is due for re-triage. Open a new patient by the slip token.</p>
-    }
-    <ul class="rt-list" aria-label="Patients by re-triage time">
-      @for (r of shown(); track r.arrivalId) {
+    <ul class="rt-list" aria-label="Patients by zone" tabindex="0">
+      @for (g of groups(); track g.zone) {
         <li>
-          <button
-            type="button"
-            class="rt-row zone-stripe"
-            data-testid="retriage-row"
-            [class]="'stripe-' + (r.zone ?? 'none')"
-            [attr.data-timer]="r.state.replace('_', '-')"
-            (click)="openRow(r)"
-          >
-            <span class="tok">{{ r.token }}</span>
-            <span class="zone-badge" [attr.data-zone]="r.zone ?? 'none'">{{
-              r.zone ? (r.zone | titlecase) : 'No zone'
-            }}</span>
-            <span class="timer" [attr.data-timer]="r.state.replace('_', '-')"
-              >{{ stateText[r.state] }} · {{ minutes(r.dueAt) }}</span
-            >
-            @if (r.unsent) {
-              <span class="hint">not sent yet</span>
+          <h3 class="group-head">
+            <th-zone-chip [zone]="g.zone" size="sm" />
+            <span class="count">{{ g.rows.length }}</span>
+          </h3>
+          <ul>
+            @for (r of g.rows; track r.arrivalId) {
+              <li>
+                <button
+                  type="button"
+                  class="rt-row zone-stripe"
+                  data-testid="retriage-row"
+                  [class]="'stripe-' + (r.zone ?? 'none')"
+                  [attr.data-timer]="r.state === 'awaiting' ? 'awaiting' : timerAttr(r)"
+                  [attr.aria-current]="selected(r) ? 'true' : null"
+                  (click)="openRow(r)"
+                >
+                  <span class="rt-tok">
+                    <span class="tok">{{ r.token }}</span>
+                    @if (r.zone) {
+                      <th-zone-chip [zone]="r.zone" [text]="true" />
+                    } @else {
+                      <span class="new">New</span>
+                    }
+                  </span>
+                  <span class="rt-who">
+                    @if (r.noSignsOfLife) {
+                      <span class="dead-marker"
+                        ><svg thIcon="cross" class="x"></svg>No signs of life · doctor now</span
+                      >
+                    }
+                    <span class="name">{{ r.name || 'Name not on this tablet' }}</span>
+                    <span class="meta">
+                      {{ who(r) }}
+                      @if (r.unsent) {
+                        <span class="unsent"><svg thIcon="sync"></svg>Not sent</span>
+                      }
+                      @if (r.stub) {
+                        <span class="hint">not on the desk list yet</span>
+                      }
+                    </span>
+                  </span>
+                  <span class="timer" [attr.data-timer]="timerAttr(r)">
+                    @if (r.state === 'overdue' || r.state === 'critical') {
+                      <svg thIcon="alert"></svg>
+                    } @else if (r.state === 'due_soon') {
+                      <svg thIcon="clock"></svg>
+                    }
+                    {{ timerText(r) }}
+                  </span>
+                </button>
+              </li>
             }
-          </button>
+          </ul>
         </li>
+      } @empty {
+        @if (feed.state() === 'loading') {
+          <li class="hint pad" role="status">Loading…</li>
+        } @else if (feed.state() === 'ok' && filter() === 'all') {
+          <li class="empty-list">Nobody waiting. New arrivals from the desk appear here.</li>
+        } @else if (feed.state() === 'ok') {
+          <li class="empty-list">Nobody due right now.</li>
+        }
       }
     </ul>
   </nav>
 
   <div class="form-pane">
     @if (!ruleVersion() && ruleState() !== 'loading') {
-      <div class="alert" data-tone="critical-solid" role="alert">
+      <div class="alert pad" data-tone="critical-solid" role="alert">
+        <svg thIcon="alert"></svg>
         <div>
-          <div class="alert-title">No rule version on this tablet</div>
-          The tablet cannot suggest a zone. Connect to the network, or record the triage on paper.
-          <button type="button" class="btn btn-outline" (click)="retry()">Try again</button>
+          <p class="alert-title">No rule version on this tablet</p>
+          <p>
+            The tablet cannot suggest a zone. Connect to the network, or record the triage on paper.
+          </p>
+          <button type="button" class="btn btn-outline mt" (click)="retry()">Try again</button>
         </div>
       </div>
-    }
-    @if (savedFor(); as s) {
-      <div class="alert" data-tone="info" role="status">
-        <div>
-          Triage saved for token {{ s.token }} ({{ s.zone | titlecase }}). It is sent from this
-          tablet's queue.
-        </div>
-      </div>
-      @if (!s.mlcQueued) {
-        <div class="alert" data-tone="warning" role="alert">
-          <div>Possible MLC was not saved for token {{ s.token }}. Tell the doctor.</div>
-        </div>
-      }
     }
     @if (patient(); as p) {
-      <th-triage-form [patient]="p" [ruleVersion]="ruleVersion()" (saved)="onSaved($event)" />
+      <th-triage-form
+        [patient]="p"
+        [ruleVersion]="ruleVersion()"
+        [unit]="unit()"
+        (saved)="onSaved($event)"
+        (closed)="patient.set(null)"
+      />
     } @else {
-      <div class="empty">
-        <h2 class="panel-title">Choose a patient to triage</h2>
-        <p class="hint">
-          Pick from the list, or type the token from the slip. Overdue patients are at the top.
-        </p>
+      <div class="rest">
+        @if (savedFor(); as s) {
+          <div class="alert" data-tone="info" role="status">
+            <svg thIcon="check"></svg>
+            <div>
+              <p class="alert-title">
+                Triage saved for token {{ s.token }}{{ s.name ? ' · ' + s.name : '' }}
+                <th-zone-chip [zone]="s.zone" size="sm" />
+              </p>
+              <p>It is sent from this tablet's queue; the list shows "Not sent" until it is.</p>
+            </div>
+          </div>
+          @if (!s.mlcQueued) {
+            <div class="alert" data-tone="warning" role="alert">
+              <svg thIcon="alert"></svg>
+              <div>Possible MLC was not saved for token {{ s.token }}. Tell the doctor.</div>
+            </div>
+          }
+        }
+        @if (next(); as n) {
+          <div class="panel next">
+            <p class="eyebrow">Next</p>
+            @if (n.noSignsOfLife) {
+              <p class="next-dead">
+                <span class="dead-marker"
+                  ><svg thIcon="cross" class="x"></svg>No signs of life · doctor now</span
+                >
+                Tell the doctor in person now.
+              </p>
+            }
+            <p class="next-who">
+              <span class="tok">{{ n.token }}</span>
+              {{ n.name || 'Name not on this tablet' }}
+              <span class="meta">{{ who(n) }}</span>
+            </p>
+            <p class="meta">
+              @if (n.zone) {
+                <th-zone-chip [zone]="n.zone" [text]="true" /> ·
+              }
+              {{ timerText(n) }}
+            </p>
+            <button type="button" class="btn btn-primary btn-lg mt" (click)="openRow(n)">
+              {{ n.state === 'awaiting' ? 'Start triage' : 'Re-triage' }} {{ n.token }}
+            </button>
+          </div>
+        } @else {
+          <div class="empty">
+            <h2>Choose a patient to triage</h2>
+            <p class="hint">Pick from the list, or type the token from the slip.</p>
+          </div>
+        }
       </div>
     }
   </div>

@@ -1,106 +1,110 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { TitleCasePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { liveQuery } from 'dexie';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE, type Schemas } from '../../core/api/api';
 import { uuidv7 } from '../../core/ids/uuidv7';
+import { LiveConnection } from '../../core/live/live-connection';
+import { SessionService } from '../../core/session/session.service';
 import { LiveDb } from '../../core/store/live-db';
-import { type DeviceDue, type ServerList, mergeRetriage, sortRetriage } from './retriage';
+import { Icon } from '../../ui/icon';
+import { ZoneChip } from '../../ui/zone-chip';
+import { boardRows } from '../board/board';
+import { BoardFeed } from '../board/board-feed';
+import { waitText } from '../board/labels';
+import { type DeviceTriage, type NurseRow, nurseGroups, nurseList } from './nurse-list';
+import { siteUnit } from './temperature';
 import { type TriagePatient, type TriageSaved, TriageForm } from './triage-form';
-import type { ConfirmedZone, Sex } from './triage-command';
+import type { ConfirmedZone } from './triage-command';
 
-type LoadState = 'loading' | 'ok' | 'offline' | 'error' | 'signin';
-interface LocalTriage {
-  arrivalId: string;
-  token: string;
-  stub?: boolean;
-  zone: DeviceDue['zone'];
-  performedAt: string;
-  dueAt: string;
-  identity?: { name: string; age: string; ageUnit: 'years' | 'months'; sex: Sex | null };
-}
+type RuleState = 'loading' | 'ok' | 'offline' | 'error' | 'signin';
+type LocalTriage = Omit<DeviceTriage, 'unsent'>;
 
-const RETRIAGE_KEY = 'retriage';
 const RULE_KEY = 'activeRuleVersionId';
-const REFRESH_MS = 30_000;
 const TICK_MS = 15_000;
-const STATE_TEXT = {
-  critical: 'Critical',
-  overdue: 'Overdue',
-  due_soon: 'Due soon',
-  on_time: 'On time',
-} as const;
 
-const loadState = (e: unknown): LoadState => {
+const ruleState = (e: unknown): RuleState => {
   const status = e instanceof HttpErrorResponse ? e.status : 0;
   return status === 0 ? 'offline' : status === 401 || status === 403 ? 'signin' : 'error';
 };
 
 /**
- * Nurse tablet (design brief: two panes): S4 re-triage list on the left, S3 triage form on the right. The list is the
- * server's, kept on the tablet with the triages saved here, and its timers are worked out on the tablet from the due
- * times, so they keep counting offline (review S12).
+ * Nurse tablet (design brief: two panes): S4 on the left, every open arrival of the site grouped Not triaged → Red →
+ * Yellow → Green, from the board feed (live through the hub) plus the triages saved here; S3 on the right. Timers are
+ * worked out on the tablet from the due times, so they keep counting offline (review S12).
  */
 @Component({
   selector: 'th-triage-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TriageForm, TitleCasePipe],
+  imports: [TriageForm, ZoneChip, Icon],
   templateUrl: './triage-screen.html',
   styleUrl: './triage-screen.css',
 })
 export class TriageScreen {
   readonly #http = inject(HttpClient);
   readonly #db = inject(LiveDb);
+  readonly #session = inject(SessionService);
+  protected readonly feed = new BoardFeed(this.#http, this.#db);
+  protected readonly live = inject(LiveConnection);
 
   protected readonly now = signal(Date.now());
-  protected readonly server = signal<ServerList | null>(null);
-  protected readonly listState = signal<LoadState>('loading');
   protected readonly local = signal<LocalTriage[]>([]);
   protected readonly unsent = signal<Set<string>>(new Set());
   protected readonly filter = signal<'all' | 'due'>('all');
   protected readonly ruleVersion = signal<Record<string, unknown> | null>(null);
-  protected readonly ruleState = signal<LoadState>('loading');
+  protected readonly ruleState = signal<RuleState>('loading');
   protected readonly patient = signal<TriagePatient | null>(null);
   protected readonly token = signal('');
   protected readonly savedFor = signal<{
     token: string;
+    name: string;
     zone: ConfirmedZone;
     mlcQueued: boolean;
   } | null>(null);
-  protected readonly stateText = STATE_TEXT;
+  protected readonly unit = computed(() => siteUnit(this.#session.session()?.temperatureUnit));
 
   protected readonly rows = computed(() => {
-    const latest = new Map<string, LocalTriage>();
-    for (const t of this.local()) {
-      const seen = latest.get(t.arrivalId);
-      if (!seen || seen.performedAt < t.performedAt) latest.set(t.arrivalId, t);
-    }
-    const device: DeviceDue[] = [...latest.values()].map((t) => ({
-      ...t,
-      unsent: this.unsent().has(t.arrivalId),
-    }));
-    return sortRetriage(mergeRetriage(this.server(), device), this.now());
+    const board = boardRows(this.feed.items(), this.feed.due(), this.feed.alertIds(), this.now());
+    const device = this.local().map((t) => ({ ...t, unsent: this.unsent().has(t.arrivalId) }));
+    return nurseList(board, this.feed.fetchedAt(), device, this.now());
   });
-  /** "Due and overdue" drops only the on-time rows: an overdue patient is in both views. */
-  protected readonly shown = computed(() =>
-    this.rows().filter((r) => this.filter() === 'all' || r.state !== 'on_time'),
+  /** "Due and overdue" drops only on-time re-triages: a patient waiting for a first triage is due, so stays in view. */
+  protected readonly groups = computed(() =>
+    nurseGroups(this.rows().filter((r) => this.filter() === 'all' || r.state !== 'on_time')),
   );
   protected readonly dueCount = computed(
     () => this.rows().filter((r) => r.state !== 'on_time').length,
   );
+  /** The next patient to see: the top of the first group, most urgent first. */
+  protected readonly next = computed(() => nurseGroups(this.rows())[0]?.rows[0] ?? null);
 
   constructor() {
     const destroy = inject(DestroyRef);
     const tick = setInterval(() => this.now.set(Date.now()), TICK_MS);
-    const refresh = setInterval(() => void this.#fetchList(), REFRESH_MS);
+    const unlisten = this.live.listen((name, payload) => {
+      if (name === 'change') void this.feed.apply([payload]);
+    });
+    // As the board: after a reconnect, or every 10 s while the hub is down, catch up from the feed by version.
+    let wasLive = true;
+    let poll: ReturnType<typeof setInterval> | undefined;
+    effect(() => {
+      const state = this.live.state();
+      untracked(() => {
+        if (state === 'live' && !wasLive) void this.feed.catchUp();
+        wasLive = state === 'live';
+        clearInterval(poll);
+        if (state === 'polling') poll = setInterval(() => void this.feed.catchUp(), 10_000);
+      });
+    });
     const subs = [
       liveQuery(() => this.#db.triages.toArray()).subscribe((rows) =>
         this.local.set(rows as unknown as LocalTriage[]),
@@ -114,11 +118,13 @@ export class TriageScreen {
     ];
     destroy.onDestroy(() => {
       clearInterval(tick);
-      clearInterval(refresh);
+      clearInterval(poll);
+      unlisten();
+      this.feed.stop();
       subs.forEach((s) => s.unsubscribe());
     });
     void this.#loadRules();
-    void this.#loadList();
+    void this.feed.start();
   }
 
   async #loadRules(): Promise<void> {
@@ -137,100 +143,110 @@ export class TriageScreen {
       this.ruleVersion.set(v);
       this.ruleState.set('ok');
     } catch (e) {
-      this.ruleState.set(loadState(e));
-    }
-  }
-
-  async #loadList(): Promise<void> {
-    const cached = await this.#db.getMeta<ServerList>(RETRIAGE_KEY);
-    if (cached && !this.server()) this.server.set(cached);
-    await this.#fetchList();
-  }
-
-  async #fetchList(): Promise<void> {
-    try {
-      const res = await firstValueFrom(
-        this.#http.get<{ items?: Schemas['RetriageItem'][] }>(`${API_BASE}/board/retriage`),
-      );
-      const list: ServerList = { fetchedAt: Date.now(), items: res.items ?? [] };
-      this.server.set(list);
-      this.listState.set('ok');
-      this.now.set(Date.now());
-      await this.#db.setMeta(RETRIAGE_KEY, list);
-    } catch (e) {
-      this.listState.set(loadState(e));
+      this.ruleState.set(ruleState(e));
     }
   }
 
   protected retry(): void {
-    void this.#fetchList();
+    void this.feed.refresh();
     if (!this.ruleVersion()) void this.#loadRules();
   }
 
   protected dataAge(): string {
-    const at = this.server()?.fetchedAt;
+    const at = this.feed.fetchedAt();
     if (!at) return 'never loaded on this tablet';
     const min = Math.floor((this.now() - at) / 60_000);
     return min < 1 ? 'less than a minute ago' : `${min} min ago`;
   }
 
-  protected minutes(dueAt: string | null): string {
-    if (!dueAt) return 'no due time';
-    const min = Math.round((Date.parse(dueAt) - this.now()) / 60_000);
-    return min >= 0 ? `due in ${min} min` : `${-min} min overdue`;
+  /** The row's timer in words (never colour alone); a first triage counts the wait since arrival. */
+  protected timerText(r: NurseRow): string {
+    if (r.state === 'awaiting')
+      return r.waitingMin === null ? 'waiting' : `waiting ${waitText(r.waitingMin)}`;
+    if (!r.dueAt) return 'critical · no due time';
+    const min = Math.round((Date.parse(r.dueAt) - this.now()) / 60_000);
+    if (r.state === 'on_time') return `in ${min} min`;
+    if (r.state === 'due_soon') return min > 0 ? `due in ${min} min` : 'due now';
+    return `${r.state === 'critical' ? 'critical · ' : ''}overdue ${Math.max(0, -min)} min`;
+  }
+
+  protected timerAttr(r: NurseRow): string {
+    return r.state === 'awaiting' ? 'on-time' : r.state.replace('_', '-');
+  }
+
+  protected who(r: NurseRow): string {
+    const sex = { male: 'M', female: 'F', other: 'O' }[r.sex] ?? '';
+    const age = r.ageYears === null ? '' : r.ageYears === 0 ? 'infant' : String(r.ageYears);
+    return [sex, age].filter(Boolean).join(' ');
   }
 
   protected value(e: Event): string {
     return (e.target as HTMLInputElement).value;
   }
 
-  /** By slip token: the list first, then this tablet's records; otherwise a token-linked stub (ADR 0015 B4). */
+  /** By slip token: the list first, then the desk's arrivals on this tablet; otherwise a token-linked stub (ADR 0015 B4). */
   protected async openToken(e: Event): Promise<void> {
     e.preventDefault();
     const token = this.token().trim().toUpperCase();
     if (!token) return;
     const row = this.rows().find((r) => r.token.toUpperCase() === token);
-    const local = this.#latestLocal((t) => t.token.toUpperCase() === token);
-    const arrival = row
-      ? null
-      : (await this.#db.arrivals.toArray()).find(
-          (a) => String(a['token'] ?? '').toUpperCase() === token,
-        );
-    const arrivalId = row?.arrivalId ?? local?.arrivalId ?? arrival?.arrivalId;
-    this.#open(
-      {
-        arrivalId: arrivalId ?? uuidv7(),
+    if (row) {
+      this.openRow(row);
+    } else {
+      const arrival = (await this.#db.arrivals.toArray()).find(
+        (a) => String(a['token'] ?? '').toUpperCase() === token,
+      );
+      this.#open({
+        arrivalId: arrival?.arrivalId ?? uuidv7(),
         token,
-        stub: !arrivalId || !!(local?.stub && !row),
-        retriage: !!(row || local),
-      },
-      arrival?.['patientLabel'],
-    );
+        stub: !arrival,
+        retriage: false,
+        name: typeof arrival?.['patientLabel'] === 'string' ? arrival['patientLabel'] : '',
+      });
+    }
     this.token.set('');
   }
 
-  protected openRow(row: { arrivalId: string; token: string }): void {
-    this.#open({ arrivalId: row.arrivalId, token: row.token, stub: false, retriage: true });
+  protected openRow(r: NurseRow): void {
+    const known = this.#latestLocal(r.arrivalId)?.identity;
+    const sex = (['male', 'female', 'other', 'unknown'] as const).find((s) => s === r.sex);
+    this.#open({
+      arrivalId: r.arrivalId,
+      token: r.token,
+      stub: r.stub,
+      retriage: r.state !== 'awaiting',
+      name: r.name || known?.name || '',
+      // The desk's age and sex (audit B3); this tablet's only for a stub the desk has not listed yet.
+      age: r.ageYears !== null ? String(r.ageYears) : (known?.age ?? ''),
+      ageUnit: r.ageYears !== null ? 'years' : (known?.ageUnit ?? 'years'),
+      sex: sex ?? (known?.sex as TriagePatient['sex']) ?? null,
+      fromDesk: !r.stub,
+      arrivedAt: r.arrivedAt,
+    });
   }
 
-  #latestLocal(match: (t: LocalTriage) => boolean): LocalTriage | undefined {
+  #latestLocal(arrivalId: string): LocalTriage | undefined {
     return this.local()
-      .filter(match)
+      .filter((t) => t.arrivalId === arrivalId)
       .sort((a, b) => b.performedAt.localeCompare(a.performedAt))[0];
   }
 
-  #open(p: TriagePatient, label?: unknown): void {
-    const known = this.#latestLocal((t) => t.arrivalId === p.arrivalId)?.identity;
+  #open(p: TriagePatient): void {
     this.savedFor.set(null);
-    this.patient.set({
-      ...p,
-      ...known,
-      name: known?.name || (typeof label === 'string' ? label : ''),
-    });
+    this.patient.set(p);
+  }
+
+  protected selected(r: NurseRow): boolean {
+    return this.patient()?.arrivalId === r.arrivalId;
   }
 
   protected onSaved(e: TriageSaved): void {
     this.patient.set(null);
-    this.savedFor.set({ token: e.patient.token, zone: e.zone, mlcQueued: e.mlcQueued });
+    this.savedFor.set({
+      token: e.patient.token,
+      name: e.patient.name ?? '',
+      zone: e.zone,
+      mlcQueued: e.mlcQueued,
+    });
   }
 }

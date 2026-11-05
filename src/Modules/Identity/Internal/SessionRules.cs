@@ -30,4 +30,11 @@ internal sealed class SessionRules(IConfiguration configuration)
         "display" => 0,
         _ => 300,
     }));
+
+    /// <summary>
+    /// The site's default temperature unit for the triage form (ADR 0019 §9): <c>Sites:&lt;siteId&gt;:TemperatureUnit</c>, else
+    /// <c>Triage:TemperatureUnit</c>, else °F (Indian practice). A configuration value until the admin screen S18 exists.
+    /// </summary>
+    public string TemperatureUnit(Guid siteId) =>
+        (_configuration[$"Sites:{siteId}:TemperatureUnit"] ?? _configuration["Triage:TemperatureUnit"]) is "C" ? "C" : "F";
 }

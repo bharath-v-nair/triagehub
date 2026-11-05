@@ -20,6 +20,8 @@ export interface BoardRow {
   dueAt: string | null;
   /** A TriageAlert (more urgent / mismatch) arrived for this arrival since its last triage. */
   alert: boolean;
+  /** waiting, in_treatment, or awaiting_death_confirmation ("no signs of life · doctor now"). */
+  status: string;
 }
 
 const MIN = 60_000;
@@ -50,7 +52,7 @@ export function boardRows(
   return items
     .filter((i) => !!i.arrivalId)
     .map((i) => {
-      const dueAt = dueBy.get(i.arrivalId!) ?? null;
+      const dueAt = dueBy.get(i.arrivalId!) ?? i.nextRetriageDueAt ?? null;
       const local: TimerState = dueAt ? timerState(dueAt, now) : 'on_time';
       const arrived = i.arrivedAt ? Date.parse(i.arrivedAt) : NaN;
       return {
@@ -69,6 +71,7 @@ export function boardRows(
         timer: worst(local, i.timerState),
         dueAt,
         alert: alerts.has(i.arrivalId!),
+        status: i.status ?? 'waiting',
       };
     });
 }

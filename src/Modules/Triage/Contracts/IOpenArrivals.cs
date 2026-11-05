@@ -6,10 +6,12 @@ public sealed record TriageAlertRef(Guid TriageId, string[] Reasons, string Conf
 /// <summary>
 /// An open arrival as the board sees it (ADR 0018): no names. <see cref="Zone"/> is null until the first triage;
 /// <see cref="TimerState"/> is the re-triage timer (LLD §4.3), <c>on_time</c> before the first triage. <see cref="FirstDoctorAt"/>
-/// null is "not seen"; <see cref="ResponsibleDoctorId"/> is "With" (ADR 0020 §3).
+/// null is "not seen"; <see cref="ResponsibleDoctorId"/> is "With" (ADR 0020 §3). <see cref="RetriageDueAt"/> is the due time the
+/// timer runs from (as <c>GET /board/retriage</c>, failing safe), null while the timer does not run (before the first triage).
 /// </summary>
 public sealed record OpenArrival(Guid ArrivalId, string? Zone, string Stage, string Status, DateTimeOffset? NextRetriageDueAt,
-    string TimerState, string? MainComplaint, TriageAlertRef? Alert, DateTimeOffset? FirstDoctorAt = null, Guid? ResponsibleDoctorId = null);
+    string TimerState, string? MainComplaint, TriageAlertRef? Alert, DateTimeOffset? FirstDoctorAt = null, Guid? ResponsibleDoctorId = null,
+    DateTimeOffset? RetriageDueAt = null);
 
 /// <summary>Every open arrival of a site for the board (ADR 0018); runs in the request transaction under its site scope.</summary>
 public interface IOpenArrivals

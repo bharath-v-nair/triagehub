@@ -15,7 +15,8 @@ const form = (over: Partial<TriageForm> = {}): TriageForm => ({
   ...blankTriage(),
   age: '30',
   sex: 'male',
-  temperatureC: '37',
+  temperature: '98.6',
+  temperatureUnit: 'F',
   ...over,
 });
 const result = (suggestion: Evaluation['suggestion'], firedRules: string[] = []): Evaluation => ({
@@ -46,7 +47,21 @@ describe('buildInputs (G.O. form → rule inputs)', () => {
     expect(buildInputs(form({ age: 'x' }))['ageMonths']).toBeNull();
     expect(buildInputs(form({ spo2: '0x10' }))['spo2']).toBeNull();
     expect(buildInputs(form({ spo2: '1e2' }))['spo2']).toBeNull();
-    expect(buildInputs(form({ temperatureC: '37.5' }))['temperatureC']).toBe(37.5);
+  });
+
+  it('stores the temperature in °C to 2 decimals with the unit it was entered in (ADR 0019 §9)', () => {
+    expect(buildInputs(form({ temperature: '99.3', temperatureUnit: 'F' }))).toMatchObject({
+      temperatureC: 37.39,
+      temperatureUnit: 'F',
+    });
+    expect(buildInputs(form({ temperature: '37.5', temperatureUnit: 'C' }))).toMatchObject({
+      temperatureC: 37.5,
+      temperatureUnit: 'C',
+    });
+    // A reading that needs a second look is not a reading yet: missing, never a guess.
+    expect(buildInputs(form({ temperature: '37.4', temperatureUnit: 'F' }))['temperatureC']).toBe(
+      null,
+    );
   });
 
   it('maps the airway observation as on the form: stridor, or patent', () => {
@@ -136,25 +151,41 @@ describe('buildTriage (RecordTriage command)', () => {
 
   it('needs a temperature, or "could not measure" only for a Red suggestion', () => {
     expect(
-      buildTriage(form({ temperatureC: '' }), result('green'), { zone: null, reason: '' }, ids)
+      buildTriage(form({ temperature: '' }), result('green'), { zone: null, reason: '' }, ids)
         .errors,
     ).toEqual(['temperature']);
     expect(
       buildTriage(
-        form({ temperatureC: '', temperatureNotMeasured: true }),
+        form({ temperature: '', temperatureNotMeasured: true }),
         result('green'),
         { zone: null, reason: '' },
         ids,
       ).errors,
     ).toEqual(['temperature']);
     const red = buildTriage(
-      form({ temperatureC: '', temperatureNotMeasured: true }),
+      form({ temperature: '', temperatureNotMeasured: true }),
       result('red'),
       { zone: null, reason: '' },
       ids,
     );
     expect(red.errors).toEqual([]);
     expect(red.body?.inputs).toMatchObject({ temperatureC: null, temperatureNotMeasured: true });
+  });
+
+  it('never saves a temperature that needs a second look: unit slip, out of range, unreadable', () => {
+    const errors = (temperature: string, temperatureUnit: 'F' | 'C') =>
+      buildTriage(
+        form({ temperature, temperatureUnit }),
+        result('green'),
+        { zone: null, reason: '' },
+        ids,
+      ).errors;
+    expect(errors('37.4', 'F')).toEqual(['temperature']);
+    expect(errors('99.1', 'C')).toEqual(['temperature']);
+    expect(errors('60', 'F')).toEqual(['temperature']);
+    expect(errors('99.25', 'F')).toEqual(['temperature']);
+    expect(errors('37.4', 'C')).toEqual([]);
+    expect(errors('99.3', 'F')).toEqual([]);
   });
 
   it('needs age and sex: the confirm-patient step shows them and the rules read them', () => {
