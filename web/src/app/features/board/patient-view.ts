@@ -35,7 +35,12 @@ import {
   treatmentBody,
 } from './doctor-command';
 import { showTemperature } from '../triage/temperature';
-import { TIMER_TEXT, dispositionLabel, inputLabel, timerAttr, waitText } from './labels';
+import { Icon } from '../../ui/icon';
+import { ZoneChip, zoneWord } from '../../ui/zone-chip';
+import { initials, moreUrgentRules } from './board';
+import { DoctorNames } from './doctor-names';
+import { TIMER_TEXT, dispositionLabel, inputLabel, timerAttr } from './labels';
+import { WaitCell } from './wait-cell';
 
 type Detail = Schemas['ArrivalDetail'];
 interface Visits {
@@ -59,7 +64,7 @@ const blankTreatment = (): TreatmentDraft => ({ what: '', doseRoute: '', time: '
 @Component({
   selector: 'th-patient-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TitleCasePipe],
+  imports: [RouterLink, TitleCasePipe, Icon, ZoneChip, WaitCell],
   templateUrl: './patient-view.html',
   styleUrl: './patient-view.css',
 })
@@ -70,6 +75,7 @@ export class PatientView {
   readonly #commands = inject(CommandService);
   readonly #live = inject(LiveConnection);
   protected readonly staffId = inject(SessionService).staffId;
+  readonly #doctors = inject(DoctorNames);
 
   protected readonly now = signal(Date.now());
   protected readonly detail = signal<Detail | null>(null);
@@ -97,6 +103,8 @@ export class PatientView {
   protected readonly timerAttr = timerAttr;
   protected readonly inputLabel = inputLabel;
   protected readonly dispositionLabel = dispositionLabel;
+  protected readonly zoneWord = zoneWord;
+  protected readonly initials = initials;
 
   protected readonly triages = computed(() =>
     [...(this.detail()?.triages ?? [])].sort((a, b) =>
@@ -118,14 +126,51 @@ export class PatientView {
     const due = this.detail()?.nextRetriageDueAt;
     return due && this.detail()?.status !== 'closed' ? timerState(due, this.now()) : null;
   });
-  protected readonly waiting = computed(() => {
-    const at = Date.parse(this.detail()?.arrivedAt ?? '');
-    return Number.isNaN(at) ? null : waitText(Math.max(0, Math.floor((this.now() - at) / 60_000)));
+  /** The wait for a doctor as the board shows it: against the rules' zone when the latest triage says more urgent. */
+  protected readonly wait = computed(() => {
+    const d = this.detail();
+    const at = Date.parse(d?.arrivedAt ?? '');
+    const latest = this.triages()[0];
+    const zone = d?.currentZone ?? null;
+    return {
+      zone,
+      rulesZone: latest?.moreUrgent ? moreUrgentRules(zone, latest.serverZone) : null,
+      waitingMin: Number.isNaN(at) ? 0 : Math.max(0, Math.floor((this.now() - at) / 60_000)),
+      seen: !!d?.firstDoctorAt || !!d?.responsibleDoctorId || d?.status === 'in_treatment',
+      noSignsOfLife: d?.status === 'awaiting_death_confirmation',
+    };
+  });
+  protected readonly withName = computed(
+    () => this.#doctors.name(this.detail()?.responsibleDoctorId) ?? 'a doctor',
+  );
+  protected readonly nowIso = computed(() => new Date(this.now()).toISOString());
+  /** As the board's main complaint (server rule): the nurse's free text, then every complaint ticked on the form. */
+  protected readonly complaint = computed(() => {
+    const i = (this.triages()[0]?.inputs ?? {}) as {
+      otherComplaint?: unknown;
+      complaints?: unknown;
+    };
+    const other = typeof i.otherComplaint === 'string' ? i.otherComplaint.trim() : '';
+    const ticked = Array.isArray(i.complaints)
+      ? i.complaints
+          .filter((c): c is string => typeof c === 'string')
+          .map((c) => c.replace(/_/g, ' '))
+      : [];
+    return [other, ...ticked].filter(Boolean).join(' · ');
+  });
+  /** The allergen the nurse wrote at triage, shown with the allergy flag. */
+  protected readonly allergen = computed(() => {
+    const a = (this.triages().find((t) => typeof t.inputs?.drugAllergy === 'string')?.inputs ?? {})
+      .drugAllergy;
+    return typeof a === 'string' ? a.trim() : '';
   });
   /** This arrival's commands the server has not stored yet, and those it refused or kept as conflicts. */
   protected readonly unsent = computed(() => this.outbox().filter((e) => e.status === 'pending'));
   protected readonly problems = computed(() =>
     this.outbox().filter((e) => e.status === 'conflict' || e.status === 'rejected'),
+  );
+  protected readonly seenQueued = computed(() =>
+    this.outbox().some((e) => e.kind === 'RecordSeen' && e.status !== 'rejected'),
   );
   protected readonly dispositionQueued = computed(
     () =>

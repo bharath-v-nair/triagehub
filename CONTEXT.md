@@ -121,6 +121,9 @@ What TriageHub sends eHealth for an arrival after its disposition: FHIR-shaped E
 
 **Re-triage interval**: The target minutes between triages for a waiting patient in a given zone. Set by the trial's protocol.
 
+**Doctor-wait target**: The minutes a patient of a zone should wait for a doctor (provisional: Red 10, Yellow 30, Green 120, until the trial's protocol sets them). The board's wait bar fills to it; near from 75%, over past it, critical past twice it; measured against the rules' zone when the rules say more urgent (ADR 0019 §2, §5).
+_Avoid_: SLA, deadline
+
 ## Rules
 
 **Rule set**:
@@ -219,6 +222,10 @@ _Avoid_: Wall mode, staff TV
 **Care area**:
 The physical part of the ED where a zone's patients are cared for: triage desk, Red area, Yellow area, Green area. Each tablet and workstation has a care-area setting (ADR 0020); lists open filtered to it, never locked.
 _Avoid_: Zone (that is the acuity category), ward, section
+
+**Needs doctor now**:
+The panel pinned above the board in both layouts that no filter hides: no signs of life, rules more urgent than the zone given, other triage alerts, Red not seen, unknown zones (ADR 0019 §2).
+_Avoid_: Attention list, alerts panel
 
 **Responsible doctor**:
 The doctor who has taken an arrival (first `/seen`, including one a nurse records for that doctor (ADR 0020), or assessment author); shown as "With" on the board.

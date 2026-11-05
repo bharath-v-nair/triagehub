@@ -13,7 +13,9 @@ export type IconName =
   | 'arrowDown'
   | 'sync'
   | 'clock'
-  | 'close';
+  | 'close'
+  | 'table'
+  | 'columns';
 
 /** Zone shapes and the cross are filled; the rest are line icons. */
 const FILLED = new Set<IconName>(['triangle', 'circle', 'square', 'cross']);
@@ -83,6 +85,15 @@ const FILLED = new Set<IconName>(['triangle', 'circle', 'square', 'cross']);
       }
       @case ('close') {
         <svg:path d="M6 6l12 12M18 6 6 18" />
+      }
+      @case ('table') {
+        <svg:rect x="3" y="4" width="18" height="16" rx="1.5" />
+        <svg:path d="M3 10h18M3 15h18M9 4v16" />
+      }
+      @case ('columns') {
+        <svg:rect x="3" y="4" width="5" height="16" rx="1" />
+        <svg:rect x="9.5" y="4" width="5" height="16" rx="1" />
+        <svg:rect x="16" y="4" width="5" height="16" rx="1" />
       }
     }
   `,

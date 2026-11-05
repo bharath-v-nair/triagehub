@@ -31,7 +31,8 @@ export function sessionFor(role: string, displayName = `Test ${role}`): FakeSess
     displayName,
     roles: [role],
     siteId: randomUUID(),
-    deviceKind: role === 'DEO' ? 'desk' : 'tablet',
+    // A doctor's board runs on a workstation (compact density); nurses triage on tablets.
+    deviceKind: role === 'DEO' ? 'desk' : role === 'Doctor' ? 'workstation' : 'tablet',
     idleHideSeconds: 300,
     shiftExpiresAt: new Date(Date.now() + 12 * 3600_000).toISOString(),
     temperatureUnit: 'F',
@@ -68,6 +69,8 @@ export class FakeApi {
   ruleVersion: Record<string, unknown> = activeRules();
   retriage: unknown[] = [];
   board: Record<string, unknown>[] = [];
+  /** GET /staff/doctors-on-shift ("With" names). */
+  doctors: { staffId: string; displayName: string }[] = [];
   /** GET /arrivals/{id} by arrival id. */
   readonly details = new Map<string, Record<string, unknown>>();
   readonly previousVisits = new Map<string, unknown[]>();
@@ -170,6 +173,8 @@ export class FakeApi {
       return { status: 200, body: FakeHub.negotiate() };
     if (method === 'GET' && path === '/board')
       return { status: 200, body: { feedVersion: this.feedVersion, items: this.board } };
+    if (method === 'GET' && path === '/staff/doctors-on-shift')
+      return { status: 200, body: { items: this.doctors } };
     if (method === 'GET' && path === '/display') return { status: 200, body: this.display };
     if (method === 'GET' && path === '/display/changes') {
       const since = Number(url.searchParams.get('since'));

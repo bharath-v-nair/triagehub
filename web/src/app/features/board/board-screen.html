@@ -1,150 +1,314 @@
-<div class="board">
-  <div class="filters">
-    <div class="tabs" role="tablist" aria-label="My zone">
-      @for (f of filters; track f.id) {
-        <button
-          type="button"
-          role="tab"
-          class="tab"
-          [attr.aria-selected]="filter() === f.id"
-          (click)="setFilter(f.id)"
-        >
-          {{ f.label }} <span class="num hint">{{ counts()[f.id] }}</span>
-        </button>
-      }
-    </div>
-    <p class="hint">
-      Not triaged first, then Red, Yellow, Green; longest wait first. "Needs attention" shows every
-      zone.
-    </p>
+<div class="toolbar">
+  <div class="seg" role="group" aria-label="Show zones">
+    @for (f of filters; track f.id) {
+      <button
+        type="button"
+        class="seg-b"
+        [attr.aria-pressed]="filter() === f.id"
+        (click)="setFilter(f.id)"
+      >
+        @if (shape(f.id); as s) {
+          <svg [thIcon]="s" [class]="'zshape-' + f.id"></svg>
+        }
+        {{ f.label }}<span class="n">{{ counts()[f.id] }}</span>
+      </button>
+    }
   </div>
+  <div class="seg" role="group" aria-label="My view (this workstation)">
+    <button
+      type="button"
+      class="seg-b"
+      [attr.aria-pressed]="layout() === 'table'"
+      (click)="setLayout('table')"
+    >
+      <svg thIcon="table"></svg>Table
+    </button>
+    <button
+      type="button"
+      class="seg-b"
+      [attr.aria-pressed]="layout() === 'columns'"
+      (click)="setLayout('columns')"
+    >
+      <svg thIcon="columns"></svg>Columns
+    </button>
+  </div>
+  <p class="legend hint">
+    <span class="wait-bar" aria-hidden="true"><i></i></span>
+    bar fills to the zone's target wait · violet = waiting too long
+  </p>
+  <div class="find">
+    <label class="sr-only" for="board-find">Find token or name</label>
+    <svg thIcon="search"></svg>
+    <input
+      id="board-find"
+      class="input"
+      placeholder="Token or name"
+      autocomplete="off"
+      [value]="query()"
+      (input)="query.set(value($event))"
+    />
+  </div>
+</div>
 
-  @switch (feed.state()) {
-    @case ('offline') {
-      <div class="alert" data-tone="warning" role="alert">
-        <div>
-          <div class="alert-title">Offline: board from {{ dataAge() }}</div>
-          New arrivals and triages since then are not shown. Timers keep counting on this
-          workstation. Check the Red area in person.
-        </div>
+@switch (feed.state()) {
+  @case ('offline') {
+    <div class="alert banner" data-tone="warning" role="alert">
+      <div>
+        <div class="alert-title">Offline: board from {{ dataAge() }}</div>
+        New arrivals and triages since then are not shown. Waits keep counting on this workstation.
+        Check the Red area in person.
       </div>
-    }
-    @case ('error') {
-      <div class="alert" data-tone="critical" role="alert">
-        <div>
-          <div class="alert-title">Can't refresh the board</div>
-          Nothing here is current. Check the Red area and the triage desk in person.
-          <button type="button" class="btn btn-outline btn-sm" (click)="feed.refresh()">
-            Try again
-          </button>
-        </div>
+    </div>
+  }
+  @case ('error') {
+    <div class="alert banner" data-tone="critical" role="alert">
+      <div>
+        <div class="alert-title">Can't refresh the board</div>
+        Nothing here is current. Check the Red area and the triage desk in person.
+        <button type="button" class="btn btn-outline btn-sm" (click)="feed.refresh()">
+          Try again
+        </button>
       </div>
-    }
-    @case ('signin') {
-      <div class="alert" data-tone="warning" role="alert">
-        <div>Sign in again to load the board.</div>
-      </div>
-    }
+    </div>
   }
+  @case ('signin') {
+    <div class="alert banner" data-tone="warning" role="alert">
+      <div>Sign in again to load the board.</div>
+    </div>
+  }
+}
 
-  @if (urgent().length > 0 || feed.offBoard().length > 0) {
-    <section class="panel attention" aria-labelledby="att-title" data-testid="attention">
-      <h2 id="att-title" class="panel-title">
-        Needs attention
-        <span class="num hint">{{ urgent().length + feed.offBoard().length }}</span>
-      </h2>
-      <ul>
-        @for (a of feed.offBoard(); track a.id) {
-          <li class="att-row" data-testid="attention-row">
-            <span class="zone-badge" [attr.data-zone]="a.serverZone ?? a.confirmedZone ?? 'none'">{{
-              a.serverZone ?? a.confirmedZone ?? 'No zone' | titlecase
-            }}</span>
-            <span class="tok">{{ a.stubToken ?? '—' }}</span>
-            <span class="who">Not on this board</span>
-            <span class="why"
-              >{{ alertText(a.reasons) }}. Find the patient with the triage nurse now.</span
-            >
-            <span></span>
-          </li>
-        }
-        @for (r of urgent(); track r.arrivalId) {
-          <li class="att-row" data-testid="attention-row">
-            <span class="zone-badge" [attr.data-zone]="r.zone ?? 'none'">{{
-              r.zone ? (r.zone | titlecase) : 'Not triaged'
-            }}</span>
-            <span class="tok">{{ r.token }}</span>
-            <span class="who">{{ r.name }}</span>
-            <span class="why">{{ why(r) }}</span>
-            <a class="btn btn-outline btn-sm" [routerLink]="['/board', r.arrivalId]"
-              >Open {{ r.token }}</a
-            >
-          </li>
-        }
-      </ul>
-    </section>
-  }
-  @if (urgentElsewhere() > 0) {
-    <p class="alert" data-tone="info" role="status" data-testid="urgent-elsewhere">
-      {{ urgentElsewhere() }} patient(s) outside this zone need attention: listed above.
-    </p>
-  }
+@if (needCount() > 0) {
+  <section class="needs board-grid" aria-labelledby="needs-t">
+    <div class="needs-h">
+      <h2 id="needs-t"><svg thIcon="alert"></svg>Needs doctor now</h2>
+      <span class="count">{{ needCount() }}</span>
+    </div>
+    <ul>
+      @for (n of needs(); track n.row.arrivalId) {
+        @let r = n.row;
+        @let t = needText(n);
+        <li data-testid="needs-row">
+          <span class="lead">
+            @switch (n.kind) {
+              @case ('no_signs_of_life') {
+                <span class="dead-marker"
+                  ><svg thIcon="cross"></svg>No signs of life · doctor now</span
+                >
+              }
+              @case ('rules') {
+                <span class="mismatch">
+                  <span class="mismatch-k">Nurse chose</span>
+                  <th-zone-chip [zone]="r.zone" size="sm" />
+                  <span class="mismatch-k">Rules say</span>
+                  <th-zone-chip [zone]="r.rulesZone" size="sm" />
+                </span>
+              }
+              @default {
+                <th-zone-chip [zone]="r.zone" size="sm" />
+              }
+            }
+          </span>
+          <span class="tok">{{ r.token }}</span>
+          <span class="who"
+            ><strong>{{ r.name }}</strong>
+            <span class="hint">{{ sexAge(r.sex, r.ageYears) }}</span></span
+          >
+          <span class="what"
+            ><span class="next">{{ t.next }}</span
+            ><span class="hint">{{ t.why }}</span></span
+          >
+          <th-wait [row]="r" [bar]="false" />
+          <a class="btn btn-primary btn-sm" [routerLink]="['/board', r.arrivalId]"
+            >Open {{ r.token }}</a
+          >
+        </li>
+      }
+      @for (a of feed.offBoard(); track a.id) {
+        <li data-testid="needs-row">
+          <span class="lead"
+            ><th-zone-chip [zone]="a.serverZone ?? a.confirmedZone ?? null" size="sm"
+          /></span>
+          <span class="tok">{{ a.stubToken ?? '—' }}</span>
+          <span class="who">Not on this board</span>
+          <span class="what"
+            ><span class="next">Find the patient</span
+            ><span class="hint">{{ alertText(a.reasons) }} · ask the triage nurse</span></span
+          >
+          <span></span>
+          <span></span>
+        </li>
+      }
+    </ul>
+  </section>
+}
+@if (outside() > 0) {
+  <p class="outside hint" role="status" data-testid="outside-filter">
+    <svg thIcon="alert"></svg>{{ outside() }} outside this filter need action ·
+    <button type="button" class="link" (click)="setFilter('all')">show all</button>
+  </p>
+}
 
-  @if (feed.state() === 'loading' && rows().length === 0) {
-    <p class="hint" role="status">Loading the board…</p>
-  } @else if (shown().length === 0 && feed.state() === 'ok') {
-    <p class="hint">No open arrivals{{ filter() === 'all' ? '' : ' in this zone' }}.</p>
-  }
-
-  @if (shown().length > 0) {
-    <table class="board-table" aria-label="Open arrivals">
+@if (feed.state() === 'loading' && rows().length === 0) {
+  <p class="hint pad" role="status">Loading the board…</p>
+} @else if (rows().length === 0 && feed.state() === 'ok') {
+  <p class="hint pad">No open arrivals. Registrations appear here within a couple of seconds.</p>
+} @else if (layout() === 'table') {
+  <div class="table-wrap board-grid" tabindex="0" role="region" aria-label="Board">
+    <table class="bt" aria-label="Open arrivals">
       <thead>
         <tr>
-          <th scope="col">Zone</th>
-          <th scope="col">Token</th>
-          <th scope="col">Patient</th>
+          <th scope="col" class="c-tok">Token</th>
+          <th scope="col" class="c-who">Patient</th>
           <th scope="col">Complaint</th>
-          <th scope="col">Waiting</th>
-          <th scope="col">Re-triage</th>
-          <th scope="col">Stage</th>
-          <th scope="col"><span class="sr-only">Open</span></th>
+          <th scope="col" class="c-wait">Waiting for doctor</th>
+          <th scope="col" class="c-rt">Re-triage / status</th>
+          <th scope="col" class="c-with">With</th>
         </tr>
       </thead>
-      <tbody>
-        @for (r of shown(); track r.arrivalId) {
-          <tr
-            data-testid="board-row"
-            class="zone-stripe"
-            [class]="'stripe-' + (r.zone ?? 'none')"
-            [attr.data-alert]="r.alert"
-          >
-            <td>
-              <span class="zone-badge" [attr.data-zone]="r.zone ?? 'none'">{{
-                r.zone ? (r.zone | titlecase) : 'Not triaged'
-              }}</span>
-            </td>
-            <td class="tok">{{ r.token }}</td>
-            <td>
-              <span class="who">{{ r.name }}</span>
-              <span class="hint">
-                {{ r.sex | titlecase }}{{ r.ageYears !== null ? ' ' + r.ageYears : '' }}</span
+      @for (g of groups(); track g.zone) {
+        @if (g.rows.length > 0) {
+          <tbody>
+            <tr class="grp">
+              <th colspan="6" scope="rowgroup" data-testid="group-head">
+                <span class="grp-head">
+                  <th-zone-chip [zone]="g.zone === 'none' ? null : g.zone" size="sm" />
+                  <span class="n">{{ g.rows.length }}</span>
+                  @if (g.target) {
+                    <span class="target">target {{ g.target }} min</span>
+                  }
+                  @if (g.late) {
+                    <span class="late">{{ g.late }} over target</span>
+                  }
+                </span>
+              </th>
+            </tr>
+            @for (r of g.rows; track r.arrivalId) {
+              <tr
+                data-testid="board-row"
+                [class]="'zr zr-' + groupOf(r.zone)"
+                [attr.data-alert]="r.alert || null"
+                (click)="open(r, $event)"
               >
-            </td>
-            <td>{{ r.complaint ?? '—' }}</td>
-            <td class="num">{{ waitText(r.waitingMin) }}</td>
-            <td>
-              <span class="timer" [attr.data-timer]="r.timer.replace('_', '-')"
-                >{{ timerText[r.timer] }}{{ dueText(r) }}</span
-              >
-            </td>
-            <td>{{ r.stage | titlecase }}</td>
-            <td>
-              <a class="btn btn-outline btn-sm" [routerLink]="['/board', r.arrivalId]"
-                >Open {{ r.token }}</a
-              >
-            </td>
-          </tr>
+                <td>
+                  <a class="tk" [routerLink]="['/board', r.arrivalId]"
+                    ><span class="sr-only">Open </span>
+                    @if (shape(r.zone); as s) {
+                      <svg [thIcon]="s" [class]="'zshape-' + r.zone"></svg>
+                    } @else {
+                      <span class="zs-none" aria-hidden="true"></span>
+                    }
+                    <span class="tok">{{ r.token }}</span></a
+                  >
+                </td>
+                <td class="c-name">
+                  <span class="who"
+                    ><strong>{{ r.name }}</strong>
+                    <span class="hint">{{ sexAge(r.sex, r.ageYears) }}</span></span
+                  >
+                  @if (r.rulesZone) {
+                    <span class="flag flag-hot"
+                      ><svg thIcon="arrowUp"></svg>Rules:
+                      {{ r.rulesZone === 'red' ? 'Red' : 'Yellow' }}</span
+                    >
+                  } @else if (r.alert) {
+                    <span class="flag"><svg thIcon="alert"></svg>Check triage</span>
+                  }
+                </td>
+                <td class="complaint">{{ r.complaint ?? '' }}</td>
+                <td><th-wait [row]="r" /></td>
+                <td>
+                  @if (retriage(r); as rt) {
+                    <span class="rt" [attr.data-s]="rt.state"
+                      ><svg [thIcon]="rt.state === 'due-soon' ? 'clock' : 'alert'"></svg
+                      >{{ rt.text }}</span
+                    >
+                  }
+                </td>
+                <td>
+                  @if (r.seen) {
+                    <span class="with"
+                      ><span class="av" aria-hidden="true">{{ initials(withName(r)) || 'Dr' }}</span
+                      >{{ withName(r) }}</span
+                    >
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
         }
-      </tbody>
+      }
     </table>
-  }
-</div>
+    @if (shownCount() === 0) {
+      <p class="hint pad">
+        Nobody here{{ query() ? ' matches "' + query() + '"' : ' in this zone' }}.
+      </p>
+    }
+  </div>
+} @else {
+  <div class="zcols">
+    @for (c of columns(); track c.zone) {
+      <section class="zcol" [attr.data-z]="c.zone" [attr.aria-label]="zoneWord(c.zone)">
+        <header class="zcol-h">
+          <th-zone-chip [zone]="c.zone === 'none' ? null : c.zone" size="sm" />
+          <span class="n">{{ c.rows.length }}</span>
+          @if (c.target) {
+            <span class="target">target {{ c.target }} min</span>
+          }
+          @if (c.late) {
+            <span class="late">{{ c.late }} over</span>
+          }
+        </header>
+        <ul
+          #colList
+          [attr.data-z]="c.zone"
+          [class.open]="c.hidden.length === 0 && expanded().has(c.zone)"
+        >
+          @for (r of c.shown; track r.arrivalId) {
+            <li class="zcard" data-testid="zone-card" [attr.data-z]="groupOf(r.zone)">
+              <a class="tok" [routerLink]="['/board', r.arrivalId]"
+                ><span class="sr-only">Open </span>{{ r.token }}</a
+              >
+              <span class="who"
+                ><strong>{{ r.name }}</strong>
+                <span class="hint">{{ sexAge(r.sex, r.ageYears) }}</span></span
+              >
+              @if (r.seen) {
+                <span class="with"
+                  ><span class="av" aria-hidden="true">{{ initials(withName(r)) || 'Dr' }}</span
+                  >{{ withName(r) }}</span
+                >
+              } @else {
+                <th-wait [row]="r" [note]="false" />
+              }
+              <span class="sub">{{ r.complaint ?? '' }}</span>
+              @if (r.rulesZone || lateNote(r) || retriage(r)) {
+                <span class="acts">
+                  @if (r.rulesZone) {
+                    <span class="flag flag-hot"
+                      ><svg thIcon="arrowUp"></svg>Rules:
+                      {{ r.rulesZone === 'red' ? 'Red' : 'Yellow' }}</span
+                    >
+                  }
+                  @if (lateNote(r); as late) {
+                    <span class="late-note" [attr.data-s]="waitLevel(r)">{{ late }}</span>
+                  }
+                  @if (retriage(r); as rt) {
+                    <span class="rt" [attr.data-s]="rt.state">{{ rt.text }}</span>
+                  }
+                </span>
+              }
+            </li>
+          } @empty {
+            <li class="hint empty">Nobody</li>
+          }
+        </ul>
+        @if (c.hidden.length > 0) {
+          <button type="button" class="zmore" data-testid="zone-more" (click)="expand(c.zone)">
+            {{ moreText(c.hidden) }}
+          </button>
+        }
+      </section>
+    }
+  </div>
+}

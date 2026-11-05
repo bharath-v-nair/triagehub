@@ -12,14 +12,75 @@
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 20px;
-  padding: 10px 16px;
+  align-items: flex-start;
+  gap: 12px 28px;
+  padding: 14px 16px;
 }
 .tok-xl {
   font-size: 40px;
+  line-height: 1;
+}
+/* Direction D header: token, who, zone (or the outlined "no signs of life" marker, or nurse vs rules), the wait for a
+   doctor against the target, re-triage, then who has the patient or the take button. */
+.pv-id {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  min-width: 16rem;
+  flex: 1 1 16rem;
+}
+.pv-id .pv-complaint {
+  color: var(--foreground);
+  margin: 0;
+  font-weight: 600;
+}
+.pv-take {
+  margin-top: 4px;
+}
+.pv-blk {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 9rem;
+}
+.pv-blk .eyebrow,
+.pv-blk p {
+  margin: 0;
+}
+/* Allergy: the warning family with an icon and the allergen, never small grey text. */
+.pv-allergy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--alert-warning-fill);
+  color: var(--alert-warning-ink);
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+}
+.pv-allergy svg {
+  width: 1em;
+  height: 1em;
+}
+.pv-flag {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+.pv-with {
+  margin: 0;
+  font-weight: 600;
+}
+.pv-with .av {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+}
+.pv-head .dead-marker svg {
+  width: 0.8em;
+  height: 0.8em;
 }
 .pv-id h1 {
   margin: 0;
@@ -144,6 +205,7 @@
   width: 100%;
   min-width: 0;
 }
-.visits .zone-badge {
+.visits th-zone-chip {
   margin: 0 6px;
+  vertical-align: middle;
 }

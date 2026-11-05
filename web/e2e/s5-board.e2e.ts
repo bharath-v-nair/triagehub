@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { type Page, expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
 import { FakeApi, FakeHub, collectConsole, outbox, sessionFor, signIn } from './fake-api';
 
 const MIN = 60_000;
@@ -8,6 +8,10 @@ const shot = (page: Page, name: string) =>
   process.env['SCREENSHOTS']
     ? page.screenshot({ path: `docs/screenshots/${name}-${test.info().project.name}.png` })
     : Promise.resolve();
+
+const ago = (min: number) => new Date(Date.now() - min * MIN).toISOString();
+const tokens = (rows: Locator) =>
+  rows.evaluateAll((els) => els.map((e) => e.querySelector('.tok')?.textContent?.trim() ?? ''));
 
 function item(token: string, zone: string | null, o: Record<string, unknown> = {}) {
   return {
@@ -75,10 +79,12 @@ async function doctor(page: Page, api?: FakeApi, hub?: FakeHub) {
 }
 
 test.describe('S5 zone board', () => {
-  test('pins Red and overdue patients, and "my zone" never hides them', async ({ page }) => {
+  test('one table grouped by zone, waits against the target, and "my zone" never hides who needs action', async ({
+    page,
+  }) => {
     const api = await doctor(page);
     api.board = [
-      item('021', 'green', { arrivedAt: new Date(Date.now() - 50 * MIN).toISOString() }),
+      item('021', 'green', { arrivedAt: ago(50) }),
       item('022', 'yellow'),
       item('023', 'red'),
       item('024', 'green', { timerState: 'overdue' }),
@@ -88,25 +94,148 @@ test.describe('S5 zone board', () => {
 
     const rows = page.getByTestId('board-row');
     await expect(rows).toHaveCount(5);
-    await expect(rows.nth(0)).toContainText('025');
-    await expect(rows.nth(1)).toContainText('023');
-    await expect(rows.nth(2)).toContainText('022');
-    const urgent = page.getByTestId('attention-row');
-    await expect(urgent).toHaveCount(2);
-    await expect(urgent.filter({ hasText: '023' })).toContainText('Red, not seen by a doctor');
-    await expect(urgent.filter({ hasText: '024' })).toContainText('Re-triage overdue');
+    expect(await tokens(rows)).toEqual(['025', '023', '022', '021', '024']);
+    const heads = page.getByTestId('group-head');
+    await expect(heads).toHaveText([
+      /Not triaged\s*1/,
+      /Red\s*1\s*target 10 min\s*1 over target/,
+      /Yellow\s*1\s*target 30 min/,
+      /Green\s*2\s*target 120 min/,
+    ]);
+    // Red, 25 min: past twice its 10-minute target.
+    await expect(rows.filter({ hasText: '023' })).toContainText('critical · 15 min over target');
+    await expect(rows.filter({ hasText: '024' })).toContainText('re-triage overdue');
+    const needs = page.getByTestId('needs-row');
+    await expect(needs).toHaveCount(1);
+    await expect(needs.first()).toContainText('023');
+    await expect(needs.first()).toContainText('See now');
     await shot(page, 's5-board');
 
-    await page.getByRole('tab', { name: /^Yellow/ }).click();
+    await page.getByRole('button', { name: /^Yellow/ }).click();
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText('022');
-    await expect(urgent).toHaveCount(2);
-    await expect(page.getByTestId('urgent-elsewhere')).toContainText(
-      '2 patient(s) outside this zone',
+    await expect(needs).toHaveCount(1);
+    await expect(page.getByTestId('outside-filter')).toContainText(
+      '2 outside this filter need action',
     );
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
+
+  test('"With" names the doctor who has taken the patient, and the wait stops', async ({
+    page,
+  }) => {
+    const api = await doctor(page);
+    const drId = randomUUID();
+    api.doctors = [{ staffId: drId, displayName: 'Dr Priya V' }];
+    api.board = [
+      item('031', 'yellow', { responsibleDoctorId: drId, stage: 'seen', status: 'in_treatment' }),
+      item('032', 'yellow'),
+    ];
+    await signIn(page);
+    const seen = page.getByTestId('board-row').filter({ hasText: '031' });
+    await expect(seen).toContainText('Dr Priya V');
+    await expect(seen).toContainText('Seen');
+    await expect(page.getByTestId('board-row').filter({ hasText: '032' })).not.toContainText('Dr');
+    // Seen patients sort after those still waiting.
+    expect(await tokens(page.getByTestId('board-row'))).toEqual(['032', '031']);
+  });
+
+  test('nurse vs rules: pinned, labelled both ways, first in its group and timed against the rules zone', async ({
+    page,
+  }) => {
+    const api = await doctor(page);
+    api.board = [
+      item('042', 'green', { arrivedAt: ago(60) }),
+      item('041', 'green', {
+        arrivedAt: ago(13),
+        alert: {
+          triageId: randomUUID(),
+          reasons: ['more_urgent'],
+          confirmedZone: 'green',
+          serverZone: 'red',
+        },
+      }),
+    ];
+    await signIn(page);
+    const needs = page.getByTestId('needs-row');
+    await expect(needs).toHaveCount(1);
+    await expect(needs.first()).toContainText(/Nurse chose\s*Green\s*Rules say\s*Red/);
+    expect(await tokens(page.getByTestId('board-row'))).toEqual(['041', '042']);
+    const row = page.getByTestId('board-row').filter({ hasText: '041' });
+    await expect(row).toContainText('Rules: Red');
+    await expect(row).toContainText('3 min over Red target');
+  });
+
+  test('"no signs of life" is pinned first, counted in All and kept out of the zone groups', async ({
+    page,
+  }) => {
+    const api = await doctor(page);
+    api.board = [
+      item('052', 'red'),
+      item('051', null, { status: 'awaiting_death_confirmation', mainComplaint: null }),
+    ];
+    await signIn(page);
+    const needs = page.getByTestId('needs-row');
+    await expect(needs).toHaveCount(2);
+    await expect(needs.first()).toContainText('051');
+    await expect(needs.first()).toContainText('No signs of life · doctor now');
+    await expect(page.getByTestId('board-row')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /^All/ })).toContainText('2');
+  });
+
+  test('a doctor can switch this workstation to zone columns; "+N more" never hides who needs action', async ({
+    page,
+  }) => {
+    const api = await doctor(page);
+    api.board = [
+      item('071', 'red', { arrivedAt: ago(2) }),
+      item('072', 'red', { arrivedAt: ago(3) }),
+      item('073', 'yellow', {
+        arrivedAt: ago(41),
+        nextRetriageDueAt: ago(8),
+        timerState: 'overdue',
+      }),
+      ...Array.from({ length: 24 }, (_, i) =>
+        item(String(100 + i), 'green', { arrivedAt: ago(5 + i) }),
+      ),
+    ];
+    await signIn(page);
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await expect(page.getByRole('button', { name: 'Columns' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const red = page.getByRole('region', { name: /^Red/ });
+    const green = page.getByRole('region', { name: /^Green/ });
+    await expect(red.getByTestId('zone-card')).toHaveCount(2);
+    // A card shows every action item: the late wait and the overdue re-triage, not just one.
+    const late = page.getByTestId('zone-card').filter({ hasText: '073' });
+    await expect(late).toContainText('11 min over target');
+    await expect(late).toContainText('re-triage overdue 8 min');
+    await expect(page.getByTestId('board-row')).toHaveCount(0);
+    const more = green.getByTestId('zone-more');
+    await expect(more).toBeVisible();
+    await expect(more).toHaveText(/\+\d+ more: /);
+    const hidden = Number(/\+(\d+)/.exec((await more.textContent()) ?? '')![1]);
+    await expect(green.getByTestId('zone-card')).toHaveCount(24 - hidden);
+    await shot(page, 's5-columns');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      page.viewportSize()!.width,
+    );
+
+    await more.click();
+    await expect(green.getByTestId('zone-card')).toHaveCount(24);
+
+    // Kept for this doctor on this workstation.
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Columns' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page.getByRole('button', { name: 'Table' }).click();
+    await expect(page.getByTestId('board-row')).toHaveCount(27);
   });
 
   test('a failed load is an error, not an empty board', async ({ page }) => {
@@ -127,7 +256,7 @@ test.describe('S5 zone board', () => {
     await signIn(page);
     await expect(page.getByTestId('board-row')).toHaveCount(1);
     await expect.poll(() => hub.connected).toBe(1);
-    await expect(page.getByTestId('attention-row')).toHaveCount(0);
+    await expect(page.getByTestId('needs-row')).toHaveCount(0);
 
     hub.push('change', {
       version: 2,
@@ -141,13 +270,13 @@ test.describe('S5 zone board', () => {
         serverZone: 'red',
       },
     });
-    await expect(page.getByTestId('attention-row').filter({ hasText: '031' })).toContainText(
-      'Triage alert',
+    await expect(page.getByTestId('needs-row').filter({ hasText: '031' })).toContainText(
+      /Rules say\s*Red/,
       { timeout: 2_000 },
     );
   });
 
-  test('a board opened after a triage alert still pins the patient from GET /board', async ({
+  test('a board opened after any other triage alert still pins the patient from GET /board', async ({
     page,
   }) => {
     const api = await doctor(page);
@@ -155,9 +284,9 @@ test.describe('S5 zone board', () => {
       item('041', 'green', {
         alert: {
           triageId: randomUUID(),
-          reasons: ['more_urgent'],
+          reasons: ['stale_rule_version'],
           confirmedZone: 'green',
-          serverZone: 'red',
+          serverZone: 'green',
         },
       }),
       item('042', 'green', { alert: null }),
@@ -165,11 +294,10 @@ test.describe('S5 zone board', () => {
     await signIn(page);
 
     await expect(page.getByTestId('board-row')).toHaveCount(2);
-    const urgent = page.getByTestId('attention-row');
-    await expect(urgent).toHaveCount(1);
-    await expect(urgent.filter({ hasText: '041' })).toContainText(
-      'Triage alert: rules more urgent than the zone given',
-    );
+    const needs = page.getByTestId('needs-row');
+    await expect(needs).toHaveCount(1);
+    await expect(needs.filter({ hasText: '041' })).toContainText('Check the triage');
+    await expect(needs.filter({ hasText: '041' })).toContainText('old rule version');
   });
 
   test('a disposition in one browser leaves the board in another within 2 s', async ({
@@ -269,7 +397,7 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
     );
 
     const path = (p: string) => `/arrivals/${y.arrivalId}${p}`;
-    await page.getByRole('button', { name: 'Mark seen now' }).click();
+    await page.getByRole('button', { name: /^I'm taking this patient/ }).click();
     await expect.poll(() => api.sent('POST', path('/seen')).length).toBe(1);
     const seen = api.sent('POST', path('/seen'))[0];
     expect(seen.headers['idempotency-key']).toBeTruthy();
@@ -332,5 +460,66 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
     await page.getByRole('button', { name: 'Add entry' }).click();
     await expect(page.getByTestId('unsent')).toContainText('Treatment entry');
     expect(await outbox(page)).toContainEqual({ kind: 'RecordTreatment', status: 'pending' });
+  });
+
+  test('the header shows who has the patient, the wait against the target and a rules-say-more-urgent triage', async ({
+    page,
+  }) => {
+    const api = await doctor(page);
+    const drId = randomUUID();
+    api.doctors = [{ staffId: drId, displayName: 'Dr Priya V' }];
+    const g = item('071', 'green', { arrivedAt: ago(12) });
+    const seen = item('072', 'yellow');
+    api.board = [g, seen];
+    const d = detail(g);
+    d.triages[0] = {
+      ...d.triages[0],
+      moreUrgent: true,
+      suggestedZone: 'red',
+      serverZone: 'red',
+      inputs: {
+        ...d.triages[0].inputs,
+        otherComplaint: 'Abdominal pain',
+        complaints: ['vomiting'],
+        drugAllergy: 'Penicillin',
+      },
+    } as never;
+    api.details.set(g.arrivalId, d);
+    api.details.set(seen.arrivalId, {
+      ...detail(seen),
+      status: 'in_treatment',
+      firstDoctorAt: ago(5),
+      responsibleDoctorId: drId,
+    });
+    await signIn(page);
+
+    await page.getByRole('link', { name: 'Open 071' }).click();
+    const head = page.getByTestId('pv-head');
+    // Measured against the rules' Red target (10 min), not Green's.
+    await expect(head).toContainText('2 min over Red target');
+    await expect(page.getByTestId('pv-complaint')).toHaveText('Abdominal pain · vomiting');
+    await expect(page.getByTestId('pv-allergy')).toHaveText('Drug allergy: Penicillin');
+    await expect(page.getByText(/Nurse chose\s*Green\s*Rules say\s*Red/).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^I'm taking this patient/ })).toBeVisible();
+
+    await page.goto(`/board/${seen.arrivalId}`);
+    await expect(page.getByTestId('pv-head')).toContainText('With Dr Priya V');
+    await expect(page.getByRole('button', { name: /^I'm taking this patient/ })).toHaveCount(0);
+  });
+
+  test('"no signs of life" shows the outlined marker, never a zone', async ({ page }) => {
+    const api = await doctor(page);
+    const n = item('081', null, { status: 'awaiting_death_confirmation' });
+    api.board = [n];
+    api.details.set(n.arrivalId, {
+      ...detail(n),
+      status: 'awaiting_death_confirmation',
+      currentZone: null,
+      triages: [],
+    });
+    await signIn(page);
+    await page.getByRole('link', { name: 'Open 081' }).click();
+    await expect(page.getByTestId('pv-head')).toContainText('No signs of life · doctor now');
+    await expect(page.getByTestId('pv-head')).not.toContainText('Not triaged');
   });
 });

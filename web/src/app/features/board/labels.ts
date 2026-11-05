@@ -1,4 +1,5 @@
 import type { TimerState } from '../triage/retriage';
+import type { Need } from './board';
 import { DISPOSITIONS } from './doctor-command';
 
 export const TIMER_TEXT: Record<TimerState, string> = {
@@ -50,7 +51,31 @@ const ALERT_REASONS: Record<string, string> = {
   unknown_rule_version: 'unknown rule version',
 };
 /** TriageAlert reasons as words; an unknown reason is shown as sent, never dropped. */
-export function alertText(reasons: string[]): string {
+export function alertWords(reasons: string[]): string {
   const words = reasons.map((r) => ALERT_REASONS[r] ?? r.replace(/_/g, ' '));
-  return `Triage alert: ${words.length > 0 ? words.join(', ') : 'check the latest triage'}`;
+  return words.length > 0 ? words.join(', ') : 'check the latest triage';
+}
+export const alertText = (reasons: string[]) => `Triage alert: ${alertWords(reasons)}`;
+
+/** "Needs doctor now": the next action in bold, then why (ADR 0019 §2: bold next action first). */
+export function needText(n: Need): { next: string; why: string } {
+  const r = n.row;
+  switch (n.kind) {
+    case 'no_signs_of_life':
+      return { next: 'Resuscitate or confirm death', why: 'Flagged at the desk' };
+    case 'rules':
+      return { next: 'Review the zone', why: r.complaint ?? '' };
+    case 'alert':
+      return { next: 'Check the triage', why: alertWords(r.alertReasons) };
+    case 'red':
+      return { next: 'See now', why: r.complaint ?? '' };
+    case 'unknown_zone':
+      return { next: 'Check the zone', why: 'Zone this workstation does not know' };
+  }
+}
+
+/** "F 40", "M 3", or just the age for another sex value. */
+export function sexAge(sex: string | null | undefined, age: number | null | undefined): string {
+  const s = { female: 'F', male: 'M' }[sex ?? ''] ?? (sex ? sex[0]!.toUpperCase() : '');
+  return [s, age ?? ''].filter((x) => x !== '').join(' ');
 }

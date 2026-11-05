@@ -33,54 +33,91 @@
   }
 
   @if (detail(); as d) {
-    <header class="pv-head panel" aria-labelledby="pv-name">
-      <span class="tok-xl">{{ d.token }}</span>
+    <!-- Direction D: who (with the complaint, allergy and the take button under the name, always in the same place),
+         then labelled blocks in one top-aligned row: zone, wait for a doctor, re-triage, who has the patient. -->
+    <header class="pv-head panel" aria-labelledby="pv-name" data-testid="pv-head">
+      <span class="tok tok-xl">{{ d.token }}</span>
       <div class="pv-id">
         <h1 id="pv-name">{{ d.patient?.name || d.patientLabel }}</h1>
-        <p>
+        <p class="hint">
           {{ d.patient?.sex ?? '' | titlecase }}
           @if (d.patient?.ageYears !== null && d.patient?.ageYears !== undefined) {
             · {{ d.patient?.ageYears }} y
           }
-          · {{ d.patient?.uhid ? 'UHID ' + d.patient?.uhid : 'UHID pending' }}
+          · {{ d.patient?.uhid ? 'UHID ' + d.patient?.uhid : 'UHID pending' }} · arrived
+          {{ time(d.arrivedAt) }}
         </p>
-      </div>
-      <span class="zone-badge lg" [attr.data-zone]="d.currentZone ?? 'none'">{{
-        d.currentZone ? (d.currentZone | titlecase) : 'Not triaged'
-      }}</span>
-      <div class="pv-times">
-        <p>
-          Arrived {{ time(d.arrivedAt) }} ·
-          @if (d.firstDoctorAt) {
-            seen {{ time(d.firstDoctorAt) }}
-          } @else {
-            waiting {{ waiting() }}
+        @if (complaint()) {
+          <p class="pv-complaint" data-testid="pv-complaint">{{ complaint() }}</p>
+        }
+        <ul class="flags" aria-label="Flags">
+          @if (d.flags?.drugAllergy) {
+            <li class="pv-allergy" data-testid="pv-allergy">
+              <svg thIcon="alert"></svg>Drug allergy{{ allergen() ? ': ' + allergen() : '' }}
+            </li>
           }
-        </p>
-        @if (retriage(); as r) {
-          <span class="timer" [attr.data-timer]="timerAttr(r)"
-            >Re-triage {{ timerText[r].toLowerCase() }} · {{ time(d.nextRetriageDueAt) }}</span
+          @if (d.flags?.pregnant) {
+            <li class="pv-flag">Pregnant</li>
+          }
+          @if (d.flags?.mlc === 'possible' || d.flags?.mlc === 'confirmed') {
+            <li class="pv-flag">{{ d.flags?.mlc === 'confirmed' ? 'MLC' : 'Possible MLC' }}</li>
+          }
+          @if (d.flags?.unknownPatient) {
+            <li class="pv-flag">Unknown patient</li>
+          }
+        </ul>
+        @if (!d.firstDoctorAt && !d.responsibleDoctorId && !closed() && !seenQueued()) {
+          <button
+            type="button"
+            class="btn btn-primary pv-take"
+            [disabled]="busy()"
+            (click)="markSeen()"
           >
+            <svg thIcon="check"></svg>I'm taking this patient ({{ time(nowIso()) }})
+          </button>
         }
       </div>
-      <ul class="flags" aria-label="Flags">
-        @if (d.flags?.pregnant) {
-          <li class="chip-flag">Pregnant</li>
+      <div class="pv-blk">
+        <p class="eyebrow">Zone</p>
+        @if (wait().noSignsOfLife) {
+          <span class="dead-marker"><svg thIcon="cross"></svg>No signs of life · doctor now</span>
+        } @else if (wait().rulesZone) {
+          <span class="mismatch">
+            <span class="mismatch-k">Nurse chose</span>
+            <th-zone-chip [zone]="d.currentZone" />
+            <span class="mismatch-k">Rules say</span>
+            <th-zone-chip [zone]="wait().rulesZone" />
+          </span>
+        } @else {
+          <th-zone-chip [zone]="d.currentZone" size="lg" />
         }
-        @if (d.flags?.drugAllergy) {
-          <li class="chip-flag">Drug allergy</li>
+      </div>
+      <div class="pv-blk">
+        <p class="eyebrow">Waiting for doctor</p>
+        @if (d.firstDoctorAt && !d.responsibleDoctorId) {
+          <p>Seen {{ time(d.firstDoctorAt) }}</p>
+        } @else {
+          <th-wait [row]="wait()" />
         }
-        @if (d.flags?.mlc === 'possible' || d.flags?.mlc === 'confirmed') {
-          <li class="chip-flag">{{ d.flags?.mlc === 'confirmed' ? 'MLC' : 'Possible MLC' }}</li>
-        }
-        @if (d.flags?.unknownPatient) {
-          <li class="chip-flag">Unknown patient</li>
-        }
-      </ul>
-      @if (!d.firstDoctorAt && !closed()) {
-        <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="markSeen()">
-          Mark seen now
-        </button>
+      </div>
+      @if (retriage(); as r) {
+        <div class="pv-blk">
+          <p class="eyebrow">Re-triage</p>
+          <span class="rt" [attr.data-s]="timerAttr(r)"
+            ><svg [thIcon]="r === 'due_soon' ? 'clock' : r === 'on_time' ? 'check' : 'alert'"></svg
+            >{{ timerText[r] }} · {{ time(d.nextRetriageDueAt) }}</span
+          >
+        </div>
+      }
+      @if (d.responsibleDoctorId) {
+        <div class="pv-blk">
+          <p class="eyebrow">With</p>
+          <p class="with pv-with">
+            <span class="av" aria-hidden="true">{{ initials(withName()) || 'Dr' }}</span
+            >With
+            {{ withName() }}
+          </p>
+        </div>
       }
     </header>
 
@@ -118,13 +155,11 @@
           <article class="tri" [attr.data-latest]="first">
             <p class="tri-head">
               <time>{{ time(t.performedAt) }}</time>
-              <span class="zone-badge" [attr.data-zone]="t.confirmedZone ?? 'none'">{{
-                t.confirmedZone ? (t.confirmedZone | titlecase) : 'No zone'
-              }}</span>
+              <th-zone-chip [zone]="t.confirmedZone" size="sm" />
               {{ first ? 'Latest' : 'Earlier' }} triage
               @if (t.moreUrgent) {
-                <span class="timer" data-timer="critical"
-                  >Rules: {{ t.serverZone | titlecase }}</span
+                <span class="flag flag-hot"
+                  ><svg thIcon="arrowUp"></svg>Rules: {{ zoneWord(t.serverZone) }}</span
                 >
               }
               @if (t.offline) {
@@ -393,9 +428,7 @@
               <li>
                 <p>
                   <strong>Previous visit · {{ date(v.arrivedAt) }}</strong>
-                  <span class="zone-badge" [attr.data-zone]="v.zone ?? 'none'">{{
-                    v.zone ? (v.zone | titlecase) : 'No zone'
-                  }}</span>
+                  <th-zone-chip [zone]="v.zone" size="sm" />
                   {{ dispositionLabel(v.disposition) }}
                 </p>
                 <p>{{ v.provisionalDiagnosis || 'No diagnosis recorded' }}</p>

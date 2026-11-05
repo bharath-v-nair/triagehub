@@ -2,7 +2,8 @@ import type { Schemas } from '../../core/api/api';
 import { type TimerState, timerState } from '../triage/retriage';
 
 export type BoardItem = Schemas['BoardItem'];
-export type ZoneFilter = 'all' | 'red' | 'yellow' | 'green' | 'none';
+export type GroupZone = 'none' | 'red' | 'yellow' | 'green';
+export type ZoneFilter = 'all' | GroupZone;
 
 export interface BoardRow {
   arrivalId: string;
@@ -18,23 +19,52 @@ export interface BoardRow {
   stage: string;
   timer: TimerState;
   dueAt: string | null;
-  /** A TriageAlert (more urgent / mismatch) arrived for this arrival since its last triage. */
+  /** A TriageAlert (more urgent / mismatch / rule version / …) is open for this arrival since its last triage. */
   alert: boolean;
+  alertReasons: string[];
+  /** The rules' zone when the alert says it is more urgent than the zone given (ADR 0019 §5); else null. */
+  rulesZone: string | null;
   /** waiting, in_treatment, or awaiting_death_confirmation ("no signs of life · doctor now"). */
   status: string;
+  noSignsOfLife: boolean;
+  /** "With" (ADR 0019 §3, ADR 0020 §3): the doctor who has taken the patient. */
+  doctorId: string | null;
+  /** A doctor has the patient: the wait for a doctor has stopped. */
+  seen: boolean;
 }
+
+/** What the board needs of a triage alert: a Set of ids (alert, no detail) or the feed's alerts by arrival. */
+export type AlertsIn =
+  ReadonlySet<string> | ReadonlyMap<string, { reasons: string[]; serverZone?: string | null }>;
 
 const MIN = 60_000;
 const URGENCY: Record<TimerState, number> = { critical: 0, overdue: 1, due_soon: 2, on_time: 3 };
 export const KNOWN_ZONES = ['red', 'yellow', 'green', 'black'];
-/** Not triaged (or a zone this client does not know) first, then Red, Yellow, Green (S5 mockup order). */
-const ZONE_RANK: Record<string, number> = { red: 1, yellow: 2, green: 3, black: 4 };
-const zoneRank = (z: string | null) => (z && ZONE_RANK[z]) || 0;
+const ZONE_RANK: Record<string, number> = { red: 1, yellow: 2, green: 3 };
+/** Doctor-wait targets per zone in minutes, provisional until the trial protocol sets them (ADR 0019 §2). */
+export const TARGET_MIN: Record<'red' | 'yellow' | 'green', number> = {
+  red: 10,
+  yellow: 30,
+  green: 120,
+};
+export const GROUPS: GroupZone[] = ['none', 'red', 'yellow', 'green'];
+
+/** Red, Yellow, Green are their own group; anything else (none, unknown, Black) goes with Not triaged, never Green. */
+export const groupOf = (z: string | null): GroupZone =>
+  z === 'red' || z === 'yellow' || z === 'green' ? z : 'none';
 
 /** The more urgent of two timer states; anything unknown is critical. */
 function worst(a: TimerState, b: unknown): TimerState {
   const s = typeof b === 'string' && b in URGENCY ? (b as TimerState) : 'critical';
   return URGENCY[s] < URGENCY[a] ? s : a;
+}
+
+/** The rules' zone when it is more urgent than the zone given; null otherwise. */
+export function moreUrgentRules(zone: string | null, serverZone: string | null | undefined) {
+  const s = serverZone && ZONE_RANK[serverZone];
+  if (!s) return null;
+  const z = (zone && ZONE_RANK[zone]) || Infinity;
+  return s < z ? serverZone! : null;
 }
 
 /**
@@ -45,58 +75,203 @@ function worst(a: TimerState, b: unknown): TimerState {
 export function boardRows(
   items: BoardItem[],
   due: Pick<Schemas['RetriageItem'], 'arrivalId' | 'nextRetriageDueAt'>[],
-  alerts: ReadonlySet<string>,
+  alerts: AlertsIn,
   now: number,
 ): BoardRow[] {
   const dueBy = new Map(due.map((d) => [d.arrivalId, d.nextRetriageDueAt ?? null]));
   return items
     .filter((i) => !!i.arrivalId)
     .map((i) => {
-      const dueAt = dueBy.get(i.arrivalId!) ?? i.nextRetriageDueAt ?? null;
+      const id = i.arrivalId!;
+      const dueAt = dueBy.get(id) ?? i.nextRetriageDueAt ?? null;
       const local: TimerState = dueAt ? timerState(dueAt, now) : 'on_time';
       const arrived = i.arrivedAt ? Date.parse(i.arrivedAt) : NaN;
+      const info = alerts instanceof Map ? alerts.get(id) : undefined;
+      const zone = i.zone ?? null;
+      const stage = i.stage ?? 'registered';
+      const status = i.status ?? 'waiting';
+      const doctorId = i.responsibleDoctorId ?? null;
       return {
-        arrivalId: i.arrivalId!,
+        arrivalId: id,
         token: i.token ?? '',
         name: i.displayName ?? '',
         ageYears: i.ageYears ?? null,
         sex: i.sex ?? '',
         complaint: i.mainComplaint ?? null,
-        zone: i.zone ?? null,
+        zone,
         arrivedAt: i.arrivedAt ?? '',
         waitingMin: Number.isNaN(arrived)
           ? (i.waitingMinutes ?? 0)
           : Math.max(0, Math.floor((now - arrived) / MIN)),
-        stage: i.stage ?? 'registered',
+        stage,
         timer: worst(local, i.timerState),
         dueAt,
-        alert: alerts.has(i.arrivalId!),
-        status: i.status ?? 'waiting',
+        alert: alerts.has(id),
+        alertReasons: info?.reasons ?? [],
+        rulesZone: moreUrgentRules(zone, info?.serverZone),
+        status,
+        noSignsOfLife: status === 'awaiting_death_confirmation',
+        doctorId,
+        seen: !!doctorId || stage === 'seen' || status === 'in_treatment',
       };
     });
 }
 
-export function sortBoard<R extends BoardRow>(rows: R[]): R[] {
+// ---------- the one sort, flag and wait function of every board view (ADR 0019 §2) ----------
+
+export type WaitLevel = 'ok' | 'due' | 'over' | 'critical' | 'seen' | 'none';
+export interface Wait {
+  level: WaitLevel;
+  min: number;
+  target: number | null;
+  /** How far the bar fills to the target, 0–1. */
+  ratio: number;
+  over: number;
+  /** The rules' zone the wait is measured against, when more urgent than the zone given. */
+  against: string | null;
+}
+type WaitIn = Pick<BoardRow, 'zone' | 'rulesZone' | 'waitingMin' | 'seen' | 'noSignsOfLife'>;
+
+/**
+ * Wait for a doctor: near at 75% of the zone's target, over past it, critical past twice it. Fail safe: when the rules
+ * say more urgent than the zone given, against the rules' target; no signs of life is always critical.
+ */
+export function waitState(r: WaitIn): Wait {
+  const base = { min: r.waitingMin, target: null, ratio: 0, over: 0, against: null };
+  if (r.noSignsOfLife) return { ...base, level: 'critical' };
+  if (r.seen) return { ...base, level: 'seen' };
+  const zone = r.rulesZone ?? r.zone;
+  const t = zone === 'red' || zone === 'yellow' || zone === 'green' ? TARGET_MIN[zone] : null;
+  if (!t) return { ...base, level: 'none' };
+  const w = r.waitingMin;
+  const level: WaitLevel = w > 2 * t ? 'critical' : w > t ? 'over' : w >= 0.75 * t ? 'due' : 'ok';
+  return {
+    ...base,
+    level,
+    target: t,
+    ratio: Math.min(w / t, 1),
+    over: Math.max(0, w - t),
+    against: r.rulesZone,
+  };
+}
+
+export const late = (r: WaitIn) => ['over', 'critical'].includes(waitState(r).level);
+const unknownZone = (r: BoardRow) => r.zone !== null && !KNOWN_ZONES.includes(r.zone);
+const redNotSeen = (r: BoardRow) => (r.zone === 'red' || r.rulesZone === 'red') && !r.seen;
+
+/** Anything someone must act on: never hidden behind "+N more", and counted when a filter leaves it out. */
+export function hasAlert(r: BoardRow): boolean {
+  return (
+    r.noSignsOfLife ||
+    r.alert ||
+    redNotSeen(r) ||
+    unknownZone(r) ||
+    late(r) ||
+    r.timer !== 'on_time'
+  );
+}
+
+/** Within a zone: rules more urgent first (ADR 0019 §5), then not seen by longest wait, then seen. */
+export function sortZone<R extends BoardRow>(rows: R[]): R[] {
   return [...rows].sort(
-    (a, b) => zoneRank(a.zone) - zoneRank(b.zone) || b.waitingMin - a.waitingMin,
+    (a, b) =>
+      Number(!!b.rulesZone) - Number(!!a.rulesZone) ||
+      Number(a.seen) - Number(b.seen) ||
+      b.waitingMin - a.waitingMin,
   );
 }
 
-/** Pinned "Needs attention" band: shown whatever the zone filter (clinical safety: never filtered out of view). */
-export function attention<R extends BoardRow>(rows: R[]): R[] {
-  return sortBoard(
-    rows.filter(
-      (r) =>
-        (r.zone === 'red' && r.stage !== 'seen') ||
-        r.timer === 'overdue' ||
-        r.timer === 'critical' ||
-        r.alert ||
-        (r.zone !== null && !KNOWN_ZONES.includes(r.zone)),
-    ),
-  );
+export interface ZoneGroup<R extends BoardRow = BoardRow> {
+  zone: GroupZone;
+  rows: R[];
+  /** Rows over the target. */
+  late: number;
+  target: number | null;
 }
 
-export function inZone<R extends BoardRow>(rows: R[], filter: ZoneFilter): R[] {
-  if (filter === 'all') return rows;
-  return rows.filter((r) => (filter === 'none' ? r.zone === null : r.zone === filter));
+/** Not triaged, Red, Yellow, Green, every group present; "no signs of life" is pinned above instead (ADR 0019 §12). */
+export function zoneGroups<R extends BoardRow>(rows: R[]): ZoneGroup<R>[] {
+  const open = rows.filter((r) => !r.noSignsOfLife);
+  return GROUPS.map((zone) => {
+    const inIt = sortZone(open.filter((r) => groupOf(r.zone) === zone));
+    return {
+      zone,
+      rows: inIt,
+      late: inIt.filter(late).length,
+      target: zone === 'none' ? null : TARGET_MIN[zone],
+    };
+  });
 }
+
+export function inGroup<R extends BoardRow>(rows: R[], filter: ZoneFilter): R[] {
+  return filter === 'all' ? rows : rows.filter((r) => groupOf(r.zone) === filter);
+}
+
+export type NeedKind = 'no_signs_of_life' | 'rules' | 'alert' | 'red' | 'unknown_zone';
+export interface Need<R extends BoardRow = BoardRow> {
+  row: R;
+  kind: NeedKind;
+}
+
+/**
+ * "Needs doctor now", above both views and never filtered: no signs of life, then rules more urgent than the zone
+ * given, other triage alerts, Red not seen (longest wait first), unknown zones. Each patient once, by the first kind.
+ */
+export function needs<R extends BoardRow>(rows: R[]): Need<R>[] {
+  const byWait = [...rows].sort((a, b) => b.waitingMin - a.waitingMin);
+  const out: Need<R>[] = [];
+  const taken = new Set<string>();
+  const add = (kind: NeedKind, test: (r: R) => boolean) => {
+    for (const row of byWait)
+      if (!taken.has(row.arrivalId) && test(row)) {
+        taken.add(row.arrivalId);
+        out.push({ row, kind });
+      }
+  };
+  add('no_signs_of_life', (r) => r.noSignsOfLife);
+  add('rules', (r) => !!r.rulesZone);
+  add('alert', (r) => r.alert);
+  add('red', redNotSeen);
+  add('unknown_zone', unknownZone);
+  return out;
+}
+
+/** The columns view's "+N more": quiet cards hide from the bottom up; a card that needs action never hides. */
+export function fitColumn<R extends BoardRow>(
+  rows: R[],
+  capacity: number,
+): { shown: R[]; hidden: R[] } {
+  if (rows.length <= capacity) return { shown: rows, hidden: [] };
+  const hide = new Set<R>();
+  const quiet = rows.filter((r) => !hasAlert(r)).reverse();
+  for (const r of quiet) {
+    if (rows.length - hide.size <= capacity) break;
+    hide.add(r);
+  }
+  return { shown: rows.filter((r) => !hide.has(r)), hidden: rows.filter((r) => hide.has(r)) };
+}
+
+/** Re-triage text only when it needs action (ADR 0019 §2, §7); "triage" before the first one. */
+export function retriageNote(
+  r: Pick<BoardRow, 'zone' | 'timer' | 'dueAt'>,
+  now: number,
+): { state: 'due-soon' | 'overdue' | 'critical'; text: string } | null {
+  if (r.timer === 'on_time') return null;
+  const what = r.zone ? 're-triage' : 'triage';
+  const min = r.dueAt ? Math.round((Date.parse(r.dueAt) - now) / MIN) : null;
+  const ago = min === null || Number.isNaN(min) ? '' : ` ${Math.abs(min)} min`;
+  if (r.timer === 'due_soon')
+    return { state: 'due-soon', text: ago ? `${what} in${ago}` : `${what} due soon` };
+  if (r.timer === 'overdue') return { state: 'overdue', text: `${what} overdue${ago}` };
+  return { state: 'critical', text: `critical · ${what} overdue${ago}` };
+}
+
+/** "Dr Priya V" → "PV", for the "With" avatar. */
+export const initials = (name: string) =>
+  name
+    .replace(/^Dr\.?\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('');

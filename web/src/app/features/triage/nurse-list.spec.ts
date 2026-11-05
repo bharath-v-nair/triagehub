@@ -21,7 +21,12 @@ function board(over: Partial<BoardRow> = {}): BoardRow {
     timer: 'on_time',
     dueAt: null,
     alert: false,
+    alertReasons: [],
+    rulesZone: null,
     status: 'waiting',
+    noSignsOfLife: false,
+    doctorId: null,
+    seen: false,
     ...over,
   };
 }

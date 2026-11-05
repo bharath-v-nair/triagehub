@@ -1,53 +1,90 @@
 import { HttpClient } from '@angular/common/http';
-import { TitleCasePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChildren,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { LiveConnection } from '../../core/live/live-connection';
+import { SessionService } from '../../core/session/session.service';
 import { LiveDb } from '../../core/store/live-db';
+import { Icon, type IconName } from '../../ui/icon';
+import { ZoneChip, zoneWord } from '../../ui/zone-chip';
 import {
   type BoardRow,
-  KNOWN_ZONES,
+  GROUPS,
+  type GroupZone,
   type ZoneFilter,
-  attention,
   boardRows,
-  inZone,
-  sortBoard,
+  fitColumn,
+  groupOf,
+  hasAlert,
+  inGroup,
+  initials,
+  needs,
+  retriageNote,
+  waitState,
+  zoneGroups,
 } from './board';
 import { BoardFeed } from './board-feed';
-import { TIMER_TEXT, alertText, waitText } from './labels';
+import { DoctorNames } from './doctor-names';
+import { alertText, needText, sexAge } from './labels';
+import { WaitCell, waitNote } from './wait-cell';
 
+type Layout = 'table' | 'columns';
 const FILTER_KEY = 'boardZoneFilter';
+/** Per doctor on this workstation (ADR 0019 §2): another doctor signing in here starts on the default D table. */
+const layoutKey = (staffId: string | null) => `boardLayout:${staffId ?? 'nobody'}`;
 const TICK_MS = 15_000;
+/** Card height + gap when no card has been measured yet. */
+const CARD_PX = 62;
+const GAP_PX = 6;
+
+const SHAPE: Record<string, IconName> = { red: 'triangle', yellow: 'circle', green: 'square' };
 
 /**
- * S5 zone board (doctor workstation). The server's open arrivals with timers worked out here from server times, and a
- * "Needs attention" band (Red not seen, overdue re-triage, triage alerts) that no filter ever hides. Live through the
- * hub; catches up from the change feed after a reconnect (LLD §3).
+ * S5 zone board (doctor workstation) in direction D (ADR 0019 §2–3): "Needs doctor now" pinned on top, then one table
+ * grouped by zone with sticky group headers (count, target, over target), or, per doctor, E: zone columns of cards.
+ * Both views use one sort, flag and wait function (`board.ts`). Live through the hub; catches up from the change feed
+ * after a reconnect (LLD §3).
  */
 @Component({
   selector: 'th-board-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TitleCasePipe],
+  imports: [RouterLink, Icon, ZoneChip, WaitCell],
   templateUrl: './board-screen.html',
   styleUrl: './board-screen.css',
 })
 export class BoardScreen {
   readonly #db = inject(LiveDb);
+  readonly #router = inject(Router);
+  readonly #session = inject(SessionService);
+  protected readonly doctors = inject(DoctorNames);
   protected readonly feed = new BoardFeed(inject(HttpClient), this.#db);
   protected readonly live = inject(LiveConnection);
   protected readonly now = signal(Date.now());
   protected readonly filter = signal<ZoneFilter>('all');
-  protected readonly timerText = TIMER_TEXT;
-  protected readonly waitText = waitText;
+  protected readonly layout = signal<Layout>('table');
+  protected readonly query = signal('');
+  /** Columns the doctor opened past "+N more". */
+  protected readonly expanded = signal<ReadonlySet<GroupZone>>(new Set());
+  /** Cards each column has room for (measured; everyone until then). */
+  protected readonly capacity = signal<Partial<Record<GroupZone, number>>>({});
+
+  protected readonly groupOf = groupOf;
+  protected readonly zoneWord = zoneWord;
+  protected readonly initials = initials;
+  protected readonly sexAge = sexAge;
+  protected readonly needText = needText;
+  protected readonly alertText = alertText;
+  protected readonly shape = (z: string | null) => (z ? SHAPE[z] : undefined);
   protected readonly filters: { id: ZoneFilter; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'none', label: 'Not triaged' },
@@ -57,25 +94,51 @@ export class BoardScreen {
   ];
 
   protected readonly rows = computed(() =>
-    boardRows(this.feed.items(), this.feed.due(), this.feed.alertIds(), this.now()),
+    boardRows(this.feed.items(), this.feed.due(), this.feed.alerts(), this.now()),
   );
-  protected readonly urgent = computed(() => attention(this.rows()));
-  protected readonly alertText = alertText;
-  protected readonly shown = computed(() => sortBoard(inZone(this.rows(), this.filter())));
-  /** Urgent patients the zone filter leaves out of the grid (they stay in the band above it). */
-  protected readonly urgentElsewhere = computed(() => {
-    const shown = new Set(this.shown().map((r) => r.arrivalId));
-    return this.urgent().filter((r) => !shown.has(r.arrivalId)).length;
+  protected readonly needs = computed(() => needs(this.rows()));
+  protected readonly needCount = computed(() => this.needs().length + this.feed.offBoard().length);
+  /** The groups this filter and search show; "no signs of life" is in the band only. */
+  protected readonly groups = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    const found = q
+      ? this.rows().filter(
+          (r) => r.token.toLowerCase().includes(q) || r.name.toLowerCase().includes(q),
+        )
+      : this.rows();
+    const f = this.filter();
+    return zoneGroups(inGroup(found, f)).filter((g) => f === 'all' || g.zone === f);
   });
+  protected readonly shownCount = computed(() =>
+    this.groups().reduce((n, g) => n + g.rows.length, 0),
+  );
+  /** Patients who need action but this filter leaves out (they are never hidden without a word). */
+  protected readonly outside = computed(() =>
+    this.filter() === 'all'
+      ? 0
+      : this.rows().filter(
+          (r) => !r.noSignsOfLife && groupOf(r.zone) !== this.filter() && hasAlert(r),
+        ).length,
+  );
   protected readonly counts = computed(() => {
-    const c: Record<ZoneFilter, number> = { all: 0, none: 0, red: 0, yellow: 0, green: 0 };
-    for (const r of this.rows()) {
-      c.all++;
-      const z = (r.zone ?? 'none') as ZoneFilter;
-      if (z in c) c[z]++;
-    }
+    const c: Record<ZoneFilter, number> = {
+      all: this.rows().length,
+      none: 0,
+      red: 0,
+      yellow: 0,
+      green: 0,
+    };
+    for (const g of zoneGroups(this.rows())) c[g.zone] = g.rows.length;
     return c;
   });
+  protected readonly columns = computed(() =>
+    this.groups().map((g) => {
+      const cap = this.expanded().has(g.zone) ? Infinity : (this.capacity()[g.zone] ?? Infinity);
+      return { ...g, ...fitColumn(g.rows, cap) };
+    }),
+  );
+
+  private readonly lists = viewChildren<ElementRef<HTMLElement>>('colList');
 
   constructor() {
     const destroy = inject(DestroyRef);
@@ -95,14 +158,40 @@ export class BoardScreen {
         if (state === 'polling') poll = setInterval(() => void this.feed.catchUp(), 10_000);
       });
     });
+    // Columns view: how many cards fit each column, again whenever a column changes size.
+    const observer = new ResizeObserver(() => this.#measure());
+    effect(() => {
+      const lists = this.lists();
+      untracked(() => {
+        observer.disconnect();
+        for (const l of lists) observer.observe(l.nativeElement);
+      });
+    });
     destroy.onDestroy(() => {
       clearInterval(tick);
       clearInterval(poll);
+      observer.disconnect();
       unlisten();
       this.feed.stop();
     });
     void this.#db.getMeta<ZoneFilter>(FILTER_KEY).then((f) => f && this.filter.set(f));
+    void this.#db
+      .getMeta<Layout>(layoutKey(this.#session.staffId()))
+      .then((l) => (l === 'columns' || l === 'table') && this.layout.set(l));
+    void this.doctors.load();
     void this.feed.start();
+  }
+
+  #measure(): void {
+    const next: Partial<Record<GroupZone, number>> = {};
+    for (const { nativeElement: ul } of this.lists()) {
+      const zone = ul.dataset['z'] as GroupZone;
+      const card = ul.querySelector<HTMLElement>('.zcard');
+      const per = (card?.offsetHeight ?? CARD_PX - GAP_PX) + GAP_PX;
+      next[zone] = Math.max(1, Math.floor((ul.clientHeight + GAP_PX) / per));
+    }
+    const was = this.capacity();
+    if (GROUPS.some((z) => was[z] !== next[z])) this.capacity.set(next);
   }
 
   protected setFilter(f: ZoneFilter): void {
@@ -110,20 +199,45 @@ export class BoardScreen {
     void this.#db.setMeta(FILTER_KEY, f);
   }
 
-  protected why(r: BoardRow): string {
-    const out: string[] = [];
-    if (r.alert) out.push(alertText(this.feed.alerts().get(r.arrivalId)?.reasons ?? []));
-    if (r.zone === 'red' && r.stage !== 'seen') out.push('Red, not seen by a doctor');
-    if (r.timer === 'critical' || r.timer === 'overdue')
-      out.push(`Re-triage ${TIMER_TEXT[r.timer].toLowerCase()}`);
-    if (r.zone && !KNOWN_ZONES.includes(r.zone)) out.push('Unknown zone: check now');
-    return out.join(' · ');
+  protected setLayout(l: Layout): void {
+    this.layout.set(l);
+    this.expanded.set(new Set());
+    void this.#db.setMeta(layoutKey(this.#session.staffId()), l);
   }
 
-  protected dueText(r: BoardRow): string {
-    if (!r.dueAt) return '';
-    const min = Math.round((Date.parse(r.dueAt) - this.now()) / 60_000);
-    return min >= 0 ? ` · in ${min} min` : ` · ${-min} min late`;
+  protected expand(z: GroupZone): void {
+    this.expanded.update((s) => new Set([...s, z]));
+  }
+
+  protected withName(r: BoardRow): string {
+    return this.doctors.name(r.doctorId) ?? 'A doctor';
+  }
+
+  protected lateNote(r: BoardRow): string {
+    return waitNote(r);
+  }
+
+  protected waitLevel(r: BoardRow): string {
+    return waitState(r).level;
+  }
+
+  protected retriage(r: BoardRow) {
+    return retriageNote(r, this.now());
+  }
+
+  protected moreText(hidden: BoardRow[]): string {
+    const t = hidden.map((r) => r.token);
+    return `+${t.length} more: ${t.slice(0, 4).join(', ')}${t.length > 4 ? '…' : ''}`;
+  }
+
+  /** A click anywhere on a row or card opens the patient; the token link does the same from the keyboard. */
+  protected open(r: BoardRow, e: Event): void {
+    if ((e.target as HTMLElement).closest('a, button')) return;
+    void this.#router.navigate(['/board', r.arrivalId]);
+  }
+
+  protected value(e: Event): string {
+    return (e.target as HTMLInputElement).value;
   }
 
   protected dataAge(): string {

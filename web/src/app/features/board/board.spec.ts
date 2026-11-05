@@ -1,4 +1,15 @@
-import { type BoardItem, attention, boardRows, inZone, sortBoard } from './board';
+import {
+  type BoardItem,
+  type BoardRow,
+  boardRows,
+  fitColumn,
+  hasAlert,
+  inGroup,
+  needs,
+  retriageNote,
+  waitState,
+  zoneGroups,
+} from './board';
 
 const T = Date.parse('2026-10-29T10:00:00Z');
 const at = (min: number) => new Date(T + min * 60_000).toISOString();
@@ -43,9 +54,9 @@ describe('boardRows (timers on the workstation from server times)', () => {
   });
 
   it('carries the arrival status ("no signs of life" flag), waiting when absent', () => {
-    expect(boardRows([item({ status: 'awaiting_death_confirmation' })], [], new Set(), T)[0].status).toBe(
-      'awaiting_death_confirmation',
-    );
+    expect(
+      boardRows([item({ status: 'awaiting_death_confirmation' })], [], new Set(), T)[0].status,
+    ).toBe('awaiting_death_confirmation');
     expect(boardRows([item()], [], new Set(), T)[0].status).toBe('waiting');
   });
 
@@ -68,53 +79,240 @@ describe('boardRows (timers on the workstation from server times)', () => {
   });
 });
 
-describe('sortBoard', () => {
-  it('puts not triaged first, then Red, Yellow, Green, longest wait first; an unknown zone counts as not triaged', () => {
-    const rows = boardRows(
-      [
-        item({ token: 'G1', zone: 'green', arrivedAt: at(-50) }),
-        item({ token: 'Y1', zone: 'yellow', arrivedAt: at(-10) }),
-        item({ token: 'R1', zone: 'red', arrivedAt: at(-5) }),
-        item({ token: 'R2', zone: 'red', arrivedAt: at(-20) }),
+interface AlertInfo {
+  reasons: string[];
+  serverZone?: string | null;
+}
+const rowsOf = (items: BoardItem[], alerts = new Map<string, AlertInfo>()) =>
+  boardRows(items, [], alerts, T);
+
+describe('boardRows: "With" and the rules zone', () => {
+  it('takes the doctor from responsibleDoctorId and counts a seen stage or treatment as seen', () => {
+    const rows = rowsOf([
+      item({ responsibleDoctorId: 'dr-1' }),
+      item({ stage: 'seen' }),
+      item({ status: 'in_treatment' }),
+      item(),
+    ]);
+    expect(rows.map((r) => [r.doctorId, r.seen])).toEqual([
+      ['dr-1', true],
+      [null, true],
+      [null, true],
+      [null, false],
+    ]);
+  });
+
+  it('keeps the rules zone only when the alert says the rules are more urgent than the zone given', () => {
+    const up = item({ zone: 'yellow' });
+    const down = item({ zone: 'red' });
+    const stale = item({ zone: 'green' });
+    const rows = rowsOf(
+      [up, down, stale],
+      new Map([
+        [up.arrivalId!, { reasons: ['more_urgent'], serverZone: 'red' }],
+        [down.arrivalId!, { reasons: ['mismatch'], serverZone: 'green' }],
+        [stale.arrivalId!, { reasons: ['stale_rule_version'], serverZone: null }],
+      ]),
+    );
+    expect(rows.map((r) => [r.rulesZone, r.alert, r.alertReasons])).toEqual([
+      ['red', true, ['more_urgent']],
+      [null, true, ['mismatch']],
+      [null, true, ['stale_rule_version']],
+    ]);
+  });
+});
+
+describe('waitState (wait for a doctor against the zone target, ADR 0019 §2)', () => {
+  const wait = (o: Partial<BoardItem>, alert?: AlertInfo) => {
+    const i = item(o);
+    return waitState(rowsOf([i], alert ? new Map([[i.arrivalId!, alert]]) : undefined)[0]);
+  };
+
+  it('is near from 75% of the target, over past it and critical past twice it', () => {
+    expect(wait({ zone: 'yellow', arrivedAt: at(-22) }).level).toBe('ok');
+    expect(wait({ zone: 'yellow', arrivedAt: at(-23) }).level).toBe('due');
+    expect(wait({ zone: 'yellow', arrivedAt: at(-31) })).toMatchObject({
+      level: 'over',
+      over: 1,
+      target: 30,
+    });
+    expect(wait({ zone: 'red', arrivedAt: at(-21) })).toMatchObject({
+      level: 'critical',
+      over: 11,
+    });
+    expect(wait({ zone: 'green', arrivedAt: at(-60) })).toMatchObject({ level: 'ok', ratio: 0.5 });
+  });
+
+  it('measures against the rules zone when the rules say more urgent (fail safe)', () => {
+    expect(
+      wait({ zone: 'yellow', arrivedAt: at(-13) }, { reasons: ['more_urgent'], serverZone: 'red' }),
+    ).toMatchObject({ level: 'over', target: 10, over: 3, against: 'red' });
+  });
+
+  it('has no target before triage or for an unknown zone, and is critical for no signs of life', () => {
+    expect(wait({ zone: NONE }).level).toBe('none');
+    expect(wait({ zone: 'purple' as BoardItem['zone'] }).level).toBe('none');
+    expect(wait({ zone: NONE, status: 'awaiting_death_confirmation' }).level).toBe('critical');
+  });
+
+  it('stops once a doctor has the patient', () => {
+    expect(wait({ zone: 'red', arrivedAt: at(-90), responsibleDoctorId: 'dr-1' }).level).toBe(
+      'seen',
+    );
+  });
+});
+
+describe('zoneGroups (one table grouped by zone; the columns view uses the same)', () => {
+  it('has Not triaged, Red, Yellow, Green in that order; an unknown zone goes with Not triaged, never Green', () => {
+    const gs = zoneGroups(
+      rowsOf([
+        item({ token: 'G1', zone: 'green' }),
+        item({ token: 'X1', zone: 'purple' as BoardItem['zone'], arrivedAt: at(-40) }),
         item({ token: 'N1', zone: NONE }),
-        item({ token: 'X1', zone: 'purple' as BoardItem['zone'] }),
-      ],
-      [],
-      new Set(),
-      T,
+      ]),
     );
-    expect(sortBoard(rows).map((r) => r.token)).toEqual(['N1', 'X1', 'R2', 'R1', 'Y1', 'G1']);
+    expect(gs.map((g) => [g.zone, g.rows.map((r) => r.token)])).toEqual([
+      ['none', ['X1', 'N1']],
+      ['red', []],
+      ['yellow', []],
+      ['green', ['G1']],
+    ]);
+  });
+
+  it('sorts rules-more-urgent first, then not seen by longest wait, then seen', () => {
+    const up = item({ token: 'UP', zone: 'yellow', arrivedAt: at(-1) });
+    const g = zoneGroups(
+      rowsOf(
+        [
+          item({ token: 'SEEN', zone: 'yellow', arrivedAt: at(-80), stage: 'seen' }),
+          item({ token: 'W10', zone: 'yellow', arrivedAt: at(-10) }),
+          item({ token: 'W20', zone: 'yellow', arrivedAt: at(-20) }),
+          up,
+        ],
+        new Map([[up.arrivalId!, { reasons: ['more_urgent'], serverZone: 'red' }]]),
+      ),
+    ).find((x) => x.zone === 'yellow')!;
+    expect(g.rows.map((r) => r.token)).toEqual(['UP', 'W20', 'W10', 'SEEN']);
+  });
+
+  it('counts the rows over target and leaves "no signs of life" out of every group', () => {
+    const gs = zoneGroups(
+      rowsOf([
+        item({ zone: 'red', arrivedAt: at(-15) }),
+        item({ zone: 'red', arrivedAt: at(-2) }),
+        item({ zone: NONE, status: 'awaiting_death_confirmation' }),
+      ]),
+    );
+    expect(gs.find((g) => g.zone === 'red')).toMatchObject({ late: 1, target: 10 });
+    expect(gs.flatMap((g) => g.rows)).toHaveLength(2);
   });
 });
 
-describe('attention (pinned above the board, never filtered)', () => {
-  it('holds Red not yet seen, overdue or critical re-triage, alerts and unknown zones', () => {
-    const rows = boardRows(
-      [
-        item({ token: 'R-new', zone: 'red', stage: 'triaged' }),
-        item({ token: 'R-seen', zone: 'red', stage: 'seen' }),
-        item({ token: 'G-late', zone: 'green', timerState: 'overdue' }),
-        item({ token: 'G-ok', zone: 'green' }),
-        item({ token: 'X', zone: 'blue' as BoardItem['zone'] }),
-      ],
-      [],
-      new Set(),
-      T,
-    );
-    expect(attention(rows).map((r) => r.token)).toEqual(['X', 'R-new', 'G-late']);
+describe('needs ("Needs doctor now", pinned above both views)', () => {
+  it('holds no signs of life first, then rules more urgent, other triage alerts, Red not seen, unknown zones', () => {
+    const up = item({ token: 'UP', zone: 'green' });
+    const old = item({ token: 'OLD', zone: 'green' });
+    const kinds = needs(
+      rowsOf(
+        [
+          item({ token: 'R1', zone: 'red', arrivedAt: at(-3) }),
+          item({ token: 'R2', zone: 'red', arrivedAt: at(-8) }),
+          item({ token: 'RS', zone: 'red', responsibleDoctorId: 'dr-1' }),
+          item({ token: 'X', zone: 'blue' as BoardItem['zone'] }),
+          item({ token: 'G-late', zone: 'green', timerState: 'critical' }),
+          old,
+          up,
+          item({ token: 'NSL', zone: NONE, status: 'awaiting_death_confirmation' }),
+        ],
+        new Map([
+          [up.arrivalId!, { reasons: ['more_urgent'], serverZone: 'red' }],
+          [old.arrivalId!, { reasons: ['stale_rule_version'], serverZone: null }],
+        ]),
+      ),
+    ).map((n) => `${n.kind}:${n.row.token}`);
+    expect(kinds).toEqual([
+      'no_signs_of_life:NSL',
+      'rules:UP',
+      'alert:OLD',
+      'red:R2',
+      'red:R1',
+      'unknown_zone:X',
+    ]);
   });
 });
 
-describe('inZone ("my zone" filter)', () => {
-  it('keeps the chosen zone only; "all" keeps everyone', () => {
-    const rows = boardRows(
-      [item({ zone: 'red' }), item({ zone: 'green' }), item({ zone: NONE })],
-      [],
-      new Set(),
-      T,
-    );
-    expect(inZone(rows, 'green').map((r) => r.zone)).toEqual(['green']);
-    expect(inZone(rows, 'none').map((r) => r.zone)).toEqual([null]);
-    expect(inZone(rows, 'all')).toHaveLength(3);
+describe('hasAlert (never hidden behind "+N more" or a filter)', () => {
+  it('is true for anything someone must act on, false for a quiet row', () => {
+    const [quiet, late, due, red] = rowsOf([
+      item({ zone: 'green', arrivedAt: at(-10) }),
+      item({ zone: 'green', arrivedAt: at(-130) }),
+      item({ zone: 'green', nextRetriageDueAt: at(3) }),
+      item({ zone: 'red', arrivedAt: at(-1) }),
+    ]);
+    expect([quiet, late, due, red].map(hasAlert)).toEqual([false, true, true, true]);
+  });
+});
+
+describe('inGroup ("my zone" filter)', () => {
+  it('keeps the chosen group only (an unknown zone counts as Not triaged); "all" keeps everyone', () => {
+    const rows = rowsOf([
+      item({ zone: 'red' }),
+      item({ zone: 'green' }),
+      item({ zone: NONE }),
+      item({ zone: 'purple' as BoardItem['zone'] }),
+    ]);
+    expect(inGroup(rows, 'green').map((r) => r.zone)).toEqual(['green']);
+    expect(inGroup(rows, 'none').map((r) => r.zone)).toEqual([null, 'purple']);
+    expect(inGroup(rows, 'all')).toHaveLength(4);
+  });
+});
+
+describe('fitColumn ("+N more" in the columns view)', () => {
+  const r = (token: string, zone: string) =>
+    rowsOf([item({ token, zone: zone as BoardItem['zone'], arrivedAt: at(-1) })])[0];
+
+  it('hides quiet cards from the bottom up', () => {
+    const fit = fitColumn([r('A', 'green'), r('B', 'green'), r('C', 'green'), r('D', 'green')], 2);
+    expect(fit.shown.map((x) => x.token)).toEqual(['A', 'B']);
+    expect(fit.hidden.map((x) => x.token)).toEqual(['C', 'D']);
+  });
+
+  it('never hides a card that needs action, even when the column is too short for them', () => {
+    const fit = fitColumn([r('Q1', 'green'), r('R1', 'red'), r('Q2', 'green'), r('R2', 'red')], 1);
+    expect(fit.shown.map((x) => x.token)).toEqual(['R1', 'R2']);
+    expect(fit.hidden.map((x) => x.token)).toEqual(['Q1', 'Q2']);
+  });
+
+  it('shows everyone when it fits or the height is not known yet', () => {
+    const rows = [r('A', 'green'), r('B', 'green')];
+    expect(fitColumn(rows, 5).hidden).toEqual([]);
+    expect(fitColumn(rows, Infinity).hidden).toEqual([]);
+  });
+});
+
+describe('retriageNote (re-triage only when it needs action)', () => {
+  const note = (o: Partial<BoardItem>) => retriageNote(rowsOf([item(o)])[0] as BoardRow, T);
+
+  it('words due soon, overdue and critical with minutes; nothing when on time', () => {
+    expect(note({ nextRetriageDueAt: at(30) })).toBeNull();
+    expect(note({ nextRetriageDueAt: at(4) })).toEqual({
+      state: 'due-soon',
+      text: 're-triage in 4 min',
+    });
+    expect(note({ nextRetriageDueAt: at(-8) })).toEqual({
+      state: 'overdue',
+      text: 're-triage overdue 8 min',
+    });
+    expect(note({ nextRetriageDueAt: at(-20) })).toEqual({
+      state: 'critical',
+      text: 'critical · re-triage overdue 20 min',
+    });
+  });
+
+  it('says critical when the server says so and there is no due time', () => {
+    expect(note({ timerState: 'critical' })).toEqual({
+      state: 'critical',
+      text: 'critical · re-triage overdue',
+    });
   });
 });

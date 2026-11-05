@@ -1,75 +1,279 @@
-.board {
-  display: grid;
-  gap: 12px;
-  padding: 12px 16px;
+/* S5 in direction D. Colours, chips, waits, the band and the cards come from the kit (design/src/board.css); this
+   file only lays the screen out so it fills the height under the header (the shell's <main> is a flex column). */
+:host {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 16px 16px;
 }
-.filters {
+.toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
 }
-.filters .hint {
+.legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 0 auto;
+}
+.legend .wait-bar {
+  width: 28px;
+}
+.legend .wait-bar i {
+  width: 100%;
+  background: var(--timer-overdue-fill);
+}
+.find {
+  position: relative;
+}
+.find svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  color: var(--muted-foreground);
+}
+.find .input {
+  width: 13rem;
+  padding-left: 32px;
+}
+.banner {
   margin: 0;
 }
-.tab {
-  min-height: 40px;
+.pad {
+  padding: 12px 4px;
+  margin: 0;
 }
-.attention {
-  border-left: 6px solid var(--alert-critical-fill);
-  padding: 8px 12px;
-}
-.attention ul {
+
+/* "Needs doctor now" (kit .needs): columns sized for 1280 px and up. */
+/* One grid for every row (subgrid), so the lead column is as wide as its widest label: "Nurse chose ● Yellow · Rules
+   say ▲ Red" is never clipped. */
+.needs ul {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-.att-row {
   display: grid;
-  grid-template-columns: 8rem 4rem minmax(0, 14rem) minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding: 6px 0;
-  border-top: 1px solid var(--border);
+  grid-template-columns:
+    max-content max-content minmax(0, 14rem) minmax(0, 1fr)
+    max-content max-content;
 }
-.att-row .zone-badge {
-  justify-self: start;
+.needs li {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
-.tok {
-  font-size: 20px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.needs .lead {
+  min-width: 0;
+  overflow: hidden;
 }
-.who {
-  font-weight: 600;
+.needs .tok {
+  font-size: 1.15em;
+}
+.needs .who,
+.needs .what {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.board-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--card);
-  font-size: 15px;
+.needs .dead-marker svg {
+  width: 0.8em;
+  height: 0.8em;
 }
-.board-table th {
-  text-align: left;
+.outside {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--late-fg);
   font-weight: 600;
-  padding: 8px;
-  border-bottom: 2px solid var(--border);
-  background: var(--muted);
 }
-.board-table td {
-  padding: 6px 8px;
+.outside svg {
+  width: 1em;
+  height: 1em;
+}
+.link {
+  text-decoration: underline;
+  color: inherit;
+  font-weight: 600;
+}
+
+/* Table D: one table, a tbody per zone; the group header sticks under the column header. */
+.table-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.bt {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+.bt thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 34px;
+  padding: 0 10px;
+  text-align: left;
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--muted-foreground);
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+.bt .c-tok {
+  width: 6.5rem;
+}
+.bt .c-who {
+  width: 16rem;
+}
+/* Room for "25 min ▬ critical · 15 min over Yellow target" on one line at 1280 px. */
+.bt .c-wait {
+  width: 22rem;
+}
+.bt .c-rt {
+  width: 13rem;
+}
+.bt .c-with {
+  width: 9.5rem;
+}
+.bt .wait-bar {
+  width: 56px;
+}
+.bt tr.grp th {
+  position: sticky;
+  top: 34px;
+  z-index: 2;
+  height: 34px;
+  padding: 0;
+  text-align: left;
+  font-weight: 400;
+}
+.bt td {
+  height: 48px;
+  padding: 0 10px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
+  overflow: hidden;
 }
-.board-table tr[data-alert='true'] {
-  outline: 2px solid var(--alert-critical-fill);
-  outline-offset: -2px;
+.bt tr.zr {
+  cursor: pointer;
 }
-.num {
-  font-variant-numeric: tabular-nums;
+.bt tr.zr:hover td {
+  background: var(--muted);
+}
+/* Zone rail on the first cell (kit: inset 3px in the zone colour; zone colour means zone only). */
+.bt tr.zr td:first-child {
+  box-shadow: inset 3px 0 0 var(--rail, var(--input));
+}
+.zr-red {
+  --rail: var(--zone-red-fill);
+}
+.zr-yellow {
+  --rail: var(--zone-yellow-fill);
+}
+.zr-green {
+  --rail: var(--zone-green-fill);
+}
+.bt .tk {
+  color: inherit;
+  text-decoration: none;
+}
+.bt .tk:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.bt td.c-name {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bt .flag {
+  margin-left: 8px;
+}
+/* Angular drops the space between the name and "F 40". */
+.who .hint {
+  margin-left: 5px;
+}
+.bt .rt {
+  white-space: normal;
+}
+.complaint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Columns E (kit .zcols / .zcard); fills the height left. */
+.zcols {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+.zcol ul {
+  list-style: none;
+  margin: 0;
+}
+.zcol ul.open {
+  overflow-y: auto;
+}
+/* The token link covers the whole card, so a click anywhere opens the patient (and it stays one keyboard stop). */
+.zcard {
+  position: relative;
+}
+.zcard .tok::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.zcard .tok:focus-visible {
+  outline: none;
+}
+.zcard:has(.tok:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+/* Names wrap rather than truncate: two patients must never look alike. */
+.zcard .who {
+  white-space: normal;
+}
+/* Third line, only when something needs action: every item shows, wrapping if need be. */
+.zcard .acts {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  font-size: var(--density-small);
+}
+.zcard .late-note {
+  color: var(--muted-foreground);
+}
+.zcard .late-note[data-s='over'] {
+  color: var(--late-fg);
+  font-weight: 600;
+}
+.zcard .late-note[data-s='critical'] {
+  color: var(--crit-fg);
+  font-weight: 700;
+}
+.zmore {
+  border-style: solid;
+}
+.zcard .tok {
+  color: inherit;
+  text-decoration: none;
+}
+.zcol .empty {
+  padding: 8px 4px;
 }
 .sr-only {
   position: absolute;
@@ -77,4 +281,5 @@
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
