@@ -28,6 +28,11 @@ public static class Outputs
         using (var sql = new StreamWriter(Path.Combine(directory, "data.sql"), false, new UTF8Encoding(false)) { NewLine = "\n" })
         {
             sql.Write($"-- Synthetic data (ADR 0008): profile {profileName}, seed {seed}. Run as triagehub_system; safe to re-run.\n");
+            if (HistorySql(parameters, profile, seed, now) is { } history)
+            {
+                sql.Write(history);
+            }
+
             foreach (var batch in generator.Arrivals(profile, now).Chunk(ArrivalsPerTransaction))
             {
                 sql.Write(Batch(batch, profile.Hours is not null));
@@ -64,6 +69,12 @@ public static class Outputs
         await connection.OpenAsync();
         var count = 0;
         var profile = parameters.Profile(profileName);
+        if (HistorySql(parameters, profile, seed, now) is { } history)
+        {
+            await using var schedule = new NpgsqlCommand(history, connection);
+            await schedule.ExecuteNonQueryAsync();
+        }
+
         foreach (var batch in generator.Arrivals(profile, now).Chunk(ArrivalsPerTransaction))
         {
             await using var command = new NpgsqlCommand(Batch(batch, profile.Hours is not null), connection);
@@ -84,6 +95,18 @@ public static class Outputs
     private static object[] PlantedOps(string profileName) => profileName == "demo"
         ? [new { kind = "device_backlog", deviceId = SqlWriter.StuckDevice, detail = "site 3 tablet: 2 unsent for 16 min, last seen 14 min ago (N33 alert)" }]
         : [];
+
+    /// <summary>The schedule and the rollups of every closed trial day before the window's last day (S8); null unless the profile asks.</summary>
+    private static string? HistorySql(Parameters parameters, Profile profile, ulong seed, DateTimeOffset now)
+    {
+        if (!profile.History)
+        {
+            return null;
+        }
+
+        var today = DateOnly.FromDateTime(Generator.Window(profile, now).To.ToOffset(Generator.Ist).DateTime);
+        return History.Sql(History.Schedule(parameters), History.Days(parameters, seed, today, profile.Scale));
+    }
 
     private static string Batch(SyntheticArrival[] batch, bool events)
     {

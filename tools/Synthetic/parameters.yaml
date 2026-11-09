@@ -6,11 +6,12 @@
 
 profiles:
   # 2 years x 7 sites, for the Mac (performance, dashboards).
-  full: { days: 730, scale: 1.0, endDate: 2026-10-28 }
+  full: { days: 730, scale: 1.0, endDate: 2026-10-28, history: true }
   # The hosted copy (ADR 0004: under 800 MB).
-  trimmed: { days: 120, scale: 1.0, endDate: 2026-10-28 }
+  trimmed: { days: 120, scale: 1.0, endDate: 2026-10-28, history: true }
   # The last few hours at every site, ending now: gives the local screens a live-looking board.
-  demo: { hours: 8, scale: 1.0 }
+  # history: also the stepped-wedge schedule and a daily rollup for each closed trial day (S8 overview).
+  demo: { hours: 8, scale: 1.0, history: true }
   # The static read-only tour before sign-in (review S22): one site, a few hours.
   snapshot: { hours: 4, scale: 1.0, sites: 1 }
 
@@ -49,11 +50,20 @@ doctorWaitMinutes: { red: 3, yellow: 25, green: 45, label: "example" }
 spread: { value: 0.5, label: "example" }
 
 # Stepped wedge: site n (S01 = 1) switches from control to TriageHub on trialStart + n x periodDays.
+# 2026-07-01 + 30-day periods puts November 2026 mid-wedge (S01–S04 on TriageHub, S05–S07 control); 8 periods in all.
 trial:
-  trialStart: 2025-01-01
-  periodDays: { value: 90, label: "example" }
+  trialStart: 2026-07-01
+  periodDays: { value: 30, label: "example" }
   # Door-to-triage median per period; the gap is the synthetic trial effect.
   doorToTriageMinutes: { control: 24, triagehub: 11, label: "invented trial effect" }
+  # Sites differ, and each period drifts a little (±periodVariation), so no two cells of the wedge read the same.
+  siteFactor: { value: [0.92, 1.06, 0.87, 1.12, 0.97, 1.09, 1.0], label: "example" }
+  periodVariation: { value: 0.12, label: "example" }
+  # Daily rollups of the closed trial days (S8): arrivals with every required item recorded, and re-triages done by
+  # their due time, by mode. Invented; real numbers come from the sites.
+  completeShare: { control: 0.88, triagehub: 0.96, label: "invented trial effect" }
+  retriageDueShare: { value: 0.35, label: "example" }
+  retriageOnTimeShare: { control: 0.58, triagehub: 0.87, label: "invented trial effect" }
 
 # Fail-safe paths (a missing or unexpected input never lowers urgency): share of triages that take them.
 failSafe: { missingInput: 0.03, unexpectedInput: 0.01, label: "example" }

@@ -19,7 +19,8 @@ public static class TriageModule
             .AddScoped<IOutboxHandler, VisitSummaryHandler>()
             .AddSingleton<IRetriageDueChecker, RetriageDueChecker>()
             .AddScoped<IOpenArrivals, OpenArrivals>()
-            .AddScoped<ITriageCounts, TriageCounts>();
+            .AddScoped<ITriageCounts, TriageCounts>()
+            .AddScoped<IArrivalTimings, ArrivalTimings>();
         if (RetriageDueCheckerService.Enabled(configuration))
         {
             services.AddHostedService<RetriageDueCheckerService>();

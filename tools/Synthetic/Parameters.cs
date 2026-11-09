@@ -4,7 +4,8 @@ using YamlDotNet.RepresentationModel;
 namespace TriageHub.Synthetic;
 
 /// <summary>A generation window: whole days ending on <see cref="EndDate"/>, or the last <see cref="Hours"/> before "now".</summary>
-public sealed record Profile(string Name, int? Days, int? Hours, double Scale, DateOnly? EndDate, int? Sites);
+/// <param name="History">Also write the stepped-wedge schedule and the daily rollups of the closed trial days (S8).</param>
+public sealed record Profile(string Name, int? Days, int? Hours, double Scale, DateOnly? EndDate, int? Sites, bool History = false);
 
 /// <summary>
 /// The labelled parameter file (ADR 0008). A number is either a scalar or <c>{ value, label }</c>; a mix is a map of
@@ -45,7 +46,8 @@ public sealed class Parameters
         var node = (YamlMappingNode)Node("profiles", name);
         string? Get(string key) => node.Children.TryGetValue(key, out var v) ? Key(v) : null;
         int? Int(string key) => Get(key) is { } s ? int.Parse(s, CultureInfo.InvariantCulture) : null;
-        return new(name, Int("days"), Int("hours"), Parse(node["scale"]), Get("endDate") is { } d ? DateOnly.Parse(d, CultureInfo.InvariantCulture) : null, Int("sites"));
+        return new(name, Int("days"), Int("hours"), Parse(node["scale"]), Get("endDate") is { } d ? DateOnly.Parse(d, CultureInfo.InvariantCulture) : null, Int("sites"),
+            Get("history") == "true");
     }
 
     /// <summary>Every labelled number, as <c>path → label</c>, in file order.</summary>

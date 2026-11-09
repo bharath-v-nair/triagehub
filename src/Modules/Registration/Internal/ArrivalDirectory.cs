@@ -23,6 +23,9 @@ internal sealed class ArrivalDirectory(RegistrationDbContext db, TimeProvider ti
     public async Task<IReadOnlyList<ArrivalRef>> ListSinceAsync(Guid siteId, DateTimeOffset arrivedFrom, CancellationToken cancellationToken) =>
         await db.Arrivals.AsNoTracking().Where(a => a.SiteId == siteId && a.ArrivedAt >= arrivedFrom).OrderBy(a => a.ArrivedAt).Select(Ref).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<ArrivalRef>> ListArrivedBetweenAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>
+        await db.Arrivals.AsNoTracking().Where(a => a.ArrivedAt >= from && a.ArrivedAt < to && !a.IsTraining).Select(Ref).ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<ArrivalRef>> ListSamePatientAsync(Guid arrivalId, CancellationToken cancellationToken) =>
         await db.Arrivals.AsNoTracking()
             .Where(a => a.Id != arrivalId && db.Arrivals.Any(current => current.Id == arrivalId && current.PatientId == a.PatientId && current.SiteId == a.SiteId))

@@ -64,7 +64,8 @@ export const routes: Routes = [
     path: 'overview',
     title: 'Seven-site overview',
     canMatch: [roleGuard(ROUTE_ROLES.overview)],
-    ...screen('Seven-site overview', 'S8, step 1.9.'),
+    loadComponent: () =>
+      import('./features/overview/overview-screen').then((m) => m.OverviewScreen),
   },
   {
     path: 'no-access',

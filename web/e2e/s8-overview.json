@@ -1,0 +1,609 @@
+{
+ "asOf": "2026-11-10T08:30:00+00:00",
+ "today": "2026-11-10",
+ "currentPeriod": 4,
+ "periods": [
+  {
+   "index": 0,
+   "startsOn": "2026-07-01",
+   "endsOn": "2026-07-30"
+  },
+  {
+   "index": 1,
+   "startsOn": "2026-07-31",
+   "endsOn": "2026-08-29"
+  },
+  {
+   "index": 2,
+   "startsOn": "2026-08-30",
+   "endsOn": "2026-09-28"
+  },
+  {
+   "index": 3,
+   "startsOn": "2026-09-29",
+   "endsOn": "2026-10-28"
+  },
+  {
+   "index": 4,
+   "startsOn": "2026-10-29",
+   "endsOn": "2026-11-27"
+  },
+  {
+   "index": 5,
+   "startsOn": "2026-11-28",
+   "endsOn": "2026-12-27"
+  },
+  {
+   "index": 6,
+   "startsOn": "2026-12-28",
+   "endsOn": "2027-01-26"
+  },
+  {
+   "index": 7,
+   "startsOn": "2027-01-27",
+   "endsOn": "2027-02-25"
+  }
+ ],
+ "sites": [
+  {
+   "siteId": "01930000-0000-7000-8000-000000000001",
+   "code": "S01",
+   "name": "Trial site S01 (lead)",
+   "district": null,
+   "mode": "triagehub",
+   "switchesOn": "2026-07-31",
+   "today": {
+    "arrivals": 118,
+    "triaged": 114,
+    "doorToTriageMinutes": 10,
+    "seenByDoctor": 108,
+    "doorToDoctorMinutes": 44
+   },
+   "last7Days": {
+    "days": 7,
+    "arrivals": 1917,
+    "complete": 1848,
+    "retriageDue": 649,
+    "retriageOnTime": 576
+   },
+   "periods": [
+    {
+     "index": 0,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 8411,
+     "doorToTriageMinutes": 20
+    },
+    {
+     "index": 1,
+     "mode": "triagehub",
+     "state": "past",
+     "arrivals": 8247,
+     "doorToTriageMinutes": 9
+    },
+    {
+     "index": 2,
+     "mode": "triagehub",
+     "state": "past",
+     "arrivals": 8399,
+     "doorToTriageMinutes": 9
+    },
+    {
+     "index": 3,
+     "mode": "triagehub",
+     "state": "past",
+     "arrivals": 8269,
+     "doorToTriageMinutes": 8
+    },
+    {
+     "index": 4,
+     "mode": "triagehub",
+     "state": "current",
+     "arrivals": 3471,
+     "doorToTriageMinutes": 9
+    },
+    {
+     "index": 5,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 6,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 7,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    }
+   ]
+  },
+  {
+   "siteId": "01930000-0000-7000-8000-000000000002",
+   "code": "S02",
+   "name": "Trial site S02",
+   "district": null,
+   "mode": "triagehub",
+   "switchesOn": "2026-08-30",
+   "today": {
+    "arrivals": 71,
+    "triaged": 68,
+    "doorToTriageMinutes": 11,
+    "seenByDoctor": 63,
+    "doorToDoctorMinutes": 41
+   },
+   "last7Days": {
+    "days": 7,
+    "arrivals": 1357,
+    "complete": 1307,
+    "retriageDue": 499,
+    "retriageOnTime": 417
+   },
+   "periods": [
+    {
+     "index": 0,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 5820,
+     "doorToTriageMinutes": 24
+    },
+    {
+     "index": 1,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 5585,
+     "doorToTriageMinutes": 22
+    },
+    {
+     "index": 2,
+     "mode": "triagehub",
+     "state": "past",
+     "arrivals": 5665,
+     "doorToTriageMinutes": 10
+    },
+    {
+     "index": 3,
+     "mode": "triagehub",
+     "state": "past",
+     "arrivals": 5938,
+     "doorToTriageMinutes": 10
+    },
+    {
+     "index": 4,
+     "mode": "triagehub",
+     "state": "current",
+     "arrivals": 2408,
+     "doorToTriageMinutes": 12
+    },
+    {
+     "index": 5,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 6,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 7,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    }
+   ]
+  },
+  {
+   "siteId": "01930000-0000-7000-8000-000000000003",
+   "code": "S03",
+   "name": "Trial site S03",
+   "district": null,
+   "mode": "triagehub",
+   "switchesOn": "2026-09-29",
+   "today": {
+    "arrivals": 79,
+    "triaged": 77,
+    "doorToTriageMinutes": 8,
+    "seenByDoctor": 73,
+    "doorToDoctorMinutes": 43
+   },
+   "last7Days": {
+    "days": 7,
+    "arrivals": 1182,
+    "complete": 1133,
+    "retriageDue": 414,
+    "retriageOnTime": 355
+   },
+   "periods": [
+    {
+     "index": 0,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 4749,
+     "doorToTriageMinutes": 19
+    },
+    {
+     "index": 1,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 4961,
+     "doorToTriageMinutes": 21
+    },
+    {
+     "index": 2,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 4783,
+     "doorToTriageMinutes": 19
+    },
+    {
+     "index": 3,
+     "mode": "triagehub",
+     "state": "past",
+     "arrivals": 4877,
+     "doorToTriageMinutes": 9
+    },
+    {
+     "index": 4,
+     "mode": "triagehub",
+     "state": "current",
+     "arrivals": 2101,
+     "doorToTriageMinutes": 8
+    },
+    {
+     "index": 5,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 6,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 7,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    }
+   ]
+  },
+  {
+   "siteId": "01930000-0000-7000-8000-000000000004",
+   "code": "S04",
+   "name": "Trial site S04",
+   "district": null,
+   "mode": "triagehub",
+   "switchesOn": "2026-10-29",
+   "today": {
+    "arrivals": 76,
+    "triaged": 74,
+    "doorToTriageMinutes": 12,
+    "seenByDoctor": 67,
+    "doorToDoctorMinutes": 44
+   },
+   "last7Days": {
+    "days": 7,
+    "arrivals": 960,
+    "complete": 925,
+    "retriageDue": 337,
+    "retriageOnTime": 292
+   },
+   "periods": [
+    {
+     "index": 0,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 4057,
+     "doorToTriageMinutes": 23
+    },
+    {
+     "index": 1,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 4078,
+     "doorToTriageMinutes": 22
+    },
+    {
+     "index": 2,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 4205,
+     "doorToTriageMinutes": 22
+    },
+    {
+     "index": 3,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 4086,
+     "doorToTriageMinutes": 27
+    },
+    {
+     "index": 4,
+     "mode": "triagehub",
+     "state": "current",
+     "arrivals": 1770,
+     "doorToTriageMinutes": 12
+    },
+    {
+     "index": 5,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 6,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 7,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    }
+   ]
+  },
+  {
+   "siteId": "01930000-0000-7000-8000-000000000005",
+   "code": "S05",
+   "name": "Trial site S05",
+   "district": null,
+   "mode": "control",
+   "switchesOn": "2026-11-28",
+   "today": {
+    "arrivals": 49,
+    "triaged": 46,
+    "doorToTriageMinutes": 24,
+    "seenByDoctor": 43,
+    "doorToDoctorMinutes": 57
+   },
+   "last7Days": {
+    "days": 7,
+    "arrivals": 899,
+    "complete": 768,
+    "retriageDue": 308,
+    "retriageOnTime": 172
+   },
+   "periods": [
+    {
+     "index": 0,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 3879,
+     "doorToTriageMinutes": 23
+    },
+    {
+     "index": 1,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 3882,
+     "doorToTriageMinutes": 21
+    },
+    {
+     "index": 2,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 3900,
+     "doorToTriageMinutes": 23
+    },
+    {
+     "index": 3,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 3807,
+     "doorToTriageMinutes": 24
+    },
+    {
+     "index": 4,
+     "mode": "control",
+     "state": "current",
+     "arrivals": 1626,
+     "doorToTriageMinutes": 23
+    },
+    {
+     "index": 5,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 6,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 7,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    }
+   ]
+  },
+  {
+   "siteId": "01930000-0000-7000-8000-000000000006",
+   "code": "S06",
+   "name": "Trial site S06",
+   "district": null,
+   "mode": "control",
+   "switchesOn": "2026-12-28",
+   "today": {
+    "arrivals": 64,
+    "triaged": 61,
+    "doorToTriageMinutes": 25,
+    "seenByDoctor": 57,
+    "doorToDoctorMinutes": 58
+   },
+   "last7Days": {
+    "days": 7,
+    "arrivals": 815,
+    "complete": 725,
+    "retriageDue": 300,
+    "retriageOnTime": 177
+   },
+   "periods": [
+    {
+     "index": 0,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 3621,
+     "doorToTriageMinutes": 22
+    },
+    {
+     "index": 1,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 3469,
+     "doorToTriageMinutes": 24
+    },
+    {
+     "index": 2,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 3484,
+     "doorToTriageMinutes": 25
+    },
+    {
+     "index": 3,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 3541,
+     "doorToTriageMinutes": 24
+    },
+    {
+     "index": 4,
+     "mode": "control",
+     "state": "current",
+     "arrivals": 1489,
+     "doorToTriageMinutes": 25
+    },
+    {
+     "index": 5,
+     "mode": "control",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 6,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 7,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    }
+   ]
+  },
+  {
+   "siteId": "01930000-0000-7000-8000-000000000007",
+   "code": "S07",
+   "name": "Trial site S07",
+   "district": null,
+   "mode": "control",
+   "switchesOn": "2027-01-27",
+   "today": {
+    "arrivals": 46,
+    "triaged": 45,
+    "doorToTriageMinutes": 24,
+    "seenByDoctor": 43,
+    "doorToDoctorMinutes": 60
+   },
+   "last7Days": {
+    "days": 7,
+    "arrivals": 822,
+    "complete": 729,
+    "retriageDue": 308,
+    "retriageOnTime": 179
+   },
+   "periods": [
+    {
+     "index": 0,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 3402,
+     "doorToTriageMinutes": 20
+    },
+    {
+     "index": 1,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 3548,
+     "doorToTriageMinutes": 21
+    },
+    {
+     "index": 2,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 3514,
+     "doorToTriageMinutes": 22
+    },
+    {
+     "index": 3,
+     "mode": "control",
+     "state": "past",
+     "arrivals": 3457,
+     "doorToTriageMinutes": 23
+    },
+    {
+     "index": 4,
+     "mode": "control",
+     "state": "current",
+     "arrivals": 1442,
+     "doorToTriageMinutes": 25
+    },
+    {
+     "index": 5,
+     "mode": "control",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 6,
+     "mode": "control",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    },
+    {
+     "index": 7,
+     "mode": "triagehub",
+     "state": "planned",
+     "arrivals": null,
+     "doorToTriageMinutes": null
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,416 @@
+/* S8 seven-site overview in direction D: warm neutrals, slate text, the petrol accent for TriageHub, Plex Mono numbers.
+   No zone colours and no violet here: those mean zones and urgency (ADR 0019 §4). */
+:host {
+  display: block;
+}
+
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 24px 40px;
+  display: grid;
+  gap: 20px;
+}
+
+/* Headline: where the trial is. */
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px 32px;
+}
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.head h2 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+.head .range {
+  margin-left: 12px;
+  font-size: 1.125rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.facts {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+}
+.facts dt {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.facts dd {
+  margin: 2px 0 0;
+  font-size: 1.0625rem;
+}
+.facts b {
+  font-family: var(--font-mono);
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+.updated {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.stale {
+  font-weight: 600;
+  color: var(--alert-warning-fg);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px 20px;
+}
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+.card-head h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.hint,
+.legend,
+.foot {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+/* Sites today. */
+.sites {
+  width: 100%;
+  border-collapse: collapse;
+}
+.sites thead th {
+  padding: 0 10px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  text-align: left;
+  vertical-align: bottom;
+}
+.sites th small,
+.sites td small {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.sites tbody th,
+.sites td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.sites tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.sites .num,
+.sites thead th.num {
+  text-align: right;
+}
+.sites td.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+.code {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.sites .name {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.mode {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: 1px solid var(--input);
+  background: var(--muted);
+  color: var(--foreground);
+}
+.mode.triagehub {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.mode.none {
+  border-style: dashed;
+  background: transparent;
+}
+.when {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.site-cards {
+  display: none;
+}
+
+/* The wedge: sites × periods. Control neutral, TriageHub the accent, planned an outline; the current period framed. */
+.legend {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.swatch {
+  display: inline-block;
+  flex: none;
+  align-self: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+.swatch ~ .swatch {
+  margin-left: 10px;
+}
+.swatch.control {
+  background: var(--muted);
+  border: 1px solid var(--input);
+}
+.swatch.triagehub {
+  background: var(--primary);
+}
+.swatch.planned {
+  border: 1px dashed var(--input);
+}
+.sep {
+  margin: 0 4px;
+}
+.wedge-wrap {
+  overflow-x: auto;
+}
+.wedge {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: separate;
+  border-spacing: 4px;
+  table-layout: fixed;
+}
+.wedge thead th {
+  padding: 4px 6px 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: left;
+  vertical-align: bottom;
+  color: var(--muted-foreground);
+}
+.wedge thead th small {
+  display: block;
+  font-weight: 400;
+}
+.wedge thead th.now {
+  color: var(--foreground);
+}
+.wedge thead th .p {
+  white-space: nowrap;
+}
+.wedge .corner {
+  width: 56px;
+}
+.now-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.wedge tbody th {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-align: left;
+  padding-left: 4px;
+}
+.c {
+  height: 58px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+.c .m {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.c .n {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+.c.control {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.c.triagehub {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.c.planned {
+  background: var(--background);
+  color: var(--muted-foreground);
+  border: 1px dashed var(--input);
+}
+.c.planned.triagehub {
+  background: var(--accent);
+  border-color: var(--primary);
+  color: var(--accent-foreground);
+}
+.c .plan {
+  font-size: 0.75rem;
+}
+.c.now {
+  outline: 2px solid var(--muted-foreground);
+  outline-offset: 1px;
+}
+.legend .narrow {
+  display: none;
+}
+.foot {
+  margin-top: 10px;
+}
+
+.message {
+  max-width: 640px;
+  margin: 48px auto;
+  padding: 0 24px;
+  color: var(--muted-foreground);
+}
+
+/* Phone: the headline stacks, sites become cards, the wedge keeps only the medians. */
+@media (max-width: 760px) {
+  .page {
+    padding: 16px 16px 32px;
+    gap: 16px;
+  }
+  .head {
+    grid-template-columns: 1fr;
+  }
+  .head h2 {
+    font-size: 1.375rem;
+  }
+  .head .range {
+    display: block;
+    margin: 2px 0 0;
+    font-size: 1rem;
+  }
+  .facts {
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  .card {
+    padding: 14px 14px 16px;
+  }
+  .sites {
+    display: none;
+  }
+  .site-cards {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .site-cards li {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+  }
+  .card-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .card-top .when {
+    display: inline;
+    margin: 0;
+  }
+  .site-cards dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+    margin: 8px 0 0;
+  }
+  .site-cards dt {
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+  .site-cards dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .wedge {
+    min-width: 0;
+    border-spacing: 2px;
+  }
+  .wedge .corner {
+    width: 36px;
+  }
+  .legend .wide {
+    display: none;
+  }
+  .legend .narrow {
+    display: inline;
+  }
+  .wedge thead th small,
+  .c .u,
+  .now-tag,
+  .c .n,
+  .c .plan {
+    display: none;
+  }
+  .wedge thead th {
+    padding: 2px;
+  }
+  .c {
+    height: 40px;
+    padding: 4px 2px;
+    text-align: center;
+  }
+  .c .m {
+    font-size: 0.75rem;
+  }
+}

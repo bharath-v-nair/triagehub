@@ -1,0 +1,107 @@
+import type { Schemas } from '../../core/api/api';
+
+export type Overview = Schemas['Overview'];
+export type SiteOverview = Schemas['SiteOverview'];
+type Period = SiteOverview['periods'][number];
+
+const MODE: Record<string, string> = {
+  control: 'Control',
+  triagehub: 'TriageHub',
+  transition: 'Switching',
+  training: 'Training',
+};
+
+export const modeLabel = (mode: string | null | undefined): string =>
+  mode ? (MODE[mode] ?? mode) : 'Not scheduled';
+
+const count = new Intl.NumberFormat('en-IN');
+export const formatCount = (n: number): string => count.format(n);
+
+/** "11 min"; a dash when nobody has been triaged or seen yet (never 0, which would read as "no wait"). */
+export const formatMinutes = (m: number | null | undefined): string =>
+  m == null ? '—' : `${m} min`;
+
+/** Whole percent of part in whole; a dash when there is nothing to count. */
+export function formatPercent(part: number, whole: number): string {
+  return whole > 0 ? `${Math.round((part / whole) * 100)}%` : '—';
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "2026-10-29" → "29 Oct" (a calendar date, no time zone involved). */
+export function shortDate(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const [, m, d] = iso.split('-').map(Number);
+  return `${d} ${MONTHS[m - 1]}`;
+}
+
+/**
+ * The line under a site's code: its name when the name says more than the code. The pseudonymised names ("Trial site
+ * S01 (lead)") repeat the code, so only what is left ("Lead site") is shown.
+ */
+export function siteSubtitle(site: Pick<SiteOverview, 'code' | 'name'>): string {
+  const placeholder = `Trial site ${site.code}`;
+  if (!site.name.startsWith(placeholder)) return site.name;
+  return /\(lead\)/i.test(site.name.slice(placeholder.length)) ? 'Lead site' : '';
+}
+
+/** The site's mode in words, with the date that matters: when it switched, or when it will. */
+export function modeLine(site: Pick<SiteOverview, 'mode' | 'switchesOn'>, today: string): string {
+  if (!site.mode) return 'Not scheduled today';
+  if (site.mode === 'triagehub')
+    return site.switchesOn ? `Since ${shortDate(site.switchesOn)}` : 'On TriageHub';
+  if (site.mode === 'control' && site.switchesOn && site.switchesOn > today)
+    return `Switches ${shortDate(site.switchesOn)}`;
+  return modeLabel(site.mode);
+}
+
+export interface Headline {
+  period: string;
+  range: string;
+  onTriageHub: number;
+  sites: number;
+  next: { code: string; on: string } | null;
+}
+
+/** "Period 5 of 8 · 29 Oct – 27 Nov · 4 of 7 sites on TriageHub · next switch S05 on 28 Nov". */
+export function headline(o: Overview): Headline {
+  const current = o.periods.find((p) => p.index === o.currentPeriod);
+  const upcoming = o.sites
+    .filter((s) => s.mode !== 'triagehub' && s.switchesOn && s.switchesOn > o.today)
+    .sort((a, b) => (a.switchesOn! < b.switchesOn! ? -1 : 1))[0];
+  return {
+    period: current ? `Period ${current.index + 1} of ${o.periods.length}` : 'Outside the schedule',
+    range: current ? `${shortDate(current.startsOn)} – ${shortDate(current.endsOn)}` : '',
+    onTriageHub: o.sites.filter((s) => s.mode === 'triagehub').length,
+    sites: o.sites.length,
+    next: upcoming ? { code: upcoming.code, on: shortDate(upcoming.switchesOn) } : null,
+  };
+}
+
+export interface Cell {
+  index: number;
+  mode: string;
+  state: Period['state'];
+  median: string;
+  /** The median's number alone ("24", or "—"), for narrow screens. */
+  minutes: string;
+  count: string;
+  label: string;
+}
+
+/** One wedge cell: the median door-to-triage and the arrivals; a planned period shows its mode only. */
+export function cell(site: Pick<SiteOverview, 'code'>, p: Period): Cell {
+  const mode = modeLabel(p.mode);
+  const planned = p.state === 'planned';
+  const median = planned ? '' : formatMinutes(p.doorToTriageMinutes);
+  const count = planned || p.arrivals == null ? '' : formatCount(p.arrivals);
+  const when = planned ? 'planned' : p.state === 'current' ? 'this period so far' : 'done';
+  const label = planned
+    ? `${site.code}, period ${p.index + 1}: ${mode}, planned`
+    : `${site.code}, period ${p.index + 1}: ${mode}, ${when}, median door to triage ${median}, ${count} arrivals`;
+  const minutes = planned
+    ? ''
+    : p.doorToTriageMinutes == null
+      ? '—'
+      : String(p.doorToTriageMinutes);
+  return { index: p.index, mode: p.mode, state: p.state, median, minutes, count, label };
+}

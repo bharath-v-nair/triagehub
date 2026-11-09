@@ -25,6 +25,7 @@ erDiagram
   SITE ||--o{ SITE_RULE_ROLLOUT : runs
   RULE_VERSION ||--o{ SITE_RULE_ROLLOUT : "rolled out"
   SITE ||--o{ SITE_MODE_PERIOD : schedules
+  SITE ||--o{ SITE_DAY_SUMMARY : "rolled up daily"
   ARRIVAL ||--o{ WRISTBAND_LINK : tagged
   COMMAND_RECEIPT }o--|| DEVICE : "sent from"
 ```
@@ -80,7 +81,8 @@ erDiagram
 |---|---|---|
 | `site` | id, code, name, district, is_lead, beds, op_volume_2023, timezone | public facts only |
 | `trial_schedule` | id, version, randomisation_method, sequence_count, period_length_days, locked_at, locked_by | one locked schedule version at a time (R13) |
-| `site_mode_period` | site_id, schedule_id, sequence_id, period_index, planned_mode (control, transition, triagehub, training), planned_starts_on, planned_ends_on, planned_switch_at, actual_switch_at, actual_mode, locked | planned vs actual exposure kept separately (R13, CONSORT stepped-wedge) |
+| `site_mode_period` **[site]** | site_id, schedule_id, sequence_id, period_index, planned_mode (control, transition, triagehub, training), planned_starts_on, planned_ends_on, planned_switch_at, actual_switch_at, actual_mode, locked, is_synthetic | planned vs actual exposure kept separately (R13, CONSORT stepped-wedge). Step 1.11 builds site_id, period_index (key with site_id), the planned columns and is_synthetic; the schedule, sequence, switch and lock columns come with S11. Read only for the app role |
+| `site_day_summary` **[site]** | site_id, day (IST; key with site_id), site_mode, arrivals, triaged, complete (every required item recorded), retriage_due, retriage_on_time, door_to_triage_minutes int[] (count per whole minute, last bucket = 240 min or more), is_synthetic, created_at | daily rollup of one closed day for the S8 overview (step 1.11): medians combine exactly across days; no patient rows. The overview reads closed days from here and today from the live rows. Written by the system role (synthetic history now; a nightly rollup job later); read only for the app role |
 | `fidelity_event` **[site]** | site_id, at, kind (contamination, downtime, training, cross-cover), detail, recorded_by | contamination and fidelity log |
 
 ### platform

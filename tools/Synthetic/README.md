@@ -12,7 +12,9 @@ dotnet run --project tools/Synthetic -- load --profile demo
 ```
 
 This loads the last 8 hours at all 7 sites, ending now: arrivals, triages, doctor-seen state and dispositions, together
-with the change-feed events the boards and displays read. It runs as `triagehub_system` with the Compose default password.
+with the change-feed events the boards and displays read. It also writes the stepped-wedge schedule
+(`trial.site_mode_period`) and a daily rollup for each closed trial day before today (`trial.site_day_summary`), which the
+seven-site overview (S8) reads; in production a nightly job would write those rollups from the rows. It runs as `triagehub_system` with the Compose default password.
 For another database, pass `--connection "<Npgsql connection string>"` or set `TRIAGEHUB_SYSTEM_CONNECTION`. Re-running
 with the same `--seed` and `--now` adds nothing new.
 
@@ -55,7 +57,8 @@ hosted database can sleep between sessions (review S22). Each session gets a fre
 - **Fail-safe paths:** a missing vital, an unexpected airway value or an impossible SpO2. None of them ever produces Green.
 - **Planted errors**, each listed in the manifest: `temperature_missing`, `impossible_vital`, `late_entry` (synced
   2–6 h late, offline), `phone_skip_reason_missing`, `override_reason_missing`. Planted overrides only ever raise urgency.
-- **Trial effect:** stepped wedge, where site n switches to TriageHub on `trialStart + n × periodDays`. Door-to-triage
-  is shorter after the switch. This effect is invented and labelled as such.
+- **Trial effect:** stepped wedge, where site n switches to TriageHub on `trialStart + n × periodDays` (1 Jul 2026 and
+  30 days: in November 2026 S01–S04 are on TriageHub, S05–S07 still control). Door-to-triage is shorter, and data
+  completeness and re-triage on time are higher, after the switch. These effects are invented and labelled as such.
 - **Identifiers that are obviously synthetic:** names such as `K. Anu (syn)`, phones `+91 0xxxx xxxxx` (no Indian mobile
   number starts with 0), UHIDs `SYN` plus 16 hex digits (unique, from the patient id), and addresses on "Synthetic Lane".

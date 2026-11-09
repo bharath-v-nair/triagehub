@@ -152,7 +152,7 @@ public sealed class DevSignInTests(PostgresFixture postgres)
             Assert.Contains($"data-kind=\"{kind}\"", html);
         }
 
-        foreach (var role in new[] { "DEO", "Nurse", "Doctor", "HospitalManager", "Admin" })
+        foreach (var role in new[] { "DEO", "Nurse", "Doctor", "HospitalManager", "Admin", "Coordinator" })
         {
             Assert.Contains($"data-role=\"{role}\"", html);
         }
@@ -214,6 +214,21 @@ public sealed class DevSignInTests(PostgresFixture postgres)
         var staffId = session.GetProperty("staffId").GetGuid();
         Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/session/resume", new { staffId, pin = DevPin })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await browser.PostAsync("/api/v1/session/resume", new { staffId, password = "dev-only-pass" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task One_click_signs_in_the_central_coordinator_who_lands_on_the_seven_site_overview()
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+        var browser = NewBrowser(api, clock);
+        await browser.PostAsync("/api/v1/dev/device", new { kind = "laptop" });
+
+        Assert.Equal(HttpStatusCode.Created, (await browser.PostAsync("/api/v1/dev/session", new { role = "Coordinator" })).StatusCode);
+        var session = await Browser.JsonAsync(await browser.GetAsync("/api/v1/session"));
+        Assert.Equal("Coordinator", session.GetProperty("roles")[0].GetString());
+        var overview = await Browser.JsonAsync(await browser.GetAsync("/api/v1/overview/sites"));
+        Assert.Equal(7, overview.GetProperty("sites").GetArrayLength());
     }
 
     [Fact]

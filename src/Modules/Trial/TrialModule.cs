@@ -14,5 +14,9 @@ public static class TrialModule
         services.AddModuleDbContext<TrialDbContext>(TrialDbContext.Schema).AddScoped<Contracts.ISiteDirectory, SiteDirectory>();
 
     /// <param name="api">The <c>/api/v1</c> route group.</param>
-    public static IEndpointRouteBuilder MapTrialModule(this IEndpointRouteBuilder api) => api;
+    public static IEndpointRouteBuilder MapTrialModule(this IEndpointRouteBuilder api)
+    {
+        OverviewEndpoints.Map(api);
+        return api;
+    }
 }

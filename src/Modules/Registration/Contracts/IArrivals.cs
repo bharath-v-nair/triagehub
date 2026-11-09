@@ -23,6 +23,12 @@ public interface IArrivals
     /// <summary>A site's arrivals since a time, for the display's "waiting for triage" panel.</summary>
     Task<IReadOnlyList<ArrivalRef>> ListSinceAsync(Guid siteId, DateTimeOffset arrivedFrom, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Every arrival in the caller's scope (all sites for a central role) that came in at or after <paramref name="from"/> and
+    /// before <paramref name="to"/>, training excluded: the S8 overview's live day.
+    /// </summary>
+    Task<IReadOnlyList<ArrivalRef>> ListArrivedBetweenAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
+
     /// <summary>The other arrivals of this arrival's patient at its site (linked unknown-to-known patients share one patient), any order.</summary>
     Task<IReadOnlyList<ArrivalRef>> ListSamePatientAsync(Guid arrivalId, CancellationToken cancellationToken);
 

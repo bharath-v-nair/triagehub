@@ -1,0 +1,215 @@
+@if (data(); as o) {
+  @let h = head()!;
+  <div class="page">
+    <section class="head" aria-labelledby="ov-period">
+      <div>
+        <p class="eyebrow">Stepped-wedge trial · {{ h.sites }} sites</p>
+        <h2 id="ov-period">
+          {{ h.period }}<span class="range">{{ h.range }}</span>
+        </h2>
+      </div>
+      <dl class="facts">
+        <div>
+          <dt>On TriageHub</dt>
+          <dd>
+            <b>{{ h.onTriageHub }}</b> of {{ h.sites }} sites
+          </dd>
+        </div>
+        <div>
+          <dt>Next switch</dt>
+          <dd>
+            @if (h.next; as next) {
+              <b>{{ next.code }}</b> on {{ next.on }}
+            } @else {
+              None planned
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Arrivals today</dt>
+          <dd>
+            <b>{{ formatCount(totalToday()) }}</b>
+          </dd>
+        </div>
+      </dl>
+      <p class="updated" role="status">
+        @if (state() === 'error') {
+          <span class="stale">Could not refresh · showing {{ updated() }}</span>
+        } @else {
+          Updated {{ updated() }} · every minute
+        }
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="ov-sites">
+      <header class="card-head">
+        <h3 id="ov-sites">Sites today</h3>
+      </header>
+      <table class="sites">
+        <thead>
+          <tr>
+            <th scope="col">Site</th>
+            <th scope="col">Mode</th>
+            <th scope="col" class="num">Arrivals<small>today</small></th>
+            <th scope="col" class="num">Door to triage<small>median today</small></th>
+            <th scope="col" class="num">Door to doctor<small>median today</small></th>
+            <th scope="col" class="num">Data complete<small>7 days</small></th>
+            <th scope="col" class="num">Re-triage on time<small>7 days</small></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of rows(); track s.siteId) {
+            <tr>
+              <th scope="row">
+                <span class="code">{{ s.code }}</span>
+                @if (s.subtitle) {
+                  <span class="name">{{ s.subtitle }}</span>
+                }
+              </th>
+              <td>
+                <span class="mode" [class]="'mode ' + (s.mode ?? 'none')">{{ s.modeText }}</span>
+                <span class="when">{{ s.modeLine }}</span>
+              </td>
+              <td class="num">{{ formatCount(s.today.arrivals) }}</td>
+              <td class="num">
+                {{ formatMinutes(s.today.doorToTriageMinutes) }}
+                @if (waiting(s) > 0) {
+                  <small>{{ waiting(s) }} not yet triaged</small>
+                }
+              </td>
+              <td class="num">
+                {{ formatMinutes(s.today.doorToDoctorMinutes) }}
+                <small>{{ s.today.seenByDoctor }} seen</small>
+              </td>
+              <td class="num">
+                {{ formatPercent(s.last7Days.complete, s.last7Days.arrivals) }}
+              </td>
+              <td class="num">
+                {{ formatPercent(s.last7Days.retriageOnTime, s.last7Days.retriageDue) }}
+                <small>of {{ formatCount(s.last7Days.retriageDue) }} due</small>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <!-- Phone: one card per site, the same figures. -->
+      <ul class="site-cards">
+        @for (s of rows(); track s.siteId) {
+          <li>
+            <div class="card-top">
+              <span class="code">{{ s.code }}</span>
+              <span class="mode" [class]="'mode ' + (s.mode ?? 'none')">{{ s.modeText }}</span>
+              <span class="when">{{ s.modeLine }}</span>
+            </div>
+            <dl>
+              <div>
+                <dt>Arrivals today</dt>
+                <dd>{{ formatCount(s.today.arrivals) }}</dd>
+              </div>
+              <div>
+                <dt>Door to triage</dt>
+                <dd>{{ formatMinutes(s.today.doorToTriageMinutes) }}</dd>
+              </div>
+              <div>
+                <dt>Door to doctor</dt>
+                <dd>{{ formatMinutes(s.today.doorToDoctorMinutes) }}</dd>
+              </div>
+              <div>
+                <dt>Data complete (7 d)</dt>
+                <dd>{{ formatPercent(s.last7Days.complete, s.last7Days.arrivals) }}</dd>
+              </div>
+              <div>
+                <dt>Re-triage on time (7 d)</dt>
+                <dd>{{ formatPercent(s.last7Days.retriageOnTime, s.last7Days.retriageDue) }}</dd>
+              </div>
+            </dl>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="ov-wedge">
+      <header class="card-head">
+        <h3 id="ov-wedge">Stepped wedge</h3>
+        <p class="legend">
+          <span class="swatch control" aria-hidden="true"></span>Control
+          <span class="swatch triagehub" aria-hidden="true"></span>TriageHub
+          <span class="swatch planned" aria-hidden="true"></span>Planned
+          <span class="sep" aria-hidden="true">·</span>
+          <span class="wide">large: median door to triage · small: arrivals</span>
+          <span class="narrow">each cell: median door to triage, minutes</span>
+        </p>
+      </header>
+      <div class="wedge-wrap">
+        <table class="wedge">
+          <caption class="sr-only">
+            Sites by period: mode, median door to triage and arrivals
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" class="corner">Site</th>
+              @for (p of o.periods; track p.index) {
+                <th scope="col" [class.now]="p.index === o.currentPeriod">
+                  <span class="p"
+                    >P{{ p.index + 1 }}
+                    @if (p.index === o.currentPeriod) {
+                      <span class="now-tag">Now</span>
+                    }
+                  </span>
+                  <small
+                    >{{ shortDate(p.startsOn)
+                    }}{{ p.index === o.currentPeriod ? ' · so far' : '' }}</small
+                  >
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of rows(); track s.siteId) {
+              <tr>
+                <th scope="row">{{ s.code }}</th>
+                @for (c of s.cells; track c.index) {
+                  <td
+                    [class]="'c ' + c.mode + ' ' + c.state"
+                    [class.now]="c.index === o.currentPeriod"
+                  >
+                    <span class="sr-only">{{ c.label }}</span>
+                    <span aria-hidden="true">
+                      @if (c.state === 'planned') {
+                        <span class="plan">{{
+                          c.mode === 'triagehub' ? 'TriageHub' : 'Control'
+                        }}</span>
+                      } @else {
+                        <span class="m"
+                          >{{ c.minutes }}
+                          @if (c.minutes !== '—') {
+                            <span class="u"> min</span>
+                          }
+                        </span>
+                        <span class="n">{{ c.count }}</span>
+                      }
+                    </span>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="foot">
+        Synthetic data. The difference between control and TriageHub periods is invented for this
+        demonstration; it is not a trial result.
+      </p>
+    </section>
+  </div>
+} @else if (state() === 'forbidden') {
+  <p class="message">The seven-site overview is for the central trial team.</p>
+} @else if (state() === 'error') {
+  <p class="message">
+    Could not load the overview.
+    <button type="button" class="btn" (click)="refresh()">Try again</button>
+  </p>
+} @else {
+  <p class="message" role="status">Loading the seven sites…</p>
+}

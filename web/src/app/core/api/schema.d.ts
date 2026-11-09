@@ -2315,7 +2315,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Seven-site overview (central roles; audited cross-site read, aggregates only) */
+        /**
+         * Seven-site overview (S8; central trial roles only; audited cross-site read, aggregates only)
+         * @description Per site: the planned mode today, today's arrivals and median waits read live, the last 7 closed days from the daily rollups, and one cell per stepped-wedge period. Medians are lower medians of whole minutes; a patient not yet triaged or seen is left out of that median (counted in arrivals). Site roles get 403.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -2325,23 +2328,16 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Per-site aggregates */
+                /** @description Per-site aggregates and the wedge */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            siteCode?: string;
-                            /** @enum {string} */
-                            mode?: "control" | "triagehub" | "training";
-                            arrivalsToday?: number;
-                            medianDoorToTriageMin?: number;
-                            medianDoorToDoctorMin?: number;
-                            completenessPct?: number;
-                        }[];
+                        "application/json": components["schemas"]["Overview"];
                     };
                 };
+                403: components["responses"]["Problem"];
             };
         };
         put?: never;
@@ -2356,6 +2352,68 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Overview: {
+            /** Format: date-time */
+            asOf: string;
+            /**
+             * Format: date
+             * @description IST day
+             */
+            today: string;
+            /** @description Index of the period that holds today; null outside the schedule */
+            currentPeriod: number | null;
+            periods: {
+                index: number;
+                /** Format: date */
+                startsOn: string;
+                /** Format: date */
+                endsOn: string;
+            }[];
+            sites: components["schemas"]["SiteOverview"][];
+        };
+        SiteOverview: {
+            /** Format: uuid */
+            siteId: string;
+            code: string;
+            name: string;
+            district: string | null;
+            /**
+             * @description Planned mode today; null when not scheduled
+             * @enum {string|null}
+             */
+            mode: "control" | "transition" | "triagehub" | "training" | null;
+            /**
+             * Format: date
+             * @description First day on TriageHub
+             */
+            switchesOn: string | null;
+            today: {
+                arrivals: number;
+                triaged: number;
+                doorToTriageMinutes: number | null;
+                seenByDoctor: number;
+                doorToDoctorMinutes: number | null;
+            };
+            last7Days: {
+                /** @description Closed days with a rollup (up to 7) */
+                days: number;
+                arrivals: number;
+                /** @description Arrivals with every required item recorded */
+                complete: number;
+                retriageDue: number;
+                retriageOnTime: number;
+            };
+            periods: {
+                index: number;
+                /** @enum {string} */
+                mode: "control" | "transition" | "triagehub" | "training";
+                /** @enum {string} */
+                state: "past" | "current" | "planned";
+                /** @description Null for a planned period */
+                arrivals: number | null;
+                doorToTriageMinutes: number | null;
+            }[];
+        };
         /** @enum {string} */
         Zone: "red" | "yellow" | "green" | "black";
         /**

@@ -12,12 +12,12 @@ No codes, passwords or PIN to choose. In the browser's address bar type the page
 
 1. **Step 1: use this browser as…** click **Registration desk**, **Tablet / phone** or **Laptop**. Once per browser; again
    after `docker compose down -v`.
-2. **Step 2: sign in as…** click **DEO**, **Nurse**, **Doctor**, **Manager** or **Admin (live ops)**. The app opens, signed in.
+2. **Step 2: sign in as…** click **DEO**, **Nurse**, **Doctor**, **Manager**, **Admin (live ops)** or **Coordinator (trial overview)**. The app opens, signed in.
 3. When the screen locks, the PIN is **`4821`** for everyone signed in this way.
 
-To change person, open the page again and click another Step 2 button. **Admin** is the central admin with no authenticator
-code (Development only): pick **Laptop** in step 1; when its screen locks it asks for the password `dev-only-pass`, not the PIN.
-Coordinator is not on the page yet; sign it in on the real screen below.
+To change person, open the page again and click another Step 2 button. **Admin** and **Coordinator** are central roles with
+no authenticator code here (Development only): pick **Laptop** in step 1; when the screen locks it asks for the password
+`dev-only-pass`, not the PIN. The Coordinator opens on the seven-site overview (S8).
 
 ## Real sign-in (to test the sign-in screens themselves)
 

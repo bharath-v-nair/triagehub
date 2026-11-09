@@ -172,6 +172,14 @@ The locked date a site moves from control to TriageHub, set by the stepped-wedge
 **Stepped-wedge schedule**:
 The plan that moves sites from control to TriageHub one group at a time on fixed switch dates.
 
+**Period**:
+One fixed-length step of the stepped-wedge schedule; each site has one planned site mode per period (30 days in the synthetic data).
+_Avoid_: Phase, cluster period (in the UI)
+
+**Daily rollup**:
+The counts of one closed day at one site (arrivals, door-to-triage minutes, data completeness, re-triage on time) that the seven-site overview reads instead of patient rows.
+_Avoid_: Snapshot, cache
+
 **Training mode**:
 A sandbox at a site with fake patients for practice; never counted in trial data.
 

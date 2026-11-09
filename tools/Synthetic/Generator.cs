@@ -181,7 +181,7 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
         var entry = pool.Pick(band, pregnant ? "pregnant" : sex, zone, path, rng);
 
         // The trial effect: door-to-triage depends on the site's period; Red patients are seen to first.
-        var median = parameters.Number("trial", "doorToTriageMinutes", siteMode) * (zone == "red" ? 0.5 : 1);
+        var median = DoorToTriageMedian(parameters, seed, site, DateOnly.FromDateTime(arrivedAt.ToOffset(Ist).DateTime), siteMode) * (zone == "red" ? 0.5 : 1);
         var performedAt = Trim(arrivedAt.AddMinutes(Math.Max(1, rng.LogNormal(median, parameters.Number("spread")))));
         if (performedAt > asOf)
         {
@@ -232,6 +232,19 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
 
         return new(id, performedAt, receivedAt, Ids.Nurse(site), inputs.ToJsonString(), [.. flags], suggested, entry.Result.FiredRules,
             confirmed, reason, entry.Result.Json, late, path);
+    }
+
+    /// <summary>
+    /// The median door-to-triage for a site on a day: the mode's median (the invented trial effect) times the site's factor
+    /// and a seeded drift for the period, shared by the arrivals and the daily rollups so both tell the same story.
+    /// </summary>
+    public static double DoorToTriageMedian(Parameters parameters, ulong seed, int site, DateOnly day, string mode)
+    {
+        var start = DateOnly.Parse(parameters.Text("trial", "trialStart"), CultureInfo.InvariantCulture);
+        var period = day < start ? -1 : (day.DayNumber - start.DayNumber) / (int)parameters.Number("trial", "periodDays");
+        var factors = parameters.Numbers("trial", "siteFactor");
+        var drift = parameters.Number("trial", "periodVariation") * (2 * Rng.For(seed, FormattableString.Invariant($"period:S{site:00}:{period}")).NextDouble() - 1);
+        return parameters.Number("trial", "doorToTriageMinutes", mode) * factors[(site - 1) % factors.Length] * (1 + drift);
     }
 
     /// <summary>Stepped wedge: site n switches from control to TriageHub on trialStart + n × periodDays.</summary>

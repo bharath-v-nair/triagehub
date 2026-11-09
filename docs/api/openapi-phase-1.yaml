@@ -20,6 +20,7 @@ tags:
   - name: Board
   - name: Display
   - name: Ops
+  - name: Trial
   - name: Sync
   - name: Doctor
     description: Doctor's workspace (ADR 0017)
@@ -1075,24 +1076,19 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
   /overview/sites:
     get:
-      tags: [Ops]
-      summary: Seven-site overview (central roles; audited cross-site read, aggregates only)
+      tags: [Trial]
+      summary: Seven-site overview (S8; central trial roles only; audited cross-site read, aggregates only)
+      description: >
+        Per site: the planned mode today, today's arrivals and median waits read live, the last 7 closed days from the
+        daily rollups, and one cell per stepped-wedge period. Medians are lower medians of whole minutes; a patient not yet
+        triaged or seen is left out of that median (counted in arrivals). Site roles get 403.
       responses:
         '200':
           content:
             application/json:
-              schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    siteCode: { type: string }
-                    mode: { type: string, enum: [control, triagehub, training] }
-                    arrivalsToday: { type: integer }
-                    medianDoorToTriageMin: { type: number }
-                    medianDoorToDoctorMin: { type: number }
-                    completenessPct: { type: number }
-          description: Per-site aggregates
+              schema: { $ref: '#/components/schemas/Overview' }
+          description: Per-site aggregates and the wedge
+        '403': { $ref: '#/components/responses/Problem' }
 
 components:
   securitySchemes:
@@ -1196,6 +1192,64 @@ components:
       headers:
         Idempotent-Replayed: { schema: { type: boolean } }
   schemas:
+    Overview:
+      type: object
+      required: [asOf, today, currentPeriod, periods, sites]
+      properties:
+        asOf: { type: string, format: date-time }
+        today: { type: string, format: date, description: IST day }
+        currentPeriod: { type: integer, nullable: true, description: Index of the period that holds today; null outside the schedule }
+        periods:
+          type: array
+          items:
+            type: object
+            required: [index, startsOn, endsOn]
+            properties:
+              index: { type: integer }
+              startsOn: { type: string, format: date }
+              endsOn: { type: string, format: date }
+        sites:
+          type: array
+          items: { $ref: '#/components/schemas/SiteOverview' }
+    SiteOverview:
+      type: object
+      required: [siteId, code, name, district, mode, switchesOn, today, last7Days, periods]
+      properties:
+        siteId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        district: { type: string, nullable: true }
+        mode: { type: string, nullable: true, enum: [control, transition, triagehub, training], description: Planned mode today; null when not scheduled }
+        switchesOn: { type: string, nullable: true, format: date, description: First day on TriageHub }
+        today:
+          type: object
+          required: [arrivals, triaged, doorToTriageMinutes, seenByDoctor, doorToDoctorMinutes]
+          properties:
+            arrivals: { type: integer }
+            triaged: { type: integer }
+            doorToTriageMinutes: { type: integer, nullable: true }
+            seenByDoctor: { type: integer }
+            doorToDoctorMinutes: { type: integer, nullable: true }
+        last7Days:
+          type: object
+          required: [days, arrivals, complete, retriageDue, retriageOnTime]
+          properties:
+            days: { type: integer, description: Closed days with a rollup (up to 7) }
+            arrivals: { type: integer }
+            complete: { type: integer, description: Arrivals with every required item recorded }
+            retriageDue: { type: integer }
+            retriageOnTime: { type: integer }
+        periods:
+          type: array
+          items:
+            type: object
+            required: [index, mode, state, arrivals, doorToTriageMinutes]
+            properties:
+              index: { type: integer }
+              mode: { type: string, enum: [control, transition, triagehub, training] }
+              state: { type: string, enum: [past, current, planned] }
+              arrivals: { type: integer, nullable: true, description: Null for a planned period }
+              doorToTriageMinutes: { type: integer, nullable: true }
     Zone:
       type: string
       enum: [red, yellow, green, black]
