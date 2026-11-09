@@ -123,7 +123,7 @@ public sealed class DeviceEnrolmentTests(SessionEnvironment env) : IClassFixture
 
         var waiting = await display.SendAsync(HttpMethod.Get, $"/api/v1/display/pairing/{id}", xsrf: false, tweak: withSecret);
         var wrongSecret = await display.SendAsync(HttpMethod.Get, $"/api/v1/display/pairing/{id}", xsrf: false, tweak: r => r.Headers.Add("X-Pairing-Secret", "nope"));
-        var bound = await admin.PostAsync("/api/v1/admin/display-pairings", new { code, siteId = SessionEnvironment.Site1, label = "Waiting room TV" });
+        var bound = await admin.PostAsync("/api/v1/admin/display-pairings", new { code, siteId = SessionEnvironment.Site1, kind = "display", label = "Waiting room TV" });
         var collected = await display.SendAsync(HttpMethod.Get, $"/api/v1/display/pairing/{id}", xsrf: false, tweak: withSecret);
         var again = await display.SendAsync(HttpMethod.Get, $"/api/v1/display/pairing/{id}", xsrf: false, tweak: withSecret);
 
@@ -141,11 +141,31 @@ public sealed class DeviceEnrolmentTests(SessionEnvironment env) : IClassFixture
     }
 
     [Fact]
+    public async Task An_admin_binds_a_screen_only_as_the_kind_it_is_so_a_wall_board_never_pairs_as_the_waiting_room_display()
+    {
+        var admin = await AdminAsync();
+        var tv = env.NewBrowser();
+        var started = await Browser.JsonAsync(await tv.PostAsync("/api/v1/display/pairing", new { kind = "wall_board" }));
+        var id = started.GetProperty("pairingId").GetGuid();
+        var code = started.GetProperty("code").GetString()!;
+        var secret = started.GetProperty("pollSecret").GetString()!;
+
+        var noKind = await admin.PostAsync("/api/v1/admin/display-pairings", new { code, siteId = SessionEnvironment.Site1, label = "Waiting room TV" });
+        var asDisplay = await admin.PostAsync("/api/v1/admin/display-pairings", new { code, siteId = SessionEnvironment.Site1, kind = "display", label = "Waiting room TV" });
+        var waiting = await tv.SendAsync(HttpMethod.Get, $"/api/v1/display/pairing/{id}", xsrf: false, tweak: r => r.Headers.Add("X-Pairing-Secret", secret));
+
+        Assert.Equal(HttpStatusCode.BadRequest, noKind.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, asDisplay.StatusCode);
+        Assert.Equal("kind_mismatch", await Browser.CodeAsync(asDisplay));
+        Assert.Equal(HttpStatusCode.Accepted, waiting.StatusCode);
+    }
+
+    [Fact]
     public async Task A_pairing_code_that_matches_nothing_is_refused()
     {
         var admin = await AdminAsync();
 
-        var response = await admin.PostAsync("/api/v1/admin/display-pairings", new { code = "000000", siteId = SessionEnvironment.Site1, label = "x" });
+        var response = await admin.PostAsync("/api/v1/admin/display-pairings", new { code = "000000", siteId = SessionEnvironment.Site1, kind = "display", label = "x" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

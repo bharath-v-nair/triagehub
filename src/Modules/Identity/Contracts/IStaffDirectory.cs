@@ -1,6 +1,6 @@
 namespace TriageHub.Modules.Identity.Contracts;
 
-/// <summary>Staff as other modules may check them: ids only, no names.</summary>
+/// <summary>Staff as other modules may check them: ids, and a staff member's own display name for a "With" label only.</summary>
 public interface IStaffDirectory
 {
     /// <summary>True when the staff member holds any role at this site (under a site scope RLS shows only that site's roles).</summary>
@@ -12,4 +12,10 @@ public interface IStaffDirectory
     /// only on-shift signal, so a doctor who has not signed in this shift is not on shift.
     /// </summary>
     Task<bool> IsDoctorOnShiftAsync(Guid staffId, Guid siteId, IReadOnlyCollection<DateTimeOffset> times, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Display names of these staff members who hold a role at this site, for "With" on the staff wall board (ADR 0019 §3, §10).
+    /// A staff label, never a patient's; an id missing from the result is someone the site does not know.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, string>> DisplayNamesAsync(Guid siteId, IReadOnlyCollection<Guid> staffIds, CancellationToken cancellationToken);
 }

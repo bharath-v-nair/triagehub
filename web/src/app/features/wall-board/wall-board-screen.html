@@ -1,0 +1,175 @@
+<h1 class="sr-only">Staff wall board</h1>
+@switch (view()) {
+  @case ('board') {
+    <div #wall class="wall" [class.stale]="stale()" [attr.data-density]="layout().density">
+      <header class="wall-h">
+        <span class="brand">TriageHub<span class="synthetic-tag">Synthetic</span></span>
+        <span class="text-muted-foreground">Emergency · staff board</span>
+        <span class="census" data-testid="census"
+          ><strong class="mono">{{ rows().length }}</strong> in department</span
+        >
+        @if (stale()) {
+          <span class="status-chip" data-status="offline" role="status" data-testid="live"
+            >Not live · last update {{ since() }}</span
+          >
+        } @else if (live.state() === 'polling') {
+          <span class="status-chip" data-status="connecting" role="status" data-testid="live"
+            >Updates every 10 s</span
+          >
+        } @else {
+          <span class="status-chip" data-status="live" role="status" data-testid="live"
+            ><span class="dot"></span>Live</span
+          >
+        }
+        @if (!stale()) {
+          <time class="clock" data-testid="clock">{{ clock() }}</time>
+        }
+      </header>
+
+      @if (stale()) {
+        <p class="wall-stale" role="alert">
+          <svg thIcon="alert"></svg>Not live · board as of {{ since() }} · check the Red area in
+          person
+        </p>
+      }
+
+      @if (overfull()) {
+        <p class="wall-stale" role="alert" data-testid="overfull">
+          <svg thIcon="alert"></svg>Too many to fit · some who need action are not shown · use the
+          board on a workstation
+        </p>
+      }
+
+      @if (needs().length > 0) {
+        <section class="wall-needs" aria-labelledby="wn-h" data-testid="wall-needs">
+          <h2 id="wn-h"><svg thIcon="alert"></svg>Needs doctor now</h2>
+          @for (n of needs(); track n.row.arrivalId) {
+            <span class="item" data-testid="need">
+              <span class="tok">{{ n.row.token }}</span>
+              @switch (n.kind) {
+                @case ('no_signs_of_life') {
+                  <span class="dead-marker"
+                    ><svg thIcon="cross"></svg>No signs of life · doctor now</span
+                  >
+                }
+                @case ('rules') {
+                  <span class="flag flag-hot"
+                    ><svg thIcon="arrowUp"></svg>Rules say {{ zoneWord(n.row.rulesZone) }}</span
+                  >
+                }
+                @case ('red') {
+                  <th-zone-chip zone="red" size="sm" /><span>not seen</span>
+                }
+                @case ('alert') {
+                  <span class="flag flag-hot"><svg thIcon="alert"></svg>Check the triage</span>
+                }
+                @default {
+                  <span class="flag flag-hot"><svg thIcon="alert"></svg>Check the zone</span>
+                }
+              }
+            </span>
+          }
+        </section>
+      }
+
+      @for (g of groups(); track g.zone) {
+        <section class="wall-grp" [attr.aria-label]="g.label" [attr.data-zone]="g.zone">
+          <div class="wall-grp-h">
+            <th-zone-chip [zone]="g.zone === 'none' ? null : g.zone" />
+            <span
+              ><strong class="mono">{{ g.rows.length }}</strong>
+              @if (g.target) {
+                · <span class="target">target {{ g.target }} min</span>
+              }
+            </span>
+            @if (g.late > 0) {
+              <span class="late">{{ g.late }} over target</span>
+            }
+          </div>
+          @if (g.rows.length === 0) {
+            <p class="wall-none">None</p>
+          } @else {
+            <ol
+              class="wall-items"
+              [style.grid-template-columns]="'repeat(' + layout().cols + ', minmax(0, 1fr))'"
+            >
+              @for (r of g.shown; track r.arrivalId) {
+                @let st = tileStatus(r, now());
+                <li class="wall-item" [attr.data-z]="r.zone ?? 'none'" data-testid="tile">
+                  <span class="tok">{{ r.token }}</span>
+                  <span class="meta">
+                    @if (!r.seen) {
+                      <th-wait [row]="r" [note]="false" />
+                    }
+                  </span>
+                  @if (st) {
+                    <span class="st" [class.hot]="st.hot">
+                      @if (st.rules) {
+                        <span class="flag flag-hot"
+                          ><svg thIcon="arrowUp"></svg>Rules say {{ zoneWord(st.rules) }}</span
+                        >
+                      }
+                      {{ st.text }}</span
+                    >
+                  }
+                  @if (r.withDoctor && st?.hot) {
+                    <span class="st with">With {{ r.withDoctor }}</span>
+                  }
+                </li>
+              }
+              @if (g.hidden.length > 0) {
+                <li class="wall-item more" data-testid="more">
+                  <span class="tok">+{{ g.hidden.length }}</span>
+                  <span class="meta"><span class="more-t">more · none late</span></span>
+                </li>
+              }
+            </ol>
+          }
+        </section>
+      }
+
+      <footer class="wall-legend">
+        <span class="legend-i"
+          ><span class="wait-bar" aria-hidden="true"><i></i></span>bar fills to the zone's target ·
+          violet = needs action</span
+        >
+        <span class="legend-i"
+          ><svg thIcon="triangle" class="zshape-red"></svg>Red
+          <svg thIcon="circle" class="zshape-yellow"></svg>Yellow
+          <svg thIcon="square" class="zshape-green"></svg>Green</span
+        >
+      </footer>
+    </div>
+  }
+  @case ('pairing') {
+    <div class="wall message">
+      <p class="big">Not paired</p>
+      @if (code()) {
+        <p class="code" data-testid="pairing-code">{{ code() }}</p>
+        <p class="hint">
+          An admin enters this code to pair this screen as the staff wall board. It never shows
+          patient names or complaints.
+        </p>
+      } @else {
+        <p class="hint">Getting a pairing code…</p>
+      }
+    </div>
+  }
+  @case ('workstation') {
+    <div class="wall message">
+      <p class="big">This screen is not the staff wall board</p>
+      <p class="hint">
+        The staff wall board runs on a paired TV. Sign out here, or open it on the TV.
+      </p>
+    </div>
+  }
+  @case ('loading') {
+    <div class="wall message"><p class="hint" role="status">Loading the board…</p></div>
+  }
+  @default {
+    <div class="wall message" role="alert">
+      <p class="big">Wall board can't reach the server</p>
+      <p class="hint">Nothing here is current. Check the Red area and the triage desk in person.</p>
+    </div>
+  }
+}

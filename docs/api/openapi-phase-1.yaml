@@ -145,9 +145,17 @@ paths:
   /display/pairing:
     post:
       tags: [Display]
-      summary: A display asks to be paired and shows the returned code
+      summary: A display or a staff wall board asks to be paired and shows the returned code
       security: []
       parameters: [{ $ref: '#/components/parameters/Xsrf' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind: { type: string, enum: [display, wall_board], default: display, description: 'display = waiting-room display (S6); wall_board = staff wall board (ADR 0019 §10)' }
       responses:
         '201':
           description: Six-digit `code` to show, `pollSecret` to keep (valid 15 minutes)
@@ -160,6 +168,7 @@ paths:
                   code: { type: string }
                   pollSecret: { type: string }
                   expiresAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/RateLimited' }
   /display/pairing/{id}:
     get:
@@ -171,7 +180,7 @@ paths:
         - { name: X-Pairing-Secret, in: header, required: true, schema: { type: string } }
       responses:
         '200':
-          description: Paired; sets the `__Host-th_device` cookie (kind `display`)
+          description: Paired; sets the `__Host-th_device` cookie (kind `display` or `wall_board`, as asked)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/EnrolledDevice' }
@@ -190,7 +199,7 @@ paths:
               required: [siteId, kind]
               properties:
                 siteId: { type: string, format: uuid }
-                kind: { type: string, enum: [tablet, desk, workstation, display, laptop] }
+                kind: { type: string, enum: [tablet, desk, workstation, display, laptop, wall_board] }
                 label: { type: string }
                 careAreas: { $ref: '#/components/schemas/CareAreas' }
       responses:
@@ -207,17 +216,18 @@ paths:
   /admin/display-pairings:
     post:
       tags: [Session]
-      summary: Admin types the code a display shows to bind it to a site (read-only, tokens only)
+      summary: Admin types the code a screen shows to bind it to a site, stating which kind of screen it is (a wall board is never paired as the waiting-room display; mismatch → 400 kind_mismatch)
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [code, siteId]
+              required: [code, siteId, kind]
               properties:
                 code: { type: string }
                 siteId: { type: string, format: uuid }
+                kind: { type: string, enum: [display, wall_board] }
                 label: { type: string }
       responses:
         '204': { description: Bound }
@@ -894,6 +904,29 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
 
+  /wall-board:
+    get:
+      tags: [Display]
+      summary: Staff wall board (paired wall board only, device credential alone; ADR 0019 §10)
+      description: >-
+        A display-safe projection of the open arrivals of GET /board: tokens, zones, waits, re-triage timers, "With" and the rules'
+        zone. Never a patient's name, age, sex, complaint, alert reasons or ids. Live updates: the hub sends wall boards
+        "wallChanged" ({ version }) and nothing else; the screen then reads this again.
+      security: [{ device: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  feedVersion: { type: integer, format: int64 }
+                  items: { type: array, items: { $ref: '#/components/schemas/WallBoardItem' } }
+          description: Wall board data, oldest arrival first
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+
   /display/changes:
     get:
       tags: [Display]
@@ -968,7 +1001,7 @@ paths:
                   properties:
                     deviceId: { type: string, format: uuid }
                     siteCode: { type: string }
-                    kind: { type: string, enum: [tablet, desk, workstation, display, laptop] }
+                    kind: { type: string, enum: [tablet, desk, workstation, display, laptop, wall_board] }
                     lastSeenAt: { type: string, format: date-time }
                     backlog: { type: integer }
                     storagePersisted: { type: boolean }
@@ -1535,6 +1568,29 @@ components:
         token: { type: string }
         zone: { type: string, enum: [yellow, green], nullable: true, description: 'null while waiting for triage or with a doctor; Red is never shown' }
         state: { type: string, enum: [waiting, with_doctor, removed] }
+    WallBoardItem:
+      type: object
+      description: 'One open arrival on the staff wall board (ADR 0019 §10). No name, age, sex, complaint, alert reasons or arrival id.'
+      additionalProperties: false
+      required: [token, zone, waitingMinutes, timerState, stage, status, alert]
+      properties:
+        token: { type: string }
+        zone: { type: string, nullable: true, description: 'null until the first triage; an unknown zone is shown as not triaged' }
+        arrivedAt: { type: string, format: date-time, nullable: true }
+        waitingMinutes: { type: integer }
+        timerState: { type: string, enum: [on_time, due_soon, overdue, critical] }
+        nextRetriageDueAt: { type: string, format: date-time, nullable: true }
+        stage: { type: string }
+        status: { type: string, description: 'waiting, in_treatment, awaiting_death_confirmation (no signs of life · doctor now), …' }
+        withDoctor: { type: string, nullable: true, description: '"With": the doctor''s own display name, or "Doctor" when the site cannot name them' }
+        rulesZone: { type: string, enum: [red, yellow, green], nullable: true, description: 'The rules'' zone when more urgent than the zone given (ADR 0019 §5)' }
+        alert: { type: boolean, description: 'The latest triage raised a TriageAlert (ADR 0018); a flag only, never its reasons' }
+    WallChanged:
+      type: object
+      description: 'Hub method "wallChanged" to staff wall boards: the newest feed version, nothing else; the screen reloads GET /wall-board.'
+      additionalProperties: false
+      properties:
+        version: { type: integer, format: int64 }
     Problem:
       type: object
       properties:

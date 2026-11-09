@@ -5,7 +5,7 @@ using TriageHub.Modules.Board.Internal;
 
 namespace TriageHub.Modules.Board;
 
-/// <summary>Board: read models for the board, re-triage list and display; change feed (schema "board").</summary>
+/// <summary>Board: read models for the board, re-triage list, display and staff wall board; change feed (schema "board").</summary>
 /// <remarks>Other modules see only <c>Contracts</c>; everything else stays <c>internal</c> under <c>Internal</c>.</remarks>
 public static class BoardModule
 {
@@ -16,6 +16,7 @@ public static class BoardModule
     {
         BoardEndpoints.Map(api);
         ChangeEndpoints.Map(api);
+        WallBoardEndpoints.Map(api);
         return api;
     }
 }

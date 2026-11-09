@@ -47,6 +47,14 @@ export const routes: Routes = [
     loadComponent: () => import('./features/display/display-screen').then((m) => m.DisplayScreen),
   },
   {
+    // The staff wall board (ADR 0019 §10): a paired TV, no staff session, so no role guard; the server checks the device.
+    path: 'wall',
+    title: 'Staff wall board',
+    data: { kiosk: true },
+    loadComponent: () =>
+      import('./features/wall-board/wall-board-screen').then((m) => m.WallBoardScreen),
+  },
+  {
     path: 'ops',
     title: 'Live ops',
     canMatch: [roleGuard(ROUTE_ROLES.ops)],

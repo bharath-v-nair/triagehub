@@ -1,0 +1,167 @@
+/* The staff wall board on a TV (ADR 0019 §10), read at 3–5 m. The D layout lives in design/src/board.css (.wall-*); this
+   file only fits it to the screen: laid out at 1920×1080 and scaled (host zoom), with the burn-in drift inside the margin. */
+:host {
+  position: fixed;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.wall {
+  padding: calc(18px + var(--dy, 0px)) calc(28px - var(--dx, 0px)) calc(22px - var(--dy, 0px))
+    calc(28px + var(--dx, 0px));
+  transition: padding 2s ease;
+  overflow: hidden;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.wall-h .status-chip {
+  font-size: 22px;
+  padding: 4px 12px;
+}
+.wall-stale svg,
+.wall-needs h2 svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+.wall-needs .item svg {
+  width: 0.9em;
+  height: 0.9em;
+}
+.wall-needs h2 {
+  margin: 0;
+}
+.wall-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wall-item.more {
+  --rail: var(--border);
+  background: transparent;
+  border: 2px dashed var(--border);
+}
+.wall-none {
+  margin: 0;
+  align-self: center;
+  font-size: 24px;
+  color: var(--muted-foreground);
+}
+.legend-i {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.legend-i .wait-bar {
+  width: 40px;
+}
+.legend-i .wait-bar i {
+  width: 100%;
+  background: var(--timer-due-soon-edge);
+}
+.legend-i svg {
+  width: 18px;
+  height: 18px;
+  margin-left: 12px;
+}
+/* Fuller department: smaller tiles, more per row (wallLayout). */
+.wall[data-density='compact'] .wall-item {
+  min-height: 72px;
+}
+.wall[data-density='compact'] .wall-item .tok {
+  font-size: 40px;
+}
+.wall[data-density='dense'] .wall-item {
+  min-height: 64px;
+  column-gap: 10px;
+}
+.wall[data-density='dense'] .wall-item .tok {
+  font-size: 34px;
+}
+.wall[data-density='dense'] .wall-item .meta,
+.wall[data-density='dense'] .wall-item .wait {
+  font-size: 24px;
+}
+.wall[data-density='dense'] .wall-item .st {
+  font-size: 20px;
+}
+.message {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 24px;
+}
+.message .big {
+  margin: 0;
+  font-size: 44px;
+  font-weight: 600;
+}
+.message .code {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 150px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1;
+}
+.message .hint {
+  margin: 0;
+  max-width: 1100px;
+  font-size: 28px;
+  color: var(--muted-foreground);
+}
+/* The status line spans the tile under the token and wait, so "re-triage late 12 min" stays on one line. */
+.wall-item {
+  align-content: center;
+  row-gap: 2px;
+}
+.wall-item > .st {
+  grid-column: 1 / -1;
+  text-wrap: balance;
+}
+.wall-item .meta:empty {
+  display: none;
+}
+/* Design review (3 m): status lines at least 24 px; "With" in near-foreground semibold; the synthetic tag readable. */
+.wall-item > .st {
+  font-size: 24px;
+}
+.wall-item > .st .flag-hot {
+  font-size: 22px;
+  margin-right: 6px;
+}
+.wall-item > .st:not(.hot) {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.wall-h .synthetic-tag {
+  font-size: 16px;
+  padding: 2px 8px;
+}
+.census {
+  font-size: 26px;
+}
+.more-t {
+  font-size: 26px;
+  white-space: nowrap;
+  color: var(--foreground);
+}
+/* Not live: everything below the header and the banner greys out, zone chips and violet counts included. */
+.wall.stale > :not(.wall-h):not(.wall-stale) {
+  filter: grayscale(1);
+  opacity: 0.75;
+}

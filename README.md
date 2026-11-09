@@ -38,6 +38,7 @@ Laptop (Chrome; Firefox works too, Safari does not keep the HTTPS-only cookies o
 3. Under **Step 2**, click **Nurse**. The app opens, signed in as the nurse.
 4. To be someone else, type `localhost:8080/api/v1/dev` again and click another role under Step 2 (no need to repeat Step 1).
 5. To be the doctor at the same time, open a second Chrome window as a guest (profile icon, top right → **Guest**) and do steps 1 to 3 there with **Doctor**.
+6. For the **staff wall board** (the nurses' station TV), open another guest window, type `localhost:8080/api/v1/dev` and click **Staff wall board**: that window becomes the TV and opens `/wall`. Do not do this in a window you sign in with: it replaces that window's device. Press F11 for full screen.
 
 Phone (Android, Chrome, same Wi-Fi as the Mac). Plain `http://` to the Mac cannot keep a session (the cookies are HTTPS-only and the PIN lock needs a secure page), so the phone uses `https://<Mac address>:8443`. Below, `192.168.1.4` stands for the address in `.env`.
 1. Trust the stack's certificate, once per phone (it survives `docker compose down -v`; the CA lives in the git-ignored `.dev-https/` folder):

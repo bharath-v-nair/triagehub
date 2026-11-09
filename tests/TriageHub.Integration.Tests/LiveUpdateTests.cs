@@ -420,6 +420,7 @@ internal sealed class Live : IAsyncDisposable
         var live = new Live(connection);
         connection.On<JsonElement>("change", m => live.Receive("change", m));
         connection.On<JsonElement>("displayChanged", m => live.Receive("displayChanged", m));
+        connection.On<JsonElement>("wallChanged", m => live.Receive("wallChanged", m));
         connection.Closed += _ =>
         {
             live._closed.TrySetResult();

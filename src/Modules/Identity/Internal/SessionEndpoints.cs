@@ -58,7 +58,7 @@ internal static partial class SessionEndpoints
         TimeProvider time, IdentityDbContext db, AuditWriter audit, IIdGenerator ids, HttpContext http, CancellationToken cancel)
     {
         var device = currentDevice.Info!;
-        if (device.Kind == "display")
+        if (DeviceKinds.IsScreen(device.Kind))
         {
             return Problems.Result(StatusCodes.Status403Forbidden, "display_device", "A display has no staff sign-in");
         }
@@ -161,7 +161,7 @@ internal static partial class SessionEndpoints
         TimeProvider time, IdentityDbContext db, AuditWriter audit, IIdGenerator ids, HttpContext http, CancellationToken cancel)
     {
         var device = currentDevice.Info!;
-        if (device.Kind == "display")
+        if (DeviceKinds.IsScreen(device.Kind))
         {
             return Problems.Result(StatusCodes.Status403Forbidden, "display_device", "A display has no staff sign-in");
         }

@@ -36,7 +36,7 @@ export class LiveConnection {
       .withAutomaticReconnect([0, 2_000, 5_000, 15_000])
       .build();
     this.#hub = hub;
-    for (const name of ['change', 'displayChanged']) {
+    for (const name of ['change', 'displayChanged', 'wallChanged']) {
       hub.on(name, (payload: unknown) => {
         this.lastDataAt.set(Date.now());
         onChange(name, payload);
@@ -57,7 +57,7 @@ export class LiveConnection {
     }
   }
 
-  /** A screen's handler for hub pushes ("change", "displayChanged"); returns the unsubscribe. */
+  /** A screen's handler for hub pushes ("change", "displayChanged", "wallChanged"); returns the unsubscribe. */
   listen(listener: (name: string, payload: unknown) => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);

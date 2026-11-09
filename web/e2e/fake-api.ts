@@ -79,6 +79,10 @@ export class FakeApi {
   display: Record<string, unknown> = { feedVersion: 1, queues: [], withDoctor: [] };
   /** Rows GET /display/changes returns after `since`. */
   displayChanges: { version: number }[] = [];
+  /** GET /wall-board items (staff wall board, ADR 0019 §10); null = this browser is not a paired wall board (401). */
+  wallBoard: Record<string, unknown>[] | null = null;
+  /** The admin has typed the wall board's pairing code: the next poll collects the credential. */
+  wallPairingBound = false;
   /** Runs after a command is answered, e.g. to change the board and push a change through the hub. */
   afterCommand: ((path: string, body: unknown) => void) | null = null;
   hub: FakeHub | null = null;
@@ -176,6 +180,20 @@ export class FakeApi {
     if (method === 'GET' && path === '/staff/doctors-on-shift')
       return { status: 200, body: { items: this.doctors } };
     if (method === 'GET' && path === '/display') return { status: 200, body: this.display };
+    if (method === 'GET' && path === '/wall-board')
+      return this.wallBoard
+        ? { status: 200, body: { feedVersion: this.feedVersion, items: this.wallBoard } }
+        : problem(401, 'device_required');
+    if (method === 'POST' && path === '/display/pairing')
+      return {
+        status: 201,
+        body: { pairingId: 'pairing-1', code: '482913', pollSecret: 'secret', expiresAt: '' },
+      };
+    if (method === 'GET' && path === '/display/pairing/pairing-1') {
+      if (!this.wallPairingBound) return { status: 202, body: { status: 'waiting' } };
+      this.wallBoard ??= [];
+      return { status: 200, body: { deviceId: 'd', siteId: 's', kind: 'wall_board', label: 'TV' } };
+    }
     if (method === 'GET' && path === '/display/changes') {
       const since = Number(url.searchParams.get('since'));
       const changes = this.displayChanges.filter((c) => c.version > since);
@@ -276,7 +294,7 @@ export class FakeHub {
     return this.#sockets.size;
   }
 
-  push(target: 'change' | 'displayChanged', payload: unknown): void {
+  push(target: 'change' | 'displayChanged' | 'wallChanged', payload: unknown): void {
     const frame = JSON.stringify({ type: 1, target, arguments: [payload] }) + RS;
     this.#sockets.forEach((ws) => ws.send(frame));
   }

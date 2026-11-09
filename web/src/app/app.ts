@@ -54,10 +54,24 @@ export class App {
     ),
     { initialValue: '' },
   );
-  protected readonly title = computed(() => (this.locked() ? 'Locked' : this.#routeTitle()));
-  protected readonly locked = computed(
-    () => this.lock.locked() && this.session.session()?.deviceKind !== 'display',
+  /** A screen with no staff chrome: a paired TV (S6 display, staff wall board). */
+  readonly #routeKiosk = toSignal(
+    this.#router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map(() => {
+        let r = this.#router.routerState.snapshot.root;
+        while (r.firstChild) r = r.firstChild;
+        return r.data['kiosk'] === true;
+      }),
+    ),
+    { initialValue: false },
   );
+  protected readonly kiosk = computed(
+    () => this.#routeKiosk() || this.session.session()?.deviceKind === 'display',
+  );
+  protected readonly title = computed(() => (this.locked() ? 'Locked' : this.#routeTitle()));
+  /** A TV route shows no patient data to a staff session, so it is never hidden behind the lock. */
+  protected readonly locked = computed(() => this.lock.locked() && !this.kiosk());
   protected readonly person = computed(() => {
     const s = this.session.session();
     return s?.staffId && !this.locked()
@@ -117,4 +131,3 @@ export class App {
     });
   }
 }
-

@@ -22,6 +22,9 @@ public sealed class LiveHub(LiveConnections connections, ISessionValidator valid
 
     public static string DisplayGroup(Guid siteId) => $"site:{siteId}:display";
 
+    /// <summary>Staff wall boards (ADR 0019 §10): a version-only nudge per change, never the change itself; the screen reloads its projection.</summary>
+    public static string WallGroup(Guid siteId) => $"site:{siteId}:wall";
+
     public override async Task OnConnectedAsync()
     {
         var user = Context.User!;
@@ -42,6 +45,7 @@ public sealed class LiveHub(LiveConnections connections, ISessionValidator valid
         var group = user.FindFirst(LiveClaims.Audience)?.Value switch
         {
             LiveClaims.DisplayAudience => DisplayGroup(siteId),
+            LiveClaims.WallAudience => WallGroup(siteId),
             LiveClaims.BoardAudience => BoardGroup(siteId),
             _ => null,
         };
@@ -135,6 +139,7 @@ public sealed class LiveConnectionWatcher(LiveConnections connections, ISessionV
 /// <summary>
 /// Sends committed feed rows to the hub groups of their site (called by the outbox dispatcher after commit): staff changes
 /// as <c>change</c> to the board group, display changes as <c>displayChanged</c> to the display group, each in its own typed shape.
+/// Wall boards get one <c>wallChanged</c> with the latest version per site and batch: no payload, so nothing staff-only reaches the TV.
 /// </summary>
 public sealed class LiveChangePublisher(IHubContext<LiveHub> hub) : IChangePublisher
 {
@@ -151,6 +156,11 @@ public sealed class LiveChangePublisher(IHubContext<LiveHub> hub) : IChangePubli
                 await hub.Clients.Group(LiveHub.BoardGroup(change.SiteId)).SendAsync(
                     "change", Changes.ToStaff(change.Version, change.Type, change.Entity, change.EntityId, change.Payload), cancellationToken);
             }
+        }
+
+        foreach (var site in changes.GroupBy(c => c.SiteId))
+        {
+            await hub.Clients.Group(LiveHub.WallGroup(site.Key)).SendAsync("wallChanged", new { version = site.Max(c => c.Version) }, cancellationToken);
         }
     }
 }

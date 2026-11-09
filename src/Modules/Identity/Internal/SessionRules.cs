@@ -27,7 +27,7 @@ internal sealed class SessionRules(IConfiguration configuration)
     public int IdleHideSeconds(string kind) => Math.Min(MaxIdleSeconds, _configuration.GetValue($"Auth:IdleHideSeconds:{kind}", kind switch
     {
         "tablet" => 120,
-        "display" => 0,
+        "display" or "wall_board" => 0,
         _ => 300,
     }));
 

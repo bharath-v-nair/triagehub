@@ -3,6 +3,20 @@ using TriageHub.BuildingBlocks.Persistence;
 
 namespace TriageHub.Modules.Identity.Internal;
 
+/// <summary>
+/// Device kinds. A screen (the waiting-room display, the staff wall board of ADR 0019 §10) is paired with a code, reads with its
+/// device credential alone and never hosts a staff sign-in.
+/// </summary>
+internal static class DeviceKinds
+{
+    public const string Display = "display";
+    public const string WallBoard = "wall_board";
+
+    public static readonly string[] All = ["tablet", "desk", "workstation", Display, "laptop", WallBoard];
+
+    public static bool IsScreen(string kind) => kind is Display or WallBoard;
+}
+
 internal sealed record DeviceInfo(Guid Id, Guid SiteId, string Kind, bool Revoked, string[]? CareAreas = null);
 
 internal sealed record RoleInfo(string Role, Guid? SiteId);

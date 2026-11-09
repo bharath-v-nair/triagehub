@@ -147,7 +147,7 @@ public sealed class DevSignInTests(PostgresFixture postgres)
         Assert.Equal("text/html", page.Content.Headers.ContentType?.MediaType);
         var html = await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains(DevPin, html);
-        foreach (var kind in new[] { "desk", "tablet", "laptop" })
+        foreach (var kind in new[] { "desk", "tablet", "laptop", "wall_board" })
         {
             Assert.Contains($"data-kind=\"{kind}\"", html);
         }
@@ -181,6 +181,21 @@ public sealed class DevSignInTests(PostgresFixture postgres)
         var staffId = session.GetProperty("staffId").GetGuid();
         Assert.Equal(HttpStatusCode.Unauthorized, (await browser.PostAsync("/api/v1/session/resume", new { staffId, pin = "0001" })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await browser.PostAsync("/api/v1/session/resume", new { staffId, pin = DevPin })).StatusCode);
+    }
+
+    [Fact]
+    public async Task One_click_pairs_the_browser_as_a_wall_board_that_reads_its_board_and_never_signs_in()
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+        var tv = NewBrowser(api, clock);
+
+        var enrolled = await tv.PostAsync("/api/v1/dev/device", new { kind = "wall_board" });
+
+        Assert.Equal(HttpStatusCode.Created, enrolled.StatusCode);
+        Assert.Equal("wall_board", (await Browser.JsonAsync(enrolled)).GetProperty("kind").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await tv.GetAsync("/api/v1/wall-board")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await tv.PostAsync("/api/v1/dev/session", new { role = "Nurse" })).StatusCode);
     }
 
     [Fact]

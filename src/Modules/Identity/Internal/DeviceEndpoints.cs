@@ -16,7 +16,10 @@ internal sealed record NewCodeRequest(Guid SiteId, string? Kind, string? Label, 
 
 internal sealed record CareAreasRequest(string[]? CareAreas);
 
-internal sealed record BindPairingRequest(string? Code, Guid SiteId, string? Label);
+internal sealed record StartPairingRequest(string? Kind);
+
+/// <summary><c>Kind</c> is what the admin believes they are pairing; it must match the screen's own kind (a wall board is never paired as the waiting-room display).</summary>
+internal sealed record BindPairingRequest(string? Code, Guid SiteId, string? Kind, string? Label);
 
 /// <summary>
 /// Device enrolment with a one-time code, display pairing, and the admin's TOTP enrolment (ADR 0009). They run before any
@@ -25,8 +28,6 @@ internal sealed record BindPairingRequest(string? Code, Guid SiteId, string? Lab
 /// </summary>
 internal static class DeviceEndpoints
 {
-    private static readonly string[] Kinds = ["tablet", "desk", "workstation", "display", "laptop"];
-
     public static void Map(IEndpointRouteBuilder api)
     {
         api.MapPost("/devices/enrol", EnrolAsync).WithoutSession().LimitByIp().AllowWithoutIdempotencyKey();
@@ -116,7 +117,7 @@ internal static class DeviceEndpoints
     private static async Task<IResult> NewCodeAsync(
         NewCodeRequest body, RequestActor actor, SystemWork work, SessionRules rules, TimeProvider time, IIdGenerator ids, CancellationToken cancel)
     {
-        if (body.Kind is null || !Kinds.Contains(body.Kind) || body.SiteId == Guid.Empty)
+        if (body.Kind is null || !DeviceKinds.All.Contains(body.Kind) || body.SiteId == Guid.Empty)
         {
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "A site and a device kind are required");
         }
@@ -160,8 +161,15 @@ internal static class DeviceEndpoints
         return work.RunAsync((sp, t) => RedeemAsync(sp, t, "secret_hash is null and code_hash = $2", Secrets.Hash(code), now, null, ids, cancel), null, cancel);
     }
 
-    private static async Task<IResult> StartPairingAsync(SystemWork work, SessionRules rules, TimeProvider time, IIdGenerator ids, CancellationToken cancel)
+    /// <summary>A screen waiting to be paired shows this code; <c>kind</c> is <c>display</c> (the default) or <c>wall_board</c>.</summary>
+    private static async Task<IResult> StartPairingAsync(StartPairingRequest? body, SystemWork work, SessionRules rules, TimeProvider time, IIdGenerator ids, CancellationToken cancel)
     {
+        var kind = body?.Kind ?? DeviceKinds.Display;
+        if (!DeviceKinds.IsScreen(kind))
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "kind is display or wall_board");
+        }
+
         var now = time.GetUtcNow();
         var id = ids.NewId();
         var secret = Secrets.NewToken();
@@ -179,8 +187,8 @@ internal static class DeviceEndpoints
                 }
 
                 await using var insert = t.CreateCommand(
-                    "insert into identity.device_enrolment (id, kind, code_hash, secret_hash, expires_at) values ($1, 'display', $2, $3, $4)",
-                    id, Secrets.Hash(candidate), Secrets.Hash(secret), now + rules.CodeLifetime);
+                    "insert into identity.device_enrolment (id, kind, code_hash, secret_hash, expires_at) values ($1, $5, $2, $3, $4)",
+                    id, Secrets.Hash(candidate), Secrets.Hash(secret), now + rules.CodeLifetime, kind);
                 await insert.ExecuteNonQueryAsync(cancel);
                 return candidate;
             }
@@ -200,23 +208,39 @@ internal static class DeviceEndpoints
             return Problems.Result(StatusCodes.Status400BadRequest, "code_invalid", "Code not accepted");
         }
 
+        if (body.Kind is null || !DeviceKinds.IsScreen(body.Kind))
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "kind is display or wall_board");
+        }
+
         var now = time.GetUtcNow();
         var bound = await work.RunAsync(async (sp, t) =>
         {
             await using var update = t.CreateCommand("""
                 update identity.device_enrolment set site_id = $1, label = $2
-                 where code_hash = $3 and secret_hash is not null and site_id is null and used_at is null and expires_at > $4 returning id
-                """, body.SiteId, body.Label, Secrets.Hash(body.Code), now);
+                 where code_hash = $3 and secret_hash is not null and site_id is null and used_at is null and expires_at > $4 and kind = $5
+                 returning id
+                """, body.SiteId, body.Label, Secrets.Hash(body.Code), now, body.Kind);
             if (await update.ExecuteScalarAsync(cancel) is not Guid id)
             {
-                return false;
+                // The code is real but the screen is another kind: say so, so the admin checks which TV they are standing at.
+                await using var other = t.CreateCommand("""
+                    select 1 from identity.device_enrolment
+                     where code_hash = $1 and secret_hash is not null and site_id is null and used_at is null and expires_at > $2 and kind <> $3
+                    """, Secrets.Hash(body.Code), now, body.Kind);
+                return await other.ExecuteScalarAsync(cancel) is null ? "code_invalid" : "kind_mismatch";
             }
 
             await sp.GetRequiredService<AuditWriter>().WriteAsync(
-                [new AuditEntry("device.pairing_bound", "identity.device_enrolment", id.ToString(), body.SiteId, null, null)], cancel);
-            return true;
+                [new AuditEntry("device.pairing_bound", "identity.device_enrolment", id.ToString(), body.SiteId, null, new JsonObject { ["kind"] = body.Kind })], cancel);
+            return null;
         }, actor, cancel);
-        return bound ? TypedResults.NoContent() : Problems.Result(StatusCodes.Status400BadRequest, "code_invalid", "Code not accepted");
+        return bound switch
+        {
+            null => TypedResults.NoContent(),
+            "kind_mismatch" => Problems.Result(StatusCodes.Status400BadRequest, "kind_mismatch", "This screen is another kind; check which screen shows the code"),
+            _ => Problems.Result(StatusCodes.Status400BadRequest, "code_invalid", "Code not accepted"),
+        };
     }
 
     private static async Task<IResult> PollPairingAsync(

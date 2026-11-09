@@ -39,6 +39,9 @@ public sealed class RequestSession
     /// <summary>A paired waiting-room display: a device and its site, no staff member and no session.</summary>
     public bool IsDisplay { get; private set; }
 
+    /// <summary>A paired staff wall board (ADR 0019 §10): like the display, a device and its site, no staff member and no session.</summary>
+    public bool IsWallBoard { get; private set; }
+
     public void Set(Guid sessionId, Guid staffId, string displayName, IReadOnlyList<string> roles, bool isCentral,
         Guid deviceId, string deviceKind, Guid siteId, DateTimeOffset shiftExpiresAt, bool isCentralAdmin = false, string[]? careAreas = null)
     {
@@ -55,11 +58,13 @@ public sealed class RequestSession
         ShiftExpiresAt = shiftExpiresAt;
     }
 
-    public void SetDisplay(Guid deviceId, Guid siteId)
+    /// <summary>A paired screen: <paramref name="kind"/> is <c>display</c> (waiting room) or <c>wall_board</c> (staff wall board).</summary>
+    public void SetDisplay(Guid deviceId, Guid siteId, string kind = "display")
     {
-        IsDisplay = true;
+        IsDisplay = kind == "display";
+        IsWallBoard = kind == "wall_board";
         DeviceId = deviceId;
-        DeviceKind = "display";
+        DeviceKind = kind;
         SiteId = siteId;
     }
 
@@ -75,7 +80,7 @@ public sealed class RequestSession
         {
             new(LiveClaims.DeviceId, DeviceId!.Value.ToString()),
             new(LiveClaims.SiteId, SiteId!.Value.ToString()),
-            new(LiveClaims.Audience, IsDisplay ? LiveClaims.DisplayAudience : IsCentral ? LiveClaims.CentralAudience : LiveClaims.BoardAudience),
+            new(LiveClaims.Audience, IsDisplay ? LiveClaims.DisplayAudience : IsWallBoard ? LiveClaims.WallAudience : IsCentral ? LiveClaims.CentralAudience : LiveClaims.BoardAudience),
         };
         if (SessionId is { } sessionId)
         {
@@ -95,5 +100,6 @@ public static class LiveClaims
     public const string Audience = "th:audience";
     public const string BoardAudience = "board";
     public const string DisplayAudience = "display";
+    public const string WallAudience = "wall";
     public const string CentralAudience = "central";
 }

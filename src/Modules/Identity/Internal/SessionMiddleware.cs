@@ -62,7 +62,7 @@ internal static class SessionMiddleware
             // A paired display: read-only, its own site, no staff session (ADR 0009); the endpoint decides what it may see.
             actor.SetDevice(device.Id);
             var display = services.GetRequiredService<RequestSession>();
-            display.SetDisplay(device.Id, device.SiteId);
+            display.SetDisplay(device.Id, device.SiteId, device.Kind);
             context.User = display.ToPrincipal();
             var displayLimits = services.GetRequiredService<RateLimits>();
             if (!displayLimits.TryAcquire($"device:{device.Id}:r", displayLimits.ReadsPerMinute, out var wait))
@@ -137,7 +137,7 @@ internal static class SessionMiddleware
             await seen.ExecuteNonQueryAsync(cancel);
         }
 
-        if (access == EndpointAccess.DeviceOnly || (access == EndpointAccess.SessionOrDisplay && device.Kind == "display"))
+        if (access == EndpointAccess.DeviceOnly || (access == EndpointAccess.SessionOrDisplay && DeviceKinds.IsScreen(device.Kind)))
         {
             return new Outcome(null, device, default, null, [], default);
         }

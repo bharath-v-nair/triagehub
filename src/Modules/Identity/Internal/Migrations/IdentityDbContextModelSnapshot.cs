@@ -80,7 +80,7 @@ namespace TriageHub.Modules.Identity.Internal.Migrations
 
                     b.ToTable("device", "identity", t =>
                         {
-                            t.HasCheckConstraint("ck_device_kind", "kind in ('tablet', 'desk', 'workstation', 'display', 'laptop')");
+                            t.HasCheckConstraint("ck_device_kind", "kind in ('tablet', 'desk', 'workstation', 'display', 'laptop', 'wall_board')");
                         });
                 });
 
@@ -147,7 +147,7 @@ namespace TriageHub.Modules.Identity.Internal.Migrations
 
                     b.ToTable("device_enrolment", "identity", t =>
                         {
-                            t.HasCheckConstraint("ck_device_enrolment_kind", "kind in ('tablet', 'desk', 'workstation', 'display', 'laptop')");
+                            t.HasCheckConstraint("ck_device_enrolment_kind", "kind in ('tablet', 'desk', 'workstation', 'display', 'laptop', 'wall_board')");
                         });
                 });
 

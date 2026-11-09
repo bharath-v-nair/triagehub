@@ -42,7 +42,7 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
         modelBuilder.Entity<Device>(device =>
         {
             device.ToTable("device", table => table.HasCheckConstraint("ck_device_kind",
-                "kind in ('tablet', 'desk', 'workstation', 'display', 'laptop')"));
+                "kind in ('tablet', 'desk', 'workstation', 'display', 'laptop', 'wall_board')"));
             device.HasIndex(d => d.SiteId);
             device.HasIndex(d => d.CredentialHash).IsUnique();
             device.Property(d => d.CredentialHash).IsIdentifying();
@@ -64,7 +64,7 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
         modelBuilder.Entity<DeviceEnrolment>(enrolment =>
         {
             enrolment.ToTable("device_enrolment", table => table.HasCheckConstraint("ck_device_enrolment_kind",
-                "kind in ('tablet', 'desk', 'workstation', 'display', 'laptop')"));
+                "kind in ('tablet', 'desk', 'workstation', 'display', 'laptop', 'wall_board')"));
             enrolment.HasIndex(e => e.CodeHash);
             enrolment.Property(e => e.CodeHash).IsIdentifying();
             enrolment.Property(e => e.SecretHash).IsIdentifying();

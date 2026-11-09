@@ -25,7 +25,7 @@ internal sealed class SessionValidator(SystemWork work, SessionRules rules, Time
     public Task<bool> IsDisplayStillValidAsync(Guid deviceId, CancellationToken cancellationToken) => work.RunAsync(async (_, tx) =>
     {
         await using var command = tx.CreateCommand(
-            "select exists (select 1 from identity.device where id = $1 and kind = 'display' and revoked_at is null)", deviceId);
+            "select exists (select 1 from identity.device where id = $1 and kind in ('display', 'wall_board') and revoked_at is null)", deviceId);
         return (bool)(await command.ExecuteScalarAsync(cancellationToken))!;
     }, null, cancellationToken);
 }

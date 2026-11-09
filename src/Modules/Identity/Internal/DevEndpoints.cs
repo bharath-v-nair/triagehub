@@ -22,7 +22,8 @@ internal sealed record DevSignInRequest(string? Role);
 /// <list type="bullet">
 /// <item><c>GET /dev/enrol?code=…</c> redeems a seeded one-time code (<c>deploy/db/seed/dev-logins.sql</c>), then opens the app.</item>
 /// <item><c>GET /dev</c> is the quick sign-in page: one click enrols this browser as a desk, tablet or laptop of site S01, one
-/// more signs in a site role with the fixed dev PIN, so the real sign-in screens stay as they are and can still be tested.</item>
+/// more signs in a site role with the fixed dev PIN, so the real sign-in screens stay as they are and can still be tested. "Staff wall
+/// board" pairs this browser as a wall board of S01 at once (no admin code) and opens it.</item>
 /// </list>
 /// </summary>
 internal static class DevEndpoints
@@ -30,7 +31,7 @@ internal static class DevEndpoints
     public const string DevPin = "4821";
 
     private static readonly Guid DevSite = Guid.Parse("01930000-0000-7000-8000-000000000001");
-    private static readonly string[] Kinds = ["desk", "tablet", "laptop"];
+    private static readonly string[] Kinds = ["desk", "tablet", "laptop", DeviceKinds.WallBoard];
 
     private static readonly Dictionary<string, string> UserNames = new()
     {
@@ -77,7 +78,7 @@ internal static class DevEndpoints
     {
         if (body.Kind is null || !Kinds.Contains(body.Kind))
         {
-            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "Pick desk, tablet or laptop");
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "Pick desk, tablet, laptop or wall_board");
         }
 
         var now = time.GetUtcNow();
@@ -110,7 +111,7 @@ internal static class DevEndpoints
         TimeProvider time, IdentityDbContext db, AuditWriter audit, IIdGenerator ids, HttpContext http, CancellationToken cancel)
     {
         var device = currentDevice.Info!;
-        if (body.Role is null || !UserNames.TryGetValue(body.Role, out var userName) || device.Kind == "display")
+        if (body.Role is null || !UserNames.TryGetValue(body.Role, out var userName) || DeviceKinds.IsScreen(device.Kind))
         {
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "Pick DEO, Nurse, Doctor or HospitalManager");
         }
@@ -174,6 +175,14 @@ internal static class DevEndpoints
           </section>
 
           <section>
+            <h2>Or: a screen with no sign-in</h2>
+            <p>Pairs this browser as the nurses' station TV of site S01 and opens it. Use a separate browser or a private window: it replaces this browser's device.</p>
+            <div class="grid">
+              <button type="button" data-kind="wall_board">Staff wall board</button>
+            </div>
+          </section>
+
+          <section>
             <h2>Step 2: sign in as…</h2>
             <p>Opens the app signed in. When the screen locks, unlock with the dev PIN:</p>
             <p class="pin">{{DevPin}}</p>
@@ -207,6 +216,7 @@ internal static class DevEndpoints
             try {
               if (button.dataset.kind) {
                 const r = await post('/api/v1/dev/device', { kind: button.dataset.kind });
+                if (r.ok && r.json.kind === 'wall_board') { say('Paired as the staff wall board. Opening it…'); location.assign('/wall'); return; }
                 say(r.ok ? 'This browser is now a ' + r.json.kind + ' of site S01. Now pick who signs in.' : 'Could not set up this browser (' + r.status + ').', !r.ok);
               } else {
                 const r = await post('/api/v1/dev/session', { role: button.dataset.role });

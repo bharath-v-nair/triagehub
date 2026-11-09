@@ -269,7 +269,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** A display asks to be paired and shows the returned code */
+        /** A display or a staff wall board asks to be paired and shows the returned code */
         post: {
             parameters: {
                 query?: never;
@@ -280,7 +280,18 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description display = waiting-room display (S6); wall_board = staff wall board (ADR 0019 §10)
+                         * @default display
+                         * @enum {string}
+                         */
+                        kind?: "display" | "wall_board";
+                    };
+                };
+            };
             responses: {
                 /** @description Six-digit `code` to show, `pollSecret` to keep (valid 15 minutes) */
                 201: {
@@ -298,6 +309,7 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["Problem"];
                 429: components["responses"]["RateLimited"];
             };
         };
@@ -328,7 +340,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Paired; sets the `__Host-th_device` cookie (kind `display`) */
+                /** @description Paired; sets the `__Host-th_device` cookie (kind `display` or `wall_board`, as asked) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -384,7 +396,7 @@ export interface paths {
                         /** Format: uuid */
                         siteId: string;
                         /** @enum {string} */
-                        kind: "tablet" | "desk" | "workstation" | "display" | "laptop";
+                        kind: "tablet" | "desk" | "workstation" | "display" | "laptop" | "wall_board";
                         label?: string;
                         careAreas?: components["schemas"]["CareAreas"];
                     };
@@ -422,7 +434,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Admin types the code a display shows to bind it to a site (read-only, tokens only) */
+        /** Admin types the code a screen shows to bind it to a site, stating which kind of screen it is (a wall board is never paired as the waiting-room display; mismatch → 400 kind_mismatch) */
         post: {
             parameters: {
                 query?: never;
@@ -436,6 +448,8 @@ export interface paths {
                         code: string;
                         /** Format: uuid */
                         siteId: string;
+                        /** @enum {string} */
+                        kind: "display" | "wall_board";
                         label?: string;
                     };
                 };
@@ -1999,6 +2013,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/wall-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff wall board (paired wall board only, device credential alone; ADR 0019 §10)
+         * @description A display-safe projection of the open arrivals of GET /board: tokens, zones, waits, re-triage timers, "With" and the rules' zone. Never a patient's name, age, sex, complaint, alert reasons or ids. Live updates: the hub sends wall boards "wallChanged" ({ version }) and nothing else; the screen then reads this again.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Wall board data, oldest arrival first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: int64 */
+                            feedVersion?: number;
+                            items?: components["schemas"]["WallBoardItem"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/display/changes": {
         parameters: {
             query?: never;
@@ -2164,7 +2223,7 @@ export interface paths {
                             deviceId?: string;
                             siteCode?: string;
                             /** @enum {string} */
-                            kind?: "tablet" | "desk" | "workstation" | "display" | "laptop";
+                            kind?: "tablet" | "desk" | "workstation" | "display" | "laptop" | "wall_board";
                             /** Format: date-time */
                             lastSeenAt?: string;
                             backlog?: number;
@@ -2913,6 +2972,36 @@ export interface components {
             zone?: "yellow" | "green" | null;
             /** @enum {string} */
             state: "waiting" | "with_doctor" | "removed";
+        };
+        /** @description One open arrival on the staff wall board (ADR 0019 §10). No name, age, sex, complaint, alert reasons or arrival id. */
+        WallBoardItem: {
+            token: string;
+            /** @description null until the first triage; an unknown zone is shown as not triaged */
+            zone: string | null;
+            /** Format: date-time */
+            arrivedAt?: string | null;
+            waitingMinutes: number;
+            /** @enum {string} */
+            timerState: "on_time" | "due_soon" | "overdue" | "critical";
+            /** Format: date-time */
+            nextRetriageDueAt?: string | null;
+            stage: string;
+            /** @description waiting, in_treatment, awaiting_death_confirmation (no signs of life · doctor now), … */
+            status: string;
+            /** @description "With": the doctor's own display name, or "Doctor" when the site cannot name them */
+            withDoctor?: string | null;
+            /**
+             * @description The rules' zone when more urgent than the zone given (ADR 0019 §5)
+             * @enum {string|null}
+             */
+            rulesZone?: "red" | "yellow" | "green" | null;
+            /** @description The latest triage raised a TriageAlert (ADR 0018); a flag only, never its reasons */
+            alert: boolean;
+        };
+        /** @description Hub method "wallChanged" to staff wall boards: the newest feed version, nothing else; the screen reloads GET /wall-board. */
+        WallChanged: {
+            /** Format: int64 */
+            version?: number;
         };
         Problem: {
             /** Format: uri */

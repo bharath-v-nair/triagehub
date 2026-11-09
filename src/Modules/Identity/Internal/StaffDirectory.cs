@@ -27,6 +27,12 @@ internal sealed class StaffDirectory(IdentityDbContext db) : IStaffDirectory
         return false;
     }
 
+    public async Task<IReadOnlyDictionary<Guid, string>> DisplayNamesAsync(Guid siteId, IReadOnlyCollection<Guid> staffIds, CancellationToken cancellationToken) =>
+        staffIds.Count == 0 ? new Dictionary<Guid, string>()
+            : await db.Staff.AsNoTracking()
+                .Where(s => staffIds.Contains(s.Id) && db.StaffRoles.Any(r => r.StaffId == s.Id && r.SiteId == siteId))
+                .ToDictionaryAsync(s => s.Id, s => s.DisplayName, cancellationToken);
+
     /// <summary>The pick list for "doctor seen" (ADR 0020 §3, hazard H27): the site's doctors on shift now, by name.</summary>
     public static void Map(IEndpointRouteBuilder api) => api.MapGet("/staff/doctors-on-shift", async (RequestSession session, IdentityDbContext db, TimeProvider time, CancellationToken cancel) =>
     {

@@ -25,7 +25,7 @@ internal static class DemoEndpoints
         TimeProvider time, IdentityDbContext db, AuditWriter audit, IIdGenerator ids, HttpContext http, CancellationToken cancel)
     {
         var device = currentDevice.Info!;
-        if (body.Role is null || !Roles.Contains(body.Role) || device.Kind == "display")
+        if (body.Role is null || !Roles.Contains(body.Role) || DeviceKinds.IsScreen(device.Kind))
         {
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "Pick a role");
         }
