@@ -2159,7 +2159,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Live ops view (admin) */
+        /**
+         * Live ops view (S7, step 1.11)
+         * @description System admin (central: all sites) and hospital manager or site admin (own site only, through the site scope): health, load, latency, errors, unsent commands on devices and the N33 alerts. Load figures are this API instance's last hour, in memory. No patient data. Every device reports X-Sync-Backlog, X-Sync-Oldest-Age and X-Storage-Persisted on every call (see the parameters); an alert fires when a device's oldest unsent command is 10 minutes old (ADR 0015 B6).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -2176,15 +2179,69 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            requestsPerSecond?: number;
-                            p95Ms?: number;
-                            errorRate?: number;
-                            signalrConnections?: number;
-                            oldestUnsyncedSeconds?: number;
-                            rulesMismatches24h?: number;
+                            /** Format: date-time */
+                            generatedAt: string;
+                            /** @enum {string} */
+                            scope: "all_sites" | "site";
+                            health: {
+                                /** @enum {string} */
+                                database: "ok" | "down";
+                                liveUpdates: {
+                                    /**
+                                     * @description oldest undispatched event over 10 s: lagging; over 60 s: stopped
+                                     * @enum {string}
+                                     */
+                                    status: "ok" | "lagging" | "stopped" | "unknown";
+                                    oldestPendingSeconds?: number | null;
+                                    deadLetters: number;
+                                };
+                            };
+                            /** @description Over the last full minute */
+                            requestsPerSecond: number;
+                            /** @description Last 5 minutes; target under 500 ms (N2) */
+                            readP95Ms?: number | null;
+                            /** @description Last 5 minutes; target under 300 ms (N1) */
+                            writeP95Ms?: number | null;
+                            requests15m: number;
+                            /** @description Server errors (5xx) */
+                            errors15m: number;
+                            errorRate: number;
+                            signalrConnections: number;
+                            unsentCommands: number;
+                            devicesWithUnsent: number;
+                            oldestUnsyncedSeconds?: number | null;
+                            rulesMismatches24h: number;
+                            alerts: {
+                                /** @enum {string} */
+                                kind: "device_backlog";
+                                /** Format: uuid */
+                                deviceId: string;
+                                siteCode: string;
+                                label: string;
+                                /** @enum {string} */
+                                deviceKind: "tablet" | "desk" | "workstation" | "display" | "laptop";
+                                backlog: number;
+                                oldestUnsentSeconds?: number | null;
+                                notSeenSeconds?: number | null;
+                            }[];
+                            /** @description The last 60 minutes, oldest first; the last one is the current (partial) minute */
+                            minutes: {
+                                /** Format: date-time */
+                                at: string;
+                                requests: number;
+                                errors: number;
+                                readP95Ms?: number | null;
+                                writeP95Ms?: number | null;
+                            }[];
+                            requestsBySite: {
+                                siteCode: string;
+                                lastMinute: number;
+                                last15m: number;
+                            }[];
                         };
                     };
                 };
+                403: components["responses"]["Problem"];
             };
         };
         put?: never;
@@ -2202,7 +2259,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Devices with last-seen, sync backlog and storage-protected flag */
+        /**
+         * Devices with last seen, unsent commands and storage protection (S7)
+         * @description Alerts first, then commands waiting, then the rest; a site role sees only its own site's devices.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -2220,17 +2280,24 @@ export interface paths {
                     content: {
                         "application/json": {
                             /** Format: uuid */
-                            deviceId?: string;
-                            siteCode?: string;
+                            deviceId: string;
+                            siteCode: string;
+                            label: string;
                             /** @enum {string} */
-                            kind?: "tablet" | "desk" | "workstation" | "display" | "laptop" | "wall_board";
+                            kind: "tablet" | "desk" | "workstation" | "display" | "laptop" | "wall_board";
                             /** Format: date-time */
-                            lastSeenAt?: string;
-                            backlog?: number;
-                            storagePersisted?: boolean;
+                            lastSeenAt?: string | null;
+                            /** @description Unsent commands at the last report; null if it never reported */
+                            backlog?: number | null;
+                            /** Format: date-time */
+                            oldestUnsentAt?: string | null;
+                            storagePersisted?: boolean | null;
+                            /** @enum {string} */
+                            status: "alert" | "unsent" | "ok" | "never_seen";
                         }[];
                     };
                 };
+                403: components["responses"]["Problem"];
             };
         };
         put?: never;
@@ -3057,6 +3124,12 @@ export interface components {
         Xsrf: string;
         /** @description Client-made UUIDv7 command id; a resend of the same request returns the first result (a stored 2xx as 200, with Idempotent-Replayed). The same key with a different method, path or body, or a key already used at another site, gets 422. A missing or non-UUIDv7 key gets 400. Receipts are kept 30 days. */
         IdempotencyKey: string;
+        /** @description Sent by every device on every call (S7, N33). Commands saved on the device and not yet accepted by the server; an unreadable value is ignored */
+        SyncBacklog: number;
+        /** @description Seconds since the oldest unsent command was saved (an age, so a wrong device clock cannot move it); missing with a backlog, the server counts from its first report */
+        SyncOldestAge: number;
+        /** @description Whether the browser granted persistent storage (hazard H7) */
+        StoragePersisted: "1" | "0";
         DeviceTime: string;
         /** @description Arrival version (ETag) */
         IfMatch: string;

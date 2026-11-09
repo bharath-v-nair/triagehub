@@ -1,0 +1,390 @@
+/* S7 live ops in direction D (ADR 0019): warm neutrals, slate text, petrol accent, tabular numbers; urgency in the violet
+   alert family, always with words. Zone colours never appear here (no zones on this screen). */
+:host {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px 20px;
+}
+h2,
+h3,
+p,
+dl,
+dd,
+figure,
+ul {
+  margin: 0;
+}
+
+/* The one line that says whether anything needs doing. */
+.head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--primary);
+}
+.head[data-tone='warning'] {
+  border-left-color: var(--alert-warning-fill);
+  background: var(--alert-warning-tint);
+}
+.head[data-tone='critical'] {
+  border-left-color: var(--alert-critical-fill);
+  background: var(--alert-critical-tint);
+}
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.head[data-tone='warning'] .glyph {
+  background: var(--alert-warning-fill);
+  color: var(--alert-warning-ink);
+}
+.head[data-tone='critical'] .glyph {
+  background: var(--alert-critical-fill);
+  color: var(--alert-critical-ink);
+}
+.glyph svg {
+  width: 20px;
+  height: 20px;
+}
+.title {
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.detail {
+  color: var(--muted-foreground);
+}
+.fresh {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+}
+.scope {
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+.top .fresh {
+  padding-top: 8px;
+}
+.alerts {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.alerts .title {
+  font-size: 1.25rem;
+}
+.alerts .detail {
+  color: var(--foreground);
+}
+
+/* Figures against targets: the number large, what it means underneath. */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+.kpis > div {
+  padding: 10px 14px;
+  border-left: 1px solid var(--border);
+}
+.kpis > div:first-child {
+  border-left: 0;
+}
+.kpis {
+  grid-template-columns: minmax(180px, 1.4fr) repeat(6, minmax(120px, 1fr));
+}
+@media (max-width: 1200px) {
+  .kpis {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+.lead dd .v {
+  font-size: 2rem;
+}
+dt {
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+dd {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+}
+dd .v {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+dd .v small {
+  font-size: 0.55em;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  margin-left: 2px;
+}
+dd .n {
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+dd[data-state='over'] .n,
+dd[data-state='down'] .n,
+dd[data-state='stopped'] .n,
+dd[data-state='alert'] .n,
+dd[data-state='lagging'] .n {
+  color: var(--alert-critical-fg);
+  font-weight: 600;
+}
+dd[data-state='down'] .v,
+dd[data-state='stopped'] .v,
+dd[data-state='alert'] .v {
+  color: var(--alert-critical-fg);
+}
+
+/* The last hour. */
+.charts {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(220px, 1.2fr);
+  gap: 12px;
+}
+@media (max-width: 1100px) {
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.chart figure {
+  position: relative;
+  padding: 18px 72px 0 14px;
+}
+.chart svg {
+  display: block;
+  width: 100%;
+  height: 140px;
+  overflow: visible;
+}
+.ymax {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  font-size: var(--density-small);
+  color: var(--chart-text);
+}
+.grid {
+  stroke: var(--chart-grid);
+  vector-effect: non-scaling-stroke;
+}
+.bar {
+  fill: var(--chart-live);
+}
+.bar.err {
+  fill: var(--alert-critical-fill);
+}
+.base {
+  stroke: var(--chart-axis);
+  vector-effect: non-scaling-stroke;
+}
+.ymid {
+  position: absolute;
+  left: 14px;
+  top: calc(18px + 70px - 0.6em);
+  font-size: var(--density-small);
+  color: var(--chart-text);
+}
+.line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.line.write {
+  stroke: var(--chart-live);
+}
+.line.read {
+  stroke: var(--chart-axis);
+  stroke-dasharray: 6 4;
+}
+.target {
+  stroke: var(--chart-axis);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+  vector-effect: non-scaling-stroke;
+}
+.plot {
+  position: relative;
+}
+.tlabel {
+  position: absolute;
+  right: -66px;
+  transform: translateY(-50%);
+  font-size: var(--density-small);
+  color: var(--chart-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0 0;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 6px 14px 12px;
+}
+.k {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  margin-left: 6px;
+}
+.k.bar,
+.k.write {
+  background: var(--chart-live);
+}
+.k.err {
+  background: var(--alert-critical-fill);
+}
+.k.read {
+  height: 0;
+  border-top: 2.5px dashed var(--chart-axis);
+}
+.k.target {
+  height: 0;
+  border-top: 2px dotted var(--chart-axis);
+}
+
+.sites ul {
+  list-style: none;
+  padding: 10px 14px 14px;
+  display: grid;
+  gap: 8px;
+}
+.sites li {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) 3.5rem;
+  align-items: center;
+  gap: 8px;
+}
+.code {
+  font-weight: 600;
+}
+.track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--muted);
+  overflow: hidden;
+}
+.track i {
+  display: block;
+  height: 100%;
+  background: var(--chart-live);
+  border-radius: 999px;
+}
+.sites .num {
+  text-align: right;
+}
+
+/* Devices: the ones holding work first, each with what it holds. */
+.devices table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.devices th,
+.devices td {
+  text-align: left;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.devices thead th {
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+.devices tbody th {
+  font-weight: 400;
+}
+.dev-name {
+  font-weight: 600;
+  margin-right: 8px;
+}
+.kind {
+  color: var(--muted-foreground);
+  font-size: var(--density-small);
+}
+.unsent {
+  font-weight: 600;
+}
+tr[data-status='storage'] .status {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+.status svg {
+  width: 1em;
+  height: 1em;
+}
+tr[data-status='alert'] {
+  background: var(--alert-critical-tint);
+}
+tr[data-status='alert'] .status,
+tr[data-status='alert'] .unsent {
+  color: var(--alert-critical-fg);
+  font-weight: 700;
+}
+tr[data-status='unsent'] .status {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.never {
+  padding: 10px 14px 12px;
+}
+.never summary {
+  cursor: pointer;
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+.never p {
+  margin-top: 6px;
+}
+.pad {
+  padding: 12px 14px;
+}
+.loading {
+  display: grid;
+  gap: 12px;
+}

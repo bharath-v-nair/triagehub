@@ -60,6 +60,18 @@ internal sealed class Device
     /// <summary>The care-area setting (ADR 0020 §2); null until an admin sets one (the device then shows everything).</summary>
     public string[]? CareAreas { get; init; }
 
+    /// <summary>Commands waiting on the device at its last report (<c>X-Sync-Backlog</c>); null until it first reports (S7, N33).</summary>
+    public int? SyncBacklog { get; init; }
+
+    /// <summary>When the oldest of those commands was saved, on server time; null when the backlog is 0 or unknown.</summary>
+    public DateTimeOffset? SyncOldestAt { get; init; }
+
+    /// <summary>When the device last reported its backlog (throttled to once a minute while it does not change).</summary>
+    public DateTimeOffset? SyncReportedAt { get; init; }
+
+    /// <summary>The browser granted persistent storage (<c>navigator.storage.persist()</c>, hazard H7); null until reported.</summary>
+    public bool? StoragePersisted { get; init; }
+
     public DateTimeOffset CreatedAt { get; init; }
 }
 

@@ -71,6 +71,22 @@ namespace TriageHub.Modules.Identity.Internal.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
 
+                    b.Property<bool?>("StoragePersisted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("storage_persisted");
+
+                    b.Property<int?>("SyncBacklog")
+                        .HasColumnType("integer")
+                        .HasColumnName("sync_backlog");
+
+                    b.Property<DateTimeOffset?>("SyncOldestAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sync_oldest_at");
+
+                    b.Property<DateTimeOffset?>("SyncReportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sync_reported_at");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CredentialHash")

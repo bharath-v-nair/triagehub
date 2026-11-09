@@ -37,10 +37,11 @@ internal static class SessionMiddleware
         var credential = context.Request.Cookies[SessionRules.DeviceCookie];
         var token = access is EndpointAccess.Session or EndpointAccess.SessionOrDisplay ? context.Request.Cookies[SessionRules.SessionCookie] : null;
         var userActivity = context.Request.Headers["X-User-Activity"] == "1";
+        var report = SyncReport.Read(context.Request.Headers);
 
         var outcome = string.IsNullOrEmpty(credential)
             ? new Outcome("device_required", null, default, null, [], default)
-            : await services.GetRequiredService<SystemWork>().RunAsync((_, tx) => ResolveAsync(tx, credential, token, access, userActivity, rules, now, cancel), null, cancel);
+            : await services.GetRequiredService<SystemWork>().RunAsync((_, tx) => ResolveAsync(tx, credential, token, access, userActivity, report, rules, now, cancel), null, cancel);
 
         if (outcome.Failure is { } failure)
         {
@@ -117,7 +118,7 @@ internal static class SessionMiddleware
     }
 
     private static async Task<Outcome> ResolveAsync(
-        RequestTransaction tx, string credential, string? token, EndpointAccess access, bool userActivity, SessionRules rules, DateTimeOffset now, CancellationToken cancel)
+        RequestTransaction tx, string credential, string? token, EndpointAccess access, bool userActivity, SyncReport? report, SessionRules rules, DateTimeOffset now, CancellationToken cancel)
     {
         var device = await Lookups.FindDeviceAsync(tx, Secrets.Hash(credential), cancel);
         if (device is null)
@@ -130,12 +131,8 @@ internal static class SessionMiddleware
             return new Outcome("device_revoked", device, default, null, [], default);
         }
 
-        // At most once a minute: the ops view needs "seen in the last few minutes", not every call.
-        await using (var seen = tx.CreateCommand(
-            "update identity.device set last_seen_at = $1 where id = $2 and (last_seen_at is null or last_seen_at < $3)", now, device.Id, now.AddMinutes(-1)))
-        {
-            await seen.ExecuteNonQueryAsync(cancel);
-        }
+        // Before any session check, so a tablet whose shift has idled out still reports what it holds (B6).
+        await SyncReport.SaveAsync(tx, device.Id, report, now, cancel);
 
         if (access == EndpointAccess.DeviceOnly || (access == EndpointAccess.SessionOrDisplay && DeviceKinds.IsScreen(device.Kind)))
         {

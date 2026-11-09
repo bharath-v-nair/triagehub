@@ -152,7 +152,7 @@ public sealed class DevSignInTests(PostgresFixture postgres)
             Assert.Contains($"data-kind=\"{kind}\"", html);
         }
 
-        foreach (var role in new[] { "DEO", "Nurse", "Doctor", "HospitalManager" })
+        foreach (var role in new[] { "DEO", "Nurse", "Doctor", "HospitalManager", "Admin" })
         {
             Assert.Contains($"data-role=\"{role}\"", html);
         }
@@ -199,6 +199,24 @@ public sealed class DevSignInTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task One_click_signs_in_the_central_admin_who_sees_every_site_and_resumes_with_the_password()
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+        var browser = NewBrowser(api, clock);
+        await browser.PostAsync("/api/v1/dev/device", new { kind = "laptop" });
+
+        Assert.Equal(HttpStatusCode.Created, (await browser.PostAsync("/api/v1/dev/session", new { role = "Admin" })).StatusCode);
+        var session = await Browser.JsonAsync(await browser.GetAsync("/api/v1/session"));
+        Assert.Equal("Admin", session.GetProperty("roles")[0].GetString());
+        var sites = (await Browser.JsonAsync(await browser.GetAsync("/api/v1/ops/devices"))).EnumerateArray().Select(d => d.GetProperty("siteCode").GetString()).Distinct().Count();
+        Assert.Equal(7, sites);
+        var staffId = session.GetProperty("staffId").GetGuid();
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/session/resume", new { staffId, pin = DevPin })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await browser.PostAsync("/api/v1/session/resume", new { staffId, password = "dev-only-pass" })).StatusCode);
+    }
+
+    [Fact]
     public async Task Quick_sign_in_refuses_an_unknown_kind_or_role_and_needs_an_enrolled_browser()
     {
         var (database, clock) = await DevDatabaseAsync();
@@ -208,7 +226,7 @@ public sealed class DevSignInTests(PostgresFixture postgres)
         await browser.PostAsync("/api/v1/dev/device", new { kind = "tablet" });
 
         Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/device", new { kind = "display" })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/session", new { role = "Admin" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/session", new { role = "Analyst" })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsync("/api/v1/dev/session", new { role = "Nurse" })).StatusCode);
     }
 

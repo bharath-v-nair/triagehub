@@ -17,13 +17,21 @@ public static class OpsModule
     {
         services.AddSingleton(provider => new LiveDatabaseProbe(
             provider.GetRequiredService<IConfiguration>().GetConnectionString("Live")));
+        services.AddSingleton<RequestStats>().AddSingleton<PlatformProbe>();
         services.AddHealthChecks()
             .AddCheck<LiveDatabaseHealthCheck>("live-database", tags: [ReadyTag], timeout: TimeSpan.FromSeconds(3));
         return services;
     }
 
     /// <param name="api">The <c>/api/v1</c> route group.</param>
-    public static IEndpointRouteBuilder MapOpsModule(this IEndpointRouteBuilder api) => api;
+    public static IEndpointRouteBuilder MapOpsModule(this IEndpointRouteBuilder api)
+    {
+        OpsEndpoints.Map(api);
+        return api;
+    }
+
+    /// <summary>Times every API call for the ops view (S7). Place before the platform error handler, so it sees the final status code.</summary>
+    public static IApplicationBuilder UseRequestStats(this IApplicationBuilder app) => app.Use(RequestStatsMiddleware.InvokeAsync);
 
     /// <summary>
     /// <c>/health/live</c> runs no checks and never touches the database (keep-warm pings);

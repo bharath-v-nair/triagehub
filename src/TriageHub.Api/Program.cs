@@ -2,6 +2,7 @@ using TriageHub.Api;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
 using TriageHub.Modules.Identity;
+using TriageHub.Modules.Ops;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,6 +12,7 @@ builder.Services.AddModules(builder.Configuration).AddLiveHub();
 
 var app = builder.Build();
 
+app.UseRequestStats();
 app.UsePlatformErrors();
 app.UseTraceparentResponseHeader();
 app.UseForwardedHeaders();

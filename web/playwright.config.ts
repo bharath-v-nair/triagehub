@@ -10,6 +10,9 @@ const LAYOUT = /[\\/]layout\.e2e\.ts$/;
 // E2E_PORT: a second checkout (another worktree) may already serve 4300; reuseExistingServer would then test its app.
 const PORT = Number(process.env['E2E_PORT'] ?? 4300);
 
+// Central screens (S7 live ops, S8 overview) run on laptops; S8 also on a phone (users-and-screens §1).
+const CENTRAL = /[\\/]s[78]-[^\\/]*\.e2e\.ts$/;
+const PHONE = /[\\/]s8-[^\\/]*\.e2e\.ts$/;
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.e2e.ts',
@@ -19,7 +22,7 @@ export default defineConfig({
   projects: [
     {
       name: 'tablet',
-      testIgnore: [WORKSTATION, LAYOUT],
+      testIgnore: [WORKSTATION, LAYOUT, CENTRAL],
       use: { viewport: { width: 1280, height: 800 }, hasTouch: true },
     },
     {
@@ -28,6 +31,12 @@ export default defineConfig({
       use: { viewport: { width: 1366, height: 768 } },
     },
     { name: 'layout', testMatch: LAYOUT },
+    { name: 'laptop-1440', testMatch: CENTRAL, use: { viewport: { width: 1440, height: 900 } } },
+    {
+      name: 'phone',
+      testMatch: PHONE,
+      use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+    },
     {
       name: 'workstation-1536',
       testMatch: WORKSTATION,

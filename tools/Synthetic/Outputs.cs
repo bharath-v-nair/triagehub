@@ -40,10 +40,15 @@ public static class Outputs
                     }
                 }
             }
+
+            if (profileName == "demo")
+            {
+                sql.Write(SqlWriter.DeviceState(now));
+            }
         }
 
         var (from, to) = Generator.Window(profile, now);
-        Write(directory, "manifest.json", new { profile = profileName, seed, plantedErrors = generator.Manifest });
+        Write(directory, "manifest.json", new { profile = profileName, seed, plantedErrors = generator.Manifest, plantedOps = PlantedOps(profileName) });
         Write(directory, "summary.json", summary.ToJson(profileName, seed, from, to, parameters));
         if (profileName == "snapshot")
         {
@@ -66,8 +71,19 @@ public static class Outputs
             count += batch.Length;
         }
 
+        if (profileName == "demo")
+        {
+            await using var devices = new NpgsqlCommand(SqlWriter.DeviceState(now), connection);
+            await devices.ExecuteNonQueryAsync();
+        }
+
         return count;
     }
+
+    /// <summary>Ops scenarios planted in the demo profile, so the ops view (S7) can be checked against them.</summary>
+    private static object[] PlantedOps(string profileName) => profileName == "demo"
+        ? [new { kind = "device_backlog", deviceId = SqlWriter.StuckDevice, detail = "site 3 tablet: 2 unsent for 16 min, last seen 14 min ago (N33 alert)" }]
+        : [];
 
     private static string Batch(SyntheticArrival[] batch, bool events)
     {

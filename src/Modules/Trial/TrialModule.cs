@@ -11,7 +11,7 @@ namespace TriageHub.Modules.Trial;
 public static class TrialModule
 {
     public static IServiceCollection AddTrialModule(this IServiceCollection services, IConfiguration configuration) =>
-        services.AddModuleDbContext<TrialDbContext>(TrialDbContext.Schema);
+        services.AddModuleDbContext<TrialDbContext>(TrialDbContext.Schema).AddScoped<Contracts.ISiteDirectory, SiteDirectory>();
 
     /// <param name="api">The <c>/api/v1</c> route group.</param>
     public static IEndpointRouteBuilder MapTrialModule(this IEndpointRouteBuilder api) => api;

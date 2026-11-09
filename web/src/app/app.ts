@@ -13,10 +13,7 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { LiveConnection } from './core/live/live-connection';
 import { LockService } from './core/lock/lock.service';
-import {
-  ensurePersistentStorage,
-  type StorageProtection,
-} from './core/platform/storage-persistence';
+import { DeviceReport } from './core/platform/device-report';
 import { initials, rerouteFor, roleLabel } from './core/session/roles';
 import { SessionService } from './core/session/session.service';
 import { SyncWorker } from './core/sync/sync-worker';
@@ -39,8 +36,13 @@ export class App {
   protected readonly sync = inject(SyncWorker);
   protected readonly live = inject(LiveConnection);
   protected readonly lock = inject(LockService);
-  protected readonly storage = signal<StorageProtection>('unsupported');
+  readonly #report = inject(DeviceReport);
+  protected readonly storage = this.#report.storage;
   protected readonly now = signal(Date.now());
+  /** Only the roles that save clinical work on the device need to know their storage may be evicted (hazard H7). */
+  protected readonly savesOffline = computed(() =>
+    (this.session.session()?.roles ?? []).some((r) => ['DEO', 'Nurse', 'Doctor'].includes(r)),
+  );
   readonly #router = inject(Router);
   /** The routed screen's title (app.routes.ts), read after each navigation. */
   readonly #routeTitle = toSignal(
@@ -96,7 +98,8 @@ export class App {
       this.sync.stop();
       void this.live.stop();
     });
-    void ensurePersistentStorage().then((s) => this.storage.set(s));
+    // Storage protection and the heartbeat that keeps the ops view's "last seen" and unsent count true (S7, N33).
+    this.#report.start();
 
     // Density tokens by device (design tokens, mockup manifest): tablet comfortable, display its own, desks compact.
     effect(() => {

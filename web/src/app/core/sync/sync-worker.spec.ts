@@ -200,6 +200,24 @@ describe('unsynced alarm (ADR 0015 B6)', () => {
   });
 });
 
+describe('what the device reports to the ops view (S7, N33)', () => {
+  it('counts pending and rejected commands as unsent, with the oldest save time, and clears when all are sent', async () => {
+    const { server, worker, triage } = setup();
+    const first = await triage('a1');
+    await triage('a2');
+    server.script.push(422, 0);
+    await worker.drain();
+    expect(worker.unsent()).toBe(2);
+    expect(worker.oldestUnsentAt()).toBe(first.createdAt);
+
+    const clean = setup();
+    await clean.triage('b1');
+    await clean.worker.drain();
+    expect(clean.worker.unsent()).toBe(0);
+    expect(clean.worker.oldestUnsentAt()).toBeNull();
+  });
+});
+
 describe('one sync worker per device (two tabs)', () => {
   /** navigator.locks for two tabs of one browser: one holder at a time, the rest wait in order. */
   function sharedDeviceLock() {

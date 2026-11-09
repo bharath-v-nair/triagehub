@@ -212,6 +212,10 @@ The doctor who owns the rule set and clinical safety review.
 A tablet, desk PC, workstation or display enrolled to one site before anyone can sign in on it.
 _Avoid_: Terminal, client
 
+**Unsent command**:
+A command (registration, triage, disposition…) saved on a registered device and not yet accepted by the server. Every device reports how many it holds and the age of the oldest on each call; the live ops view alerts when the oldest is 10 minutes old (N33).
+_Avoid_: Backlog, unsynced, pending (in UI text)
+
 **Shift sign-in**:
 A staff member's full sign-in (username and password) on one registered device at the start of a shift.
 

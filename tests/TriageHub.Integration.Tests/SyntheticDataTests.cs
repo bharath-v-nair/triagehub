@@ -30,6 +30,20 @@ public class SyntheticDataTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task The_demo_load_shows_every_seeded_device_reporting_and_plants_one_stuck_tablet_for_the_N33_alert()
+    {
+        var database = await postgres.CreateDatabaseAsync("syntheticops", migrateAndSeed: true);
+        var now = new DateTimeOffset(2026, 11, 10, 9, 30, 0, TimeSpan.FromHours(5.5));
+
+        await Outputs.LoadAsync(Parameters.Load(), "demo", 3, now, database.System, poolSize: 2);
+
+        Assert.Equal(0L, await Sql.CountAsync(database.System, "identity.device where last_seen_at is null", System));
+        Assert.Equal(1L, await Sql.CountAsync(database.System, "identity.device where sync_backlog > 0", System));
+        Assert.Equal(1L, await Sql.CountAsync(database.System,
+            $"identity.device where id = '{SqlWriter.StuckDevice}' and sync_backlog = 2 and sync_oldest_at = '{now.AddMinutes(-16):O}' and last_seen_at = '{now.AddMinutes(-14):O}'", System));
+    }
+
+    [Fact]
     public async Task Replay_writes_each_event_with_its_outbox_changes()
     {
         var database = await postgres.CreateDatabaseAsync("replay", migrateAndSeed: true);

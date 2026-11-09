@@ -41,7 +41,7 @@
       <span class="text-muted-foreground">Tour · sample data, read-only</span>
     }
     <div class="ml-auto flex items-center gap-3 shrink-0">
-      @if (storage() === 'not-protected') {
+      @if (storage() === 'not-protected' && savesOffline()) {
         <span
           class="chip text-xs"
           role="status"

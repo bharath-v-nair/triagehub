@@ -39,6 +39,8 @@ internal static class DevEndpoints
         ["Nurse"] = "s01.nurse",
         ["Doctor"] = "s01.doctor",
         ["HospitalManager"] = "s01.manager",
+        // Central: no TOTP here (Development only, like the missing password); a locked screen resumes with the dev password.
+        ["Admin"] = "central.admin",
     };
 
     public static bool Enabled(IHostEnvironment environment, IConfiguration configuration) =>
@@ -113,7 +115,7 @@ internal static class DevEndpoints
         var device = currentDevice.Info!;
         if (body.Role is null || !UserNames.TryGetValue(body.Role, out var userName) || DeviceKinds.IsScreen(device.Kind))
         {
-            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "Pick DEO, Nurse, Doctor or HospitalManager");
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", $"Pick one of {string.Join(", ", UserNames.Keys)}");
         }
 
         var now = time.GetUtcNow();
@@ -125,7 +127,8 @@ internal static class DevEndpoints
             return Problems.Result(StatusCodes.Status404NotFound, "no_dev_user", $"{userName} cannot sign in on this device");
         }
 
-        var dto = await SessionEndpoints.StartShiftAsync(staff!, roles, device, SessionEndpoints.HashPin(staff!.UserName, DevPin), null, db, actor, audit, ids, rules, now, http, cancel);
+        var central = roles.Any(r => r.SiteId is null);
+        var dto = await SessionEndpoints.StartShiftAsync(staff!, roles, device, central ? null : SessionEndpoints.HashPin(staff!.UserName, DevPin), null, db, actor, audit, ids, rules, now, http, cancel);
         return TypedResults.Created("/api/v1/session", dto);
     }
 
@@ -191,7 +194,9 @@ internal static class DevEndpoints
               <button type="button" data-role="Nurse">Nurse</button>
               <button type="button" data-role="Doctor">Doctor</button>
               <button type="button" data-role="HospitalManager">Manager</button>
+              <button type="button" data-role="Admin">Admin (live ops)</button>
             </div>
+            <p>Admin is a central role: use a <strong>Laptop</strong> browser; its lock screen asks for the password <strong>dev-only-pass</strong>.</p>
           </section>
 
           <div id="status" role="status" aria-live="polite"></div>

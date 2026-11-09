@@ -190,7 +190,7 @@ After a disposition commits, an outbox event makes Integration build a FHIR-shap
 | OutboxDispatcher | continuous (LISTEN/NOTIFY on a direct connection + 1 s poll; poll only on the hosted demo) | single instance via a lease row; assigns per-site feed versions; publishes to change feed + SignalR; retry with backoff; dead-letter after 10. Step 1.2c builds the lease, feed and retries with the 1 s poll; step 1.6b adds the SignalR push after commit (staff rows as `change` to `site:{id}:board`, display rows as `displayChanged` to `site:{id}:display`; a failed push is retried before the next batch, in version order (later batches wait behind it), up to 10 times, then logged as an error, and screens catch up from the feed; a retry may resend changes a screen already has, which it drops by version). LISTEN/NOTIFY is not built yet: the 1 s poll meets N8 (BACKLOG). Also prunes hourly: receipts after 30 days, feed and dispatched outbox rows after 7 |
 | RetriageDueChecker | 30 s | emit due/overdue events |
 | EhealthSummarySender | on outbox event + retry with backoff | send visit summaries through the fake adapter (§4.9) |
-| DeviceHeartbeat | on each request | update `device.last_seen_at` (throttled to 1/min) |
+| DeviceHeartbeat | on each request (the web app also calls `GET /session` every 60 s and when its outbox empties) | update `device.last_seen_at` (throttled to 1/min) and the device's report: `X-Sync-Backlog` (unsent commands), `X-Sync-Oldest-Age` (seconds; stored as server time), `X-Storage-Persisted`; written before the session check, so an idled-out tablet still reports. The ops view (S7, step 1.11) alerts when a device's oldest unsent command is 10 min old (N33, ADR 0015 B6); a backlog with no readable age counts from its first report |
 | AuditHasher | Phase 3 | background chainer per site (Phase 1 keeps a per-row SHA-256 only) |
 | ReportingCopy | nightly 03:00 IST (Phase 2) | refresh de-identified copy |
 
@@ -199,7 +199,7 @@ After a disposition commits, an outbox event makes Integration build a FHIR-shap
 Database (step 1.2b): roles `triagehub_owner`, `triagehub_app`, `triagehub_system` from `deploy/db/init/10-roles.sh`; one EF migration bundle per module context, built and run in order by `deploy/migrate` as the owner; every table with `site_id` gets forced RLS with the `site_read` / `site_write` policies from `SiteIsolationMigrations` (fail-closed when `app.scope` or `app.site_id` is unset, empty or unknown); development seed `deploy/db/seed/dev-seed.sql` (7 placeholder sites, staff by role, 4 devices per site) runs as the system role.
 
 ## 7. Observability
-Every request: trace id returned in `traceparent` and in problem details. Metrics: `http.server.request.duration` (p95 per route), `triage.saved` (by zone, offline flag), `sync.backlog.oldest_seconds` (from device heartbeats), `signalr.connections`, `rules.mismatch` (server vs device). Logs carry ids, never names/UHIDs (N23).
+Every request: trace id returned in `traceparent` and in problem details. Metrics: `http.server.request.duration` (p95 per route), `triage.saved` (by zone, offline flag), `sync.backlog.oldest_seconds` (from device heartbeats), `signalr.connections`, `rules.mismatch` (server vs device). Phase 1 (step 1.11) serves these as figures in `GET /ops/summary` (the S7 screen) rather than OpenTelemetry instruments; exporting them as gauges comes with a metrics backend (BACKLOG). Logs carry ids, never names/UHIDs (N23).
 
 ## 8. Phase 1 screens → endpoints
 | Screen | Main calls |
@@ -210,7 +210,7 @@ Every request: trace id returned in `traceparent` and in problem details. Metric
 | S4 Re-triage list | `GET /board/retriage`, `GET /board/attention` (U6b banner) |
 | S5 Board + full patient view | `GET /board`, `GET /board/attention`, `GET /staff/doctors-on-shift`, `GET /arrivals/{id}/doctor-contacts`, `POST /arrivals/{id}/doctor-contacts/{contactId}/amendments`, `GET /arrivals/{id}`, `GET /arrivals/{id}/previous-visits`, `POST /arrivals/{id}/seen`, `POST /arrivals/{id}/assessments`, `POST /arrivals/{id}/treatments`, `POST /arrivals/{id}/treatments/{entryId}/amendments`, `POST /arrivals/{id}/mlc`, `POST /arrivals/{id}/disposition`, `GET`/`POST /arrivals/{id}/ehealth-summary` (ADR 0017) |
 | S6 Display | `GET /display`, SignalR |
-| S7 Live ops | `GET /ops/summary`, `GET /ops/devices` |
+| S7 Live ops | `GET /ops/summary`, `GET /ops/devices` (Admin; a hospital manager or site admin sees their own site's devices, alerts and request counts; latency and error figures are system-wide, this instance's last hour in memory) |
 | S8 Seven-site overview | `GET /overview/sites` |
 | all | `GET /changes?since=`, SignalR `/api/v1/hubs/live` |
 

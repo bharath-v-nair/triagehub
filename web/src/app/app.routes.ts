@@ -58,7 +58,7 @@ export const routes: Routes = [
     path: 'ops',
     title: 'Live ops',
     canMatch: [roleGuard(ROUTE_ROLES.ops)],
-    ...screen('Live ops', 'S7, step 1.9.'),
+    loadComponent: () => import('./features/ops/ops-screen').then((m) => m.OpsScreen),
   },
   {
     path: 'overview',

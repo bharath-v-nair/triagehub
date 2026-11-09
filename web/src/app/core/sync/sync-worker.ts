@@ -42,6 +42,9 @@ export function alarmAt(entries: readonly OutboxEntry[]): number | null {
  */
 export class SyncWorker {
   readonly pending = signal(0);
+  /** Not yet accepted by the server (pending or rejected), and when the oldest was saved: reported to the ops view (N33). */
+  readonly unsent = signal(0);
+  readonly oldestUnsentAt = signal<number | null>(null);
   readonly conflicts = signal(0);
   readonly rejected = signal(0);
   readonly alarm = signal(false);
@@ -109,6 +112,11 @@ export class SyncWorker {
   async refresh(): Promise<void> {
     const entries = await this.db.outbox.toArray();
     this.pending.set(entries.filter((e) => e.status === 'pending').length);
+    const notSent = entries.filter(unsynced);
+    this.unsent.set(notSent.length);
+    this.oldestUnsentAt.set(
+      notSent.length ? notSent.reduce((m, e) => Math.min(m, e.createdAt), Infinity) : null,
+    );
     this.conflicts.set(entries.filter((e) => e.status === 'conflict').length);
     this.rejected.set(entries.filter((e) => e.status === 'rejected').length);
     clearTimeout(this.#alarmTimer);

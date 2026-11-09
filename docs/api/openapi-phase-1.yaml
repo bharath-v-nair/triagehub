@@ -971,25 +971,87 @@ paths:
   /ops/summary:
     get:
       tags: [Ops]
-      summary: Live ops view (admin)
+      summary: Live ops view (S7, step 1.11)
+      description: >
+        System admin (central: all sites) and hospital manager or site admin (own site only, through the site scope): health,
+        load, latency, errors, unsent commands on devices and the N33 alerts. Load figures are this API instance's last hour,
+        in memory. No patient data. Every device reports X-Sync-Backlog, X-Sync-Oldest-Age and X-Storage-Persisted on every
+        call (see the parameters); an alert fires when a device's oldest unsent command is 10 minutes old (ADR 0015 B6).
       responses:
         '200':
           content:
             application/json:
               schema:
                 type: object
+                required: [generatedAt, scope, health, requestsPerSecond, requests15m, errors15m, errorRate, signalrConnections, unsentCommands, devicesWithUnsent, rulesMismatches24h, alerts, minutes, requestsBySite]
                 properties:
-                  requestsPerSecond: { type: number }
-                  p95Ms: { type: number }
+                  generatedAt: { type: string, format: date-time }
+                  scope: { type: string, enum: [all_sites, site] }
+                  health:
+                    type: object
+                    required: [database, liveUpdates]
+                    properties:
+                      database: { type: string, enum: [ok, down] }
+                      liveUpdates:
+                        type: object
+                        required: [status, deadLetters]
+                        properties:
+                          status: { type: string, enum: [ok, lagging, stopped, unknown], description: 'oldest undispatched event over 10 s: lagging; over 60 s: stopped' }
+                          oldestPendingSeconds: { type: integer, nullable: true }
+                          deadLetters: { type: integer }
+                  requestsPerSecond: { type: number, description: Over the last full minute }
+                  readP95Ms: { type: number, nullable: true, description: 'Last 5 minutes; target under 500 ms (N2)' }
+                  writeP95Ms: { type: number, nullable: true, description: 'Last 5 minutes; target under 300 ms (N1)' }
+                  requests15m: { type: integer }
+                  errors15m: { type: integer, description: Server errors (5xx) }
                   errorRate: { type: number }
                   signalrConnections: { type: integer }
-                  oldestUnsyncedSeconds: { type: integer }
+                  unsentCommands: { type: integer }
+                  devicesWithUnsent: { type: integer }
+                  oldestUnsyncedSeconds: { type: integer, nullable: true }
                   rulesMismatches24h: { type: integer }
+                  alerts:
+                    type: array
+                    items:
+                      type: object
+                      required: [kind, deviceId, siteCode, label, deviceKind, backlog]
+                      properties:
+                        kind: { type: string, enum: [device_backlog] }
+                        deviceId: { type: string, format: uuid }
+                        siteCode: { type: string }
+                        label: { type: string }
+                        deviceKind: { type: string, enum: [tablet, desk, workstation, display, laptop] }
+                        backlog: { type: integer }
+                        oldestUnsentSeconds: { type: integer, nullable: true }
+                        notSeenSeconds: { type: integer, nullable: true }
+                  minutes:
+                    type: array
+                    description: The last 60 minutes, oldest first; the last one is the current (partial) minute
+                    items:
+                      type: object
+                      required: [at, requests, errors]
+                      properties:
+                        at: { type: string, format: date-time }
+                        requests: { type: integer }
+                        errors: { type: integer }
+                        readP95Ms: { type: number, nullable: true }
+                        writeP95Ms: { type: number, nullable: true }
+                  requestsBySite:
+                    type: array
+                    items:
+                      type: object
+                      required: [siteCode, lastMinute, last15m]
+                      properties:
+                        siteCode: { type: string }
+                        lastMinute: { type: integer }
+                        last15m: { type: integer }
           description: Summary
+        '403': { $ref: '#/components/responses/Problem' }
   /ops/devices:
     get:
       tags: [Ops]
-      summary: Devices with last-seen, sync backlog and storage-protected flag
+      summary: Devices with last seen, unsent commands and storage protection (S7)
+      description: Alerts first, then commands waiting, then the rest; a site role sees only its own site's devices.
       responses:
         '200':
           content:
@@ -998,14 +1060,19 @@ paths:
                 type: array
                 items:
                   type: object
+                  required: [deviceId, siteCode, label, kind, status]
                   properties:
                     deviceId: { type: string, format: uuid }
                     siteCode: { type: string }
+                    label: { type: string }
                     kind: { type: string, enum: [tablet, desk, workstation, display, laptop, wall_board] }
-                    lastSeenAt: { type: string, format: date-time }
-                    backlog: { type: integer }
-                    storagePersisted: { type: boolean }
+                    lastSeenAt: { type: string, nullable: true, format: date-time }
+                    backlog: { type: integer, nullable: true, description: Unsent commands at the last report; null if it never reported }
+                    oldestUnsentAt: { type: string, nullable: true, format: date-time }
+                    storagePersisted: { type: boolean, nullable: true }
+                    status: { type: string, enum: [alert, unsent, ok, never_seen] }
           description: Devices
+        '403': { $ref: '#/components/responses/Problem' }
   /overview/sites:
     get:
       tags: [Ops]
@@ -1077,6 +1144,24 @@ components:
         Client-made UUIDv7 command id; a resend of the same request returns the first result (a stored 2xx as 200, with
         Idempotent-Replayed). The same key with a different method, path or body, or a key already used at another site,
         gets 422. A missing or non-UUIDv7 key gets 400. Receipts are kept 30 days.
+    SyncBacklog:
+      name: X-Sync-Backlog
+      in: header
+      required: false
+      schema: { type: integer, minimum: 0, maximum: 100000 }
+      description: Sent by every device on every call (S7, N33). Commands saved on the device and not yet accepted by the server; an unreadable value is ignored
+    SyncOldestAge:
+      name: X-Sync-Oldest-Age
+      in: header
+      required: false
+      schema: { type: integer, minimum: 0 }
+      description: Seconds since the oldest unsent command was saved (an age, so a wrong device clock cannot move it); missing with a backlog, the server counts from its first report
+    StoragePersisted:
+      name: X-Storage-Persisted
+      in: header
+      required: false
+      schema: { type: string, enum: ['1', '0'] }
+      description: Whether the browser granted persistent storage (hazard H7)
     DeviceTime:
       name: X-Device-Time
       in: header

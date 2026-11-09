@@ -1,0 +1,328 @@
+@switch (feed.state()) {
+  @case ('offline') {
+    <div class="alert" data-tone="warning" role="alert">
+      <svg thIcon="alert"></svg>
+      <div>
+        <div class="alert-title">This laptop is offline: figures from {{ dataAge() }}</div>
+        Clinical screens are not affected. Reconnect to see live numbers.
+      </div>
+    </div>
+  }
+  @case ('error') {
+    <div class="alert" data-tone="warning" role="alert">
+      <svg thIcon="alert"></svg>
+      <div>
+        <div class="alert-title">The ops figures did not load</div>
+        Clinical screens are not affected. It tries again every 5 seconds.
+      </div>
+    </div>
+  }
+  @case ('signin') {
+    <div class="alert" data-tone="warning" role="alert">
+      <div>Sign in again to see live ops.</div>
+    </div>
+  }
+}
+
+@if (s(); as s) {
+  <div class="top">
+    @if (alerts().length) {
+      <ul class="alerts" aria-label="Devices that need action">
+        @for (a of alerts(); track a.deviceId) {
+          <li class="head" data-tone="critical" role="alert">
+            <span class="glyph" aria-hidden="true"><svg thIcon="alert"></svg></span>
+            <div class="min-w-0">
+              <h2 class="title">{{ a.text.title }}</h2>
+              <p class="detail">{{ a.text.body }}</p>
+            </div>
+          </li>
+        }
+      </ul>
+    } @else {
+      <section class="head" [attr.data-tone]="head()!.tone" aria-labelledby="ops-head">
+        <span class="glyph" aria-hidden="true">
+          <svg [thIcon]="head()!.tone === 'ok' ? 'check' : 'alert'"></svg>
+        </span>
+        <div class="min-w-0">
+          <h2 id="ops-head" class="title">{{ head()!.title }}</h2>
+          <p class="detail">{{ head()!.detail }}</p>
+        </div>
+      </section>
+    }
+    <p class="fresh hint">
+      <span class="scope">{{ scopeLabel() }}</span>
+      <span
+        >Updated <time class="num">{{ s.generatedAt | date: 'HH:mm:ss' }}</time> · every 5 s</span
+      >
+    </p>
+  </div>
+
+  <dl class="kpis panel">
+    <div class="lead">
+      <dt>Not yet on the server</dt>
+      <dd [attr.data-state]="s.alerts.length ? 'alert' : 'ok'">
+        <span class="v num">{{ s.unsentCommands }}</span>
+        <span class="n">{{
+          s.unsentCommands
+            ? 'records on ' +
+              s.devicesWithUnsent +
+              (s.devicesWithUnsent === 1 ? ' device' : ' devices')
+            : 'every device has sent everything'
+        }}</span>
+      </dd>
+    </div>
+    <div>
+      <dt>System</dt>
+      <dd [attr.data-state]="systemState()">
+        <span class="v">{{ systemWord() }}</span>
+        <span class="n">{{ s.signalrConnections }} screens live</span>
+      </dd>
+    </div>
+    <div>
+      <dt>Requests</dt>
+      <dd>
+        <span class="v num">{{ perMinute() | number }}<small>/min</small></span>
+        <span class="n">last minute</span>
+      </dd>
+    </div>
+    <div>
+      <dt>Saving speed</dt>
+      <dd [attr.data-state]="(s.writeP95Ms ?? 0) > writeTarget ? 'over' : 'ok'">
+        <span class="v num"
+          >{{
+            s.writeP95Ms === null || s.writeP95Ms === undefined
+              ? '–'
+              : (s.writeP95Ms | number: '1.0-0')
+          }}<small>ms</small></span
+        >
+        <span class="n">{{
+          (s.writeP95Ms ?? 0) > writeTarget
+            ? 'over the ' + writeTarget + ' ms target'
+            : '95% under this · target ' + writeTarget
+        }}</span>
+      </dd>
+    </div>
+    <div>
+      <dt>Loading speed</dt>
+      <dd [attr.data-state]="(s.readP95Ms ?? 0) > readTarget ? 'over' : 'ok'">
+        <span class="v num"
+          >{{
+            s.readP95Ms === null || s.readP95Ms === undefined
+              ? '–'
+              : (s.readP95Ms | number: '1.0-0')
+          }}<small>ms</small></span
+        >
+        <span class="n">{{
+          (s.readP95Ms ?? 0) > readTarget
+            ? 'over the ' + readTarget + ' ms target'
+            : '95% under this · target ' + readTarget
+        }}</span>
+      </dd>
+    </div>
+    <div>
+      <dt>Server errors</dt>
+      <dd [attr.data-state]="s.errors15m > 0 ? 'some' : 'ok'">
+        <span class="v num">{{ s.errors15m }}</span>
+        <span class="n">of {{ s.requests15m | number }} requests, 15 min</span>
+      </dd>
+    </div>
+    <div>
+      <dt>Rule check</dt>
+      <dd [attr.data-state]="s.rulesMismatches24h ? 'over' : 'ok'">
+        <span class="v num">{{ s.rulesMismatches24h }}</span>
+        <span class="n">{{
+          s.rulesMismatches24h ? 'tablet and server disagreed, 24 h' : 'tablet = server zone, 24 h'
+        }}</span>
+      </dd>
+    </div>
+  </dl>
+
+  <div class="charts">
+    <section class="panel chart" aria-labelledby="c-traffic">
+      <div class="panel-head">
+        <h3 id="c-traffic" class="panel-title">Requests per minute</h3>
+        <span class="hint num"
+          >{{ traffic().total | number }} in the hour · peak {{ traffic().peak }}/min</span
+        >
+      </div>
+      <figure>
+        <span class="ymax num" aria-hidden="true">{{ traffic().max }}/min</span>
+        <span class="ymid num" aria-hidden="true">{{ traffic().max / 2 }}</span>
+        <svg
+          [attr.viewBox]="'0 0 ' + W + ' ' + H"
+          preserveAspectRatio="none"
+          role="img"
+          [attr.aria-label]="
+            traffic().total +
+            ' requests in the last hour, peak ' +
+            traffic().peak +
+            ' a minute, ' +
+            traffic().errors +
+            ' server errors'
+          "
+        >
+          <line class="grid" x1="0" [attr.x2]="W" [attr.y1]="H / 2" [attr.y2]="H / 2" />
+          <line class="base" x1="0" [attr.x2]="W" [attr.y1]="H" [attr.y2]="H" />
+          @for (b of traffic().bars; track $index) {
+            <rect
+              [attr.class]="b.errors ? 'bar err' : 'bar'"
+              [attr.x]="b.x"
+              [attr.y]="b.y"
+              [attr.width]="b.width"
+              [attr.height]="b.height"
+            />
+          }
+        </svg>
+        <figcaption class="axis hint"><span>60 min ago</span><span>now</span></figcaption>
+      </figure>
+      <p class="legend hint">
+        <i class="k bar" aria-hidden="true"></i>requests
+        <i class="k err" aria-hidden="true"></i>minute with a server error ({{ traffic().errors }}
+        in the hour)
+      </p>
+    </section>
+
+    <section class="panel chart" aria-labelledby="c-latency">
+      <div class="panel-head">
+        <h3 id="c-latency" class="panel-title">Response time, p95</h3>
+        <span class="hint">{{
+          latency().overWrite || latency().overRead
+            ? latency().overWrite + latency().overRead + ' minutes over target'
+            : 'Within target all hour'
+        }}</span>
+      </div>
+      <figure>
+        <span class="ymax num" aria-hidden="true">{{ latency().max }} ms</span>
+        <div class="plot">
+          <svg
+            [attr.viewBox]="'0 0 ' + W + ' ' + H"
+            preserveAspectRatio="none"
+            role="img"
+            [attr.aria-label]="
+              'Saving p95 ' +
+              (s.writeP95Ms ?? 0) +
+              ' ms against ' +
+              writeTarget +
+              ' ms; loading p95 ' +
+              (s.readP95Ms ?? 0) +
+              ' ms against ' +
+              readTarget +
+              ' ms'
+            "
+          >
+            <line
+              class="target"
+              x1="0"
+              [attr.x2]="W"
+              [attr.y1]="latency().writeTargetY"
+              [attr.y2]="latency().writeTargetY"
+            />
+            <line
+              class="target read"
+              x1="0"
+              [attr.x2]="W"
+              [attr.y1]="latency().readTargetY"
+              [attr.y2]="latency().readTargetY"
+            />
+            <line class="base" x1="0" [attr.x2]="W" [attr.y1]="H" [attr.y2]="H" />
+            <path class="line read" [attr.d]="latency().read" />
+            <path class="line write" [attr.d]="latency().write" />
+          </svg>
+          <span class="tlabel num" [style.top.%]="(latency().writeTargetY / H) * 100"
+            >save {{ writeTarget }}</span
+          >
+          <span class="tlabel num" [style.top.%]="(latency().readTargetY / H) * 100"
+            >load {{ readTarget }}</span
+          >
+        </div>
+        <figcaption class="axis hint"><span>60 min ago</span><span>now</span></figcaption>
+      </figure>
+      <p class="legend hint">
+        <i class="k write" aria-hidden="true"></i>saving
+        <i class="k read" aria-hidden="true"></i>loading
+        <i class="k target" aria-hidden="true"></i>targets
+      </p>
+    </section>
+
+    <section class="panel sites" aria-labelledby="c-sites">
+      <div class="panel-head">
+        <h3 id="c-sites" class="panel-title">By site</h3>
+        <span class="hint">requests, 15 min</span>
+      </div>
+      <ul>
+        @for (x of bySite(); track x.siteCode) {
+          <li>
+            <span class="code">{{ x.siteCode }}</span>
+            <span class="track" aria-hidden="true"><i [style.width.%]="x.pct"></i></span>
+            <span class="num">{{ x.last15m | number }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  </div>
+
+  <section class="panel devices" aria-labelledby="dev-title">
+    <div class="panel-head">
+      <h3 id="dev-title" class="panel-title">Devices</h3>
+      <span class="hint">{{ deviceCounts() }}</span>
+    </div>
+    @if (groups().active.length) {
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Device</th>
+            <th scope="col">Site</th>
+            <th scope="col">Last seen</th>
+            <th scope="col">Not yet on server</th>
+            <th scope="col">Storage</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of groups().active; track d.deviceId) {
+            <tr [attr.data-status]="status(d)">
+              <th scope="row">
+                <span class="dev-name">{{ d.label }}</span>
+                <span class="kind">{{ kindLabel(d.kind) }}</span>
+              </th>
+              <td>{{ d.siteCode }}</td>
+              <td class="num">{{ seen(d) }}</td>
+              <td class="num unsent">{{ unsent(d) }}</td>
+              <td>{{ storageWord(d) }}</td>
+              <td>
+                <span class="status">
+                  @if (status(d) !== 'ok') {
+                    <svg [thIcon]="status(d) === 'unsent' ? 'sync' : 'alert'"></svg>
+                  }
+                  {{ statusWord(d) }}
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p class="pad hint">No device has connected yet.</p>
+    }
+    @if (groups().neverSeen.length) {
+      <details class="never">
+        <summary>
+          {{ groups().neverSeen.length }} registered
+          {{ groups().neverSeen.length === 1 ? 'device has' : 'devices have' }} never connected
+        </summary>
+        <p class="hint">
+          @for (d of groups().neverSeen; track d.deviceId; let last = $last) {
+            {{ d.label }}{{ last ? '' : ' · ' }}
+          }
+        </p>
+      </details>
+    }
+  </section>
+} @else if (feed.state() === 'loading') {
+  <div class="loading" aria-hidden="true">
+    <div class="skeleton h-16"></div>
+    <div class="skeleton h-24"></div>
+    <div class="skeleton h-48"></div>
+  </div>
+  <p class="sr-only" role="status">Loading live ops</p>
+}

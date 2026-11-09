@@ -76,6 +76,37 @@ public static class SqlWriter
         Outbox(sql, e, Changes.DisplayType, "display", $"'token', {TokenOf(a)}, 'zone', {L(display.Zone)}, 'state', {L(display.State)}");
     }
 
+    /// <summary>The seeded device of a site and kind (<c>deploy/db/seed/dev-seed.sql</c>: k = 1 tablet, 2 desk, 3 workstation, 4 display).</summary>
+    public static Guid SeededDevice(int site, int k) => Guid.Parse($"01930000-0003-7000-8000-{site * 10 + k:000000000000}");
+
+    /// <summary>The device planted with a stuck backlog for the ops view's N33 alert (listed in the manifest).</summary>
+    public static Guid StuckDevice => SeededDevice(3, 1);
+
+    /// <summary>
+    /// The demo's devices for the ops view (S7): every seeded device seen in the last minute with an empty queue and protected
+    /// storage, except the planted one: site 3's tablet, last seen 14 minutes ago holding 2 commands for 16 minutes (N33 alert).
+    /// </summary>
+    public static string DeviceState(DateTimeOffset now)
+    {
+        var sql = new StringBuilder(Begin);
+        for (var site = 1; site <= 7; site++)
+        {
+            for (var k = 1; k <= 4; k++)
+            {
+                var id = SeededDevice(site, k);
+                var stuck = id == StuckDevice;
+                var seen = stuck ? now.AddMinutes(-14) : now.AddSeconds(-((site * 13 + k * 7) % 50));
+                sql.Append($"""
+                    update identity.device set last_seen_at = {T(seen)}, sync_backlog = {(stuck ? 2 : 0)}, sync_oldest_at = {(stuck ? T(now.AddMinutes(-16)) : "null")},
+                      sync_reported_at = {T(seen)}, storage_persisted = {B(k != 4)} where id = {G(id)};
+
+                    """);
+            }
+        }
+
+        return sql.Append(Commit).ToString();
+    }
+
     private static void Register(StringBuilder sql, SyntheticArrival a)
     {
         var p = a.Patient;

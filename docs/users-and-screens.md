@@ -31,7 +31,7 @@ Outside recipients (no login; receive reports): DHS / DME (monthly triage report
 | S4 Re-triage list: who is due/overdue, by zone | nurse | 1 |
 | S5 Zone board + full patient view: live board (filter "my zone"), elapsed timers (target / overdue / critical, text + colour); patient view with triage, assessment, treatment in ED, previous ED visits, MLC, disposition (detail in §2a, ADR 0017) | doctor | 1 |
 | S6 Waiting-room display: tokens per zone queue; "waiting to see a nurse" panel grey, never black (ADR 0017) | TV | 1 |
-| S7 Live ops view: health, req/s, p95, errors, sync backlog, device last-seen | you | 1 |
+| S7 Live ops view: health, requests, p95, errors, unsent commands on devices (N33 alert), device last seen | you; hospital manager (own site's devices, step 1.11) | 1 |
 | S8 Seven-site overview: per-site mode, today's volume, key times, completeness, stepped-wedge heatmap | PI, coordinator | 1 |
 | S9 Hospital ED dashboard: live census by zone, waits vs targets, arrivals by hour vs typical, LWBS, dispositions | hospital manager | 2 |
 | S10 Patient timeline + audit trail | doctor, admin, clinical architect | 2 |

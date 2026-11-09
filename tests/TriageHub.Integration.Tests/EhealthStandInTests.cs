@@ -58,8 +58,13 @@ public sealed class EhealthStandInTests(SessionEnvironment env) : IClassFixture<
         await visits.CloseAsync(doctor, doctorId, arrival, "Acute asthma", "admitted_ward");
         await visits.DrainOutboxAsync();
 
-        Assert.True(await visits.SendSummariesAsync(api) >= 1);
+        // The sender takes 20 due summaries per batch, oldest first, from a database other tests share: send until ours goes.
         var row = $"from integration.ehealth_visit_summary where arrival_id = '{arrival}'";
+        for (var batch = 0; batch < 20 && await env.ScalarAsync($"select status {row}") == "queued"; batch++)
+        {
+            Assert.True(await visits.SendSummariesAsync(api) >= 1);
+        }
+
         var reference = await env.ScalarAsync($"select adapter_ref {row}");
         Assert.Equal("sent", await env.ScalarAsync($"select status {row}"));
         var received = Assert.Single(standIn.State.Received, r => r.Uhid == uhid);

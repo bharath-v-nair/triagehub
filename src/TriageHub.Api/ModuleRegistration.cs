@@ -34,6 +34,7 @@ internal static class ModuleRegistration
     public static IServiceCollection AddLiveHub(this IServiceCollection services) => services.AddSignalR().Services
         .AddSingleton<LiveConnections>()
         .AddSingleton<ILiveConnectionCloser>(sp => sp.GetRequiredService<LiveConnections>())
+        .AddSingleton<ILiveConnectionCount>(sp => sp.GetRequiredService<LiveConnections>())
         .AddSingleton<IChangePublisher, LiveChangePublisher>()
         .AddHostedService<LiveConnectionWatcher>();
 

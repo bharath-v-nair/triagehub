@@ -68,7 +68,7 @@ public sealed class LiveHub(LiveConnections connections, ISessionValidator valid
 /// Open hub connections with the shift session (none for a display) and device each belongs to (review S5), so sign-out
 /// and revocation close them at once.
 /// </summary>
-public sealed class LiveConnections : ILiveConnectionCloser
+public sealed class LiveConnections : ILiveConnectionCloser, ILiveConnectionCount
 {
     private readonly ConcurrentDictionary<string, LiveConnection> _open = new();
 

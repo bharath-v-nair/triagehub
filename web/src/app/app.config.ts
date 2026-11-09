@@ -1,4 +1,9 @@
-import { provideHttpClient, withFetch, withXsrfConfiguration } from '@angular/common/http';
+import {
+  provideHttpClient,
+  withFetch,
+  withInterceptors,
+  withXsrfConfiguration,
+} from '@angular/common/http';
 import {
   type ApplicationConfig,
   isDevMode,
@@ -7,6 +12,7 @@ import {
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { routes } from './app.routes';
+import { deviceReportInterceptor } from './core/platform/device-report';
 import { provideCore } from './core/providers';
 
 export const appConfig: ApplicationConfig = {
@@ -16,6 +22,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(
       withFetch(),
       withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' }),
+      withInterceptors([deviceReportInterceptor]),
     ),
     provideCore(),
     provideServiceWorker('ngsw-worker.js', {
