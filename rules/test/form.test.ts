@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { read, ruleSet } from './support';
+import { read, versions } from './support';
 
-// ADR 0015 B2: rule v1 is the form. One rule per R12 checkbox item, with the form's own id, wording and section.
+// ADR 0015 B2: rule v1 is the form; later versions keep every form item. One rule per R12 checkbox item, with the form's own id, wording and section.
 const r12 = read('../docs/sources/go-998-triage-format.md');
 const block = r12.slice(r12.indexOf('## 3. Triage Format as JSON'));
 const form = JSON.parse(block.slice(block.indexOf('```json') + 7, block.indexOf('```', block.indexOf('```json') + 7)));
@@ -10,7 +10,7 @@ const items = form.sections
   .flatMap((s: any) => s.fields.map((f: any) => ({ section: s.title, ...f })));
 const zoneOf = (section: string) => section.split(' ')[0].toLowerCase();
 
-describe('rule version 1 follows the G.O. 998/2020 form', () => {
+describe.each(versions.map((v) => [v.name, v] as const))('rule version %s follows the G.O. 998/2020 form', (name, { ruleSet }) => {
   it('has exactly one rule per form item, with its label, section and zone', () => {
     expect(items).toHaveLength(88);
     for (const item of items) {
@@ -25,7 +25,7 @@ describe('rule version 1 follows the G.O. 998/2020 form', () => {
     for (const rule of ruleSet.rules.filter((r: any) => !formIds.has(r.id))) {
       expect(rule.gapFill, rule.id).toBe(true);
       expect(rule.id).toMatch(/^(gap|alert)_/);
-      expect(rule.source).toMatch(/ADR 00(07|15|17)/);
+      expect(rule.source).toMatch(/ADR 00(07|15|17|19)/);
     }
   });
 
@@ -38,7 +38,7 @@ describe('rule version 1 follows the G.O. 998/2020 form', () => {
 
   it('is marked provisional with the re-triage minutes of ADR 0007', () => {
     expect(ruleSet.provisional).toBe(true);
-    expect(ruleSet.notice).toBe('v1 provisional: demo only, not clinically approved');
+    expect(ruleSet.notice).toBe(`${name} provisional: demo only, not clinically approved`);
     expect(ruleSet.retriageMinutes).toEqual({ red: 15, yellow: 15, green: 60 });
   });
 });

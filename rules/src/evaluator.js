@@ -53,6 +53,12 @@
     if (Array.isArray(spec)) return "enum";
     return isObject(spec) ? spec.type : spec;
   }
+
+  /**
+   * An answer that means "not known" ({"type": "enum", "values": [...], "unknown": ["not_assessed"]}): accepted and kept
+   * in the record, but read as missing (null), so it can only make a suggestion incomplete (ADR 0015 B1; step R1).
+   */
+  function unknownValues(spec) { return isObject(spec) && spec.type === "enum" && Array.isArray(spec.unknown) ? spec.unknown : []; }
   function isLiteral(x) { return typeof x === "string" || typeof x === "number" || typeof x === "boolean"; }
 
   /**
@@ -105,6 +111,7 @@
         ? list.every(function (x) { return typeof x === "string"; }) && isVar(a) && kind(known[a["var"]]) !== "list"
         : isVar(list) && kind(known[list["var"]]) === "list" && typeof a === "string";
       if (!listOk) problems.push(where + ": in needs a string and a list input, or an input and a list of strings");
+      else if (Array.isArray(list)) list.forEach(function (x) { enumLiteral(known[a["var"]], x, where, problems); });
     } else {
       if (op !== "+" && op !== "*" && args.length !== 2) problems.push(where + ": " + op + " takes two operands");
       lintArgs(false);
@@ -112,10 +119,22 @@
         var guard = op === "!==" && guardedVar(node) !== null;
         var pair = args.length === 2 && ((isVar(args[0]) && (isLiteral(args[1]) || args[1] === null)) || (isVar(args[1]) && (isLiteral(args[0]) || args[0] === null)));
         if (!pair) problems.push(where + ": " + op + " compares an input with one literal only");
+        else if (args.length === 2) {
+          var v = isVar(args[0]) ? args[0] : args[1], lit = isVar(args[0]) ? args[1] : args[0];
+          enumLiteral(known[varName(v)], lit, where, problems);
+        }
         if (strict && !guard && (op === "!==" || args.indexOf(null) !== -1)) problems.push(where + ": " + op + " can hold for a missing value; only {\"!==\": [var, null]} guards are allowed");
       }
       var numeric = args.some(function (x) { return typeof x === "number" || (isObject(x) && (opOf(x) === "+" || opOf(x) === "*")); });
       if (has(ORDERING, op) || op === "+" || op === "*" || ((op === "===" || op === "!==") && numeric)) unguarded(node[op]);
+    }
+  }
+
+  /** A literal compared with a declared-values input must be one of its values: an "unknown" answer is null by then, so a rule on it could never fire. */
+  function enumLiteral(spec, literal, where, problems) {
+    if (!isObject(spec) || spec.type !== "enum" || literal === null) return;
+    if (!has(spec.values || [], literal)) {
+      problems.push(where + ": " + JSON.stringify(literal) + (has(unknownValues(spec), literal) ? " is read as missing; no rule may test it" : " is not a value of the input"));
     }
   }
 
@@ -149,9 +168,13 @@
     return problems;
   }
 
-  /** Types: a list of allowed strings, "boolean", "string", "list", or {"type": "integer" | "number", "min", "max"}. */
+  /**
+   * Types: a list of allowed strings, "boolean", "string", "list", {"type": "integer" | "number", "min", "max"}, or
+   * {"type": "enum", "values": [...], "unknown": [...]}.
+   */
   function hasType(value, spec) {
     if (Array.isArray(spec)) return has(spec, value);
+    if (isObject(spec) && spec.type === "enum") return has(spec.values || [], value) || has(unknownValues(spec), value);
     if (isObject(spec)) {
       if (typeof value !== "number" || !isFinite(value)) return false;
       if (spec.type === "integer" && Math.floor(value) !== value) return false;
@@ -187,6 +210,7 @@
       var value = Object.prototype.hasOwnProperty.call(source, name) ? source[name] : null;
       if (value === undefined) value = null;
       if (value !== null && !hasType(value, def.inputs[name])) { invalid.push(name); value = null; }
+      if (has(unknownValues(def.inputs[name]), value)) value = null;
       if (Array.isArray(value)) {
         var allowed = items[name] || [];
         var known = value.filter(function (x) { return has(allowed, x); });

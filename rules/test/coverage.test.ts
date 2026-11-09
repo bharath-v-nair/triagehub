@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { evaluate, golden, inputsOf, ruleSet } from './support';
+import { versions } from './support';
 
 // ADR 0015 B1/B2 and plan step 1.4: every rule fires somewhere; every numeric boundary is tested on both sides
 // within the population the rule applies to; every numeric input has absent, null and 0 fixtures.
-const cases = golden.cases.map((c) => ({ c, inputs: inputsOf(c), result: evaluate(inputsOf(c)) }));
-
 const bands: Record<string, [number, number]> = {
   adult: [216, Infinity], child_under_1: [0, 12], child_1_to_5: [12, 72], child_6_to_12: [72, 156], child_13_to_17: [156, 216],
 };
@@ -29,7 +27,9 @@ function literals(node: any, out: [string, number][] = []): [string, number][] {
   return out;
 }
 
-describe('golden case coverage', () => {
+describe.each(versions.map((v) => [v.name, v] as const))('golden case coverage, rule version %s', (version, { golden, inputsOf, evaluate, ruleSet }) => {
+  const cases = golden.cases.map((c) => ({ c, inputs: inputsOf(c), result: evaluate(inputsOf(c)) }));
+
   it('every rule fires in at least one case', () => {
     const seen = new Set(cases.flatMap(({ result }) => [...result.firedRules, ...result.screenItems, ...result.alerts]));
     expect(ruleSet.rules.map((r: any) => r.id).filter((id: string) => !seen.has(id))).toEqual([]);
@@ -58,6 +58,18 @@ describe('golden case coverage', () => {
       if (!golden.cases.some((c) => c.omit?.includes(name) || (c.base === 'empty' && !(c.set && name in c.set)))) gaps.push(`${name} absent`);
       if (!golden.cases.some((c) => c.set && name in c.set && c.set[name] === null)) gaps.push(`${name} null`);
       if (!golden.cases.some((c) => inputsOf(c)[name] === 0)) gaps.push(`${name} 0`);
+    }
+    expect(gaps).toEqual([]);
+  });
+
+  // From rule version 2 (step R1); version 1 is published and its cases stay as they were.
+  it.skipIf(version === 'v1')('every yes/no and answer input has absent, explicit null and every "not known" answer (step R1)', () => {
+    const gaps: string[] = [];
+    for (const [input, type] of Object.entries(ruleSet.inputs) as [string, any][]) {
+      if (type !== 'boolean' && type?.type !== 'enum') continue;
+      if (!golden.cases.some((c) => c.omit?.includes(input) || (c.base === 'empty' && !(c.set && input in c.set)))) gaps.push(`${input} absent`);
+      if (!golden.cases.some((c) => c.set && input in c.set && c.set[input] === null)) gaps.push(`${input} null`);
+      for (const unknown of type?.unknown ?? []) if (!golden.cases.some((c) => inputsOf(c)[input] === unknown)) gaps.push(`${input} ${unknown}`);
     }
     expect(gaps).toEqual([]);
   });

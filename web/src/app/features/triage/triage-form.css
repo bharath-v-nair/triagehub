@@ -454,3 +454,56 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+
+/* "No pulse felt" (rule version 2): the pulse tile reads "No pulse" and takes no value while it is ticked. */
+.vital[data-off='true'] {
+  cursor: default;
+}
+.vital[data-off='true'] .v-unit {
+  display: none;
+}
+.vital[data-off='true'] .v-input::placeholder {
+  color: var(--foreground);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.no-pulse {
+  margin-top: 12px;
+}
+.no-pulse .hint {
+  margin: 4px 0 0;
+}
+/* The kit's black-outlined marker (ADR 0019 §12), never the Black zone fill: a doctor decides death. */
+.no-pulse-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 6px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.no-pulse-alert .dead-marker svg {
+  width: 0.8em;
+  height: 0.8em;
+}
+/* "Not assessed" is a valid answer but an unknown finding: chosen, it takes the warning look, never the petrol "done" look. */
+.chip[data-unknown='true'][aria-checked='true'] {
+  background: var(--alert-warning-tint);
+  border: 2px solid var(--alert-warning-fill);
+  color: var(--alert-warning-fg);
+}
+.chip[data-unknown='true'][aria-checked='true'] .check {
+  display: none;
+}
+.cspine-na {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--alert-warning-fg);
+}
+.cspine-na svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}

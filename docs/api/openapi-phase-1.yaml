@@ -1218,7 +1218,7 @@ components:
             ehealthLink: { type: string, format: uri, nullable: true, description: '"Open in eHealth" by UHID; null while UHID pending' }
     TriageInputs:
       type: object
-      description: G.O. 998/2020 Triage Format plus the inputs rule v1 needs (ADR 0007, ADR 0017). Missing = unknown. A new triage never copies an earlier triage's values.
+      description: G.O. 998/2020 Triage Format plus the inputs the rule versions need (ADR 0007, ADR 0017; version 2 from step R1). Missing = unknown. A new triage never copies an earlier triage's values. Each version reads only the inputs it declares and ignores the rest.
       properties:
         ageMonths: { type: integer, minimum: 0, description: 'Derived from the patient record (birth date or age estimate, months allowed), not typed on the form; the evaluator also receives the patient''s sex from the record (S14)' }
         pregnancy: { type: string, enum: [not_applicable, not_pregnant, pregnant, unknown], description: 'The single source of pregnancy status for the rules (S14). Asked for women 12-50 and for sex other / unknown aged 12-50: yes / no / not sure (= unknown) (ADR 0017); required for them, so a missing answer makes the suggestion incomplete' }
@@ -1234,9 +1234,11 @@ components:
         spo2: { type: integer, nullable: true }
         systolicBp: { type: integer, nullable: true }
         diastolicBp: { type: integer, nullable: true }
-        singleBreathCount: { type: integer, nullable: true, description: 'Asked only when cervicalSpineInjury is true (G.O. form, ADR 0017); null otherwise' }
-        cervicalSpineInjury: { type: boolean, nullable: true }
-        heartRate: { type: integer, nullable: true }
+        singleBreathCount: { type: integer, nullable: true, description: 'Asked only with a suspected cervical-spine injury (cervicalSpine = suspected; v1: cervicalSpineInjury true) (G.O. form, ADR 0017); null otherwise' }
+        cervicalSpine: { type: string, enum: ['no', suspected, not_assessed], nullable: true, description: 'Rule version 2 (step R1): the nurse''s answer to "Suspected cervical spine injury?". Required for every patient; not_assessed, null or absent are read as missing, so the suggestion is never Green without an answer. not_assessed is kept in the record' }
+        cervicalSpineInjury: { type: boolean, nullable: true, deprecated: true, description: 'Rule version 1 only (a tick box: false could not be told from "not assessed"); version 2 ignores it and reads cervicalSpine' }
+        heartRate: { type: integer, nullable: true, description: Blank when not measured or when noPulse is true }
+        noPulse: { type: boolean, nullable: true, description: 'Rule version 2 (step R1): the nurse''s explicit "No pulse" finding. true → Red at every age; with P or U on AVPU, or GCS 12 or less it also raises the alert alert_no_pulse_unresponsive ("No pulse on arrival · doctor now", ADR 0019 §12). A blank pulse is never read as no pulse (H24); false or null = not ticked' }
         temperatureC: { type: number, nullable: true, description: 'Required on the form; null only with temperatureNotMeasured (ADR 0017). Drives no rule. In °C to 2 decimals, whatever unit it was entered in, so a one-decimal °F reading round-trips (ADR 0019 §9)' }
         temperatureUnit: { type: string, enum: [F, C], nullable: true, description: 'The unit the nurse entered the reading in (ADR 0019 §9); shown back in it. Absent on triages saved before step U3 (they were entered in °C)' }
         temperatureNotMeasured: { type: boolean, default: false, description: '"Could not measure", for an unstable Red patient' }
@@ -1424,7 +1426,7 @@ components:
               gapFill: { type: boolean }
               appliesTo: { type: string, enum: [all, adult, child_under_1, child_1_to_5, child_6_to_12, child_13_to_17, pregnant] }
               condition: { type: object, description: 'JsonLogic (restricted operator set, null-guarded; ADR 0015 B1)' }
-        inputs: { type: object, additionalProperties: true, description: 'Every input the rules read, with its type; the evaluator passes absent ones as null (ADR 0015 B1)' }
+        inputs: { type: object, additionalProperties: true, description: 'Every input the rules read, with its type: a list of allowed strings, boolean, string, list, {type: integer | number, min, max}, or {type: enum, values, unknown} where an unknown value (e.g. not_assessed) is accepted and read as missing (step R1). The evaluator passes absent ones as null (ADR 0015 B1)' }
         requiredInputs:
           type: array
           description: Missing ones make the suggestion incomplete unless a Red or Yellow rule fires (ADR 0015 B1)

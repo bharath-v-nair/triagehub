@@ -28,6 +28,13 @@ export const VITALS = [
 ] as const;
 export type Vital = (typeof VITALS)[number];
 export type ListInput = 'complaints' | 'injuries' | 'mechanism';
+export type CervicalSpine = NonNullable<Schemas['TriageInputs']['cervicalSpine']>;
+/** The cervical-spine answers in their order on S3, as the tablet and the patient view word them. */
+export const CERVICAL_SPINE_ANSWERS: { value: CervicalSpine; label: string }[] = [
+  { value: 'no', label: 'No' },
+  { value: 'suspected', label: 'Yes, suspected' },
+  { value: 'not_assessed', label: 'Not assessed' },
+];
 
 export type TriageForm = Record<Vital, string> & {
   /** G.O. form header. Name is only shown back in the confirm-patient step; it is never sent with the triage. */
@@ -39,7 +46,10 @@ export type TriageForm = Record<Vital, string> & {
   /** The G.O. observation only (ADR 0017): "Noisy breathing / stridor" or "Patent airway". */
   airway: 'stridor' | 'patent' | null;
   avpu: 'alert' | 'voice' | 'pain' | 'unresponsive' | null;
-  cervicalSpineInjury: boolean;
+  /** The nurse's explicit "No pulse" finding (rule version 2, ADR 0019 §12); a blank pulse is never read as no pulse (H24). */
+  noPulse: boolean;
+  /** "Suspected cervical spine injury?" No / Yes, suspected / Not assessed; no default, so a blank is never read as "No". */
+  cervicalSpine: CervicalSpine | null;
   knownDiabetic: boolean;
   /** As typed, in `temperatureUnit` (ADR 0019 §9); stored in °C with the unit. */
   temperature: string;
@@ -65,7 +75,8 @@ export function blankTriage(unit: TempUnit = 'F'): TriageForm {
     pregnancy: null,
     airway: null,
     avpu: null,
-    cervicalSpineInjury: false,
+    noPulse: false,
+    cervicalSpine: null,
     knownDiabetic: false,
     temperature: '',
     temperatureUnit: unit,
@@ -122,8 +133,15 @@ export function buildInputs(f: TriageForm): Record<string, unknown> {
     airway: f.airway === 'patent' ? 'patent' : null,
     stridor: f.airway === null ? null : f.airway === 'stridor',
     avpu: f.avpu,
-    cervicalSpineInjury: f.cervicalSpineInjury,
-    singleBreathCount: f.cervicalSpineInjury ? v.singleBreathCount : null,
+    heartRate: f.noPulse ? null : v.heartRate,
+    noPulse: f.noPulse,
+    cervicalSpine: f.cervicalSpine,
+    // Rule version 1's tick box, for a site still on v1 (v2 ignores it): v1 read "not ticked" as no injury.
+    cervicalSpineInjury:
+      f.cervicalSpine === null || f.cervicalSpine === 'not_assessed'
+        ? null
+        : f.cervicalSpine === 'suspected',
+    singleBreathCount: f.cervicalSpine === 'suspected' ? v.singleBreathCount : null,
     knownDiabetic: f.knownDiabetic,
     temperatureC: f.temperatureNotMeasured ? null : temperatureC(f),
     temperatureUnit: f.temperatureNotMeasured ? null : f.temperatureUnit,

@@ -27,6 +27,7 @@ import {
   type TriageError,
   type TriageForm as Form,
   type Vital,
+  CERVICAL_SPINE_ANSWERS,
   blankTriage,
   buildInputs,
   buildTriage,
@@ -112,6 +113,7 @@ const INPUT_LABEL: Record<string, string> = {
   diastolicBp: 'diastolic BP',
   avpuOrGcs: 'AVPU or GCS',
   singleBreathCount: 'single breath count',
+  cervicalSpine: 'cervical spine',
   pregnancy: 'pregnancy',
 };
 /** The element to focus for a missing rule input or a form error (B4: focus and name the first one). */
@@ -122,6 +124,7 @@ const FIELD_ID: Record<string, string> = {
   airway: 'tf-airway',
   avpuOrGcs: 'tf-avpu',
   pregnancy: 'tf-pregnancy',
+  cervicalSpine: 'tf-cervicalSpine',
   temperature: 'tf-temperature',
   zone: 'tf-zone',
   reason: 'tf-reason',
@@ -137,7 +140,13 @@ const LIST_ZONE = /^(RED|YELLOW|GREEN)\s*[—-]\s*(.+)$/;
 const sentence = (t: string) => t.charAt(0) + t.slice(1).toLowerCase();
 /** Rule variables that are not a reading on the form, and the field a reading variable sits in. */
 const GUARDS = new Set(['ageMonths', 'sex', 'pregnancy', 'temperatureUnit']);
-const VAR_FIELD: Record<string, string> = { temperatureC: 'temperature', stridor: 'airway' };
+const VAR_FIELD: Record<string, string> = {
+  temperatureC: 'temperature',
+  stridor: 'airway',
+  noPulse: 'heartRate',
+};
+/** The rule version 2 alert that shows the "No pulse on arrival · doctor now" marker (ADR 0019 §12). */
+export const NO_PULSE_ALERT = 'alert_no_pulse_unresponsive';
 
 function vars(node: unknown, out: Set<string>): Set<string> {
   if (Array.isArray(node)) node.forEach((n) => vars(n, out));
@@ -177,6 +186,8 @@ export class TriageForm {
   protected readonly reasons = REASONS;
   protected readonly range = TEMP_RANGE;
   protected readonly zoneWord = zoneWord;
+  protected readonly cervicalSpineAnswers = CERVICAL_SPINE_ANSWERS;
+  protected readonly noPulseAlert = NO_PULSE_ALERT;
   protected readonly form = signal<Form>(blankTriage());
   protected readonly chosenZone = signal<ConfirmedZone | null>(null);
   /** "Choose another zone" opens the override panel in the decision bar. */
@@ -263,6 +274,11 @@ export class TriageForm {
     return !p.fromDesk || !p.sex || p.sex === 'unknown';
   });
   protected readonly askPregnancy = computed(() => pregnancyAsked(this.form()));
+  /** "No pulse" only on a rule version that reads it (v2 on): on v1 it would change nothing and could mislead. */
+  protected readonly asksNoPulse = computed(() => {
+    const inputs = this.ruleVersion()?.['inputs'];
+    return !!inputs && typeof inputs === 'object' && 'noPulse' in inputs;
+  });
   protected readonly promptGrbs = computed(() => {
     const f = this.form();
     return (
@@ -348,6 +364,15 @@ export class TriageForm {
     this.set(key, this.value(e));
   }
 
+  /** Ticking "No pulse" clears any typed pulse, so the record never holds both. */
+  protected toggleNoPulse(): void {
+    this.form.update((f) => ({
+      ...f,
+      noPulse: !f.noPulse,
+      heartRate: f.noPulse ? f.heartRate : '',
+    }));
+  }
+
   protected toggle(item: ComplaintItem): void {
     this.form.update((f) => {
       const list = f[item.list];
@@ -380,12 +405,23 @@ export class TriageForm {
     return this.rules().get(id)?.label ?? id;
   }
 
+  /** "Not assessed" is an answer, not a gap to fill: the bar says so instead of sending the nurse back to it. */
+  protected readonly cervicalSpineNotAssessed = computed(
+    () => this.form().cervicalSpine === 'not_assessed',
+  );
+
+  #toEnter(e: Evaluation): string[] {
+    return e.missingInputs.filter(
+      (i) => !(i === 'cervicalSpine' && this.cervicalSpineNotAssessed()),
+    );
+  }
+
   protected missing(e: Evaluation): string {
-    return [...e.missingInputs, ...e.invalidInputs].map((i) => INPUT_LABEL[i] ?? i).join(', ');
+    return [...this.#toEnter(e), ...e.invalidInputs].map((i) => INPUT_LABEL[i] ?? i).join(', ');
   }
 
   protected firstMissing(e: Evaluation): string | null {
-    return e.missingInputs.find((i) => INPUT_LABEL[i]) ?? null;
+    return this.#toEnter(e).find((i) => INPUT_LABEL[i]) ?? null;
   }
 
   protected inputLabel(id: string): string {

@@ -34,12 +34,17 @@ import {
   mlcBody,
   treatmentBody,
 } from './doctor-command';
-import { showTemperature } from '../triage/temperature';
 import { Icon } from '../../ui/icon';
 import { ZoneChip, zoneWord } from '../../ui/zone-chip';
 import { initials, moreUrgentRules } from './board';
 import { DoctorNames } from './doctor-names';
-import { TIMER_TEXT, dispositionLabel, inputLabel, timerAttr } from './labels';
+import {
+  TIMER_TEXT,
+  type TriageFinding,
+  dispositionLabel,
+  timerAttr,
+  triageFindings,
+} from './labels';
 import { WaitCell } from './wait-cell';
 
 type Detail = Schemas['ArrivalDetail'];
@@ -101,7 +106,6 @@ export class PatientView {
   protected readonly dispositions = DISPOSITIONS;
   protected readonly timerText = TIMER_TEXT;
   protected readonly timerAttr = timerAttr;
-  protected readonly inputLabel = inputLabel;
   protected readonly dispositionLabel = dispositionLabel;
   protected readonly zoneWord = zoneWord;
   protected readonly initials = initials;
@@ -410,31 +414,8 @@ export class PatientView {
       : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
-  protected inputs(t: Schemas['Triage']): { key: string; value: string }[] {
-    const all = (t.inputs ?? {}) as Record<string, unknown>;
-    return Object.entries(all)
-      .filter(
-        ([k, v]) =>
-          k !== 'temperatureUnit' &&
-          v !== null &&
-          v !== undefined &&
-          v !== '' &&
-          !(Array.isArray(v) && v.length === 0),
-      )
-      .map(([key, v]) => ({
-        key,
-        // In the unit the nurse entered it in (ADR 0019 §9), never converted for the reader.
-        value:
-          key === 'temperatureC'
-            ? showTemperature(v as number, all['temperatureUnit'])
-            : Array.isArray(v)
-              ? v.join(', ')
-              : typeof v === 'boolean'
-                ? v
-                  ? 'Yes'
-                  : 'No'
-                : String(v),
-      }));
+  protected inputs(t: Schemas['Triage']): TriageFinding[] {
+    return triageFindings((t.inputs ?? {}) as Record<string, unknown>);
   }
 
   protected by(id: string | null | undefined): string {

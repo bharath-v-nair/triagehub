@@ -2447,7 +2447,7 @@ export interface components {
              */
             ehealthLink?: string | null;
         };
-        /** @description G.O. 998/2020 Triage Format plus the inputs rule v1 needs (ADR 0007, ADR 0017). Missing = unknown. A new triage never copies an earlier triage's values. */
+        /** @description G.O. 998/2020 Triage Format plus the inputs the rule versions need (ADR 0007, ADR 0017; version 2 from step R1). Missing = unknown. A new triage never copies an earlier triage's values. Each version reads only the inputs it declares and ignores the rest. */
         TriageInputs: {
             /** @description Derived from the patient record (birth date or age estimate, months allowed), not typed on the form; the evaluator also receives the patient's sex from the record (S14) */
             ageMonths?: number;
@@ -2476,10 +2476,22 @@ export interface components {
             spo2?: number | null;
             systolicBp?: number | null;
             diastolicBp?: number | null;
-            /** @description Asked only when cervicalSpineInjury is true (G.O. form, ADR 0017); null otherwise */
+            /** @description Asked only with a suspected cervical-spine injury (cervicalSpine = suspected; v1: cervicalSpineInjury true) (G.O. form, ADR 0017); null otherwise */
             singleBreathCount?: number | null;
+            /**
+             * @description Rule version 2 (step R1): the nurse's answer to "Suspected cervical spine injury?". Required for every patient; not_assessed, null or absent are read as missing, so the suggestion is never Green without an answer. not_assessed is kept in the record
+             * @enum {string|null}
+             */
+            cervicalSpine?: "no" | "suspected" | "not_assessed" | null;
+            /**
+             * @deprecated
+             * @description Rule version 1 only (a tick box: false could not be told from "not assessed"); version 2 ignores it and reads cervicalSpine
+             */
             cervicalSpineInjury?: boolean | null;
+            /** @description Blank when not measured or when noPulse is true */
             heartRate?: number | null;
+            /** @description Rule version 2 (step R1): the nurse's explicit "No pulse" finding. true → Red at every age; with P or U on AVPU, or GCS 12 or less it also raises the alert alert_no_pulse_unresponsive ("No pulse on arrival · doctor now", ADR 0019 §12). A blank pulse is never read as no pulse (H24); false or null = not ticked */
+            noPulse?: boolean | null;
             /** @description Required on the form; null only with temperatureNotMeasured (ADR 0017). Drives no rule. In °C to 2 decimals, whatever unit it was entered in, so a one-decimal °F reading round-trips (ADR 0019 §9) */
             temperatureC?: number | null;
             /**
@@ -2737,7 +2749,7 @@ export interface components {
                 /** @description JsonLogic (restricted operator set, null-guarded; ADR 0015 B1) */
                 condition?: Record<string, never>;
             }[];
-            /** @description Every input the rules read, with its type; the evaluator passes absent ones as null (ADR 0015 B1) */
+            /** @description Every input the rules read, with its type: a list of allowed strings, boolean, string, list, {type: integer | number, min, max}, or {type: enum, values, unknown} where an unknown value (e.g. not_assessed) is accepted and read as missing (step R1). The evaluator passes absent ones as null (ADR 0015 B1) */
             inputs?: {
                 [key: string]: unknown;
             };

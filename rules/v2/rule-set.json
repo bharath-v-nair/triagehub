@@ -1,0 +1,406 @@
+{
+ "ruleSet": "go-998-2020",
+ "versionNo": 2,
+ "provisional": true,
+ "notice": "v2 provisional: demo only, not clinically approved",
+ "source": "G.O.(Rt) No. 998/2020/H&FWD Triage Format (docs/sources/go-998-triage-format.md), item by item; gap fills per ADR 0007, ADR 0015 B3, ADR 0017; v2 adds the \"No pulse\" finding and a cervical-spine answer (ADR 0019 \u00a712, step R1)",
+ "retriageMinutes": {
+  "red": 15,
+  "yellow": 15,
+  "green": 60
+ },
+ "inputs": {
+  "ageMonths": {
+   "type": "integer",
+   "min": 0
+  },
+  "sex": [
+   "male",
+   "female",
+   "other",
+   "unknown"
+  ],
+  "pregnancy": [
+   "not_applicable",
+   "not_pregnant",
+   "pregnant",
+   "unknown"
+  ],
+  "airway": [
+   "patent",
+   "threatened",
+   "obstructed"
+  ],
+  "stridor": "boolean",
+  "respiratoryRate": {
+   "type": "integer",
+   "min": 0
+  },
+  "spo2": {
+   "type": "integer",
+   "min": 0,
+   "max": 100
+  },
+  "heartRate": {
+   "type": "integer",
+   "min": 0
+  },
+  "noPulse": "boolean",
+  "systolicBp": {
+   "type": "integer",
+   "min": 0
+  },
+  "diastolicBp": {
+   "type": "integer",
+   "min": 0
+  },
+  "avpu": [
+   "alert",
+   "voice",
+   "pain",
+   "unresponsive"
+  ],
+  "gcs": {
+   "type": "integer",
+   "min": 3,
+   "max": 15
+  },
+  "cervicalSpine": {
+   "type": "enum",
+   "values": [
+    "no",
+    "suspected"
+   ],
+   "unknown": [
+    "not_assessed"
+   ]
+  },
+  "singleBreathCount": {
+   "type": "integer",
+   "min": 0
+  },
+  "grbsMgDl": {
+   "type": "integer",
+   "min": 0
+  },
+  "fetalHeartRate": {
+   "type": "integer",
+   "min": 0
+  },
+  "burnBsaPercent": {
+   "type": "number",
+   "min": 0,
+   "max": 100
+  },
+  "fallStairs": {
+   "type": "integer",
+   "min": 0
+  },
+  "fallHeightMultiple": {
+   "type": "number",
+   "min": 0
+  },
+  "complaints": "list",
+  "injuries": "list",
+  "mechanism": "list"
+ },
+ "requiredInputs": [
+  {
+   "id": "ageMonths",
+   "anyOf": [
+    "ageMonths"
+   ]
+  },
+  {
+   "id": "airway",
+   "anyOf": [
+    "airway"
+   ]
+  },
+  {
+   "id": "respiratoryRate",
+   "anyOf": [
+    "respiratoryRate"
+   ]
+  },
+  {
+   "id": "spo2",
+   "anyOf": [
+    "spo2"
+   ]
+  },
+  {
+   "id": "heartRate",
+   "anyOf": [
+    "heartRate"
+   ],
+   "when": {
+    "!==": [
+     {
+      "var": "noPulse"
+     },
+     true
+    ]
+   }
+  },
+  {
+   "id": "systolicBp",
+   "anyOf": [
+    "systolicBp"
+   ],
+   "when": {
+    "or": [
+     {
+      "===": [
+       {
+        "var": "ageMonths"
+       },
+       null
+      ]
+     },
+     {
+      "and": [
+       {
+        "!==": [
+         {
+          "var": "ageMonths"
+         },
+         null
+        ]
+       },
+       {
+        ">=": [
+         {
+          "var": "ageMonths"
+         },
+         1
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "diastolicBp",
+   "anyOf": [
+    "diastolicBp"
+   ],
+   "when": {
+    "and": [
+     {
+      "!==": [
+       {
+        "var": "ageMonths"
+       },
+       null
+      ]
+     },
+     {
+      ">=": [
+       {
+        "var": "ageMonths"
+       },
+       216
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "avpuOrGcs",
+   "anyOf": [
+    "avpu",
+    "gcs"
+   ]
+  },
+  {
+   "id": "cervicalSpine",
+   "anyOf": [
+    "cervicalSpine"
+   ]
+  },
+  {
+   "id": "singleBreathCount",
+   "anyOf": [
+    "singleBreathCount"
+   ],
+   "when": {
+    "===": [
+     {
+      "var": "cervicalSpine"
+     },
+     "suspected"
+    ]
+   }
+  },
+  {
+   "id": "pregnancy",
+   "anyOf": [
+    "pregnancy"
+   ],
+   "when": {
+    "and": [
+     {
+      "!==": [
+       {
+        "var": "sex"
+       },
+       "male"
+      ]
+     },
+     {
+      "!==": [
+       {
+        "var": "ageMonths"
+       },
+       null
+      ]
+     },
+     {
+      ">=": [
+       {
+        "var": "ageMonths"
+       },
+       144
+      ]
+     },
+     {
+      "<": [
+       {
+        "var": "ageMonths"
+       },
+       612
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "rules": [
+  {"id": "noisy_breathing_stridor", "zone": "red", "effect": "zone", "section": "RED \u2014 A. PHYSIOLOGICAL", "label": "Noisy Breathing / Stridor", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "all", "condition": {"===": [{"var": "stridor"}, true]}},
+  {"id": "gap_airway_threatened_or_obstructed", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Airway threatened or obstructed", "source": "ADR 0015 B3: airway threatened or obstructed is Red (provisional)", "gapFill": true, "appliesTo": "all", "condition": {"in": [{"var": "airway"}, ["threatened", "obstructed"]]}},
+  {"id": "rr_less_than_10_or_greater_than_24_per_min", "zone": "red", "effect": "zone", "section": "RED \u2014 A. PHYSIOLOGICAL", "label": "RR < 10 or > 24 / min", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "adult", "condition": {"and": [{"or": [{"===": [{"var": "ageMonths"}, null]}, {"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 216]}]}]}, {"and": [{"!==": [{"var": "respiratoryRate"}, null]}, {"or": [{"<": [{"var": "respiratoryRate"}, 10]}, {">": [{"var": "respiratoryRate"}, 24]}]}]}]}},
+  {"id": "spo2_less_than_95_percent", "zone": "red", "effect": "zone", "section": "RED \u2014 A. PHYSIOLOGICAL", "label": "SpO2 <95%", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "adult", "condition": {"and": [{"or": [{"===": [{"var": "ageMonths"}, null]}, {"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 216]}]}]}, {"!==": [{"var": "spo2"}, null]}, {"<": [{"var": "spo2"}, 95]}]}},
+  {"id": "gap_spo2_95_upward", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "SpO2 exactly 95%", "source": "ADR 0015 B3: a value the form leaves unassigned resolves to the more urgent zone (provisional)", "gapFill": true, "appliesTo": "adult", "condition": {"and": [{"or": [{"===": [{"var": "ageMonths"}, null]}, {"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 216]}]}]}, {"!==": [{"var": "spo2"}, null]}, {"===": [{"var": "spo2"}, 95]}]}},
+  {"id": "pr_less_than_60_or_greater_than_100_per_min", "zone": "red", "effect": "zone", "section": "RED \u2014 A. PHYSIOLOGICAL", "label": "PR <60 or >100 /min", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "adult", "condition": {"and": [{"or": [{"===": [{"var": "ageMonths"}, null]}, {"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 216]}]}]}, {"and": [{"!==": [{"var": "heartRate"}, null]}, {"or": [{"<": [{"var": "heartRate"}, 60]}, {">": [{"var": "heartRate"}, 100]}]}]}]}},
+  {"id": "gap_no_pulse", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "No pulse felt", "source": "ADR 0019 \u00a712 (clinical feedback F19), step R1: an explicit \"No pulse\" finding is Red at every age; the form's PR <60 /min covers an absent pulse (provisional)", "gapFill": true, "appliesTo": "all", "condition": {"===": [{"var": "noPulse"}, true]}},
+  {"id": "sbp_less_than_90_or_greater_than_200_mmhg", "zone": "red", "effect": "zone", "section": "RED \u2014 A. PHYSIOLOGICAL", "label": "SBP <90 or >200mmHg", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "adult", "condition": {"and": [{"or": [{"===": [{"var": "ageMonths"}, null]}, {"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 216]}]}]}, {"and": [{"!==": [{"var": "systolicBp"}, null]}, {"or": [{"<": [{"var": "systolicBp"}, 90]}, {">": [{"var": "systolicBp"}, 200]}]}]}]}},
+  {"id": "gap_sbp_90_upward", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "SBP exactly 90 mmHg", "source": "ADR 0015 B3: a value the form leaves unassigned resolves to the more urgent zone (provisional)", "gapFill": true, "appliesTo": "adult", "condition": {"and": [{"or": [{"===": [{"var": "ageMonths"}, null]}, {"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 216]}]}]}, {"!==": [{"var": "systolicBp"}, null]}, {"===": [{"var": "systolicBp"}, 90]}]}},
+  {"id": "dbp_greater_than_120_mmhg", "zone": "red", "effect": "zone", "section": "RED \u2014 A. PHYSIOLOGICAL", "label": "DBP >120mmHg", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "adult", "condition": {"and": [{"or": [{"===": [{"var": "ageMonths"}, null]}, {"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 216]}]}]}, {"!==": [{"var": "diastolicBp"}, null]}, {">": [{"var": "diastolicBp"}, 120]}]}},
+  {"id": "p_u_score_on_avpu_or_gcs_less_than_12", "zone": "red", "effect": "zone", "section": "RED \u2014 A. PHYSIOLOGICAL", "label": "P/U score on AVPU or GCS <12", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "all", "condition": {"or": [{"in": [{"var": "avpu"}, ["pain", "unresponsive"]]}, {"and": [{"!==": [{"var": "gcs"}, null]}, {"<": [{"var": "gcs"}, 12]}]}]}},
+  {"id": "gap_gcs_12_upward", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "GCS exactly 12", "source": "ADR 0015 B3: a value the form leaves unassigned resolves to the more urgent zone (provisional)", "gapFill": true, "appliesTo": "all", "condition": {"and": [{"!==": [{"var": "gcs"}, null]}, {"===": [{"var": "gcs"}, 12]}]}},
+  {"id": "cervical_spine_injury_with_sbc_less_than_15", "zone": "red", "effect": "zone", "section": "RED \u2014 A. PHYSIOLOGICAL", "label": "Cervical Spine Injury with SBC <15", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "all", "condition": {"and": [{"===": [{"var": "cervicalSpine"}, "suspected"]}, {"!==": [{"var": "singleBreathCount"}, null]}, {"<": [{"var": "singleBreathCount"}, 15]}]}},
+  {"id": "gap_sbc_15_upward", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Cervical spine injury with SBC exactly 15", "source": "ADR 0015 B3: a value the form leaves unassigned resolves to the more urgent zone (provisional)", "gapFill": true, "appliesTo": "all", "condition": {"and": [{"===": [{"var": "cervicalSpine"}, "suspected"]}, {"!==": [{"var": "singleBreathCount"}, null]}, {"===": [{"var": "singleBreathCount"}, 15]}]}},
+  {"id": "chest_pain", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "1. Chest Pain", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"in": ["chest_pain", {"var": "complaints"}]}},
+  {"id": "altered_sensorium", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "2. Altered Sensorium", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"in": ["altered_sensorium", {"var": "complaints"}]}},
+  {"id": "stroke_fast", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "3. Stroke (FAST)", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"in": ["stroke_fast", {"var": "complaints"}]}},
+  {"id": "poisoning_with_unstable_signs", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "Poisoning with unstable Signs", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"in": ["poisoning_with_unstable_signs", {"var": "complaints"}]}},
+  {"id": "active_seizure", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "Active Seizure", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"in": ["active_seizure", {"var": "complaints"}]}},
+  {"id": "h_o_syncope", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "H/o Syncope", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"in": ["h_o_syncope", {"var": "complaints"}]}},
+  {"id": "hanging_drowning_electrocution", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "Hanging/ Drowning/ Electrocution", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"in": ["hanging_drowning_electrocution", {"var": "complaints"}]}},
+  {"id": "heat_stroke", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "Heat Stroke", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"in": ["heat_stroke", {"var": "complaints"}]}},
+  {"id": "snake_scorpion_bite", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "Snake / Scorpion Bite", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"in": ["snake_scorpion_bite", {"var": "complaints"}]}},
+  {"id": "amenorrhoea_with_bleeding_pv", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "Amenorrhoea with Bleeding PV", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"in": ["amenorrhoea_with_bleeding_pv", {"var": "complaints"}]}},
+  {"id": "active_bleed_hematemesis_haemoptysis_epistaxis_haematuria", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "Active Bleed (Hematemesis, Haemoptysis, Epistaxis, Haematuria)", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"in": ["active_bleed_hematemesis_haemoptysis_epistaxis_haematuria", {"var": "complaints"}]}},
+  {"id": "high_grade_fever_with_delirium", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "High Grade Fever with Delirium", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"in": ["high_grade_fever_with_delirium", {"var": "complaints"}]}},
+  {"id": "pallor_with_oedema_breathlessness", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "Pallor with Oedema / Breathlessness", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"in": ["pallor_with_oedema_breathlessness", {"var": "complaints"}]}},
+  {"id": "burn_greater_than_20_percent_bsa_or_burns_of_special_areas", "zone": "red", "effect": "zone", "section": "RED \u2014 B. MEDICAL \u2014 FAST TRACK", "label": "Burn >20% BSA or Burns of Special areas", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 B. MEDICAL \u2014 FAST TRACK", "gapFill": false, "appliesTo": "all", "condition": {"or": [{"in": ["burn_greater_than_20_percent_bsa_or_burns_of_special_areas", {"var": "complaints"}]}, {"and": [{"!==": [{"var": "burnBsaPercent"}, null]}, {">": [{"var": "burnBsaPercent"}, 20]}]}]}},
+  {"id": "gap_burn_20_percent_upward", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Burn exactly 20% BSA", "source": "ADR 0015 B3: a value the form leaves unassigned resolves to the more urgent zone (provisional)", "gapFill": true, "appliesTo": "all", "condition": {"and": [{"!==": [{"var": "burnBsaPercent"}, null]}, {"===": [{"var": "burnBsaPercent"}, 20]}]}},
+  {"id": "stab_wound_or_penetrating_injury_head_neck_chest_abdomen_groin", "zone": "red", "effect": "zone", "section": "RED \u2014 C. TRAUMA \u2014 Injuries Identified", "label": "Stab wound or penetrating injury (Head, Neck, Chest, Abdomen, Groin)", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 C. TRAUMA \u2014 Injuries Identified", "gapFill": false, "appliesTo": "all", "condition": {"in": ["stab_wound_or_penetrating_injury_head_neck_chest_abdomen_groin", {"var": "injuries"}]}},
+  {"id": "major_vascular_injury", "zone": "red", "effect": "zone", "section": "RED \u2014 C. TRAUMA \u2014 Injuries Identified", "label": "Major Vascular Injury", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 C. TRAUMA \u2014 Injuries Identified", "gapFill": false, "appliesTo": "all", "condition": {"in": ["major_vascular_injury", {"var": "injuries"}]}},
+  {"id": "open_fractures_except_hand_foot", "zone": "red", "effect": "zone", "section": "RED \u2014 C. TRAUMA \u2014 Injuries Identified", "label": "Open Fractures except Hand & Foot", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 C. TRAUMA \u2014 Injuries Identified", "gapFill": false, "appliesTo": "all", "condition": {"in": ["open_fractures_except_hand_foot", {"var": "injuries"}]}},
+  {"id": "two_or_more_long_bone_fractures", "zone": "red", "effect": "zone", "section": "RED \u2014 C. TRAUMA \u2014 Injuries Identified", "label": "Two or more Long bone fractures", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 C. TRAUMA \u2014 Injuries Identified", "gapFill": false, "appliesTo": "all", "condition": {"in": ["two_or_more_long_bone_fractures", {"var": "injuries"}]}},
+  {"id": "pelvic_fracture", "zone": "red", "effect": "zone", "section": "RED \u2014 C. TRAUMA \u2014 Injuries Identified", "label": "Pelvic fracture", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 C. TRAUMA \u2014 Injuries Identified", "gapFill": false, "appliesTo": "all", "condition": {"in": ["pelvic_fracture", {"var": "injuries"}]}},
+  {"id": "flail_chest_paradoxical_respiration", "zone": "red", "effect": "zone", "section": "RED \u2014 C. TRAUMA \u2014 Injuries Identified", "label": "Flail Chest / Paradoxical Respiration", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 C. TRAUMA \u2014 Injuries Identified", "gapFill": false, "appliesTo": "all", "condition": {"in": ["flail_chest_paradoxical_respiration", {"var": "injuries"}]}},
+  {"id": "s_c_emphysema_or_seat_belt_mark", "zone": "red", "effect": "zone", "section": "RED \u2014 C. TRAUMA \u2014 Injuries Identified", "label": "S/c Emphysema or Seat Belt Mark", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 C. TRAUMA \u2014 Injuries Identified", "gapFill": false, "appliesTo": "all", "condition": {"in": ["s_c_emphysema_or_seat_belt_mark", {"var": "injuries"}]}},
+  {"id": "visible_neck_swelling", "zone": "red", "effect": "zone", "section": "RED \u2014 C. TRAUMA \u2014 Injuries Identified", "label": "Visible Neck Swelling", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 C. TRAUMA \u2014 Injuries Identified", "gapFill": false, "appliesTo": "all", "condition": {"in": ["visible_neck_swelling", {"var": "injuries"}]}},
+  {"id": "multiple_injuries", "zone": "red", "effect": "zone", "section": "RED \u2014 C. TRAUMA \u2014 Injuries Identified", "label": "Multiple Injuries", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 C. TRAUMA \u2014 Injuries Identified", "gapFill": false, "appliesTo": "all", "condition": {"in": ["multiple_injuries", {"var": "injuries"}]}},
+  {"id": "suspected_sexual_assault", "zone": "red", "effect": "zone", "section": "RED \u2014 C. TRAUMA \u2014 Injuries Identified", "label": "Suspected Sexual Assault", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 C. TRAUMA \u2014 Injuries Identified", "gapFill": false, "appliesTo": "all", "condition": {"in": ["suspected_sexual_assault", {"var": "injuries"}]}},
+  {"id": "fall_from_3_times_height_of_patient", "zone": "red", "effect": "zone", "section": "RED \u2014 Mechanism of Injury", "label": "Fall from 3 times height of Patient", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"or": [{"in": ["fall_from_3_times_height_of_patient", {"var": "mechanism"}]}, {"and": [{"!==": [{"var": "fallHeightMultiple"}, null]}, {">": [{"var": "fallHeightMultiple"}, 3]}]}]}},
+  {"id": "gap_fall_3x_height_upward", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Fall from exactly 3 times height of patient", "source": "ADR 0015 B3: a value the form leaves unassigned resolves to the more urgent zone (provisional)", "gapFill": true, "appliesTo": "all", "condition": {"and": [{"!==": [{"var": "fallHeightMultiple"}, null]}, {"===": [{"var": "fallHeightMultiple"}, 3]}]}},
+  {"id": "fall_from_greater_than_5_stairs", "zone": "red", "effect": "zone", "section": "RED \u2014 Mechanism of Injury", "label": "Fall from >5 stairs", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"or": [{"in": ["fall_from_greater_than_5_stairs", {"var": "mechanism"}]}, {"and": [{"!==": [{"var": "fallStairs"}, null]}, {">": [{"var": "fallStairs"}, 5]}]}]}},
+  {"id": "gap_fall_5_stairs_upward", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Fall from exactly 5 stairs", "source": "ADR 0015 B3: a value the form leaves unassigned resolves to the more urgent zone (provisional)", "gapFill": true, "appliesTo": "all", "condition": {"and": [{"!==": [{"var": "fallStairs"}, null]}, {"===": [{"var": "fallStairs"}, 5]}]}},
+  {"id": "stuck_between_2_heavy_vehicles", "zone": "red", "effect": "zone", "section": "RED \u2014 Mechanism of Injury", "label": "Stuck between 2 Heavy Vehicles", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"in": ["stuck_between_2_heavy_vehicles", {"var": "mechanism"}]}},
+  {"id": "roll_over_injury", "zone": "red", "effect": "zone", "section": "RED \u2014 Mechanism of Injury", "label": "Roll Over injury", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"in": ["roll_over_injury", {"var": "mechanism"}]}},
+  {"id": "railway_track_injury", "zone": "red", "effect": "zone", "section": "RED \u2014 Mechanism of Injury", "label": "Railway Track Injury", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"in": ["railway_track_injury", {"var": "mechanism"}]}},
+  {"id": "co_passenger_death", "zone": "red", "effect": "zone", "section": "RED \u2014 Mechanism of Injury", "label": "Co-Passenger Death", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"in": ["co_passenger_death", {"var": "mechanism"}]}},
+  {"id": "ejection", "zone": "red", "effect": "zone", "section": "RED \u2014 Mechanism of Injury", "label": "Ejection", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"in": ["ejection", {"var": "mechanism"}]}},
+  {"id": "prolonged_extrication", "zone": "red", "effect": "zone", "section": "RED \u2014 Mechanism of Injury", "label": "Prolonged Extrication", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"in": ["prolonged_extrication", {"var": "mechanism"}]}},
+  {"id": "steering_wheel_injury", "zone": "red", "effect": "zone", "section": "RED \u2014 Mechanism of Injury", "label": "Steering Wheel Injury", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: RED \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"in": ["steering_wheel_injury", {"var": "mechanism"}]}},
+  {"id": "patent_airway", "zone": "yellow", "effect": "screen", "section": "YELLOW \u2014 A. PHYSIOLOGICAL", "label": "Patent Airway", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "all", "condition": {"===": [{"var": "airway"}, "patent"]}},
+  {"id": "rr_10_to_24_per_min", "zone": "yellow", "effect": "screen", "section": "YELLOW \u2014 A. PHYSIOLOGICAL", "label": "RR 10 to 24 / min", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "adult", "condition": {"and": [{"or": [{"===": [{"var": "ageMonths"}, null]}, {"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 216]}]}]}, {"!==": [{"var": "respiratoryRate"}, null]}, {">=": [{"var": "respiratoryRate"}, 10]}, {"<=": [{"var": "respiratoryRate"}, 24]}]}},
+  {"id": "spo2_greater_than_95_percent", "zone": "yellow", "effect": "screen", "section": "YELLOW \u2014 A. PHYSIOLOGICAL", "label": "SpO2 >95%", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "adult", "condition": {"and": [{"or": [{"===": [{"var": "ageMonths"}, null]}, {"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 216]}]}]}, {"!==": [{"var": "spo2"}, null]}, {">": [{"var": "spo2"}, 95]}]}},
+  {"id": "sbp_greater_than_90_mmhg", "zone": "yellow", "effect": "screen", "section": "YELLOW \u2014 A. PHYSIOLOGICAL", "label": "SBP > 90 mmHg", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "adult", "condition": {"and": [{"or": [{"===": [{"var": "ageMonths"}, null]}, {"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 216]}]}]}, {"!==": [{"var": "systolicBp"}, null]}, {">": [{"var": "systolicBp"}, 90]}]}},
+  {"id": "v_on_avpu_or_gcs_13_or_14", "zone": "yellow", "effect": "screen", "section": "YELLOW \u2014 A. PHYSIOLOGICAL", "label": "V on AVPU or GCS = 13 or 14", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "all", "condition": {"or": [{"===": [{"var": "avpu"}, "voice"]}, {"and": [{"!==": [{"var": "gcs"}, null]}, {">=": [{"var": "gcs"}, 13]}, {"<=": [{"var": "gcs"}, 14]}]}]}},
+  {"id": "cervical_spine_injury_with_sbc_greater_than_15", "zone": "yellow", "effect": "screen", "section": "YELLOW \u2014 A. PHYSIOLOGICAL", "label": "Cervical Spine Injury with SBC >15", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "all", "condition": {"and": [{"===": [{"var": "cervicalSpine"}, "suspected"]}, {"!==": [{"var": "singleBreathCount"}, null]}, {">": [{"var": "singleBreathCount"}, 15]}]}},
+  {"id": "post_ictal_stage", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Post-ictal Stage", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["post_ictal_stage", {"var": "complaints"}]}},
+  {"id": "acute_pain_abdomen_gastroenteritis", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Acute Pain Abdomen/ Gastroenteritis", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["acute_pain_abdomen_gastroenteritis", {"var": "complaints"}]}},
+  {"id": "fever_with_headache_chest_pain_jaundice", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Fever with Headache/chest-pain/Jaundice", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["fever_with_headache_chest_pain_jaundice", {"var": "complaints"}]}},
+  {"id": "fever_with_immunosuppression", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Fever with Immunosuppression", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["fever_with_immunosuppression", {"var": "complaints"}]}},
+  {"id": "drug_overdose", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Drug Overdose", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["drug_overdose", {"var": "complaints"}]}},
+  {"id": "poisoning_with_stable_vital_signs", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Poisoning with stable vital signs", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["poisoning_with_stable_vital_signs", {"var": "complaints"}]}},
+  {"id": "headache", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Headache", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["headache", {"var": "complaints"}]}},
+  {"id": "vertigo", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Vertigo", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["vertigo", {"var": "complaints"}]}},
+  {"id": "obstipation_constipation", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Obstipation / Constipation", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["obstipation_constipation", {"var": "complaints"}]}},
+  {"id": "retention_of_urine", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Retention of Urine", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["retention_of_urine", {"var": "complaints"}]}},
+  {"id": "painful_bleeding_pr", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Painful Bleeding PR", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["painful_bleeding_pr", {"var": "complaints"}]}},
+  {"id": "painful_swelling_ulcers", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Painful swelling / Ulcers", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["painful_swelling_ulcers", {"var": "complaints"}]}},
+  {"id": "pallor_or_known_anaemia_for_transfusion", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Pallor or Known Anaemia for Transfusion", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["pallor_or_known_anaemia_for_transfusion", {"var": "complaints"}]}},
+  {"id": "painful_neck_back_joint", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Painful Neck/Back/Joint", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["painful_neck_back_joint", {"var": "complaints"}]}},
+  {"id": "agitated_patient", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Agitated Patient", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["agitated_patient", {"var": "complaints"}]}},
+  {"id": "red_eye", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Red Eye", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["red_eye", {"var": "complaints"}]}},
+  {"id": "burns_greater_than_10_but_less_than_20_percent_bsa", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Burns >10% but <20% BSA", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"or": [{"in": ["burns_greater_than_10_but_less_than_20_percent_bsa", {"var": "complaints"}]}, {"and": [{"!==": [{"var": "burnBsaPercent"}, null]}, {">": [{"var": "burnBsaPercent"}, 10]}, {"<": [{"var": "burnBsaPercent"}, 20]}]}]}},
+  {"id": "gap_burn_10_percent_yellow", "zone": "yellow", "effect": "zone", "section": "Gap fill (provisional)", "label": "Burn exactly 10% BSA", "source": "ADR 0015 B3: a burn of exactly 10% BSA is Yellow (provisional)", "gapFill": true, "appliesTo": "all", "condition": {"and": [{"!==": [{"var": "burnBsaPercent"}, null]}, {"===": [{"var": "burnBsaPercent"}, 10]}]}},
+  {"id": "bullous_skin_lesions", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Bullous Skin Lesions", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["bullous_skin_lesions", {"var": "complaints"}]}},
+  {"id": "animal_bite", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 B. MEDICAL", "label": "Animal Bite", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["animal_bite", {"var": "complaints"}]}},
+  {"id": "open_closed_fractures_of_hand_foot", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 C. TRAUMA \u2014 Injuries Identified", "label": "Open/closed fractures of Hand & Foot", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 C. TRAUMA \u2014 Injuries Identified", "gapFill": false, "appliesTo": "all", "condition": {"in": ["open_closed_fractures_of_hand_foot", {"var": "injuries"}]}},
+  {"id": "isolated_long_bone_fracture", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 C. TRAUMA \u2014 Injuries Identified", "label": "Isolated Long Bone Fracture", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 C. TRAUMA \u2014 Injuries Identified", "gapFill": false, "appliesTo": "all", "condition": {"in": ["isolated_long_bone_fracture", {"var": "injuries"}]}},
+  {"id": "minor_head_injury", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 C. TRAUMA \u2014 Injuries Identified", "label": "Minor Head Injury", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 C. TRAUMA \u2014 Injuries Identified", "gapFill": false, "appliesTo": "all", "condition": {"in": ["minor_head_injury", {"var": "injuries"}]}},
+  {"id": "suspected_child_or_elderly_abuse", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 Mechanism of Injury", "label": "Suspected Child or Elderly Abuse", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"in": ["suspected_child_or_elderly_abuse", {"var": "mechanism"}]}},
+  {"id": "fall_from_less_than_3_times_height_of_patient", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 Mechanism of Injury", "label": "Fall from < 3 times height of Patient", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"or": [{"in": ["fall_from_less_than_3_times_height_of_patient", {"var": "mechanism"}]}, {"and": [{"!==": [{"var": "fallHeightMultiple"}, null]}, {"<": [{"var": "fallHeightMultiple"}, 3]}]}]}},
+  {"id": "fall_from_less_than_5_stairs", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 Mechanism of Injury", "label": "Fall from < 5 stairs", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"or": [{"in": ["fall_from_less_than_5_stairs", {"var": "mechanism"}]}, {"and": [{"!==": [{"var": "fallStairs"}, null]}, {"<": [{"var": "fallStairs"}, 5]}]}]}},
+  {"id": "stable_spine_injury_any", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 Mechanism of Injury", "label": "Stable spine injury (Any)", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"in": ["stable_spine_injury_any", {"var": "mechanism"}]}},
+  {"id": "pregnancy_with_injury", "zone": "yellow", "effect": "zone", "section": "YELLOW \u2014 Mechanism of Injury", "label": "Pregnancy with Injury", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: YELLOW \u2014 Mechanism of Injury", "gapFill": false, "appliesTo": "all", "condition": {"in": ["pregnancy_with_injury", {"var": "mechanism"}]}},
+  {"id": "green_patent_airway", "zone": "green", "effect": "screen", "section": "GREEN \u2014 A. PHYSIOLOGICAL", "label": "Patent Airway", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "all", "condition": {"===": [{"var": "airway"}, "patent"]}},
+  {"id": "green_rr_10_to_24_per_min", "zone": "green", "effect": "screen", "section": "GREEN \u2014 A. PHYSIOLOGICAL", "label": "RR 10 to 24 / min", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "adult", "condition": {"and": [{"or": [{"===": [{"var": "ageMonths"}, null]}, {"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 216]}]}]}, {"!==": [{"var": "respiratoryRate"}, null]}, {">=": [{"var": "respiratoryRate"}, 10]}, {"<=": [{"var": "respiratoryRate"}, 24]}]}},
+  {"id": "green_spo2_greater_than_95_percent", "zone": "green", "effect": "screen", "section": "GREEN \u2014 A. PHYSIOLOGICAL", "label": "SpO2 >95%", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "adult", "condition": {"and": [{"or": [{"===": [{"var": "ageMonths"}, null]}, {"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 216]}]}]}, {"!==": [{"var": "spo2"}, null]}, {">": [{"var": "spo2"}, 95]}]}},
+  {"id": "green_sbp_greater_than_90_mmhg", "zone": "green", "effect": "screen", "section": "GREEN \u2014 A. PHYSIOLOGICAL", "label": "SBP > 90 mmHg", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "adult", "condition": {"and": [{"or": [{"===": [{"var": "ageMonths"}, null]}, {"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 216]}]}]}, {"!==": [{"var": "systolicBp"}, null]}, {">": [{"var": "systolicBp"}, 90]}]}},
+  {"id": "green_v_on_avpu_or_gcs_13_or_14", "zone": "green", "effect": "screen", "section": "GREEN \u2014 A. PHYSIOLOGICAL", "label": "V on AVPU or GCS = 13 or 14", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "all", "condition": {"or": [{"===": [{"var": "avpu"}, "voice"]}, {"and": [{"!==": [{"var": "gcs"}, null]}, {">=": [{"var": "gcs"}, 13]}, {"<=": [{"var": "gcs"}, 14]}]}]}},
+  {"id": "green_cervical_spine_injury_with_sbc_greater_than_15", "zone": "green", "effect": "screen", "section": "GREEN \u2014 A. PHYSIOLOGICAL", "label": "Cervical Spine Injury with SBC >15", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 A. PHYSIOLOGICAL", "gapFill": false, "appliesTo": "all", "condition": {"and": [{"===": [{"var": "cervicalSpine"}, "suspected"]}, {"!==": [{"var": "singleBreathCount"}, null]}, {">": [{"var": "singleBreathCount"}, 15]}]}},
+  {"id": "fever", "zone": "green", "effect": "zone", "section": "GREEN \u2014 B. MEDICAL", "label": "Fever", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["fever", {"var": "complaints"}]}},
+  {"id": "minor_symptoms_of_existing_illness", "zone": "green", "effect": "zone", "section": "GREEN \u2014 B. MEDICAL", "label": "Minor symptoms of existing illness", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["minor_symptoms_of_existing_illness", {"var": "complaints"}]}},
+  {"id": "minor_symptoms_and_low_risk_conditions_cough_cold_etc", "zone": "green", "effect": "zone", "section": "GREEN \u2014 B. MEDICAL", "label": "Minor symptoms & Low risk Conditions (Cough, Cold, etc)", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["minor_symptoms_and_low_risk_conditions_cough_cold_etc", {"var": "complaints"}]}},
+  {"id": "for_medicolegal_examination_or_fitness", "zone": "green", "effect": "zone", "section": "GREEN \u2014 B. MEDICAL", "label": "For Medicolegal Examination or Fitness", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["for_medicolegal_examination_or_fitness", {"var": "complaints"}]}},
+  {"id": "urticaria_or_skin_rash", "zone": "green", "effect": "zone", "section": "GREEN \u2014 B. MEDICAL", "label": "Urticaria or Skin Rash", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 B. MEDICAL", "gapFill": false, "appliesTo": "all", "condition": {"in": ["urticaria_or_skin_rash", {"var": "complaints"}]}},
+  {"id": "abrasions_lacerations", "zone": "green", "effect": "zone", "section": "GREEN \u2014 C. TRAUMA", "label": "Abrasions & Lacerations", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 C. TRAUMA", "gapFill": false, "appliesTo": "all", "condition": {"in": ["abrasions_lacerations", {"var": "injuries"}]}},
+  {"id": "contusions_bruises", "zone": "green", "effect": "zone", "section": "GREEN \u2014 C. TRAUMA", "label": "Contusions & Bruises", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 C. TRAUMA", "gapFill": false, "appliesTo": "all", "condition": {"in": ["contusions_bruises", {"var": "injuries"}]}},
+  {"id": "isolated_fracture_of_small_bones_of_hand_foot", "zone": "green", "effect": "zone", "section": "GREEN \u2014 C. TRAUMA", "label": "Isolated fracture of small bones of Hand & Foot", "source": "G.O.(Rt) No. 998/2020/H&FWD, Triage Format: GREEN \u2014 C. TRAUMA", "gapFill": false, "appliesTo": "all", "condition": {"in": ["isolated_fracture_of_small_bones_of_hand_foot", {"var": "injuries"}]}},
+  {"id": "gap_child_under_1_rr", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Under 1 year: RR < 25 or > 50 / min", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-12", "gapFill": true, "appliesTo": "child_under_1", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 0]}, {"<": [{"var": "ageMonths"}, 12]}]}, {"and": [{"!==": [{"var": "respiratoryRate"}, null]}, {"or": [{"<": [{"var": "respiratoryRate"}, 25]}, {">": [{"var": "respiratoryRate"}, 50]}]}]}]}},
+  {"id": "gap_child_under_1_hr", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Under 1 year: PR < 90 or > 180 / min", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-12", "gapFill": true, "appliesTo": "child_under_1", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 0]}, {"<": [{"var": "ageMonths"}, 12]}]}, {"and": [{"!==": [{"var": "heartRate"}, null]}, {"or": [{"<": [{"var": "heartRate"}, 90]}, {">": [{"var": "heartRate"}, 180]}]}]}]}},
+  {"id": "gap_child_under_1_spo2", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Under 1 year: SpO2 < 92%", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-12", "gapFill": true, "appliesTo": "child_under_1", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 0]}, {"<": [{"var": "ageMonths"}, 12]}]}, {"!==": [{"var": "spo2"}, null]}, {"<": [{"var": "spo2"}, 92]}]}},
+  {"id": "gap_child_under_1_sbp", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Under 1 year (1-11 months; neonates excluded): SBP < 70 mmHg", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-12", "gapFill": true, "appliesTo": "child_under_1", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 0]}, {"<": [{"var": "ageMonths"}, 12]}]}, {">=": [{"var": "ageMonths"}, 1]}, {"!==": [{"var": "systolicBp"}, null]}, {"<": [{"var": "systolicBp"}, 70]}]}},
+  {"id": "gap_child_1_to_5_rr", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "1-5 years: RR < 20 or > 40 / min", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-13", "gapFill": true, "appliesTo": "child_1_to_5", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 12]}, {"<": [{"var": "ageMonths"}, 72]}]}, {"and": [{"!==": [{"var": "respiratoryRate"}, null]}, {"or": [{"<": [{"var": "respiratoryRate"}, 20]}, {">": [{"var": "respiratoryRate"}, 40]}]}]}]}},
+  {"id": "gap_child_1_to_5_hr", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "1-5 years: PR < 80 or > 160 / min", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-13", "gapFill": true, "appliesTo": "child_1_to_5", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 12]}, {"<": [{"var": "ageMonths"}, 72]}]}, {"and": [{"!==": [{"var": "heartRate"}, null]}, {"or": [{"<": [{"var": "heartRate"}, 80]}, {">": [{"var": "heartRate"}, 160]}]}]}]}},
+  {"id": "gap_child_1_to_5_spo2", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "1-5 years: SpO2 < 92%", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-13", "gapFill": true, "appliesTo": "child_1_to_5", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 12]}, {"<": [{"var": "ageMonths"}, 72]}]}, {"!==": [{"var": "spo2"}, null]}, {"<": [{"var": "spo2"}, 92]}]}},
+  {"id": "gap_child_1_to_5_sbp", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "1-5 years: SBP < 70 + 2 x age in years", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-13", "gapFill": true, "appliesTo": "child_1_to_5", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 12]}, {"<": [{"var": "ageMonths"}, 72]}]}, {"!==": [{"var": "ageYears"}, null]}, {"!==": [{"var": "systolicBp"}, null]}, {"<": [{"var": "systolicBp"}, {"+": [70, {"*": [2, {"var": "ageYears"}]}]}]}]}},
+  {"id": "gap_child_6_to_12_rr", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "6-12 years: RR < 10 or > 30 / min", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-14", "gapFill": true, "appliesTo": "child_6_to_12", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 72]}, {"<": [{"var": "ageMonths"}, 156]}]}, {"and": [{"!==": [{"var": "respiratoryRate"}, null]}, {"or": [{"<": [{"var": "respiratoryRate"}, 10]}, {">": [{"var": "respiratoryRate"}, 30]}]}]}]}},
+  {"id": "gap_child_6_to_12_hr", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "6-12 years: PR < 70 or > 140 / min", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-14", "gapFill": true, "appliesTo": "child_6_to_12", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 72]}, {"<": [{"var": "ageMonths"}, 156]}]}, {"and": [{"!==": [{"var": "heartRate"}, null]}, {"or": [{"<": [{"var": "heartRate"}, 70]}, {">": [{"var": "heartRate"}, 140]}]}]}]}},
+  {"id": "gap_child_6_to_12_spo2", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "6-12 years: SpO2 < 92%", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-14", "gapFill": true, "appliesTo": "child_6_to_12", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 72]}, {"<": [{"var": "ageMonths"}, 156]}]}, {"!==": [{"var": "spo2"}, null]}, {"<": [{"var": "spo2"}, 92]}]}},
+  {"id": "gap_child_6_to_12_sbp", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "6-12 years: SBP < 70 + 2 x age in years up to 10 years, < 90 mmHg from 11 years", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-14", "gapFill": true, "appliesTo": "child_6_to_12", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 72]}, {"<": [{"var": "ageMonths"}, 156]}]}, {"!==": [{"var": "ageYears"}, null]}, {"!==": [{"var": "systolicBp"}, null]}, {"or": [{"and": [{"<=": [{"var": "ageYears"}, 10]}, {"<": [{"var": "systolicBp"}, {"+": [70, {"*": [2, {"var": "ageYears"}]}]}]}]}, {"and": [{">": [{"var": "ageYears"}, 10]}, {"<": [{"var": "systolicBp"}, 90]}]}]}]}},
+  {"id": "gap_child_13_to_17_rr", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "13-17 years: RR < 10 or > 30 / min", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-15", "gapFill": true, "appliesTo": "child_13_to_17", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 156]}, {"<": [{"var": "ageMonths"}, 216]}]}, {"and": [{"!==": [{"var": "respiratoryRate"}, null]}, {"or": [{"<": [{"var": "respiratoryRate"}, 10]}, {">": [{"var": "respiratoryRate"}, 30]}]}]}]}},
+  {"id": "gap_child_13_to_17_hr", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "13-17 years: PR < 60 or > 130 / min", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-15", "gapFill": true, "appliesTo": "child_13_to_17", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 156]}, {"<": [{"var": "ageMonths"}, 216]}]}, {"and": [{"!==": [{"var": "heartRate"}, null]}, {"or": [{"<": [{"var": "heartRate"}, 60]}, {">": [{"var": "heartRate"}, 130]}]}]}]}},
+  {"id": "gap_child_13_to_17_spo2", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "13-17 years: SpO2 < 92%", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-15", "gapFill": true, "appliesTo": "child_13_to_17", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 156]}, {"<": [{"var": "ageMonths"}, 216]}]}, {"!==": [{"var": "spo2"}, null]}, {"<": [{"var": "spo2"}, 92]}]}},
+  {"id": "gap_child_13_to_17_sbp", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "13-17 years: SBP < 90 mmHg", "source": "ADR 0007 gap fill (provisional): child band replaces the adult numbers; WHO/ICRC IITT + PALS hypotension, docs/sources/triage-clinical-rules.md section 6 K-15", "gapFill": true, "appliesTo": "child_13_to_17", "condition": {"and": [{"and": [{"!==": [{"var": "ageMonths"}, null]}, {">=": [{"var": "ageMonths"}, 156]}, {"<": [{"var": "ageMonths"}, 216]}]}, {"!==": [{"var": "systolicBp"}, null]}, {"<": [{"var": "systolicBp"}, 90]}]}},
+  {"id": "gap_pregnancy_hr", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Pregnant: PR > 130 or < 60 / min", "source": "ADR 0007 gap fill (provisional): pregnancy Red flags, 2024 NHM/NHSRC CEmONC curriculum, docs/sources/triage-clinical-rules.md section 3.3", "gapFill": true, "appliesTo": "pregnant", "condition": {"and": [{"===": [{"var": "pregnancy"}, "pregnant"]}, {"and": [{"!==": [{"var": "heartRate"}, null]}, {"or": [{"<": [{"var": "heartRate"}, 60]}, {">": [{"var": "heartRate"}, 130]}]}]}]}},
+  {"id": "gap_pregnancy_rr", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Pregnant: RR > 30 or < 16 / min", "source": "ADR 0007 gap fill (provisional): pregnancy Red flags, 2024 NHM/NHSRC CEmONC curriculum, docs/sources/triage-clinical-rules.md section 3.3", "gapFill": true, "appliesTo": "pregnant", "condition": {"and": [{"===": [{"var": "pregnancy"}, "pregnant"]}, {"and": [{"!==": [{"var": "respiratoryRate"}, null]}, {"or": [{"<": [{"var": "respiratoryRate"}, 16]}, {">": [{"var": "respiratoryRate"}, 30]}]}]}]}},
+  {"id": "gap_pregnancy_sbp", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Pregnant: SBP >= 160 or <= 80 mmHg", "source": "ADR 0007 gap fill (provisional): pregnancy Red flags, 2024 NHM/NHSRC CEmONC curriculum, docs/sources/triage-clinical-rules.md section 3.3", "gapFill": true, "appliesTo": "pregnant", "condition": {"and": [{"===": [{"var": "pregnancy"}, "pregnant"]}, {"!==": [{"var": "systolicBp"}, null]}, {"or": [{">=": [{"var": "systolicBp"}, 160]}, {"<=": [{"var": "systolicBp"}, 80]}]}]}},
+  {"id": "gap_pregnancy_spo2", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Pregnant: SpO2 < 92%", "source": "ADR 0007 gap fill (provisional): pregnancy Red flags, 2024 NHM/NHSRC CEmONC curriculum, docs/sources/triage-clinical-rules.md section 3.3", "gapFill": true, "appliesTo": "pregnant", "condition": {"and": [{"===": [{"var": "pregnancy"}, "pregnant"]}, {"!==": [{"var": "spo2"}, null]}, {"<": [{"var": "spo2"}, 92]}]}},
+  {"id": "gap_pregnancy_fetal_hr", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "Pregnant: fetal heart rate < 110 or > 160 / min", "source": "ADR 0007 gap fill (provisional): pregnancy Red flags, 2024 NHM/NHSRC CEmONC curriculum, docs/sources/triage-clinical-rules.md section 3.3", "gapFill": true, "appliesTo": "pregnant", "condition": {"and": [{"===": [{"var": "pregnancy"}, "pregnant"]}, {"and": [{"!==": [{"var": "fetalHeartRate"}, null]}, {"or": [{"<": [{"var": "fetalHeartRate"}, 110]}, {">": [{"var": "fetalHeartRate"}, 160]}]}]}]}},
+  {"id": "gap_grbs_below_54_mg_dl", "zone": "red", "effect": "zone", "section": "Gap fill (provisional)", "label": "GRBS < 54 mg/dL", "source": "ADR 0007 gap fill (provisional), revised by ADR 0017: GRBS < 54 mg/dL (the 3 mmol/L cut-off)", "gapFill": true, "appliesTo": "all", "condition": {"and": [{"!==": [{"var": "grbsMgDl"}, null]}, {"<": [{"var": "grbsMgDl"}, 54]}]}},
+  {"id": "alert_grbs_below_70_mg_dl", "zone": null, "effect": "alert", "section": "Gap fill (provisional)", "label": "GRBS 54-69 mg/dL: doctor alert, no zone effect", "source": "ADR 0007 revision 26 Oct 2026 / ADR 0017: < 70 mg/dL is the Indian hypoglycaemia alert level (R19 section 4)", "gapFill": true, "appliesTo": "all", "condition": {"and": [{"!==": [{"var": "grbsMgDl"}, null]}, {">=": [{"var": "grbsMgDl"}, 54]}, {"<": [{"var": "grbsMgDl"}, 70]}]}},
+  {"id": "alert_neonate_separate_pathway", "zone": null, "effect": "alert", "section": "Gap fill (provisional)", "label": "Neonate (under 1 month): separate pathway", "source": "ADR 0007: neonates are flagged for a separate pathway", "gapFill": true, "appliesTo": "child_under_1", "condition": {"and": [{"!==": [{"var": "ageMonths"}, null]}, {"<": [{"var": "ageMonths"}, 1]}]}},
+  {"id": "gap_age_missing", "zone": null, "effect": "alert", "section": "Gap fill (provisional)", "label": "Age not entered: adult limits used; enter age or estimated age", "source": "ADR 0007 dated note 26 Oct 2026", "gapFill": true, "appliesTo": "all", "condition": {"===": [{"var": "ageMonths"}, null]}},
+  {"id": "alert_no_pulse_unresponsive", "zone": null, "effect": "alert", "section": "Gap fill (provisional)", "label": "No pulse on arrival \u00b7 doctor now", "source": "ADR 0019 \u00a712 (her answer to F19): an explicit \"No pulse\" with unresponsive (P/U on AVPU, as \u00a712 and the form define it, or GCS <12, with GCS 12 resolving upward per ADR 0015 B3) shows the \"No pulse on arrival \u00b7 doctor now\" marker; never Black, never from a blank pulse (H24)", "gapFill": true, "appliesTo": "all", "condition": {"and": [{"===": [{"var": "noPulse"}, true]}, {"or": [{"in": [{"var": "avpu"}, ["pain", "unresponsive"]]}, {"and": [{"!==": [{"var": "gcs"}, null]}, {"<=": [{"var": "gcs"}, 12]}]}]}]}}
+ ]
+}

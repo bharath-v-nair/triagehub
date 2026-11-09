@@ -9,6 +9,7 @@ COPY src/ src/
 COPY rules/vendor/json-logic.js rules/vendor/
 COPY rules/src/evaluator.js rules/src/
 COPY rules/v1/rule-set.json rules/v1/
+COPY rules/v2/rule-set.json rules/v2/
 RUN dotnet tool restore && dotnet restore src/TriageHub.Api/TriageHub.Api.csproj
 # The bundles are self-contained, so they must match the runtime image's architecture: BuildKit sets TARGETARCH
 # (amd64 on CI, arm64 on Apple silicon; the legacy builder leaves it empty, so fall back to uname). An x64 bundle on an arm64 image dies under emulation (exit 133).

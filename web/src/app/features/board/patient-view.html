@@ -172,7 +172,7 @@
             <dl class="inputs">
               @for (i of inputs(t); track i.key) {
                 <div>
-                  <dt>{{ inputLabel(i.key) }}</dt>
+                  <dt>{{ i.label }}</dt>
                   <dd>{{ i.value }}</dd>
                 </div>
               }

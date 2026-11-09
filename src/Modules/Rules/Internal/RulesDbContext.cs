@@ -41,6 +41,9 @@ internal sealed class RulesDbContext(DbContextOptions<RulesDbContext> options, R
     /// <summary>Version 1 (the G.O. form, ADR 0015 B2), inserted by the first migration from <c>rules/v1/rule-set.json</c>.</summary>
     public static readonly Guid Version1 = Guid.Parse("01930000-0010-7000-8000-000000000001");
 
+    /// <summary>Version 2 (step R1: "No pulse", cervical-spine answer), inserted by migration <c>RuleVersion2</c> from <c>rules/v2/rule-set.json</c>.</summary>
+    public static readonly Guid Version2 = Guid.Parse("01930000-0010-7000-8000-000000000002");
+
     public DbSet<RuleVersion> Versions => Set<RuleVersion>();
 
     public DbSet<SiteRuleRollout> Rollouts => Set<SiteRuleRollout>();
@@ -74,6 +77,15 @@ internal sealed class RulesDbContext(DbContextOptions<RulesDbContext> options, R
             rollout.HasIndex(r => new { r.SiteId, r.EffectiveFrom });
         });
         base.OnModelCreating(modelBuilder);
+    }
+
+    /// <summary>A rule version file embedded from <c>rules/</c>, as the migrations insert it.</summary>
+    internal static string Embedded(string resource)
+    {
+        using var stream = typeof(RulesDbContext).Assembly.GetManifestResourceStream(resource)
+            ?? throw new InvalidOperationException($"Embedded rule file {resource} is missing.");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
     }
 
     private static RuleVersionInfo? Info(RuleVersion? version) => version is null ? null

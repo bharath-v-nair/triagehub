@@ -15,6 +15,9 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
 {
     internal static readonly Guid RuleV1 = Guid.Parse("01930000-0010-7000-8000-000000000001");
 
+    /// <summary>Rule version 2 (step R1): "No pulse" and the cervical-spine answer.</summary>
+    internal static readonly Guid RuleV2 = Guid.Parse("01930000-0010-7000-8000-000000000002");
+
     private static readonly JsonObject AdultFever = JsonNode.Parse("""
         {"ageMonths": 360, "sex": "male", "pregnancy": null, "airway": "patent", "stridor": false, "respiratoryRate": 16, "spo2": 98,
          "heartRate": 80, "systolicBp": 120, "diastolicBp": 80, "avpu": "alert", "gcs": 15, "cervicalSpineInjury": false,
@@ -28,6 +31,15 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
         change?.Invoke(inputs);
         return inputs;
     }
+
+    /// <summary>The adult-with-fever inputs as a v2 device sends them: cervical spine answered "no", "No pulse" not ticked.</summary>
+    internal static JsonObject InputsV2(Action<JsonObject>? change = null) => Inputs(i =>
+    {
+        i.Remove("cervicalSpineInjury");
+        i["cervicalSpine"] = "no";
+        i["noPulse"] = false;
+        change?.Invoke(i);
+    });
 
     internal static object Triage(DateTimeOffset performedAt, string suggested = "green", string confirmed = "green", JsonObject? inputs = null,
         Guid? ruleVersionId = null, string? overrideReason = null, string? stubToken = null) => new
@@ -118,6 +130,71 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
         Assert.Equal(RuleV1, body.GetProperty("ruleVersionId").GetGuid());
         Assert.Equal(60, body.GetProperty("retriageMinutes").GetProperty("green").GetInt32());
         Assert.True(body.GetProperty("rules").GetArrayLength() > 100);
+    }
+
+    [Fact]
+    public async Task Rule_version_2_is_published_and_the_seed_rolls_it_out_at_every_site_from_9_November()
+    {
+        Assert.Equal("published 2", await ScalarAsync($"select status || ' ' || version_no from rules.rule_version where id = '{RuleV2}'"));
+        Assert.Equal("7", await ScalarAsync($"""
+            select count(*) from rules.site_rule_rollout
+             where rule_version_id = '{RuleV2}' and effective_from = timestamptz '2026-11-09 00:00+05:30'
+               and site_id in (select ('01930000-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid from generate_series(1, 7) as n)
+            """));
+    }
+
+    [Fact]
+    public async Task On_rule_version_2_no_pulse_and_unresponsive_is_red_and_the_server_keeps_the_doctor_now_alert()
+    {
+        var site = await NewSiteAsync((RuleV2, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+        var desk = await SignedInAsync("DEO", site, kind: "desk");
+        var nurse = await SignedInAsync("Nurse", site);
+        var (arrival, _) = await RegisterAsync(desk);
+        var inputs = InputsV2(i => { i["noPulse"] = true; i["heartRate"] = null; i["avpu"] = "unresponsive"; i["gcs"] = null; });
+
+        var triage = await Browser.JsonAsync(await PostAsync(nurse, $"/api/v1/arrivals/{arrival}/triages", Triage(env.Clock.Now, "red", "red", inputs, RuleV2)));
+
+        Assert.Equal("red", triage.GetProperty("serverZone").GetString());
+        Assert.Equal(RuleV2, triage.GetProperty("serverRuleVersionId").GetGuid());
+        Assert.False(triage.GetProperty("mismatch").GetBoolean());
+        Assert.Equal(0, triage.GetProperty("validationFlags").GetArrayLength());
+        var alerts = await ScalarAsync($"select server_result -> '{RuleV2}' ->> 'alerts' from triage.triage where arrival_id = '{arrival}'");
+        Assert.Equal("""["alert_no_pulse_unresponsive"]""", alerts);
+    }
+
+    [Fact]
+    public async Task On_rule_version_2_a_cervical_spine_not_assessed_never_lets_the_server_agree_with_green()
+    {
+        var site = await NewSiteAsync((RuleV2, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+        var desk = await SignedInAsync("DEO", site, kind: "desk");
+        var nurse = await SignedInAsync("Nurse", site);
+        var (arrival, _) = await RegisterAsync(desk);
+
+        var triage = await Browser.JsonAsync(await PostAsync(nurse, $"/api/v1/arrivals/{arrival}/triages",
+            Triage(env.Clock.Now, "green", "green", InputsV2(i => i["cervicalSpine"] = "not_assessed"), RuleV2)));
+
+        Assert.Equal("incomplete", triage.GetProperty("serverZone").GetString());
+        Assert.True(triage.GetProperty("mismatch").GetBoolean());
+        Assert.Equal("not_assessed", await ScalarAsync($"select inputs ->> 'cervicalSpine' from triage.triage where arrival_id = '{arrival}'"));
+    }
+
+    [Fact]
+    public async Task A_v1_device_on_a_v2_site_is_never_judged_green_without_the_cervical_spine_answer()
+    {
+        var switchAt = env.Clock.Now.AddHours(-2);
+        var site = await NewSiteAsync((RuleV1, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)), (RuleV2, switchAt));
+        var desk = await SignedInAsync("DEO", site, kind: "desk");
+        var nurse = await SignedInAsync("Nurse", site);
+        var (arrival, _) = await RegisterAsync(desk);
+
+        // An offline tablet still on v1 sends the old tick box (false = unticked, which v1 could not tell from "not assessed").
+        var triage = await Browser.JsonAsync(await PostAsync(nurse, $"/api/v1/arrivals/{arrival}/triages", Triage(switchAt.AddHours(1))));
+
+        Assert.Contains("stale_rule_version", triage.GetProperty("validationFlags").EnumerateArray().Select(f => f.GetString()));
+        Assert.Equal("incomplete", triage.GetProperty("serverZone").GetString());
+        Assert.Equal(RuleV2, triage.GetProperty("serverRuleVersionId").GetGuid());
+        Assert.True(triage.GetProperty("mismatch").GetBoolean());
+        Assert.Equal(1, await OutboxCountAsync("TriageAlert", arrival, "stale_rule_version"));
     }
 
     [Fact]

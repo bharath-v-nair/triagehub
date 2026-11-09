@@ -312,3 +312,90 @@ test.describe('S3 triage', () => {
     await sentOnce(page, api);
   });
 });
+
+test.describe('S3 rule version 2: "No pulse" and the cervical-spine answer (step R1)', () => {
+  async function adultOnTablet(page: Page) {
+    await fakeApiFor(page, 'Nurse');
+    await signIn(page);
+    await openToken(page, '071');
+    await identity(page, '45', 'Male');
+    await page.getByRole('radio', { name: 'Patent airway' }).click();
+    await vitals(page, {
+      'Resp. rate (/min)': '16',
+      'SpO2 (%)': '98',
+      'Systolic BP (mmHg)': '120',
+      'Diastolic BP (mmHg)': '80',
+    });
+  }
+
+  test('"No pulse felt" with unresponsive suggests Red and shows the doctor-now marker; the pulse takes no value', async ({ page }) => {
+    const api = await fakeApiFor(page, 'Nurse');
+    await signIn(page);
+    await openToken(page, '072');
+    await identity(page, '60', 'Male');
+    await vitals(page, { 'Pulse (/min)': '40' });
+
+    await page.getByRole('checkbox', { name: 'No pulse felt' }).click();
+    await expect(page.getByLabel('Pulse (/min)', { exact: true })).toBeDisabled();
+    await expect(page.getByLabel('Pulse (/min)', { exact: true })).toHaveValue('');
+    await page.getByRole('radio', { name: 'Unresponsive', exact: true }).click();
+
+    await expect(page.getByTestId('suggestion')).toContainText('Red');
+    const marker = page.getByTestId('decision').locator('.dead-marker');
+    await expect(marker).toHaveText('No pulse on arrival · doctor now');
+    await expect(page.getByTestId('decision')).toContainText('Tell the doctor in person now.');
+    await expect(page.locator('label.vital', { has: page.getByLabel('Pulse (/min)') })).toContainText('Red · No pulse felt');
+
+    // Unstable Red: "could not measure" temperature is allowed (ADR 0017).
+    await page.getByRole('checkbox', { name: /could not measure/i }).check();
+    await confirmButton(page).click();
+    await yes(page).click();
+    const sent = await sentOnce(page, api);
+    expect(sent.body).toMatchObject({
+      suggestedZone: 'red',
+      confirmedZone: 'red',
+      inputs: { noPulse: true, heartRate: null, avpu: 'unresponsive' },
+    });
+  });
+
+  test('a blank pulse with unresponsive is Red but never the no-pulse marker (H24)', async ({ page }) => {
+    await adultOnTablet(page);
+    await page.getByRole('radio', { name: 'Unresponsive', exact: true }).click();
+
+    await expect(page.getByTestId('suggestion')).toContainText('Red');
+    await expect(page.getByTestId('decision').locator('.dead-marker')).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: 'No pulse felt' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('no Green until the cervical spine is answered; "not assessed" stays incomplete; suspected asks the breath count', async ({ page }) => {
+    await adultOnTablet(page);
+    await vitals(page, { 'Pulse (/min)': '80' });
+    await page.getByRole('radio', { name: 'Alert', exact: true }).click();
+    await page.getByRole('button', { name: 'Fever', exact: true }).click();
+
+    const suggestion = page.getByTestId('suggestion');
+    await expect(suggestion).toContainText('Incomplete');
+    await expect(page.getByTestId('decision')).toContainText('Missing: cervical spine');
+    await page.getByRole('button', { name: 'Enter cervical spine' }).click();
+    await expect(page.getByRole('radio', { name: 'No', exact: true })).toBeFocused();
+
+    const group = page.getByRole('radiogroup', { name: 'Suspected cervical spine injury' });
+    await group.getByRole('radio', { name: 'Not assessed' }).click();
+    await expect(suggestion).toContainText('Incomplete');
+    await expect(page.getByText('Not assessed counts as unknown')).toBeVisible();
+    // An answer, not a gap: the bar says so and does not send the nurse back to it.
+    await expect(page.getByTestId('decision')).toContainText('Cervical spine not assessed');
+    await expect(page.getByTestId('decision')).not.toContainText('Missing: cervical spine');
+    await expect(page.getByRole('button', { name: 'Enter cervical spine' })).toHaveCount(0);
+
+    await group.getByRole('radio', { name: 'No', exact: true }).click();
+    await expect(suggestion).toContainText('Green');
+    await expect(page.getByLabel('Single breath count', { exact: true })).toHaveCount(0);
+
+    await group.getByRole('radio', { name: 'Yes, suspected' }).click();
+    await expect(suggestion).toContainText('Incomplete');
+    await vitals(page, { 'Single breath count': '12' });
+    await expect(suggestion).toContainText('Red');
+    await expect(page.getByTestId('decision')).toContainText('Cervical Spine Injury with SBC <15 · 12');
+  });
+});

@@ -19,9 +19,9 @@ export interface FakeSession {
   temperatureUnit: 'F' | 'C';
 }
 
-/** The real rule set v1, as GET /rules/active serves it. */
+/** The real rule set in effect (v2 since step R1), as GET /rules/active serves it. */
 export function activeRules(): Record<string, unknown> {
-  const def = JSON.parse(readFileSync(resolve(__dirname, '../../rules/v1/rule-set.json'), 'utf8'));
+  const def = JSON.parse(readFileSync(resolve(__dirname, '../../rules/v2/rule-set.json'), 'utf8'));
   return { ...def, ruleVersionId: randomUUID(), status: 'published' };
 }
 

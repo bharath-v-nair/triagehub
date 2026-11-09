@@ -26,8 +26,20 @@ public class EvaluatorHostTests
         Assert.Equal(pinned, Sha256(embedded));
     }
 
-    [Fact]
-    public void Rule_version_1_passes_lint() => Assert.Empty(Evaluator.Lint(RuleVersionJson));
+    [Theory]
+    [InlineData("v1")]
+    [InlineData("v2")]
+    public void Published_rule_version_passes_lint(string version) => Assert.Empty(Evaluator.Lint(RuleVersionJson(version)));
+
+    [Theory]
+    [InlineData("""{"===": [{"var": "cervicalSpine"}, "not_assessed"]}""", "is read as missing")]
+    [InlineData("""{"===": [{"var": "cervicalSpine"}, "yes"]}""", "is not a value of the input")]
+    public void Rule_on_an_answer_that_is_not_a_declared_value_is_refused(string condition, string problem)
+    {
+        var version = JsonNode.Parse(RuleVersionJson("v2"))!.AsObject();
+        version["rules"]![0]!["condition"] = JsonNode.Parse(condition);
+        Assert.Contains(Evaluator.Lint(version.ToJsonString()), p => p.Contains(problem, StringComparison.Ordinal));
+    }
 
     [Theory]
     [InlineData("""{"!==": [{"var": "airway"}, "patent"]}""", "can hold for a missing value")]
@@ -35,19 +47,19 @@ public class EvaluatorHostTests
     [InlineData("""{"in": ["male", {"var": "sex"}]}""", "in needs a string and a list input")]
     public void Condition_that_can_fire_on_a_missing_value_is_refused(string condition, string problem)
     {
-        var version = JsonNode.Parse(RuleVersionJson)!.AsObject();
+        var version = JsonNode.Parse(RuleVersionJson("v1"))!.AsObject();
         version["rules"]![0]!["condition"] = JsonNode.Parse(condition);
         Assert.Contains(Evaluator.Lint(version.ToJsonString()), p => p.Contains(problem, StringComparison.Ordinal));
     }
 
     [Fact]
     public void Malformed_inputs_are_an_argument_error() =>
-        Assert.Throws<ArgumentException>(() => Evaluator.Evaluate(RuleVersionJson, "{not json"));
+        Assert.Throws<ArgumentException>(() => Evaluator.Evaluate(RuleVersionJson("v1"), "{not json"));
 
     [Fact]
     public void Unguarded_comparison_is_refused()
     {
-        var version = JsonNode.Parse(RuleVersionJson)!.AsObject();
+        var version = JsonNode.Parse(RuleVersionJson("v1"))!.AsObject();
         version["rules"]![0]!["condition"] = JsonNode.Parse("""{"<": [{"var": "spo2"}, 95]}""");
 
         Assert.Contains(Evaluator.Lint(version.ToJsonString()), p => p.Contains("without a preceding !== null guard", StringComparison.Ordinal));

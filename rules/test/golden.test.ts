@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { evaluate, golden, inputsOf, read, ruleSetJson, triageRules } from './support';
+import { read, triageRules, versions } from './support';
 
 const sorted = (xs: string[]) => [...xs].sort();
 
-describe('golden cases, rule version 1 (N30)', () => {
+describe.each(versions.map((v) => [v.name, v] as const))('golden cases, rule version %s (N30)', (name, v) => {
+  const { golden, inputsOf, evaluate, ruleSetJson } = v;
+
   it.each(golden.cases.map((c) => [`${c.id} ${c.title}`, c] as const))('%s', (_, c) => {
     const result = evaluate(inputsOf(c));
     expect(result.suggestion).toBe(c.expect.suggestion);
@@ -14,7 +16,7 @@ describe('golden cases, rule version 1 (N30)', () => {
   });
 
   it('matches the shared result snapshot byte for byte (the .NET host checks the same file)', () => {
-    const snapshot = JSON.parse(read('golden/v1-results.json')) as { id: string; result: string }[];
+    const snapshot = JSON.parse(read(`golden/${name}-results.json`)) as { id: string; result: string }[];
     const actual = golden.cases.map((c) => ({ id: c.id, result: triageRules.evaluate(ruleSetJson, JSON.stringify(inputsOf(c))) }));
     expect(actual).toEqual(snapshot);
   });

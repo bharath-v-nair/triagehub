@@ -7,6 +7,7 @@ COPY src/ src/
 COPY rules/vendor/json-logic.js rules/vendor/
 COPY rules/src/evaluator.js rules/src/
 COPY rules/v1/rule-set.json rules/v1/
+COPY rules/v2/rule-set.json rules/v2/
 RUN dotnet publish src/TriageHub.Api/TriageHub.Api.csproj -c Release -o /app --no-self-contained
 
 # Chiseled: no shell or package manager; runs as the non-root "app" user.

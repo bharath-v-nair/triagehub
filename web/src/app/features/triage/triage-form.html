@@ -249,7 +249,13 @@
         <ng-container
           *ngTemplateOutlet="
             tile;
-            context: { key: 'heartRate', label: 'Pulse', unit: '/min', name: 'Pulse (/min)' }
+            context: {
+              key: 'heartRate',
+              label: 'Pulse',
+              unit: '/min',
+              name: 'Pulse (/min)',
+              off: f.noPulse ? 'No pulse' : null,
+            }
           "
         />
         <ng-container
@@ -275,6 +281,24 @@
           "
         />
       </div>
+      @if (asksNoPulse()) {
+        <div class="field no-pulse">
+          <button
+            type="button"
+            id="tf-noPulse"
+            class="chip"
+            role="checkbox"
+            [attr.aria-checked]="f.noPulse"
+            aria-describedby="tf-noPulse-hint"
+            (click)="toggleNoPulse()"
+          >
+            <svg thIcon="check" class="check"></svg>No pulse felt
+          </button>
+          <p class="hint" id="tf-noPulse-hint">
+            Tick only after you checked and felt no pulse. Not checked yet? Enter the rate.
+          </p>
+        </div>
+      }
     </section>
 
     <section class="tsec" aria-labelledby="sec-d-h" id="sec-d">
@@ -317,15 +341,38 @@
           "
         />
       </div>
-      <label class="check-row">
-        <input
-          type="checkbox"
-          [checked]="f.cervicalSpineInjury"
-          (change)="set('cervicalSpineInjury', !f.cervicalSpineInjury)"
-        />
-        Suspected cervical spine injury
-      </label>
-      @if (f.cervicalSpineInjury) {
+      <div class="field">
+        <p class="label" id="tf-cervicalSpine-l">Suspected cervical spine injury</p>
+        <div class="chips" role="radiogroup" aria-labelledby="tf-cervicalSpine-l">
+          @for (c of cervicalSpineAnswers; track c.value; let first = $first) {
+            <button
+              type="button"
+              class="chip"
+              role="radio"
+              [attr.id]="first ? 'tf-cervicalSpine' : null"
+              [attr.aria-checked]="f.cervicalSpine === c.value"
+              [attr.data-unknown]="c.value === 'not_assessed' ? 'true' : null"
+              [attr.data-missing]="
+                needed('cervicalSpine') && f.cervicalSpine === null ? 'true' : null
+              "
+              (click)="set('cervicalSpine', c.value)"
+            >
+              @if (c.value === 'not_assessed' && f.cervicalSpine === c.value) {
+                <svg thIcon="alert"></svg>
+              } @else {
+                <svg thIcon="check" class="check"></svg>
+              }
+              {{ c.label }}
+            </button>
+          }
+        </div>
+        @if (f.cervicalSpine === 'not_assessed') {
+          <p class="hint cspine-na">
+            <svg thIcon="alert"></svg>Not assessed counts as unknown: the zone is yours to choose.
+          </p>
+        }
+      </div>
+      @if (f.cervicalSpine === 'suspected') {
         <div class="tiles">
           <ng-container
             *ngTemplateOutlet="
@@ -628,6 +675,7 @@
           <th-zone-chip [zone]="e.suggestion" size="xl" />
         </div>
         <div class="why">
+          <ng-container *ngTemplateOutlet="alerts; context: { $implicit: 'marker' }" />
           @if (findings().length > 0) {
             <p class="why-title">
               {{ findings().length }} finding{{ findings().length === 1 ? ' points' : 's point' }}
@@ -649,7 +697,7 @@
               }
             </ul>
           }
-          <ng-container *ngTemplateOutlet="alerts" />
+          <ng-container *ngTemplateOutlet="alerts; context: { $implicit: 'other' }" />
         </div>
         <div class="bar-actions">
           <button
@@ -677,10 +725,20 @@
         <div class="why">
           @if (empty()) {
             <p>Enter airway, breathing, circulation and AVPU to see a suggested zone.</p>
-          } @else if (missing(e)) {
-            <p class="why-title">Missing: {{ missing(e) }}</p>
-            @if (!chosenZone()) {
-              <p class="hint">Enter them, or choose the zone yourself with a reason.</p>
+          } @else {
+            @if (missing(e)) {
+              <p class="why-title">Missing: {{ missing(e) }}</p>
+            }
+            @if (cervicalSpineNotAssessed()) {
+              <p class="why-title cspine-na">
+                <svg thIcon="alert"></svg>Cervical spine not assessed
+              </p>
+            }
+            @if (!chosenZone() && (missing(e) || cervicalSpineNotAssessed())) {
+              <p class="hint">
+                {{ missing(e) ? 'Enter them' : 'Assess the neck' }}, or choose the zone yourself
+                with a reason.
+              </p>
             }
           }
           <ng-container *ngTemplateOutlet="alerts" />
@@ -763,11 +821,12 @@
   </div>
 }
 
-<ng-template #tile let-key="key" let-label="label" let-unit="unit" let-name="name">
+<ng-template #tile let-key="key" let-label="label" let-unit="unit" let-name="name" let-off="off">
   <label
     class="vital"
     [attr.data-fired]="flags().get(key) ? 'true' : null"
     [attr.data-missing]="needed(key) && text(key) === '' ? 'true' : null"
+    [attr.data-off]="off ? 'true' : null"
   >
     <span class="v-label">{{ label }}</span>
     <span class="v-row">
@@ -777,7 +836,8 @@
         autocomplete="off"
         [id]="'tf-' + key"
         [attr.aria-label]="name ?? label"
-        [placeholder]="needed(key) ? 'Needed' : '—'"
+        [placeholder]="off || (needed(key) ? 'Needed' : '—')"
+        [disabled]="!!off"
         [value]="text(key)"
         (input)="vital(key, $event)"
       />
@@ -797,9 +857,19 @@
   </span>
 </ng-template>
 
-<ng-template #alerts>
+<!-- "marker": only the no-pulse marker, shown first (ADR 0019 §12: pinned first); "other": the rest; none: all. -->
+<ng-template #alerts let-part>
   @for (a of evaluation().alerts; track a) {
-    <p class="rule-alert"><svg thIcon="alert"></svg>{{ label(a) }}</p>
+    @if (a === noPulseAlert) {
+      @if (part !== 'other') {
+        <p class="no-pulse-alert" role="alert">
+          <span class="dead-marker"><svg thIcon="cross" class="x"></svg>{{ label(a) }}</span>
+          <span>Tell the doctor in person now.</span>
+        </p>
+      }
+    } @else if (part !== 'marker') {
+      <p class="rule-alert"><svg thIcon="alert"></svg>{{ label(a) }}</p>
+    }
   }
 </ng-template>
 

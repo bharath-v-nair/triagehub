@@ -1,0 +1,36 @@
+import { triageFindings } from './labels';
+
+describe('triageFindings (S5 read-only triage, ADR 0017 §4)', () => {
+  it('shows "No pulse felt" only when it was ticked, never "No" for a blank (H24)', () => {
+    expect(triageFindings({ heartRate: null, noPulse: true })).toEqual([
+      { key: 'noPulse', label: 'No pulse felt', value: 'Yes' },
+    ]);
+    expect(triageFindings({ heartRate: 80, noPulse: false })).toEqual([
+      { key: 'heartRate', label: 'Pulse', value: '80' },
+    ]);
+  });
+
+  it('shows the cervical-spine answer in words and drops the version 1 tick box beside it', () => {
+    expect(triageFindings({ cervicalSpine: 'not_assessed', cervicalSpineInjury: null })).toEqual([
+      { key: 'cervicalSpine', label: 'Suspected cervical spine injury', value: 'Not assessed' },
+    ]);
+    expect(
+      triageFindings({ cervicalSpine: 'suspected', cervicalSpineInjury: true }).map((f) => f.value),
+    ).toEqual(['Yes, suspected']);
+    expect(
+      triageFindings({ cervicalSpine: 'no', cervicalSpineInjury: false }).map((f) => f.value),
+    ).toEqual(['No']);
+  });
+
+  it('keeps a version 1 triage as it was recorded', () => {
+    expect(triageFindings({ cervicalSpineInjury: false })).toEqual([
+      { key: 'cervicalSpineInjury', label: 'Cervical Spine Injury', value: 'No' },
+    ]);
+  });
+
+  it('shows the temperature in the unit it was entered in and leaves out blanks', () => {
+    expect(
+      triageFindings({ temperatureC: 37.39, temperatureUnit: 'F', spo2: null, complaints: [] }),
+    ).toEqual([{ key: 'temperatureC', label: 'Temperature', value: '99.3 °F' }]);
+  });
+});

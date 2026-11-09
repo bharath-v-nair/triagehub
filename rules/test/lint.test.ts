@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { lint, ruleSet } from './support';
+import { latest, lint, versions } from './support';
+
+const { ruleSet } = latest;
 
 const guard = (x: string) => ({ '!==': [{ var: x }, null] });
 const withCondition = (condition: unknown) => ({ ...ruleSet, rules: [{ ...ruleSet.rules[0], condition }] });
 
 describe('null-guard linter (ADR 0015 B1)', () => {
-  it('passes rule version 1', () => expect(lint(ruleSet)).toEqual([]));
+  it.each(versions.map((v) => [v.name, v.ruleSet] as const))('passes rule version %s', (_, def) => expect(lint(def)).toEqual([]));
 
   it.each([
     ['an unguarded comparison', { '<': [{ var: 'spo2' }, 95] }, /without a preceding !== null guard/],
@@ -29,6 +31,18 @@ describe('null-guard linter (ADR 0015 B1)', () => {
     ['three-operand between', { and: [guard('gcs'), { '<': [12, { var: 'gcs' }, 15] }] }, /takes two operands/],
   ])('rejects %s', (_, condition, message) => {
     expect(lint(withCondition(condition)).join('\n')).toMatch(message);
+  });
+
+  describe('an answer read as missing (step R1: cervical spine "not assessed")', () => {
+    const answer = { '===': [{ var: 'cervicalSpine' }, 'suspected'] };
+    it('allows a declared value', () => expect(lint(withCondition(answer))).toEqual([]));
+    it.each([
+      ['the "not known" answer', { '===': [{ var: 'cervicalSpine' }, 'not_assessed'] }, /"not_assessed" is read as missing/],
+      ['a value the input does not have', { '===': [{ var: 'cervicalSpine' }, 'yes'] }, /"yes" is not a value of the input/],
+      ['the "not known" answer inside in', { in: [{ var: 'cervicalSpine' }, ['suspected', 'not_assessed']] }, /"not_assessed" is read as missing/],
+    ])('rejects a rule on %s', (_, condition, message) => {
+      expect(lint(withCondition(condition)).join('\n')).toMatch(message);
+    });
   });
 
   it('rejects a condition that holds when every input is missing (backstop)', () => {

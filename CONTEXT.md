@@ -140,7 +140,15 @@ The result when a required measurement is missing, or no form item is ticked, an
 A rule threshold not written in G.O. 998/2020, taken from a cited external source and marked provisional until the clinical owner approves it.
 
 **Single breath count (SBC)**:
-How far a patient can count in one breath; used on the form with cervical spine injury (< 15 Red, > 15 Yellow/Green).
+How far a patient can count in one breath; used on the form with cervical spine injury (< 15 Red, > 15 Yellow/Green). Asked only when the cervical-spine answer is "Yes, suspected".
+
+**No pulse**:
+The nurse's explicit finding: pulse checked, none felt (rule version 2). Red at every age; with unresponsive (P or U on AVPU, or GCS 12 or less) it shows "No pulse on arrival · doctor now". A blank pulse is missing, never "no pulse".
+_Avoid_: Pulseless, dead, PR 0
+
+**Cervical-spine answer**:
+"Suspected cervical spine injury?" answered No, Yes (suspected) or Not assessed (rule version 2). Required for every patient; "Not assessed" or blank is unknown, so the suggestion cannot be Green.
+_Avoid_: C-spine tick box
 
 **Fast track**:
 The form's Red medical list (chest pain, altered sensorium, stroke, and others) for patients sent straight to the Red area.

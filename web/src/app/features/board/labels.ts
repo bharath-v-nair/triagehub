@@ -1,4 +1,6 @@
 import type { TimerState } from '../triage/retriage';
+import { showTemperature } from '../triage/temperature';
+import { CERVICAL_SPINE_ANSWERS } from '../triage/triage-command';
 import type { Need } from './board';
 import { DISPOSITIONS } from './doctor-command';
 
@@ -34,12 +36,55 @@ const INPUT_LABELS: Record<string, string> = {
   painScore: 'Pain score',
   singleBreathCount: 'Single breath count',
   burnBsaPercent: 'Burn % BSA',
+  noPulse: 'No pulse felt',
+  cervicalSpine: 'Suspected cervical spine injury',
 };
 export function inputLabel(key: string): string {
   return (
     INPUT_LABELS[key] ??
     key.replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase())
   );
+}
+
+export interface TriageFinding {
+  key: string;
+  label: string;
+  value: string;
+}
+
+/**
+ * A triage's inputs as the doctor reads them (ADR 0017 §4): blanks left out; temperature in the unit it was entered in
+ * (ADR 0019 §9); "No pulse felt" only when ticked, so a blank is never shown as a finding (H24); the cervical-spine answer
+ * in words, without the version 1 tick box the tablet also sends beside it.
+ */
+export function triageFindings(inputs: Record<string, unknown>): TriageFinding[] {
+  return Object.entries(inputs)
+    .filter(
+      ([k, v]) =>
+        k !== 'temperatureUnit' &&
+        !(k === 'noPulse' && v !== true) &&
+        !(k === 'cervicalSpineInjury' && 'cervicalSpine' in inputs) &&
+        v !== null &&
+        v !== undefined &&
+        v !== '' &&
+        !(Array.isArray(v) && v.length === 0),
+    )
+    .map(([key, v]) => ({
+      key,
+      label: inputLabel(key),
+      value:
+        key === 'temperatureC'
+          ? showTemperature(v as number, inputs['temperatureUnit'])
+          : key === 'cervicalSpine'
+            ? (CERVICAL_SPINE_ANSWERS.find((a) => a.value === v)?.label ?? String(v))
+            : Array.isArray(v)
+              ? v.join(', ')
+              : typeof v === 'boolean'
+                ? v
+                  ? 'Yes'
+                  : 'No'
+                : String(v),
+    }));
 }
 
 const ALERT_REASONS: Record<string, string> = {

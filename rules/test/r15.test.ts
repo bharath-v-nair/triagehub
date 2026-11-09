@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluate, read } from './support';
+import { read, v1 } from './support';
 
 // Second-party check (ADR 0007, ADR 0015 B2): R15's independent cases, run through rule version 1.
 // Every disagreement on the suggested zone is listed, with the reason, in golden/r15-comparison.json.
@@ -20,7 +20,7 @@ describe('R15 comparison', () => {
   const documented = new Map(comparison.disagreements.map((d) => [d.id, d]));
 
   it.each(r15.map((c) => [`${c.id} ${c.title}`, c] as const))('%s', (_, c) => {
-    const suggestion = evaluate(toV1(c.inputs)).suggestion;
+    const suggestion = v1.evaluate(toV1(c.inputs)).suggestion;
     const known = documented.get(c.id);
     if (known) {
       expect([c.expectedSuggestion, suggestion]).toEqual([known.r15, known.v1]);

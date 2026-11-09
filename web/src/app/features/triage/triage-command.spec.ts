@@ -1,4 +1,4 @@
-import ruleSet from '../../../../../rules/v1/rule-set.json';
+import ruleSet from '../../../../../rules/v2/rule-set.json';
 import type { Evaluation } from './rule-evaluator';
 import {
   type TriageForm,
@@ -49,6 +49,60 @@ describe('buildInputs (G.O. form → rule inputs)', () => {
     expect(buildInputs(form({ spo2: '1e2' }))['spo2']).toBeNull();
   });
 
+  describe('"No pulse" (rule version 2, ADR 0019 §12)', () => {
+    it('sends an explicit finding and no pulse reading, whatever was typed', () => {
+      expect(buildInputs(form({ noPulse: true, heartRate: '80' }))).toMatchObject({
+        noPulse: true,
+        heartRate: null,
+      });
+    });
+    it('leaves a blank pulse as missing, never as "no pulse" (H24)', () => {
+      expect(buildInputs(form({ heartRate: '' }))).toMatchObject({
+        noPulse: false,
+        heartRate: null,
+      });
+      expect(buildInputs(form({ heartRate: '72' }))).toMatchObject({
+        noPulse: false,
+        heartRate: 72,
+      });
+    });
+  });
+
+  describe('cervical spine answer (rule version 2)', () => {
+    it('starts unanswered: no default "No"', () => {
+      expect(blankTriage().cervicalSpine).toBeNull();
+      expect(buildInputs(blankTriage())).toMatchObject({
+        cervicalSpine: null,
+        cervicalSpineInjury: null,
+      });
+    });
+    it.each([
+      ['no', 'no', false],
+      ['suspected', 'suspected', true],
+      ['not_assessed', 'not_assessed', null],
+    ] as const)('sends %s, and the v1 tick box as v1 read it', (answer, sent, v1) => {
+      expect(buildInputs(form({ cervicalSpine: answer }))).toMatchObject({
+        cervicalSpine: sent,
+        cervicalSpineInjury: v1,
+      });
+    });
+    it('sends the single breath count only with a suspected injury', () => {
+      expect(
+        buildInputs(form({ cervicalSpine: 'suspected', singleBreathCount: '12' }))[
+          'singleBreathCount'
+        ],
+      ).toBe(12);
+      expect(
+        buildInputs(form({ cervicalSpine: 'no', singleBreathCount: '12' }))['singleBreathCount'],
+      ).toBeNull();
+      expect(
+        buildInputs(form({ cervicalSpine: 'not_assessed', singleBreathCount: '12' }))[
+          'singleBreathCount'
+        ],
+      ).toBeNull();
+    });
+  });
+
   it('stores the temperature in °C to 2 decimals with the unit it was entered in (ADR 0019 §9)', () => {
     expect(buildInputs(form({ temperature: '99.3', temperatureUnit: 'F' }))).toMatchObject({
       temperatureC: 37.39,
@@ -70,19 +124,6 @@ describe('buildInputs (G.O. form → rule inputs)', () => {
       stridor: false,
       airway: 'patent',
     });
-  });
-
-  it('sends single breath count only when cervical-spine injury is ticked', () => {
-    expect(
-      buildInputs(form({ singleBreathCount: '10', cervicalSpineInjury: false }))[
-        'singleBreathCount'
-      ],
-    ).toBeNull();
-    expect(
-      buildInputs(form({ singleBreathCount: '10', cervicalSpineInjury: true }))[
-        'singleBreathCount'
-      ],
-    ).toBe(10);
   });
 
   it('asks pregnancy for women and other / unknown sex aged 12–50, and when the age is not known', () => {

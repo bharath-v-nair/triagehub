@@ -17,9 +17,12 @@ internal static class RulesRepository
         .BuildServiceProvider()
         .GetRequiredService<IRuleEvaluator>();
 
-    public static readonly string RuleVersionJson = Read("v1/rule-set.json");
+    /// <summary>Every published rule version; each keeps its own golden cases and result snapshot (ADR 0007: versions are immutable).</summary>
+    public static readonly string[] Versions = ["v1", "v2"];
 
-    public static readonly JsonObject Golden = JsonNode.Parse(Read("golden/v1-cases.json"))!.AsObject();
+    public static string RuleVersionJson(string version) => Read($"{version}/rule-set.json");
+
+    public static JsonObject Golden(string version) => JsonNode.Parse(Read($"golden/{version}-cases.json"))!.AsObject();
 
     public static string Read(string path) => File.ReadAllText(PathOf(path));
 
@@ -27,18 +30,18 @@ internal static class RulesRepository
 
     public static string Sha256(Stream stream) => Convert.ToHexStringLower(SHA256.HashData(stream));
 
-    public static IEnumerable<JsonObject> Cases => Golden["cases"]!.AsArray().Select(c => c!.AsObject());
+    public static IEnumerable<JsonObject> Cases(JsonObject golden) => golden["cases"]!.AsArray().Select(c => c!.AsObject());
 
     /// <summary>A case's inputs: its base, then <c>set</c>, minus <c>omit</c>; built and serialised in .NET, not copied from the browser.</summary>
-    public static string InputsJson(JsonObject golden)
+    public static string InputsJson(JsonObject golden, JsonObject @case)
     {
-        var inputs = Golden["bases"]![golden["base"]!.GetValue<string>()]!.DeepClone().AsObject();
-        foreach (var (key, value) in golden["set"]?.AsObject() ?? [])
+        var inputs = golden["bases"]![@case["base"]!.GetValue<string>()]!.DeepClone().AsObject();
+        foreach (var (key, value) in @case["set"]?.AsObject() ?? [])
         {
             inputs[key] = value?.DeepClone();
         }
 
-        foreach (var key in golden["omit"]?.AsArray() ?? [])
+        foreach (var key in @case["omit"]?.AsArray() ?? [])
         {
             inputs.Remove(key!.GetValue<string>());
         }
