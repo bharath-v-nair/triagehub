@@ -15,7 +15,9 @@ import { SignInForm } from './sign-in-form';
     <section class="h-full overflow-auto" aria-labelledby="lock-title">
       @if (fullSignIn()) {
         <div class="max-w-5xl mx-auto px-6 py-8 grid justify-items-center gap-4">
-          <th-sign-in-form (signedIn)="afterSignIn()" />
+          <div class="panel p-8 w-full max-w-xl grid justify-items-center">
+            <th-sign-in-form [embedded]="true" (signedIn)="afterSignIn()" />
+          </div>
           <button type="button" class="btn btn-ghost" (click)="fullSignIn.set(false)">
             Back to names
           </button>

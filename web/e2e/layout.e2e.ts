@@ -44,7 +44,7 @@ function layoutProblems(page: Page): Promise<Problem[]> {
 
     const controls = [
       ...document.querySelectorAll(
-        'main input, main select, main textarea, main button, main label',
+        ':is(main, [role="main"]) :is(input, select, textarea, button, label)',
       ),
     ].filter(visible);
     for (const el of controls) {
@@ -80,7 +80,9 @@ function layoutProblems(page: Page): Promise<Problem[]> {
         if (w > 2 && h > 2) problems.push({ kind: 'overlap', what: `${name(a)} / ${name(b)}` });
       }
     // A table lays out as one: every row as wide as the table (a utility class turning it into a grid breaks this).
-    for (const table of [...document.querySelectorAll('main table')].filter(visible)) {
+    for (const table of [...document.querySelectorAll(':is(main, [role="main"]) table')].filter(
+      visible,
+    )) {
       const t = table.getBoundingClientRect();
       for (const row of [...table.querySelectorAll('tr')].filter(visible)) {
         const r = row.getBoundingClientRect();

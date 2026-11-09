@@ -1,27 +1,173 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import type { Session } from '../../core/api/api';
-import { homeFor } from '../../core/session/roles';
+import { firstValueFrom } from 'rxjs';
+import { API_BASE, type Session } from '../../core/api/api';
+import { deviceLabel, homeFor } from '../../core/session/roles';
+import { SessionService } from '../../core/session/session.service';
+import { EdPulse, type PulseCounts, pulseCounts } from '../../ui/ed-pulse';
 import { SignInForm } from './sign-in-form';
 
-/** S1 route: sign in, then go to the role's home screen. */
+/** How often the pulse asks again: slow and calm, it is context, not a monitor. */
+const PULSE_EVERY_MS = 30_000;
+
+/**
+ * S1 route (docs/design/DESIGN.md §Sign-in): a split layout, the product panel with this ED's pulse on the left and the
+ * shift sign-in on the right; then the role's home screen.
+ */
 @Component({
   selector: 'th-sign-in-page',
-  imports: [SignInForm],
+  imports: [SignInForm, EdPulse],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<div class="page"><th-sign-in-form (signedIn)="go($event)" /></div>`,
+  template: `
+    <div class="split">
+      <header class="side" data-theme="dark">
+        <span class="brand">
+          <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="7" fill="currentColor" />
+            <path
+              d="M6 17h5l2.5-6 4 11 2.5-5H26"
+              stroke="var(--accent)"
+              stroke-width="2.5"
+              stroke-linejoin="round"
+              fill="none"
+              stroke-linecap="round"
+            />
+          </svg>
+          <span class="name">TriageHub</span>
+          <span class="synthetic-tag" title="Synthetic data · demo only, not for clinical use"
+            >Synthetic</span
+          >
+        </span>
+        <th-ed-pulse class="pulse" [counts]="pulse()" />
+        <p class="device">
+          @if (device()) {
+            <span>{{ device() }}</span>
+          }
+          <span>Kerala ED triage trial · G.O. 998/2020</span>
+        </p>
+      </header>
+      <main class="main">
+        <th-sign-in-form (signedIn)="go($event)" />
+      </main>
+    </div>
+  `,
   styles: `
-    .page {
+    :host {
+      display: block;
+      min-height: 100dvh;
+    }
+    .split {
       display: grid;
-      justify-items: center;
-      padding: 32px 16px;
+      grid-template-columns: minmax(360px, 2fr) 3fr;
+      min-height: 100dvh;
+    }
+    .side {
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+      padding: 40px 48px;
+      background: var(--accent);
+      color: var(--foreground);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .mark {
+      width: 32px;
+      height: 32px;
+      color: var(--primary);
+    }
+    .name {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .pulse {
+      max-width: 440px;
+      margin-top: clamp(32px, 12vh, 120px);
+      --border: rgb(255 255 255 / 0.12);
+    }
+    .device {
+      display: grid;
+      gap: 4px;
+      margin-top: auto;
+      font-size: var(--density-small);
+      color: var(--muted-foreground);
+    }
+    .device span:first-child {
+      color: var(--foreground);
+      font-weight: 600;
+    }
+    .main {
+      display: flex;
+      align-items: center;
+      padding: 48px clamp(24px, 8vw, 128px);
+      background: var(--card);
+    }
+    @media (max-width: 900px) {
+      .split {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+      }
+      .side {
+        gap: 16px;
+        padding: 20px 24px;
+      }
+      .pulse,
+      .device {
+        display: none;
+      }
+      .main {
+        align-items: flex-start;
+        padding: 32px 24px;
+      }
     }
   `,
 })
 export class SignInPage {
   readonly #router = inject(Router);
+  readonly #http = inject(HttpClient);
+  readonly #session = inject(SessionService);
+  protected readonly pulse = signal<PulseCounts | null>(null);
+  protected readonly device = signal('');
+  #unavailable = false;
+
+  constructor() {
+    void this.#session.roster().then((r) => this.device.set(deviceLabel(r.at(-1)?.session)));
+    // After the first server check, so a TV that opens here first never asks for anything but its own feed.
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let gone = false;
+    void this.#session.checked.then(() => {
+      if (gone) return;
+      void this.#readPulse();
+      timer = setInterval(() => void this.#readPulse(), PULSE_EVERY_MS);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      gone = true;
+      clearInterval(timer);
+    });
+  }
 
   protected go(session: Session): void {
     void this.#router.navigateByUrl(homeFor(session));
+  }
+
+  /** Counts only, from this device's site; none (the zone key alone) when this device cannot read them. */
+  async #readPulse(): Promise<void> {
+    // A TV (waiting-room display, wall board) reads its own display endpoints only.
+    if (this.#session.session()?.deviceKind === 'display') return;
+    if (this.#unavailable) return;
+    try {
+      this.pulse.set(
+        pulseCounts(await firstValueFrom(this.#http.get<unknown>(`${API_BASE}/pulse`))),
+      );
+    } catch (err) {
+      this.pulse.set(null);
+      // No such endpoint on this server: stop asking; the zone key stays.
+      if (err instanceof HttpErrorResponse && err.status === 404) this.#unavailable = true;
+    }
   }
 }

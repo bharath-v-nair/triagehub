@@ -88,5 +88,8 @@
   --radius-md: var(--radius);
   --radius-lg: var(--radius-lg);
   --spacing: calc(var(--space-base) * 1);
+  --text-section: var(--text-section);
+  --text-page: var(--text-page);
+  --text-kpi: var(--text-kpi);
   --ease-out: var(--ease);
 }

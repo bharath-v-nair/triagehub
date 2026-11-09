@@ -47,9 +47,14 @@ function tokensCss(t) {
     ['space-base', `${t.space.base}px`],
     ...Object.entries(t.motion.duration).map(([k, v]) => [`duration-${k}`, `${v}ms`]),
     ['ease', t.motion.easing],
+    ...Object.entries(t.motion.hold).map(([k, v]) => [`hold-${k}`, `${v}ms`]),
+    ...Object.entries(t.type).map(([k, v]) => [`text-${k}`, v]),
+    ['icon-size', `${t.icon.size}px`],
+    ['icon-stroke', String(t.icon.stroke)],
   ];
+  // A number is pixels (or vh for the display's *Vh keys); a string is a CSS value as written (the fluid clamp()s).
   const density = (d) => Object.entries(d).map(([k, v]) =>
-    [`density-${kebab(k)}`, k.endsWith('Vh') ? `${v}vh` : `${v}px`]);
+    [`density-${kebab(k)}`, typeof v === 'string' ? v : k.endsWith('Vh') ? `${v}vh` : `${v}px`]);
   return HEADER
     + block(':root', [...base, ...colourVars(t.color.light), ...density(t.density.compact)], ['color-scheme: light;'])
     + block(':root.dark,\n[data-theme="dark"]', colourVars(t.color.dark), ['color-scheme: dark;'])
@@ -71,6 +76,7 @@ function tailwindCss(t) {
     ['radius-md', 'var(--radius)'],
     ['radius-lg', 'var(--radius-lg)'],
     ['spacing', 'calc(var(--space-base) * 1)'],
+    ...Object.keys(t.type).map((k) => [`text-${k}`, `var(--text-${k})`]),
     ['ease-out', 'var(--ease)'],
   ]);
 }

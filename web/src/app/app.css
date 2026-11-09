@@ -1,15 +1,217 @@
+/* The shell (docs/design/DESIGN.md §Shell): an 80 px rail of the role's own screens, a top bar, and the screen. */
 :host {
   display: flex;
-  flex-direction: column;
   min-height: 100dvh;
 }
+.stage {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Rail ---------- */
+.rail {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  flex: none;
+  width: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px;
+  background: var(--card);
+  border-right: 1px solid var(--border);
+}
+.rail-mark {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 40px;
+  margin-bottom: 12px;
+  color: var(--primary);
+}
+.rail-mark svg {
+  width: 32px;
+  height: 32px;
+}
+.rail-items {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rail-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rail-item:hover {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+}
+.rail-item.active {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.rail-item.active::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--primary);
+}
+.rail-lock {
+  margin-top: auto;
+}
+:host-context([data-density='comfortable']) .rail-item {
+  min-height: 64px;
+  font-size: 13px;
+}
+
+/* ---------- Top bar ---------- */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 24px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+.bar-tall {
+  height: 64px;
+  padding: 0 16px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.bar-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+}
+.bar-title {
+  min-width: 0;
+  font-size: var(--text-page);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar-end {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+  flex: none;
+}
+.bar-context {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.bar-warning {
+  color: var(--alert-warning-fg);
+  font-weight: 600;
+}
+.bar-context .th-icon {
+  width: 16px;
+  height: 16px;
+}
+.bar-clock {
+  font-family: var(--font-mono);
+  font-size: var(--density-small);
+  color: var(--foreground);
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+.person-text {
+  display: grid;
+  line-height: 1.2;
+}
+.person-name {
+  font-weight: 600;
+  font-size: var(--density-small);
+}
+.person-role {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+@media (max-width: 1100px) {
+  .bar-context:not([role='status']) {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .person-text {
+    display: none;
+  }
+}
+
 .notices:not(:empty) {
   display: grid;
   gap: 8px;
-  padding: 8px 16px;
+  padding: 8px 24px;
 }
-/* A column, so a screen can fill exactly the height left under the header and notices (S2 desk: flex: 1 1 0). */
-main {
+/* A column, so a screen can fill exactly the height left under the bar and notices (S2 desk: flex: 1 1 0). */
+.main {
   flex: 1;
   min-height: 0;
   display: flex;

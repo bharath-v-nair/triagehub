@@ -25,6 +25,9 @@ export class SessionService {
   readonly session = signal<Session | null>(null);
   readonly staffId = computed(() => this.session()?.staffId ?? null);
   readonly mode = computed(() => (this.staffId() ? 'live' : 'tour'));
+  #markChecked: () => void = () => undefined;
+  /** Settles after the first server check (answered or not): what kind of device this is is known by then. */
+  readonly checked = new Promise<void>((resolve) => (this.#markChecked = resolve));
 
   async restore(): Promise<void> {
     this.session.set((await this.#db.getMeta<Session>(CACHE_KEY)) ?? null);
@@ -48,6 +51,14 @@ export class SessionService {
 
   /** 401 clears the session; no response keeps the cached one (offline). */
   async refresh(): Promise<void> {
+    try {
+      await this.#refresh();
+    } finally {
+      this.#markChecked();
+    }
+  }
+
+  async #refresh(): Promise<void> {
     try {
       const fresh = await firstValueFrom(this.#http.get<Session>(`${API_BASE}/session`));
       this.session.set(fresh);

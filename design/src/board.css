@@ -12,18 +12,18 @@
 
   /* Small "Synthetic" tag beside the product name (replaces the full-width strip, ADR 0019 §8). */
   .synthetic-tag {
-    display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px;
+    display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px;
     border: 1px solid var(--border); background: var(--muted); color: var(--muted-foreground);
-    font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.02em;
   }
 
   /* Segmented control: zone filter and the per-doctor Table / Columns switch. */
   .seg { display: inline-flex; border: 1px solid var(--input); border-radius: var(--radius); overflow: hidden; background: var(--card); }
-  .seg-b { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; font-weight: 600; border-left: 1px solid var(--border); color: var(--foreground); }
+  .seg-b { display: inline-flex; align-items: center; gap: 6px; min-height: var(--density-control); padding: 0 12px; font-weight: 600; border-left: 1px solid var(--border); color: var(--foreground); }
   .seg-b:first-child { border-left: 0; }
   .seg-b svg { width: 0.8em; height: 0.8em; }
   .seg-b .n { font-family: var(--font-mono); font-weight: 400; color: var(--muted-foreground); }
-  .seg-b[aria-pressed="true"], .seg-b[aria-checked="true"] { background: var(--foreground); color: var(--background); }
+  .seg-b[aria-pressed="true"], .seg-b[aria-checked="true"] { background: var(--accent); color: var(--accent-foreground); box-shadow: inset 0 -2px 0 var(--primary); }
   [data-density="comfortable"] .seg-b { min-height: var(--density-control); min-width: var(--density-control); justify-content: center; }
   .seg-b[aria-pressed="true"] .n { color: inherit; opacity: 0.8; }
   .zshape-red { color: var(--zone-red-fg); } .zshape-yellow { color: var(--zone-yellow-edge); } .zshape-green { color: var(--zone-green-fg); }
@@ -57,7 +57,7 @@
 
   /* Nurse vs rules mismatch (ADR 0019 §5). */
   .mismatch { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-  .mismatch-k { font-size: 11px; font-weight: 600; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.04em; }
+  .mismatch-k { font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
 
   /* Brought dead / no pulse on arrival, awaiting a doctor (ADR 0019 §12): black dashed outline, never filled. */
   .dead-marker {
@@ -70,7 +70,7 @@
 
   /* Doctor who has taken the patient ("With", ADR 0019 §3). */
   .with { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .with .av { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 999px; background: var(--accent); color: var(--accent-foreground); font-size: 10.5px; font-weight: 700; }
+  .with .av { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; background: var(--accent); color: var(--accent-foreground); font-size: 12px; font-weight: 700; }
 
   /* "Needs doctor now": pinned above the board in both views. */
   .needs { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--timer-critical-fill); border-radius: var(--radius); }
@@ -89,7 +89,7 @@
   .grp-head .target { color: var(--muted-foreground); }
   .grp-head .late { color: var(--late-fg); font-weight: 700; }
   .grp-sticky { position: absolute; left: 1px; right: 1px; height: 34px; z-index: 3; pointer-events: none; box-shadow: 0 2px 4px rgb(0 0 0 / 0.06); }
-  .zone-badge.sm { font-size: 12.5px; padding: 0.1em 0.55em 0.1em 0.45em; }
+  .zone-badge.sm { font-size: 0.8125rem; padding: 0.1em 0.55em 0.1em 0.45em; }
 
   /* Token cell: zone shape in the zone colour, then the token. */
   .tk { display: inline-flex; align-items: center; gap: 8px; }

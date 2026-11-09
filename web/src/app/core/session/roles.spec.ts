@@ -1,5 +1,14 @@
 import type { Session } from '../api/api';
-import { hasAnyRole, homeFor, rerouteAfterRefresh, rerouteFor, roleLabel } from './roles';
+import {
+  RAIL,
+  ROUTE_ROLES,
+  deviceLabel,
+  hasAnyRole,
+  homeFor,
+  rerouteAfterRefresh,
+  rerouteFor,
+  roleLabel,
+} from './roles';
 
 const staff = (roles: string[], deviceKind = 'tablet'): Session => ({
   staffId: crypto.randomUUID(),
@@ -81,4 +90,31 @@ describe('role label in the header', () => {
     expect(roleLabel(staff(['Janitor']))).toBe('Janitor');
     expect(roleLabel(null)).toBe('');
   });
+});
+
+describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
+  const rail = (roles: string[]) =>
+    RAIL.filter((r) => hasAnyRole(staff(roles), ROUTE_ROLES[r.path])).map((r) => r.label);
+  it.each([
+    [['DEO'], ['Register']],
+    [['Nurse'], ['Triage']],
+    [['Doctor'], ['Board']],
+    [['Admin'], ['Live ops', 'Overview']],
+    [['HospitalManager'], ['Live ops']],
+    [['Coordinator'], ['Overview']],
+    [[], []],
+  ])('%j sees %j', (roles, labels) => expect(rail(roles)).toEqual(labels));
+});
+
+describe('device line', () => {
+  it.each([
+    [{ deviceKind: 'tablet', careAreas: ['triage_desk'] }, 'Triage tablet'],
+    [{ deviceKind: 'tablet', careAreas: ['red'] }, 'Red area tablet'],
+    [{ deviceKind: 'desk' }, 'Registration desk'],
+    [{ deviceKind: 'workstation' }, 'Doctor workstation'],
+    [{ deviceKind: 'laptop', roles: ['Doctor'] }, 'Doctor workstation'],
+    [{ deviceKind: 'laptop', roles: ['Coordinator'] }, 'Laptop'],
+    [{ deviceKind: 'display' }, ''],
+    [null, ''],
+  ])('%j is "%s"', (s, label) => expect(deviceLabel(s as Session | null)).toBe(label));
 });

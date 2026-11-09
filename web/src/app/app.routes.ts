@@ -14,7 +14,7 @@ const screen = (title: string, note: string) => ({
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: () => homeFor(inject(SessionService).session()) },
-  { path: 'signin', title: 'Sign in', component: SignInPage },
+  { path: 'signin', title: 'Sign in', data: { signIn: true }, component: SignInPage },
   {
     path: 'registration',
     title: 'Registration',
@@ -66,6 +66,13 @@ export const routes: Routes = [
     canMatch: [roleGuard(ROUTE_ROLES.overview)],
     loadComponent: () =>
       import('./features/overview/overview-screen').then((m) => m.OverviewScreen),
+  },
+  {
+    // The UI kit specimen (docs/design/DESIGN.md): no patient data, so no sign-in; full screen like a kiosk.
+    path: 'kit',
+    title: 'UI kit',
+    data: { kiosk: true },
+    loadComponent: () => import('./features/kit/kit-specimen').then((m) => m.KitSpecimen),
   },
   {
     path: 'no-access',

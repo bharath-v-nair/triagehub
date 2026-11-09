@@ -177,6 +177,14 @@ test('tablet controls are at least 48 px and body text at least 16 px (N27, brie
   assert.ok(tokens.density.comfortable.body >= 16);
 });
 
+test('desk and laptop text never drops under 16 px body / 14 px small, and controls are at least 40 px (DESIGN.md)', () => {
+  const floor = (v) => (typeof v === 'number' ? v : Number(/^clamp\((\d+(?:\.\d+)?)px/.exec(v)?.[1]));
+  assert.ok(floor(tokens.density.compact.body) >= 16);
+  assert.ok(floor(tokens.density.compact.small) >= 14);
+  assert.ok(tokens.density.compact.control >= 40);
+  assert.ok(tokens.density.comfortable.body >= 18);
+});
+
 test('motion is functional only: every duration is 200 ms or less', () => {
   for (const [k, v] of Object.entries(tokens.motion.duration)) assert.ok(v <= 200, k);
 });

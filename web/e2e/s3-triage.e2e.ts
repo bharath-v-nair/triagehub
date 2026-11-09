@@ -328,7 +328,9 @@ test.describe('S3 rule version 2: "No pulse" and the cervical-spine answer (step
     });
   }
 
-  test('"No pulse felt" with unresponsive suggests Red and shows the doctor-now marker; the pulse takes no value', async ({ page }) => {
+  test('"No pulse felt" with unresponsive suggests Red and shows the doctor-now marker; the pulse takes no value', async ({
+    page,
+  }) => {
     const api = await fakeApiFor(page, 'Nurse');
     await signIn(page);
     await openToken(page, '072');
@@ -344,7 +346,9 @@ test.describe('S3 rule version 2: "No pulse" and the cervical-spine answer (step
     const marker = page.getByTestId('decision').locator('.dead-marker');
     await expect(marker).toHaveText('No pulse on arrival · doctor now');
     await expect(page.getByTestId('decision')).toContainText('Tell the doctor in person now.');
-    await expect(page.locator('label.vital', { has: page.getByLabel('Pulse (/min)') })).toContainText('Red · No pulse felt');
+    await expect(
+      page.locator('label.vital', { has: page.getByLabel('Pulse (/min)') }),
+    ).toContainText('Red · No pulse felt');
 
     // Unstable Red: "could not measure" temperature is allowed (ADR 0017).
     await page.getByRole('checkbox', { name: /could not measure/i }).check();
@@ -358,16 +362,23 @@ test.describe('S3 rule version 2: "No pulse" and the cervical-spine answer (step
     });
   });
 
-  test('a blank pulse with unresponsive is Red but never the no-pulse marker (H24)', async ({ page }) => {
+  test('a blank pulse with unresponsive is Red but never the no-pulse marker (H24)', async ({
+    page,
+  }) => {
     await adultOnTablet(page);
     await page.getByRole('radio', { name: 'Unresponsive', exact: true }).click();
 
     await expect(page.getByTestId('suggestion')).toContainText('Red');
     await expect(page.getByTestId('decision').locator('.dead-marker')).toHaveCount(0);
-    await expect(page.getByRole('checkbox', { name: 'No pulse felt' })).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByRole('checkbox', { name: 'No pulse felt' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
   });
 
-  test('no Green until the cervical spine is answered; "not assessed" stays incomplete; suspected asks the breath count', async ({ page }) => {
+  test('no Green until the cervical spine is answered; "not assessed" stays incomplete; suspected asks the breath count', async ({
+    page,
+  }) => {
     await adultOnTablet(page);
     await vitals(page, { 'Pulse (/min)': '80' });
     await page.getByRole('radio', { name: 'Alert', exact: true }).click();
@@ -396,6 +407,8 @@ test.describe('S3 rule version 2: "No pulse" and the cervical-spine answer (step
     await expect(suggestion).toContainText('Incomplete');
     await vitals(page, { 'Single breath count': '12' });
     await expect(suggestion).toContainText('Red');
-    await expect(page.getByTestId('decision')).toContainText('Cervical Spine Injury with SBC <15 · 12');
+    await expect(page.getByTestId('decision')).toContainText(
+      'Cervical Spine Injury with SBC <15 · 12',
+    );
   });
 });

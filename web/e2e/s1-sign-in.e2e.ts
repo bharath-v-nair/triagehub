@@ -79,7 +79,7 @@ test.describe('S1 sign-in and lock', () => {
     await page.goto('/signin');
     await page.getByLabel('Username').fill('test.user');
     await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
-    await page.getByText('Central role (authenticator code instead of a PIN)').click();
+    await page.getByRole('button', { name: 'Central team' }).click();
     await page.getByLabel('Authenticator code').fill('123456');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect.poll(() => api.sent('POST', '/session').length).toBe(1);
@@ -144,5 +144,59 @@ test.describe('S1 sign-in and lock', () => {
 
     await expect(page).toHaveURL(/\/registration$/);
     await expect(page.getByLabel('Search name, UHID or phone')).toBeVisible();
+  });
+
+  test('the product panel shows this ED pulse as counts per zone, never a name or token', async ({
+    page,
+  }) => {
+    const api = await fakeApiFor(page, 'DEO');
+    api.answers.set('GET /pulse', () => ({
+      status: 200,
+      body: { waiting: 3, red: 2, yellow: 5, green: 8 },
+    }));
+    await page.goto('/signin');
+    const panel = page.getByRole('banner');
+    await expect(panel.getByText('In the ED now')).toBeVisible();
+    await expect(panel.getByText('18 open')).toBeVisible();
+    await expect(panel.getByRole('listitem').filter({ hasText: 'Red' })).toContainText('2');
+    await expect(panel.getByRole('listitem').filter({ hasText: 'Waiting' })).toContainText('3');
+  });
+
+  test('without counts the panel shows the zone key alone, no made-up numbers', async ({
+    page,
+  }) => {
+    await fakeApiFor(page, 'DEO');
+    await page.goto('/signin');
+    const panel = page.getByRole('banner');
+    await expect(panel.getByText('Zones', { exact: true })).toBeVisible();
+    await expect(panel.getByText(/open$/)).toHaveCount(0);
+    await expect(panel.getByRole('listitem')).toHaveText([
+      /Red\s*Immediate$/,
+      /Yellow\s*Urgent$/,
+      /Green\s*Non-urgent$/,
+      /Waiting\s*For triage$/,
+    ]);
+  });
+
+  test('saved work the server refused for want of a session is still announced on sign-in (H19)', async ({
+    page,
+  }) => {
+    const api = await fakeApiFor(page, 'DEO');
+    await signIn(page);
+    api.answers.set('POST /arrivals', () => ({ status: 401, body: { code: 'session_idle' } }));
+    await page.getByRole('button', { name: /Unknown patient/ }).click();
+    await page.getByRole('radio', { name: 'Male', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Approximate age' }).fill('40');
+    await page.getByLabel('Why is the phone blank?').selectOption('unconscious');
+    await page.getByLabel('Why is the address blank?').selectOption('unconscious');
+    await page.getByRole('button', { name: /^Register and print/ }).click();
+    await expect(
+      page.getByText('Sign in again to send saved work. Nothing is lost.'),
+    ).toBeVisible();
+    await page.goto('/signin');
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
+    await expect(
+      page.getByText('Sign in again to send saved work. Nothing is lost.'),
+    ).toBeVisible();
   });
 });

@@ -21,7 +21,7 @@ test.describe('app shell', () => {
     await expect(header.getByText('Shabna T')).toBeVisible();
     await expect(header.getByText('DEO')).toBeVisible();
     await expect(header.locator('time')).toHaveText(/^\d{2}:\d{2}$/);
-    await expect(header.getByRole('button', { name: 'Lock / Switch user' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Lock / Switch user' })).toBeVisible();
   });
 
   test('the lock screen hides the lock button and the person', async ({ page }) => {
@@ -30,7 +30,7 @@ test.describe('app shell', () => {
     await page.getByRole('button', { name: 'Lock / Switch user' }).click();
     const header = page.getByRole('banner');
     await expect(header.getByRole('heading', { level: 1, name: 'Locked' })).toBeVisible();
-    await expect(header.getByRole('button', { name: 'Lock / Switch user' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Lock / Switch user' })).toHaveCount(0);
     await expect(header.getByText(/Tour/)).toHaveCount(0);
     await expect(header.getByText('Asha R')).toHaveCount(0);
     await page.getByRole('button', { name: /Asha R/ }).click();
@@ -44,11 +44,12 @@ test.describe('app shell', () => {
   }) => {
     for (const [role, density, height] of [
       ['Nurse', 'comfortable', 64],
-      ['DEO', 'compact', 48],
+      ['DEO', 'compact', 56],
     ] as const) {
       await new FakeApi(sessionFor(role)).attach(page);
       await signIn(page);
       await expect(page.locator('html')).toHaveAttribute('data-density', density);
+      await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toBeVisible();
       const box = await page.getByRole('banner').boundingBox();
       expect(box?.height, role).toBe(height);
       await page.context().clearCookies();
@@ -82,5 +83,32 @@ test.describe('app shell', () => {
     await expect(page).toHaveURL(/\/registration$/);
     await expect.poll(() => hub.connected).toBe(1);
     await expect(chip).toHaveText('Live');
+  });
+
+  test("the rail lists only the role's own screens and marks the one on show", async ({ page }) => {
+    await new FakeApi(sessionFor('DEO')).attach(page);
+    await signIn(page);
+    const rail = page.getByRole('navigation', { name: 'Screens' });
+    await expect(rail.getByRole('link')).toHaveText(['Register']);
+    await expect(rail.getByRole('link', { name: 'Register' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(rail.getByRole('button', { name: 'Lock / Switch user' })).toBeVisible();
+  });
+
+  test('the UI kit specimen opens without sign-in and asks for no patient data', async ({
+    page,
+  }) => {
+    const api = new FakeApi(sessionFor('DEO'));
+    await api.attach(page);
+    await page.goto('/kit');
+    await expect(page.getByRole('heading', { level: 1, name: 'TriageHub UI kit' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Screens' })).toHaveCount(0);
+    await page.waitForLoadState('networkidle');
+    const paths = api.received.map((r) => `${r.method} ${r.path}`);
+    expect(paths.filter((p) => !/^(GET \/session|POST \/hubs\/live\/negotiate)$/.test(p))).toEqual(
+      [],
+    );
   });
 });

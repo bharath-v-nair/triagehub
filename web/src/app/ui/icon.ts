@@ -1,28 +1,110 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Renderer2,
+  effect,
+  inject,
+  input,
+} from '@angular/core';
+import {
+  Activity,
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  Bed,
+  ChartColumn,
+  Check,
+  ChevronRight,
+  ClipboardPlus,
+  Clock,
+  Columns3,
+  Delete,
+  Eye,
+  EyeOff,
+  Gauge,
+  HeartPulse,
+  type IconNode,
+  Info,
+  KeyRound,
+  Keyboard,
+  Lock,
+  Monitor,
+  Printer,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Stethoscope,
+  Table,
+  Timer,
+  TriangleAlert,
+  UserPlus,
+  Users,
+  Wifi,
+  WifiOff,
+  X,
+} from 'lucide';
 
-export type IconName =
-  | 'triangle'
-  | 'circle'
-  | 'square'
-  | 'cross'
-  | 'check'
-  | 'alert'
-  | 'search'
-  | 'chevron'
-  | 'arrowUp'
-  | 'arrowDown'
-  | 'sync'
-  | 'clock'
-  | 'close'
-  | 'table'
-  | 'columns';
+/** Line icons: Lucide (ISC), one family, chosen for clinical sense (docs/design/DESIGN.md §Icons). */
+const LINE = {
+  check: Check,
+  alert: TriangleAlert,
+  search: Search,
+  chevron: ChevronRight,
+  arrowUp: ArrowUp,
+  arrowDown: ArrowDown,
+  arrowLeft: ArrowLeft,
+  sync: RefreshCw,
+  clock: Clock,
+  close: X,
+  table: Table,
+  columns: Columns3,
+  activity: Activity,
+  bed: Bed,
+  chart: ChartColumn,
+  register: ClipboardPlus,
+  backspace: Delete,
+  eye: Eye,
+  eyeOff: EyeOff,
+  gauge: Gauge,
+  pulse: HeartPulse,
+  info: Info,
+  key: KeyRound,
+  keyboard: Keyboard,
+  lock: Lock,
+  monitor: Monitor,
+  printer: Printer,
+  shield: ShieldCheck,
+  stethoscope: Stethoscope,
+  timer: Timer,
+  userPlus: UserPlus,
+  users: Users,
+  wifi: Wifi,
+  wifiOff: WifiOff,
+} satisfies Record<string, IconNode>;
 
-/** Zone shapes and the cross are filled; the rest are line icons. */
-const FILLED = new Set<IconName>(['triangle', 'circle', 'square', 'cross']);
+/** The zone shapes (ADR 0019): the kit's own filled glyphs, so a zone never depends on an icon library's drawing. */
+const SHAPES = {
+  triangle: [['path', { d: 'M12 3 22.5 21h-21z' }]],
+  circle: [['circle', { cx: '12', cy: '12', r: '10' }]],
+  square: [['rect', { x: '2.5', y: '2.5', width: '19', height: '19', rx: '1' }]],
+  cross: [
+    [
+      'path',
+      {
+        d: 'M4.5 2 12 9.5 19.5 2 22 4.5 14.5 12 22 19.5 19.5 22 12 14.5 4.5 22 2 19.5 9.5 12 2 4.5z',
+      },
+    ],
+  ],
+} satisfies Record<string, IconNode>;
+
+export type IconName = keyof typeof LINE | keyof typeof SHAPES;
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /**
- * The kit's inline icons (design/mockups/js/ui.js), decorative only: the words next to them carry the meaning, so the
- * host is `aria-hidden`. Use as `<svg thIcon="alert"></svg>`.
+ * The kit's inline icons, decorative only: the words next to them carry the meaning, so the host is `aria-hidden`.
+ * Use as `<svg thIcon="alert"></svg>`; size comes from CSS (`.th-icon` is 20 px, buttons size theirs to the text).
  */
 @Component({
   // An attribute on <svg>: an SVG child must itself be an <svg> element, so the selector cannot be a th- element.
@@ -30,77 +112,40 @@ const FILLED = new Set<IconName>(['triangle', 'circle', 'square', 'cross']);
   selector: 'svg[thIcon]',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
+    class: 'th-icon',
     viewBox: '0 0 24 24',
     'aria-hidden': 'true',
     focusable: 'false',
     '[attr.fill]': "filled() ? 'currentColor' : 'none'",
     '[attr.stroke]': "filled() ? null : 'currentColor'",
-    '[attr.stroke-width]': 'filled() ? null : 2',
+    '[attr.stroke-width]': 'filled() ? null : 1.75',
     '[attr.stroke-linecap]': "filled() ? null : 'round'",
     '[attr.stroke-linejoin]': "filled() ? null : 'round'",
   },
-  template: `
-    @switch (thIcon()) {
-      @case ('triangle') {
-        <svg:path d="M12 3 22.5 21h-21z" />
-      }
-      @case ('circle') {
-        <svg:circle cx="12" cy="12" r="10" />
-      }
-      @case ('square') {
-        <svg:rect x="2.5" y="2.5" width="19" height="19" rx="1" />
-      }
-      @case ('cross') {
-        <svg:path
-          d="M4.5 2 12 9.5 19.5 2 22 4.5 14.5 12 22 19.5 19.5 22 12 14.5 4.5 22 2 19.5 9.5 12 2 4.5z"
-        />
-      }
-      @case ('check') {
-        <svg:path d="m4 12.5 5 5L20 6.5" />
-      }
-      @case ('alert') {
-        <svg:path d="M12 3 22 20H2z" />
-        <svg:path d="M12 10v4" />
-        <svg:circle cx="12" cy="17" r="0.6" fill="currentColor" />
-      }
-      @case ('search') {
-        <svg:circle cx="11" cy="11" r="7" />
-        <svg:path d="m20 20-4-4" />
-      }
-      @case ('chevron') {
-        <svg:path d="m9 5 7 7-7 7" />
-      }
-      @case ('arrowUp') {
-        <svg:path d="M12 20V5M6 11l6-6 6 6" />
-      }
-      @case ('arrowDown') {
-        <svg:path d="M12 4v15M6 13l6 6 6-6" />
-      }
-      @case ('sync') {
-        <svg:path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5" />
-      }
-      @case ('clock') {
-        <svg:circle cx="12" cy="12" r="9.5" />
-        <svg:path d="M12 7v5l3 2" />
-      }
-      @case ('close') {
-        <svg:path d="M6 6l12 12M18 6 6 18" />
-      }
-      @case ('table') {
-        <svg:rect x="3" y="4" width="18" height="16" rx="1.5" />
-        <svg:path d="M3 10h18M3 15h18M9 4v16" />
-      }
-      @case ('columns') {
-        <svg:rect x="3" y="4" width="5" height="16" rx="1" />
-        <svg:rect x="9.5" y="4" width="5" height="16" rx="1" />
-        <svg:rect x="16" y="4" width="5" height="16" rx="1" />
-      }
-    }
-  `,
+  template: '',
 })
 export class Icon {
   readonly thIcon = input.required<IconName>();
+  readonly #host = inject<ElementRef<SVGSVGElement>>(ElementRef).nativeElement;
+  readonly #render = inject(Renderer2);
+
+  constructor() {
+    effect(() => {
+      const name = this.thIcon();
+      const nodes: IconNode =
+        (SHAPES as Record<string, IconNode>)[name] ??
+        (LINE as Record<string, IconNode>)[name] ??
+        [];
+      for (const child of [...this.#host.childNodes]) this.#render.removeChild(this.#host, child);
+      for (const [tag, attrs] of nodes) {
+        const el = this.#render.createElement(tag, SVG_NS) as SVGElement;
+        for (const [k, v] of Object.entries(attrs)) this.#render.setAttribute(el, k, String(v));
+        this.#render.appendChild(this.#host, el);
+      }
+    });
+  }
+
   protected filled(): boolean {
-    return FILLED.has(this.thIcon());
+    return this.thIcon() in SHAPES;
   }
 }

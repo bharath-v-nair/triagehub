@@ -110,3 +110,39 @@ export function rerouteAfterRefresh(
   const path = url.split(/[?#]/)[0];
   return path === '/' || path === '/signin' ? homeFor(fresh) : rerouteFor(url, fresh);
 }
+
+/** The screens a role may open, in rail order: only its own (ADR 0019 §6). Admin also sees the overview. */
+export const RAIL: readonly {
+  path: keyof typeof ROUTE_ROLES;
+  label: string;
+  icon: 'register' | 'activity' | 'stethoscope' | 'gauge' | 'chart';
+}[] = [
+  { path: 'registration', label: 'Register', icon: 'register' },
+  { path: 'triage', label: 'Triage', icon: 'activity' },
+  { path: 'board', label: 'Board', icon: 'stethoscope' },
+  { path: 'ops', label: 'Live ops', icon: 'gauge' },
+  { path: 'overview', label: 'Overview', icon: 'chart' },
+];
+
+const AREA: Record<string, string> = {
+  red: 'Red area',
+  yellow: 'Yellow area',
+  green: 'Green area',
+};
+
+/** "Triage tablet", "Registration desk", "Doctor workstation": the device line in the top bar and on S1. */
+export function deviceLabel(session: Session | null | undefined): string {
+  const areas = session?.careAreas ?? [];
+  switch (session?.deviceKind) {
+    case 'tablet':
+      return areas.length === 1 && AREA[areas[0]] ? `${AREA[areas[0]]} tablet` : 'Triage tablet';
+    case 'desk':
+      return 'Registration desk';
+    case 'workstation':
+      return 'Doctor workstation';
+    case 'laptop':
+      return (session?.roles ?? []).includes('Doctor') ? 'Doctor workstation' : 'Laptop';
+    default:
+      return '';
+  }
+}

@@ -9,24 +9,34 @@ import {
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { LiveConnection } from './core/live/live-connection';
 import { LockService } from './core/lock/lock.service';
 import { DeviceReport } from './core/platform/device-report';
-import { initials, rerouteFor, roleLabel } from './core/session/roles';
+import {
+  RAIL,
+  ROUTE_ROLES,
+  deviceLabel,
+  hasAnyRole,
+  initials,
+  rerouteFor,
+  roleLabel,
+} from './core/session/roles';
 import { SessionService } from './core/session/session.service';
 import { SyncWorker } from './core/sync/sync-worker';
 import { LockScreen } from './features/sign-in/lock-screen';
+import { Icon } from './ui/icon';
 import { SyncStatusChip } from './ui/sync-status-chip';
 
 /**
- * The app shell (mockup shell.js topBar and strip): header with the screen title, status chip, clock, the person and
- * Lock; the synthetic-data strip; the unsynced alarm; and the routed screen (hidden while locked).
+ * The app shell (docs/design/DESIGN.md §Shell): a left rail with the role's own screens and Lock; a top bar with the
+ * screen title, device and shift, status chip, clock and the person; the unsynced alarm; and the routed screen (hidden
+ * while locked). S1 sign-in and the paired TVs draw their own full-screen layouts.
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, DatePipe, SyncStatusChip, LockScreen],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, DatePipe, SyncStatusChip, LockScreen, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -71,6 +81,36 @@ export class App {
   protected readonly kiosk = computed(
     () => this.#routeKiosk() || this.session.session()?.deviceKind === 'display',
   );
+  /** S1 draws its own split layout (product panel and form) with its own landmarks (route data `signIn`). */
+  readonly #routeSignIn = toSignal(
+    this.#router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map(() => {
+        let r = this.#router.routerState.snapshot.root;
+        while (r.firstChild) r = r.firstChild;
+        return r.data['signIn'] === true;
+      }),
+    ),
+    { initialValue: false },
+  );
+  protected readonly signInPage = computed(() => this.#routeSignIn() && !this.locked());
+  /** The role's own screens (ADR 0019 §6); empty when nobody is signed in. */
+  protected readonly rail = computed(() => {
+    const s = this.session.session();
+    return RAIL.filter((r) => hasAnyRole(s, ROUTE_ROLES[r.path]));
+  });
+  /** "Triage tablet · shift ends 20:00": which device this is and when the shift sign-in runs out. */
+  protected readonly context = computed(() => {
+    const s = this.session.session();
+    if (!s?.staffId || this.locked()) return '';
+    const ends = s.shiftExpiresAt
+      ? new Date(s.shiftExpiresAt).toLocaleTimeString('en-GB', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : '';
+    return [deviceLabel(s), ends && `shift ends ${ends}`].filter(Boolean).join(' · ');
+  });
   protected readonly title = computed(() => (this.locked() ? 'Locked' : this.#routeTitle()));
   /** A TV route shows no patient data to a staff session, so it is never hidden behind the lock. */
   protected readonly locked = computed(() => this.lock.locked() && !this.kiosk());

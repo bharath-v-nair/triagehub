@@ -7,13 +7,14 @@
 }
 .two-pane {
   display: grid;
-  grid-template-columns: 25rem minmax(0, 1fr);
+  grid-template-columns: 400px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   height: 100%;
 }
-@media (max-width: 64rem) {
+/* px, not rem: the list keeps its width whatever the type size (18 px on a tablet); the breakpoint matches the desk width. */
+@media (max-width: 1366px) {
   .two-pane {
-    grid-template-columns: 20rem minmax(0, 1fr);
+    grid-template-columns: 340px minmax(0, 1fr);
   }
 }
 .pad {
@@ -84,9 +85,12 @@
 }
 .rt-row {
   width: 100%;
-  display: flex;
+  /* Token on the left; name, meta and the timer stacked beside it, so a narrow tablet pane never squeezes the name. */
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  grid-template-areas: 'tok who' 'tok timer';
   align-items: center;
-  gap: 12px;
+  gap: 6px 12px;
   padding: 10px 12px;
   min-height: 64px;
   text-align: left;
@@ -96,21 +100,24 @@
   border-bottom: 1px solid var(--border);
   cursor: pointer;
 }
-.rt-row:hover {
-  background: var(--muted);
+@media (hover: hover) and (pointer: fine) {
+  .rt-row:hover {
+    background: var(--muted);
+  }
 }
 .rt-row[aria-current='true'] {
   background: var(--accent);
 }
 .rt-tok {
-  width: 4rem;
-  flex: none;
+  grid-area: tok;
+  align-self: start;
   display: grid;
   gap: 4px;
   font-size: 0.875rem;
   font-weight: 600;
 }
 .tok {
+  font-family: var(--font-mono);
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 1;
@@ -121,7 +128,7 @@
   color: var(--muted-foreground);
 }
 .rt-who {
-  flex: 1;
+  grid-area: who;
   min-width: 0;
   display: grid;
   gap: 3px;
@@ -129,7 +136,7 @@
 .name {
   font-weight: 600;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .meta {
   display: flex;
@@ -151,7 +158,8 @@
   height: 1em;
 }
 .rt-row .timer {
-  flex: none;
+  grid-area: timer;
+  justify-self: start;
 }
 .rt-row .dead-marker {
   justify-self: start;
