@@ -62,6 +62,12 @@ services:
       # Development only: maps the /api/v1/dev sign-in shortcuts (quick sign-in page, seeded device codes). The API ignores Dev:Enrolment in any other environment.
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       Dev__Enrolment: "true"
+      # Local demo: several devices side by side on one screen, so no automatic lock (idle or window hidden). 0 = off;
+      # deployments keep the defaults in SessionRules (tablet 120 s, others 300 s). The Lock button still works.
+      Auth__IdleHideSeconds__tablet: ${IDLE_HIDE_SECONDS:-0}
+      Auth__IdleHideSeconds__desk: ${IDLE_HIDE_SECONDS:-0}
+      Auth__IdleHideSeconds__workstation: ${IDLE_HIDE_SECONDS:-0}
+      Auth__IdleHideSeconds__laptop: ${IDLE_HIDE_SECONDS:-0}
       # Every browser reaches the API from the web container's address, so all devices share one per-IP bucket.
       RateLimits__IpPerMinute: "60"
       # eHealth through the HTTP adapter and the stand-in below (ADR 0012); Ehealth__Adapter: Fake uses the in-process fakes.

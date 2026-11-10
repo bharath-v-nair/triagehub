@@ -35,7 +35,8 @@ async function resumeOnline(http: HttpClient, staffId: string, pin: string): Pro
   } catch (e) {
     // Only 401 is a wrong PIN and 423 a blocked one; anything else (400, 403 csrf, 429, 5xx, no response) is no
     // answer about the PIN, so the local check decides and the server's refusal never counts as a failure.
-    if (e instanceof HttpErrorResponse && e.status === 401) return 'wrong';
+    if (e instanceof HttpErrorResponse && e.status === 401)
+      return (e.error as { code?: string } | null)?.code === 'no_shift' ? 'no_shift' : 'wrong';
     if (e instanceof HttpErrorResponse && e.status === 423) return 'blocked';
     return 'offline';
   }

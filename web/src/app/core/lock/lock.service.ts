@@ -3,9 +3,10 @@ import { liveQuery } from 'dexie';
 import type { LiveDb } from '../store/live-db';
 import { MAX_PIN_FAILURES, hashPin, pinMatches, type PinRecord } from './pin-hash';
 
-/** The server's answer to POST /session/resume; `offline` when no response came back. */
-export type OnlineResume = 'ok' | 'wrong' | 'blocked' | 'offline';
-export type ResumeResult = 'ok' | 'wrong' | 'blocked' | 'unknown';
+/** The server's answer to POST /session/resume; `offline` when no response came back; `no_shift` when this person has no
+ * open shift on this device (not a PIN check, so never counted as a wrong PIN). */
+export type OnlineResume = 'ok' | 'wrong' | 'blocked' | 'no_shift' | 'offline';
+export type ResumeResult = 'ok' | 'wrong' | 'blocked' | 'no_shift' | 'unknown';
 
 const pinKey = (staffId: string) => `pin:${staffId}`;
 /** Kept in `meta` so a reload of a locked device comes back locked. */
@@ -32,9 +33,12 @@ export class LockService {
     private readonly resumeOnline: (staffId: string, pin: string) => Promise<OnlineResume>,
   ) {}
 
+  /** `idleSeconds` exactly 0 (a deployment that sets `Auth:IdleHideSeconds:<kind>` to 0, e.g. the local demo stack) turns
+   * off both automatic locks, idle and page-hidden; the Lock button still works. Any other value keeps the page-hidden lock. */
   start(idleSeconds: number): void {
     this.stop();
     this.#idleMs = idleSeconds * 1000;
+    if (idleSeconds === 0) return;
     ACTIVITY.forEach((e) => document.addEventListener(e, this.#onActivity, { passive: true }));
     document.addEventListener('visibilitychange', this.#onVisibility);
     this.#arm();
@@ -97,7 +101,7 @@ export class LockService {
     else if (!record) result = 'unknown';
     else result = (await pinMatches(pin, record)) ? 'ok' : 'wrong';
 
-    if (record && result !== 'unknown') {
+    if (record && result !== 'unknown' && result !== 'no_shift') {
       const failures =
         result === 'ok' ? 0 : result === 'blocked' ? MAX_PIN_FAILURES : record.failures + 1;
       await this.db.setMeta(pinKey(staffId), { ...record, failures });

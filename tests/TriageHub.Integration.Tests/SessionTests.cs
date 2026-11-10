@@ -255,6 +255,17 @@ public sealed class SessionTests(SessionEnvironment env) : IClassFixture<Session
     }
 
     [Fact]
+    public async Task A_resume_for_someone_with_no_shift_on_this_device_says_so_and_is_not_a_wrong_pin()
+    {
+        var (browser, _, _) = await SignedInAsync();
+
+        var resumed = await browser.PostAsync("/api/v1/session/resume", new { staffId = Guid.NewGuid(), pin = "4821" });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, resumed.StatusCode);
+        Assert.Equal("no_shift", (await Browser.JsonAsync(resumed)).GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task A_shift_ends_after_twelve_hours_whatever_the_activity()
     {
         var (browser, _, _) = await SignedInAsync();

@@ -182,7 +182,8 @@ internal static partial class SessionEndpoints
             : null;
         if (session is null || now >= session.ExpiresAt)
         {
-            return Problems.Result(StatusCodes.Status401Unauthorized, "resume_failed", "Sign in with your password");
+            // Not a PIN check: this person has no open shift on this device (e.g. another sign-in replaced the device cookie).
+            return Problems.Result(StatusCodes.Status401Unauthorized, "no_shift", "No open shift on this device: sign in with your password");
         }
 
         actor.Set(staff!.Id, roles[0].Role, device.Id);

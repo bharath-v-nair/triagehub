@@ -40,6 +40,29 @@ describe('LockService (ADR 0009)', () => {
     lock.stop();
   });
 
+  it('with idle time 0, neither idle nor a hidden page locks; the Lock button still does', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { lock } = setup();
+    lock.start(0);
+    vi.advanceTimersByTime(3_600_000);
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    expect(lock.locked()).toBe(false);
+    await lock.lock();
+    expect(lock.locked()).toBe(true);
+    lock.stop();
+  });
+
+  it('a person with no open shift on this device is told to sign in, and it is not counted as a wrong PIN', async () => {
+    const { lock } = setup('no_shift');
+    await lock.rememberPin(STAFF, '4821');
+    lock.lock();
+    expect(await lock.resume(STAFF, '4821')).toBe('no_shift');
+    expect(lock.locked()).toBe(true);
+    expect(await lock.triesLeft(STAFF)).toBe(5);
+  });
+
   it('resumes offline with the PIN checked against the local hash', async () => {
     const { lock } = setup('offline');
     await lock.rememberPin(STAFF, '4821');

@@ -69,9 +69,11 @@ import { SignInForm } from './sign-in-form';
                       <div class="alert" data-tone="critical" role="alert">
                         <div>
                           <div class="alert-title">Wrong PIN</div>
-                          Try again. {{ triesLeft() }}
-                          {{ triesLeft() === 1 ? 'try' : 'tries' }} left, then
-                          {{ who.session.displayName }} needs a full shift sign-in.
+                          Try again.
+                          @if (triesLeft() !== null) {
+                            {{ triesLeft() }} {{ triesLeft() === 1 ? 'try' : 'tries' }} left, then
+                            {{ who.session.displayName }} needs a full shift sign-in.
+                          }
                         </div>
                       </div>
                     }
@@ -81,6 +83,21 @@ import { SignInForm } from './sign-in-form';
                           <div class="alert-title">PIN blocked after 5 wrong tries</div>
                           Sign in with your username and password to set a new PIN. The attempts are
                           recorded.
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        class="btn btn-primary btn-lg mt-4"
+                        (click)="fullSignIn.set(true)"
+                      >
+                        Shift sign-in
+                      </button>
+                    }
+                    @case ('no_shift') {
+                      <div class="alert" data-tone="warning" role="alert">
+                        <div>
+                          {{ who.session.displayName }} has no open shift on this device. Use shift
+                          sign-in.
                         </div>
                       </div>
                       <button
