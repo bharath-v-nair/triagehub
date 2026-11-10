@@ -1,0 +1,79 @@
+@if (recorded()) {
+  <p class="disp-done" data-testid="disposition">
+    Recorded: <strong>{{ label(recorded()) }}</strong>
+  </p>
+} @else if (queued(); as q) {
+  <p class="disp-done" data-testid="disposition">
+    Recorded here: <strong>{{ label(q.kind) }}</strong
+    >{{ q.pending ? ' · not sent yet' : '' }}
+  </p>
+} @else if (closed() && !sent()) {
+  <p class="doc-only">Arrival closed · no disposition recorded here</p>
+} @else if (!isDoctor()) {
+  <p class="doc-only"><svg thIcon="stethoscope"></svg>Not recorded yet · doctor records this</p>
+} @else if (confirmDeath() && chosen(); as kind) {
+  <div class="death-confirm" role="alertdialog" aria-labelledby="dc-t" aria-describedby="dc-b">
+    <p id="dc-t" class="death-t">Confirm: {{ label(kind) }} · token {{ token() }}</p>
+    <p id="dc-b">
+      Check the patient in front of you. This sets the zone to Black and closes the arrival. It
+      can't be changed afterwards.
+    </p>
+    <div class="actions">
+      <button
+        #confirm
+        type="button"
+        class="btn btn-dark"
+        [disabled]="busy() || sent()"
+        (click)="submit()"
+      >
+        Confirm {{ label(kind) }}
+      </button>
+      <button type="button" class="btn btn-ghost" (click)="cancelDeath()">Go back</button>
+    </div>
+  </div>
+} @else {
+  <div class="disp-wrap" [class.disp-dead-first]="noSignsOfLife()">
+    <div class="disp-main">
+      <div class="disp" role="radiogroup" aria-label="Disposition">
+        @for (o of living; track o.kind) {
+          <button
+            type="button"
+            class="disp-o"
+            role="radio"
+            [attr.aria-checked]="chosen() === o.kind"
+            (click)="choose(o.kind)"
+          >
+            <span class="disp-dot" aria-hidden="true"></span>{{ o.label }}
+          </button>
+        }
+      </div>
+      <div class="actions">
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="!chosen() || busy() || sent()"
+          (click)="submit()"
+        >
+          {{ chosen() ? 'Record: ' + label(chosen()) : 'Record disposition' }}
+        </button>
+        <span class="note">Recorded once; it can't be changed.</span>
+      </div>
+    </div>
+    <div class="disp-death" role="group" aria-labelledby="death-t">
+      <p class="pv-k" id="death-t">Death</p>
+      <div class="actions">
+        @for (o of deaths; track o.kind) {
+          <button
+            #death
+            type="button"
+            class="btn btn-outline"
+            [attr.data-kind]="o.kind"
+            (click)="chooseDeath(o.kind)"
+          >
+            {{ o.label }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+}

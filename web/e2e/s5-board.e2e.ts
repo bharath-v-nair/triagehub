@@ -369,7 +369,7 @@ test.describe('S5 zone board', () => {
     await page.getByRole('link', { name: 'Open 041' }).click();
     await page.getByRole('radio', { name: 'Discharged', exact: true }).click();
     const started = Date.now();
-    await page.getByRole('button', { name: 'Record disposition' }).click();
+    await page.getByRole('button', { name: 'Record: Discharged' }).click();
     await expect(other.getByTestId('board-row').filter({ hasText: '041' })).toHaveCount(0, {
       timeout: 2_000,
     });
@@ -470,10 +470,20 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
     await expect.poll(() => api.sent('POST', path('/mlc')).length).toBe(1);
     expect(api.sent('POST', path('/mlc'))[0].body).toMatchObject({ action: 'confirmed' });
 
-    // A death takes a second confirmation.
-    await page.getByRole('radio', { name: 'Died in ED' }).click();
-    await page.getByRole('button', { name: 'Record disposition' }).click();
+    // Death sits apart from the other outcomes and always takes its own confirmation, naming the token.
+    await expect(page.getByRole('radio', { name: 'Died in ED' })).toHaveCount(0);
+    await page
+      .getByRole('group', { name: 'Death' })
+      .getByRole('button', { name: 'Died in ED' })
+      .click();
+    await expect(page.getByRole('alertdialog')).toContainText('Confirm: Died in ED · token 051');
     expect(api.sent('POST', path('/disposition'))).toHaveLength(0);
+    await page.getByRole('button', { name: 'Go back' }).click();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await page
+      .getByRole('group', { name: 'Death' })
+      .getByRole('button', { name: 'Died in ED' })
+      .click();
     await page.getByRole('button', { name: 'Confirm Died in ED' }).click();
     await expect.poll(() => api.sent('POST', path('/disposition')).length).toBe(1);
     expect(api.sent('POST', path('/disposition'))[0].body).toMatchObject({ kind: 'died_in_ed' });
@@ -557,7 +567,7 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
     await expect(page.getByTestId('pv-head')).not.toContainText('Not triaged');
   });
 
-  test('readings follow A → E and abnormal values say so in words, by the rule version', async ({
+  test('readings follow A → E, abnormal values say so in words, and the triage names who did it', async ({
     page,
   }) => {
     const api = await doctor(page);
@@ -566,6 +576,8 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
     const d = detail(r);
     d.triages[0] = {
       ...d.triages[0],
+      triagedByName: 'Anil K',
+      triagedByRole: 'Doctor',
       inputs: { airway: 'patent', respiratoryRate: 32, spo2: 86, heartRate: 128, avpu: 'voice' },
     } as never;
     api.details.set(r.arrivalId, d);
@@ -573,6 +585,7 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
     await expect(page).toHaveURL(/\/board$/);
     await page.goto(`/board/${r.arrivalId}`);
 
+    await expect(page.getByTestId('triaged-by')).toHaveText('Triaged by Dr Anil K');
     const groups = page.getByTestId('readings').locator('.vg-t');
     await expect(groups).toHaveText([
       'Airway',
@@ -581,9 +594,42 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
       'Disability',
       'Exposure',
     ]);
-    await expect(page.getByRole('listitem').filter({ hasText: 'SpO₂' })).toContainText('Abnormal');
+    const spo2 = page.getByRole('listitem').filter({ hasText: 'SpO₂' });
+    await expect(spo2).toContainText('Abnormal');
     // Codes read as words, never the stored code.
     await expect(page.getByRole('list', { name: 'Disability' })).toContainText('Responds to voice');
     await expect(page.getByRole('list', { name: 'Exposure' })).toContainText('Not recorded');
+    await shot(page, 's5-patient-critical');
+  });
+
+  test('nurse sees no disposition control', async ({ page }) => {
+    const api = new FakeApi(sessionFor('Nurse', 'Asha R'));
+    await api.attach(page);
+    const y = item('095', 'yellow');
+    api.board = [y];
+    const d = detail(y);
+    d.triages[0] = { ...d.triages[0], triagedByName: 'Asha R', triagedByRole: 'Nurse' } as never;
+    api.details.set(y.arrivalId, d);
+    await signIn(page);
+    // A nurse lands on triage (ADR 0022 §5) and opens the patient from the board.
+    await expect(page).toHaveURL(/\/triage$/);
+    await page.goto(`/board/${y.arrivalId}`);
+
+    await expect(page.getByRole('heading', { name: 'Disposition', exact: true })).toBeVisible();
+    await expect(page.getByTestId('triaged-by')).toHaveText('Triaged by Nurse Asha R');
+    await expect(page.getByRole('radiogroup', { name: 'Disposition' })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Death' })).toHaveCount(0);
+    for (const name of [
+      'Died in ED',
+      'Brought dead',
+      'Confirm MLC',
+      'Clear MLC',
+      'Write assessment',
+    ])
+      await expect(page.getByRole('button', { name })).toHaveCount(0);
+    await expect(page.getByText('Not recorded yet · doctor records this')).toBeVisible();
+    // What a nurse may do stays: record the doctor who saw the patient (ADR 0020 §3).
+    await expect(page.getByRole('button', { name: 'Record doctor seen' })).toBeVisible();
+    await shot(page, 's5-patient-nurse');
   });
 });

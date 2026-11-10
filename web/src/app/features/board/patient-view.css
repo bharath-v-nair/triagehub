@@ -1,220 +1,557 @@
+/* S5 full patient view (ADR 0017 §4, ADR 0019 direction D). Local styles only: the shared kit is not changed here.
+   No text below 14 px (DESIGN.md): every small label uses --density-small. */
 .pv {
   display: grid;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 12px 24px 32px;
+  max-width: 1600px;
 }
 .back {
   justify-self: start;
+  margin-left: -8px;
 }
+.back svg {
+  width: 1em;
+  height: 1em;
+}
+.pv-k {
+  margin: 0;
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+/* ---------- Header: who, then the status blocks ---------- */
 .pv-head {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 12px 28px;
-  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: auto minmax(16rem, 1fr) auto;
+  align-items: start;
+  gap: 12px 20px;
+  padding: 16px 20px;
 }
-.tok-xl {
-  font-size: 40px;
+.pv-tok {
+  font-family: var(--font-mono);
+  font-size: 44px;
+  font-weight: 600;
   line-height: 1;
+  letter-spacing: -0.02em;
 }
-/* Direction D header: token, who, zone (or the outlined "no signs of life" marker, or nurse vs rules), the wait for a
-   doctor against the target, re-triage, then who has the patient or the take button. */
 .pv-id {
   display: grid;
   gap: 4px;
   justify-items: start;
-  min-width: 16rem;
-  flex: 1 1 16rem;
+  min-width: 0;
 }
-.pv-id .pv-complaint {
-  color: var(--foreground);
+.pv-id h1 {
   margin: 0;
+  font-size: var(--text-page);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.pv-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin: 0;
+  color: var(--muted-foreground);
+}
+.pv-complaint {
+  margin: 2px 0 0;
   font-weight: 600;
 }
-.pv-take {
-  margin-top: 4px;
+.pv-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
 }
-.pv-blk {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  min-width: 9rem;
-}
-.pv-blk .eyebrow,
-.pv-blk p {
-  margin: 0;
+.pv-flags:empty {
+  display: none;
 }
 /* Allergy: the warning family with an icon and the allergen, never small grey text. */
-.pv-allergy {
+.pv-allergy,
+.pv-flag {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 9px;
+  min-height: 28px;
+  padding: 0 10px;
   border-radius: var(--radius-sm);
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+.pv-allergy {
   background: var(--alert-warning-fill);
   color: var(--alert-warning-ink);
   font-weight: 700;
 }
-.pv-allergy svg {
+.pv-flag {
+  border: 1px solid var(--input);
+  background: var(--card);
+}
+.pv-allergy svg,
+.pv-flag svg {
   width: 1em;
   height: 1em;
 }
-.pv-flag {
-  padding: 1px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+.pv-status {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(8.5rem, max-content);
+  gap: 0;
+  align-items: stretch;
+}
+.pv-blk {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 0 16px;
+  border-left: 1px solid var(--border);
+}
+.pv-blk > p {
+  margin: 0;
+}
+.pv-none {
+  color: var(--muted-foreground);
+}
+.pv-take {
+  white-space: nowrap;
+}
+.pv-head .mismatch {
+  flex-wrap: wrap;
+  white-space: normal;
+}
+.pv-head .mismatch-k,
+:host ::ng-deep .wait-n small {
   font-size: var(--density-small);
-  font-weight: 600;
 }
 .pv-with {
   margin: 0;
   font-weight: 600;
 }
+.av {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-size: var(--density-small);
+  font-weight: 700;
+}
 .pv-with .av {
-  width: 26px;
-  height: 26px;
-  font-size: 11px;
+  width: 28px;
+  height: 28px;
+  font-size: var(--density-small);
 }
 .pv-head .dead-marker svg {
   width: 0.8em;
   height: 0.8em;
 }
-.pv-id h1 {
-  margin: 0;
-  font-size: 22px;
+
+/* Nurse: "Doctor seen" for a named doctor (ADR 0020 §3), opened under the header. */
+.pv-seen {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9rem auto;
+  align-items: start;
+  gap: 8px 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }
-.pv-id p,
-.pv-times p {
+.pv-seen-act {
+  display: flex;
+  gap: 8px;
+  padding-top: calc(var(--density-small) * 1.5 + 0.25rem);
+}
+.pv-seen-err {
+  grid-column: 1 / -1;
   margin: 0;
+}
+.pv-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pv-pick .chip {
+  gap: 8px;
+  padding-left: 6px;
+}
+.pv-field-note {
+  margin: 4px 0 0;
+  font-size: var(--density-small);
   color: var(--muted-foreground);
 }
-.flags {
-  display: flex;
-  gap: 6px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
+
+/* Time: a plain text field on the 24-hour clock, never the browser's own picker. */
+.pv-time {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
-/* Two columns at 1280 px and up, so the whole view fits a workstation without horizontal scroll (ADR 0017). */
-.pv-grid {
+.pv-time::placeholder {
+  font-family: var(--font-sans);
+  color: var(--muted-foreground);
+}
+
+/* ---------- Two columns that stack separately, so neither leaves a hole under the other ---------- */
+.pv-cols {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 12px;
   align-items: start;
 }
-.sec {
-  padding: 12px 16px;
+.pv-col {
   display: grid;
-  gap: 8px;
+  gap: 12px;
+  min-width: 0;
 }
-.sec .panel-title {
-  margin: 0;
+.sec {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 18px;
+  min-width: 0;
 }
-.tri {
-  border-top: 1px solid var(--border);
-  padding-top: 8px;
-}
-.tri[data-latest='false'] {
-  opacity: 0.85;
-}
-.tri-head {
+.sec-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 4px;
-  font-weight: 600;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 32px;
 }
-.inputs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: 4px 12px;
+.sec-head .panel-title {
   margin: 0;
+  font-size: var(--text-section);
 }
-.inputs dt {
-  font-size: 13px;
+.sec-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: var(--density-small);
   color: var(--muted-foreground);
 }
-.inputs dd {
+.sec-meta time {
+  font-family: var(--font-mono);
+  color: var(--foreground);
+  font-weight: 600;
+}
+.pv-empty {
   margin: 0;
+  color: var(--muted-foreground);
+}
+.pv-dim {
+  color: var(--muted-foreground);
+}
+.pv-why {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+}
+.pv-why .pv-k {
+  min-width: 6.5rem;
+  padding-top: 0.1em;
+}
+.pv-hot {
+  justify-self: start;
+  margin: 0;
+}
+/* ---------- Treatment ---------- */
+.tx-list,
+.visits,
+.mlc-log {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tx-list li {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.tx-list li:first-child {
+  padding-top: 0;
+}
+.tx-list time,
+.mlc-log time {
+  font-family: var(--font-mono);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.form {
+.tx-what {
   display: grid;
-  gap: 6px;
+  gap: 2px;
+}
+.tx-meta {
+  margin: 0;
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+.struck {
+  text-decoration: line-through;
+  color: var(--muted-foreground);
+}
+.tx-form {
+  display: grid;
+  gap: 8px;
+  align-items: end;
+}
+.tx-form .input {
+  width: 100%;
+  min-width: 0;
+}
+.tx-add {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 6.5rem auto;
+}
+.tx-amend {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 6.5rem;
+  padding: 10px 0 2px;
+}
+.tx-reason,
+.tx-act,
+.tx-err {
+  grid-column: 1 / -1;
+}
+.tx-act {
+  display: flex;
+  gap: 8px;
+}
+.tx-err {
+  margin: 0;
+}
+
+/* ---------- Previous visits ---------- */
+.visits li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.visits li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.visits p {
+  margin: 0;
+}
+.visit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+/* ---------- Assessment ---------- */
+.as-form {
+  display: grid;
+  gap: 10px;
+}
+.as-form .seg {
+  justify-self: start;
 }
 .finding {
   display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr) auto;
+  grid-template-columns: 8.5rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
+}
+.finding-l {
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+.finding .input {
+  min-width: 0;
+}
+.finding .input:disabled {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+/* NAD: a pressed toggle with a tick, not a browser checkbox. */
+.nad {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 4.5rem;
+  min-height: var(--density-control);
+  padding: 0 10px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-size: var(--density-small);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.nad:active {
+  transform: scale(0.97);
+}
+.nad[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--primary);
+  color: var(--accent-foreground);
+}
+.nad svg {
+  width: 1em;
+  height: 1em;
+}
+.dx-field {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.as-read {
+  display: grid;
+  margin: 0;
+}
+.as-read > div {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.as-read dt {
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.as-read dd {
+  margin: 0;
+}
+.dx {
+  display: grid;
+  gap: 2px;
+}
+.dx-v {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.pv-older summary {
+  cursor: pointer;
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.pv-start {
+  justify-self: start;
+}
+.pv-doc-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  margin: 0;
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.pv-doc-only svg {
+  width: 1.1em;
+  height: 1.1em;
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 8px 12px;
 }
-.tx-list,
-.visits {
-  list-style: none;
+.actions .pv-field-note {
   margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
 }
-.tx-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  border-bottom: 1px solid var(--border);
-  padding: 4px 0;
-}
-.tx-list time {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-.struck {
-  text-decoration: line-through;
-}
-.form-inline {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) 7rem auto auto;
+.as-form .input,
+.sec > div > .input {
   width: 100%;
 }
-.tx-add {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) 8rem auto;
-  align-items: end;
-}
-.visits li {
-  border-top: 1px solid var(--border);
-  padding-top: 6px;
-}
-.visits p {
+
+/* ---------- MLC ---------- */
+.pv-mlc {
   margin: 0;
-}
-.disp {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.disp-break {
-  flex: 1 1 100%;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+  padding: 2px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
   font-size: var(--density-small);
   font-weight: 600;
   color: var(--muted-foreground);
 }
-.form .input {
-  width: 100%;
-  min-width: 0;
+.pv-mlc[data-mlc='possible'],
+.pv-mlc[data-mlc='confirmed'] {
+  border-color: var(--input);
+  color: var(--foreground);
 }
-.visits th-zone-chip {
-  margin: 0 6px;
-  vertical-align: middle;
+.mlc-log li {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.pv :focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pv-seen,
+  .tx-amend {
+    transition:
+      opacity var(--duration-base) var(--ease),
+      transform var(--duration-base) var(--ease);
+    @starting-style {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+}
+
+/* Below a wide workstation the status blocks get their own row under who the patient is. */
+@media (max-width: 1400px) {
+  .pv-head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .pv-status {
+    grid-column: 1 / -1;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .pv-blk:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+/* Narrower than a workstation: the columns become one. */
+@media (max-width: 1100px) {
+  .pv-status {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    row-gap: 12px;
+  }
+  .pv-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .pv {
+    padding: 12px 16px 24px;
+  }
+  .tx-add,
+  .pv-seen {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -1,5 +1,4 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { TitleCasePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,15 +15,23 @@ import { liveQuery } from 'dexie';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE, type CommandPath, type PathParams, type Schemas } from '../../core/api/api';
 import { LiveConnection } from '../../core/live/live-connection';
+import { triagedByLabel } from '../../core/session/roles';
 import { SessionService } from '../../core/session/session.service';
 import type { OutboxEntry } from '../../core/store/live-db';
 import { LiveDb } from '../../core/store/live-db';
 import { CommandService } from '../../core/sync/command.service';
 import { timerState } from '../triage/retriage';
 import {
+  type FlagMap,
+  type ReadingGroup,
+  flagReadings,
+  groupReadings,
+  hasInjury,
+  readingLine,
+} from './patient-view.vitals';
+import {
   type AssessmentDraft,
   type AssessmentKind,
-  DISPOSITIONS,
   type DispositionKind,
   FINDINGS,
   type FindingKey,
@@ -32,6 +39,7 @@ import {
   amendmentBody,
   assessmentBody,
   mlcBody,
+  timeToday,
   treatmentBody,
 } from './doctor-command';
 import { Icon } from '../../ui/icon';
@@ -48,15 +56,20 @@ import {
   triageFindings,
 } from './labels';
 import { WaitCell } from './wait-cell';
-import {
-  type FlagMap,
-  type ReadingGroup,
-  flagReadings,
-  groupReadings,
-} from './patient-view.vitals';
-import { PatientReadings } from './patient-view.readings';
+import { PatientDisposition } from './patient-view.disposition';
+import { type EarlierTriage, PatientReadings } from './patient-view.readings';
 
 type Detail = Schemas['ArrivalDetail'];
+/** As the triage screen keeps it in the live store's meta table. */
+const RULE_KEY = 'activeRuleVersionId';
+const MLC_WORDS: Record<string, string> = {
+  raised: 'Possible MLC raised',
+  confirmed: 'MLC confirmed',
+  cleared: 'MLC cleared',
+};
+/** "hh:mm", 24-hour; blank counts as now when `blankOk`. */
+const isClock = (v: string, blankOk = false) =>
+  (blankOk && !v.trim()) || /^([01]?\d|2[0-3]):[0-5]\d$/.test(v.trim());
 interface Visits {
   items?: Schemas['PreviousVisit'][];
   ehealthLink?: string | null;
@@ -78,7 +91,7 @@ const blankTreatment = (): TreatmentDraft => ({ what: '', doseRoute: '', time: '
 @Component({
   selector: 'th-patient-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TitleCasePipe, LabelPipe, Icon, ZoneChip, WaitCell, PatientReadings],
+  imports: [RouterLink, LabelPipe, Icon, ZoneChip, WaitCell, PatientReadings, PatientDisposition],
   templateUrl: './patient-view.html',
   styleUrl: './patient-view.css',
 })
@@ -88,7 +101,15 @@ export class PatientView {
   readonly #db = inject(LiveDb);
   readonly #commands = inject(CommandService);
   readonly #live = inject(LiveConnection);
-  protected readonly staffId = inject(SessionService).staffId;
+  readonly #session = inject(SessionService);
+  protected readonly staffId = this.#session.staffId;
+  /**
+   * Doctor-only actions (assessment and diagnosis, MLC confirm or clear, disposition and death) show for the Doctor
+   * role only; anyone else sees them read-only. The server enforces the same rule; this only matches it.
+   */
+  protected readonly isDoctor = computed(
+    () => this.#session.session()?.roles?.includes('Doctor') ?? false,
+  );
   readonly #doctors = inject(DoctorNames);
 
   protected readonly now = signal(Date.now());
@@ -108,13 +129,16 @@ export class PatientView {
   protected readonly amendErrors = signal<string[]>([]);
   protected readonly mlcNote = signal('');
   protected readonly mlcErrors = signal<string[]>([]);
-  protected readonly disposition = signal<DispositionKind | null>(null);
-  protected readonly confirmDeath = signal(false);
   /** The active rule version: the same limits the triage used flag abnormal readings. */
   protected readonly ruleVersion = signal<unknown>(null);
+  /** A nurse records "Doctor seen" for a named doctor (ADR 0020 §3). */
+  protected readonly seenOpen = signal(false);
+  protected readonly seenDoctor = signal<string | null>(null);
+  protected readonly seenTime = signal('');
+  protected readonly seenErrors = signal<string[]>([]);
+  protected readonly onShift = signal<{ staffId: string; displayName: string }[] | null>(null);
 
   protected readonly findings = FINDINGS;
-  protected readonly dispositions = DISPOSITIONS;
   protected readonly timerText = TIMER_TEXT;
   protected readonly timerAttr = timerAttr;
   protected readonly dispositionLabel = dispositionLabel;
@@ -126,14 +150,26 @@ export class PatientView {
       (b.performedAt ?? '').localeCompare(a.performedAt ?? ''),
     ),
   );
-  /** The latest triage's readings as the primary survey, A → E, flagged by the rule version (null: no rule version). */
+  protected readonly latestTriage = computed(() => this.triages()[0] ?? null);
+  /** The latest triage as the primary survey, A → E, flagged by the rule version (null flags: no rule version). */
   protected readonly flags = computed<FlagMap>(() => {
-    const t = this.triages()[0];
-    return t ? flagReadings(this.ruleVersion(), (t.inputs ?? {}) as Record<string, unknown>) : null;
+    const t = this.latestTriage();
+    return t ? flagReadings(this.ruleVersion(), this.#inputsOf(t)) : null;
   });
   protected readonly readings = computed<ReadingGroup[]>(() => {
-    const t = this.triages()[0];
-    return t ? groupReadings((t.inputs ?? {}) as Record<string, unknown>, this.flags()) : [];
+    const t = this.latestTriage();
+    return t ? groupReadings(this.#inputsOf(t), this.flags()) : [];
+  });
+  /** Under 2 years the age reads in months, from the triage (the patient record keeps whole years). */
+  protected readonly ageText = computed(() => {
+    const years = this.detail()?.patient?.ageYears;
+    const months = this.latestTriage()?.inputs?.ageMonths;
+    if (typeof months === 'number' && months < 24) return `${months} months`;
+    return years === null || years === undefined ? '' : `${years} y`;
+  });
+  protected readonly gestation = computed(() => {
+    const w = this.latestTriage()?.inputs?.gestationWeeks;
+    return typeof w === 'number' ? ` · ${w} weeks` : '';
   });
   protected readonly latestAssessment = computed(
     () => this.detail()?.assessments?.find((a) => !a.superseded) ?? null,
@@ -198,11 +234,19 @@ export class PatientView {
     () =>
       this.outbox().find((e) => e.kind === 'RecordDisposition' && e.status !== 'rejected') ?? null,
   );
+  protected readonly queuedDisposition = computed(() => {
+    const q = this.dispositionQueued();
+    const kind = (q?.body as { kind?: string } | undefined)?.kind;
+    return q && kind ? { kind, pending: q.status === 'pending' } : null;
+  });
+  /** Set while a disposition is being queued: a second click before the outbox reports it must not queue another. */
+  readonly #dispositionSending = signal(false);
   protected readonly closed = computed(
     () =>
       !!this.detail()?.disposition ||
       this.detail()?.status === 'closed' ||
-      !!this.dispositionQueued(),
+      !!this.dispositionQueued() ||
+      this.#dispositionSending(),
   );
 
   constructor() {
@@ -214,10 +258,13 @@ export class PatientView {
       const id = this.arrivalId();
       untracked(() => {
         sub?.unsubscribe();
+        this.#resetDrafts();
         void this.load();
         sub = liveQuery(() => this.#db.outbox.where('arrivalId').equals(id).toArray()).subscribe(
           (rows) => {
             this.outbox.set(rows);
+            if (rows.some((r) => r.kind === 'RecordDisposition'))
+              this.#dispositionSending.set(false);
             const now = new Set(rows.filter((r) => r.status === 'pending').map((r) => r.id));
             // A command just reached the server: show the server's copy.
             if ([...pendingIds].some((p) => !now.has(p))) void this.load();
@@ -226,12 +273,12 @@ export class PatientView {
         );
       });
     });
-    void this.#loadRules();
     const unlisten = this.#live.listen((name, payload) => {
       const c = payload as Schemas['Change'] | undefined;
       const id = (c?.data as { arrivalId?: string } | null)?.arrivalId ?? c?.entityId;
       if (name === 'change' && id === this.arrivalId()) void this.load();
     });
+    void this.#loadRules();
     destroy.onDestroy(() => {
       clearInterval(tick);
       sub?.unsubscribe();
@@ -240,6 +287,26 @@ export class PatientView {
   }
 
   #loads = 0;
+
+  /** Another patient on the same view: nothing typed for the last one may carry over (wrong-patient entry). */
+  #resetDrafts(): void {
+    this.detail.set(null);
+    this.state.set('loading');
+    this.error.set(null);
+    this.assessment.set(null);
+    this.assessmentErrors.set([]);
+    this.treatment.set(blankTreatment());
+    this.treatmentErrors.set([]);
+    this.amending.set(null);
+    this.amendErrors.set([]);
+    this.mlcNote.set('');
+    this.mlcErrors.set([]);
+    this.#dispositionSending.set(false);
+    this.seenOpen.set(false);
+    this.seenDoctor.set(null);
+    this.seenTime.set('');
+    this.seenErrors.set([]);
+  }
 
   /** Overlapping loads (hub change, outbox drain): only the latest one's answer is shown. */
   async load(): Promise<void> {
@@ -258,6 +325,60 @@ export class PatientView {
       this.visits.set(visits.value);
       this.visitsState.set('ok');
     } else this.visitsState.set(this.#stateOf(visits.reason));
+  }
+
+  /** The rule version this workstation last had, then the server's active one (as the triage screen keeps it). */
+  async #loadRules(): Promise<void> {
+    try {
+      const id = await this.#db.getMeta<string>(RULE_KEY);
+      const cached = id ? await this.#db.ruleVersions.get(id) : undefined;
+      if (cached && !this.ruleVersion()) this.ruleVersion.set(cached);
+    } catch {
+      // No local copy: the server's copy below, or no flags (the view says so).
+    }
+    try {
+      const v = await firstValueFrom(
+        this.#http.get<Record<string, unknown>>(`${API_BASE}/rules/active`),
+      );
+      if (v && Array.isArray(v['rules'])) this.ruleVersion.set(v);
+    } catch {
+      // Offline or refused: keep the local copy.
+    }
+  }
+
+  #inputsOf(t: Schemas['Triage']): Record<string, unknown> {
+    return (t.inputs ?? {}) as Record<string, unknown>;
+  }
+
+  #earlier = new Map<string, ReturnType<typeof readingLine>>();
+  /** The earlier triages in one line each, flagged readings first; triages never change, so each is worked out once. */
+  protected readonly earlier = computed<EarlierTriage[]>(() =>
+    this.triages()
+      .slice(1)
+      .map((t) => ({
+        id: t.triageId ?? '',
+        time: this.time(t.performedAt),
+        zone: t.confirmedZone,
+        line: this.#earlierLine(t),
+        remark: t.remark,
+      })),
+  );
+
+  #earlierFor: unknown = undefined;
+  #earlierLine(t: Schemas['Triage']): ReturnType<typeof readingLine> {
+    // A newer rule version (the server's after the local copy) re-flags every line.
+    if (this.#earlierFor !== this.ruleVersion()) {
+      this.#earlier.clear();
+      this.#earlierFor = this.ruleVersion();
+    }
+    const key = t.triageId ?? '';
+    let line = this.#earlier.get(key);
+    if (!line) {
+      const inputs = this.#inputsOf(t);
+      line = readingLine(groupReadings(inputs, flagReadings(this.ruleVersion(), inputs)));
+      this.#earlier.set(key, line);
+    }
+    return line;
   }
 
   #stateOf(e: unknown): LoadState {
@@ -305,11 +426,55 @@ export class PatientView {
     );
   }
 
+  protected async openSeen(): Promise<void> {
+    this.seenOpen.set(true);
+    this.seenErrors.set([]);
+    if (this.onShift()) return;
+    try {
+      const res = await firstValueFrom(
+        this.#http.get<{ items?: { staffId?: string; displayName?: string }[] }>(
+          `${API_BASE}/staff/doctors-on-shift`,
+        ),
+      );
+      this.onShift.set(
+        (res.items ?? [])
+          .filter((d) => d.staffId && d.displayName)
+          .map((d) => ({ staffId: d.staffId!, displayName: d.displayName! })),
+      );
+    } catch {
+      this.onShift.set([]);
+    }
+  }
+
+  /** ADR 0020 §3: the doctor seen, at a time no later than now and at most 60 minutes back (blank = now). */
+  protected async recordSeenFor(): Promise<void> {
+    const doctorId = this.seenDoctor();
+    const errors: string[] = [];
+    if (!doctorId) errors.push('doctor');
+    const time = this.seenTime().trim();
+    const now = Date.now();
+    // A minute or two ahead is this workstation's clock drift: it counts as now.
+    const at = Math.min(Date.parse(timeToday(time, now)), now);
+    if (time && (!isClock(time) || now - at > 60 * 60_000)) errors.push('time');
+    this.seenErrors.set(errors);
+    if (errors.length > 0) return;
+    const body = { doctorId, performedAt: new Date(at).toISOString() };
+    if (await this.#send('RecordSeen', '/arrivals/{arrivalId}/seen', {}, body)) {
+      this.seenOpen.set(false);
+      this.seenDoctor.set(null);
+      this.seenTime.set('');
+    }
+  }
+
   // Assessment ---------------------------------------------------------------------------------------------------
 
   protected startAssessment(): void {
     const latest = this.latestAssessment();
-    if (!latest) return this.assessment.set(blankAssessment());
+    const t = this.latestTriage();
+    if (!latest)
+      return this.assessment.set(
+        blankAssessment(t && hasInjury(this.#inputsOf(t)) ? 'trauma' : 'medical'),
+      );
     const findings: AssessmentDraft['findings'] = {};
     for (const [k, f] of Object.entries(latest.findings ?? {}))
       findings[k as FindingKey] = { text: f?.text ?? '', nad: !!f?.nad };
@@ -354,6 +519,7 @@ export class PatientView {
   }
 
   protected async saveTreatment(): Promise<void> {
+    if (!isClock(this.treatment().time, true)) return this.treatmentErrors.set(['time']);
     const built = treatmentBody(this.treatment(), this.staffId() ?? '', Date.now());
     this.treatmentErrors.set(built.errors);
     if (!built.body) return;
@@ -379,6 +545,7 @@ export class PatientView {
   protected async saveAmendment(): Promise<void> {
     const entryId = this.amending();
     if (!entryId) return;
+    if (!isClock(this.amendment().time, true)) return this.amendErrors.set(['time']);
     const built = amendmentBody(this.amendment(), this.staffId() ?? '', Date.now());
     this.amendErrors.set(built.errors);
     if (!built.body) return;
@@ -396,24 +563,14 @@ export class PatientView {
       this.mlcNote.set('');
   }
 
-  protected chooseDisposition(kind: DispositionKind): void {
+  /** The view's disposition component confirms a death itself; this only queues it, once. */
+  protected async recordDisposition(kind: DispositionKind): Promise<void> {
     if (this.closed()) return;
-    this.disposition.set(kind);
-    this.confirmDeath.set(false);
-  }
-
-  protected async recordDisposition(): Promise<void> {
-    const kind = this.disposition();
-    if (!kind || this.closed()) return;
-    // A death sets Black and closes the arrival: it takes a second, separate confirmation.
-    if (DISPOSITIONS.find((d) => d.kind === kind)?.death && !this.confirmDeath()) {
-      this.confirmDeath.set(true);
-      return;
-    }
+    this.#dispositionSending.set(true);
     const body = { kind, note: null, performedAt: new Date().toISOString() };
-    if (await this.#send('RecordDisposition', '/arrivals/{arrivalId}/disposition', {}, body)) {
-      this.confirmDeath.set(false);
-    }
+    // Not queued: the doctor may try again. Queued: closed until the outbox reports the row, which then keeps it closed.
+    if (!(await this.#send('RecordDisposition', '/arrivals/{arrivalId}/disposition', {}, body)))
+      this.#dispositionSending.set(false);
   }
 
   // Display helpers ------------------------------------------------------------------------------------------------
@@ -433,23 +590,9 @@ export class PatientView {
       : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
-  /** The rule version this workstation last had, then the server's active one (as the triage screen keeps it). */
-  async #loadRules(): Promise<void> {
-    try {
-      const id = await this.#db.getMeta<string>('activeRuleVersionId');
-      const cached = id ? await this.#db.ruleVersions.get(id) : undefined;
-      if (cached && !this.ruleVersion()) this.ruleVersion.set(cached);
-    } catch {
-      // No local copy: the server's copy below, or no flags (the view says so).
-    }
-    try {
-      const v = await firstValueFrom(
-        this.#http.get<Record<string, unknown>>(`${API_BASE}/rules/active`),
-      );
-      if (v && Array.isArray(v['rules'])) this.ruleVersion.set(v);
-    } catch {
-      // Offline or refused: keep the local copy.
-    }
+  /** "Triaged by Dr Anil K" / "Triaged by Nurse Asha R" (ADR 0022); blank when the API names neither. */
+  protected triagedBy(t: Schemas['Triage']): string {
+    return triagedByLabel(t.triagedByName, t.triagedByRole);
   }
 
   protected inputs(t: Schemas['Triage']): TriageFinding[] {
@@ -457,7 +600,21 @@ export class PatientView {
   }
 
   protected by(id: string | null | undefined): string {
-    return id && id === this.staffId() ? 'you' : 'another staff member';
+    if (id && id === this.staffId()) return 'you';
+    return this.#doctors.name(id) ?? 'another staff member';
+  }
+
+  protected mlcWords(action: string | null | undefined): string {
+    return MLC_WORDS[action ?? ''] ?? label(action);
+  }
+
+  /** Types "0930" as "09:30" ("9:30" also works): a plain text field with the 24-hour clock, never the browser's time picker. */
+  protected clock(e: Event): string {
+    const el = e.target as HTMLInputElement;
+    const raw = el.value.replace(/[^\d:]/g, '').slice(0, 5);
+    const v = !raw.includes(':') && raw.length > 2 ? `${raw.slice(0, 2)}:${raw.slice(2, 4)}` : raw;
+    if (v !== el.value) el.value = v;
+    return v;
   }
 
   protected value(e: Event): string {

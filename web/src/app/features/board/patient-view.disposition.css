@@ -1,0 +1,144 @@
+/* Disposition: the outcomes in an even grid; death apart, behind its own confirm step. */
+:host {
+  display: grid;
+  gap: 12px;
+}
+.pv-k {
+  margin: 0;
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.note {
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+/* ---------- Disposition: seven outcomes in an even grid, death apart and behind a confirm step ---------- */
+.disp-wrap {
+  display: grid;
+  gap: 16px;
+}
+.disp-main {
+  display: grid;
+  gap: 12px;
+}
+.disp {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 8px;
+}
+.disp-o {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--density-control);
+  padding: 6px 12px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--card);
+  text-align: left;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.disp-o:active {
+  transform: scale(0.98);
+}
+.disp-dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--input);
+  border-radius: 999px;
+  background: var(--card);
+}
+.disp-o[aria-checked='true'] {
+  border-color: var(--primary);
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 600;
+}
+.disp-o[aria-checked='true'] .disp-dot {
+  border: 5px solid var(--primary);
+}
+.disp-death {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--input);
+}
+.disp-dead-first {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.disp-dead-first .disp-death {
+  padding: 0 0 14px;
+  border-top: 0;
+  border-bottom: 1px dashed var(--input);
+}
+.death-confirm {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 2px solid var(--zone-black-edge);
+  border-radius: var(--radius);
+  background: var(--zone-black-tint);
+}
+.death-confirm p {
+  margin: 0;
+}
+.death-t {
+  font-weight: 700;
+  font-size: 1.125rem;
+}
+.disp-done {
+  margin: 0;
+}
+
+:host :focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .death-confirm {
+    transition:
+      opacity var(--duration-base) var(--ease),
+      transform var(--duration-base) var(--ease);
+    @starting-style {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+}
+/* Death is recorded with the Black zone's own fill: never the petrol primary, never a zone colour of the living. */
+.btn-dark {
+  background: var(--zone-black-fill);
+  border-color: var(--zone-black-fill);
+  color: var(--zone-black-ink);
+}
+.btn-dark[disabled] {
+  opacity: 0.6;
+}
+.doc-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.doc-only svg {
+  width: 1.1em;
+  height: 1.1em;
+}
