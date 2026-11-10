@@ -47,7 +47,12 @@ if [[ "$done_already" != "1" ]]; then
   for bundle in bundles/*; do
     [[ "$bundle" == *.* ]] && continue
     echo "  $(basename "$bundle")"
-    "./$bundle" --connection "$owner_cs" > /dev/null
+    # Quiet on success; on failure show the bundle's own error (its output never echoes the connection string).
+    if ! out="$("./$bundle" --connection "$owner_cs" 2>&1)"; then
+      echo "Migration bundle $(basename "$bundle") failed; its last lines:" >&2
+      printf '%s\n' "$out" | grep -viE 'password=|connection string' | tail -n 40 >&2
+      exit 1
+    fi
   done
   echo "Database: seed (sites, staff, devices, test logins)"
   PGHOST="$host" PGPORT="$port" PGDATABASE="$db" PGUSER=triagehub_system PGPASSWORD="$TRIAGEHUB_SYSTEM_PASSWORD" PGSSLMODE="$pgssl" \
