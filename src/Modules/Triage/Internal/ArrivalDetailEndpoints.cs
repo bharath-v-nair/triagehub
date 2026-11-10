@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using TriageHub.BuildingBlocks.Auditing;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Identity.Contracts;
 using TriageHub.Modules.Integration.Contracts;
 using TriageHub.Modules.Registration.Contracts;
 
@@ -21,7 +22,7 @@ internal static class ArrivalDetailEndpoints
 
     private static async Task<IResult> DetailAsync(
         Guid arrivalId, HttpContext http, TriageDbContext db, ICommandAuthor authors, IArrivals arrivals, IEhealthVisitSummary ehealth, AuditWriter audit,
-        CancellationToken cancel)
+        IStaffDirectory staff, CancellationToken cancel)
     {
         if (authors.Resolve(http) is not { } author || !author.InRole(TriageEndpoints.ClinicalRoles))
         {
@@ -41,6 +42,7 @@ internal static class ArrivalDetailEndpoints
         var mlc = await db.MlcEvents.AsNoTracking().Where(m => m.ArrivalId == arrivalId).OrderBy(m => m.ReceivedAt).ThenBy(m => m.Id).ToListAsync(cancel);
         var disposition = await db.Dispositions.AsNoTracking().Where(d => d.ArrivalId == arrivalId).Select(d => d.Kind).FirstOrDefaultAsync(cancel);
         var uhid = await arrivals.UhidAsync(arrivalId, cancel);
+        var triagers = await staff.DisplayNamesAsync(author.SiteId, [.. triages.Select(t => t.TriagedBy).Distinct()], cancel);
 
         var superseded = assessments.Where(a => a.SupersedesId is not null).Select(a => a.SupersedesId!.Value).ToHashSet();
         var amendedBy = treatments.Where(t => t.AmendsId is not null).ToLookup(t => t.AmendsId!.Value, t => t.Id);
@@ -59,7 +61,7 @@ internal static class ArrivalDetailEndpoints
             nextRetriageDueAt = state?.NextRetriageDueAt,
             version = card.Version,
             patient = new { patientId = card.PatientId, uhid, name = card.DisplayName, sex = card.Sex, ageYears = card.AgeYears, source = "local", masked = false },
-            triages = triages.Select(Triage),
+            triages = triages.Select(t => Triage(t, triagers.GetValueOrDefault(t.TriagedBy))),
             firstDoctorAt = state?.FirstDoctorAt,
             responsibleDoctorId = state?.ResponsibleDoctorId,
             flags = new
@@ -78,13 +80,15 @@ internal static class ArrivalDetailEndpoints
         });
     }
 
-    private static object Triage(TriageRecord t) => new
+    private static object Triage(TriageRecord t, string? triagedByName) => new
     {
         triageId = t.Id,
         seq = t.Seq,
         performedAt = t.PerformedAt,
         clinicalAt = t.ClinicalAt,
-        nurseId = t.NurseId,
+        triagedBy = t.TriagedBy,
+        triagedByRole = t.TriagedByRole,
+        triagedByName,
         suggestedZone = t.SuggestedZone,
         confirmedZone = t.ConfirmedZone,
         arrivalId = t.ArrivalId,

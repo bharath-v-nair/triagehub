@@ -13,6 +13,8 @@ export interface DeviceTriage {
   /** Saved here and not yet accepted by the server. */
   unsent: boolean;
   identity?: { name: string; age: string; ageUnit: 'years' | 'months'; sex: string | null };
+  /** "Triaged by …" as saved with the triage (ADR 0022); absent on triages saved before step R1. */
+  triagedBy?: string;
 }
 
 export interface NurseRow {
@@ -31,6 +33,8 @@ export interface NurseRow {
   stub: boolean;
   /** Flagged at the desk "no signs of life · doctor now" (ADR 0015 B10, ADR 0019 §12). */
   noSignsOfLife: boolean;
+  /** "Triaged by Dr X / Nurse Y" (ADR 0022) for the latest triage; empty before the first. */
+  triagedBy: string;
 }
 
 export type GroupZone = 'none' | 'red' | 'yellow' | 'green' | 'black';
@@ -44,7 +48,7 @@ const STUB_KEEP_MS = 12 * 60 * MIN;
 const URGENCY: Record<TimerState, number> = { critical: 0, overdue: 1, due_soon: 2, on_time: 3 };
 const ORDER: GroupZone[] = ['none', 'red', 'yellow', 'green', 'black'];
 
-function fromBoard(b: BoardRow, now: number): NurseRow {
+function fromBoard(b: BoardRow, now: number, triagedBy: string): NurseRow {
   const triaged = b.zone !== null || b.stage !== 'registered';
   return {
     arrivalId: b.arrivalId,
@@ -62,6 +66,7 @@ function fromBoard(b: BoardRow, now: number): NurseRow {
     unsent: false,
     stub: false,
     noSignsOfLife: b.status === 'awaiting_death_confirmation',
+    triagedBy,
   };
 }
 
@@ -80,8 +85,12 @@ export function nurseList(
   fetchedAt: number | null,
   device: DeviceTriage[],
   now: number,
+  /** The board's latest triage author per arrival ("Triaged by …"). */
+  authors: ReadonlyMap<string, string> = new Map(),
 ): NurseRow[] {
-  const rows = new Map(board.map((b) => [b.arrivalId, fromBoard(b, now)]));
+  const rows = new Map(
+    board.map((b) => [b.arrivalId, fromBoard(b, now, authors.get(b.arrivalId) ?? '')]),
+  );
   const byToken = new Map(board.map((b) => [b.token.toUpperCase(), b.arrivalId]));
   const fetched = fetchedAt ?? -Infinity;
 
@@ -113,6 +122,8 @@ export function nurseList(
       unsent: d.unsent,
       stub: !!d.stub && !listed,
       noSignsOfLife: listed?.noSignsOfLife ?? false,
+      // The triage on show is the one saved here: its author as saved, never whoever is signed in now.
+      triagedBy: d.triagedBy ?? '',
     });
   }
   return [...rows.values()];

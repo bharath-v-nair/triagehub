@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Identity.Contracts;
 using TriageHub.Modules.Registration.Contracts;
 using TriageHub.Modules.Triage.Contracts;
 
@@ -68,7 +69,7 @@ internal static class BoardEndpoints
         [.. new[] { s.Zone == "red" && s.FirstDoctorAt is null ? "red_not_seen" : null, s.TimerState == "critical" ? "retriage_critical" : null }.OfType<string>()];
 
     private static async Task<IResult> BoardAsync(string? zone, HttpContext http, ICommandAuthor authors, RequestTransaction transaction,
-        IOpenArrivals open, IArrivals arrivals, TimeProvider time, CancellationToken cancel)
+        IOpenArrivals open, IArrivals arrivals, IStaffDirectory staff, TimeProvider time, CancellationToken cancel)
     {
         if (authors.Resolve(http) is not { } author || !author.InRole(Readers))
         {
@@ -90,6 +91,7 @@ internal static class BoardEndpoints
         var now = time.GetUtcNow();
         var states = await open.ListAsync(author.SiteId, now, cancel);
         var cards = (await arrivals.ListCardsAsync([.. states.Select(s => s.ArrivalId)], cancel)).ToDictionary(c => c.Id);
+        var triagers = await staff.DisplayNamesAsync(author.SiteId, [.. states.Select(s => s.TriagedBy).OfType<Guid>().Distinct()], cancel);
         var items = states
             .Where(s => zone is null || s.Zone == zone || Rank(s.Zone) == 0)
             .Select(s => (State: s, Card: cards.GetValueOrDefault(s.ArrivalId)))
@@ -106,6 +108,9 @@ internal static class BoardEndpoints
                 zone = i.State.Zone,
                 careArea = CareAreas.OfZone(i.State.Zone),
                 responsibleDoctorId = i.State.ResponsibleDoctorId,
+                // "Triaged by Dr X / Nurse Y" (ADR 0022): the latest triage's author; null before the first triage.
+                triagedByName = i.State.TriagedBy is { } by ? triagers.GetValueOrDefault(by) : null,
+                triagedByRole = i.State.TriagedByRole,
                 arrivedAt = i.Card?.ArrivedAt,
                 waitingMinutes = i.Card is { } card ? Math.Max(0, (int)(now - card.ArrivedAt).TotalMinutes) : 0,
                 timerState = i.State.TimerState,

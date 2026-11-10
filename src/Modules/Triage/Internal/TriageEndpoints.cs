@@ -18,6 +18,9 @@ internal sealed record RecordTriageRequest(
 internal static class TriageEndpoints
 {
     internal static readonly string[] ClinicalRoles = ["Nurse", "Doctor"];
+
+    /// <summary>The role a triage is recorded in (ADR 0022 §2): a staff member who holds both is recorded as the doctor, as "doctor seen" is.</summary>
+    internal static string TriagerRole(CommandAuthor author) => author.InRole("Doctor") ? "Doctor" : "Nurse";
     private static readonly string[] Suggestions = ["red", "yellow", "green", "incomplete"];
     private static readonly string[] Zones = ["red", "yellow", "green"];
 
@@ -108,7 +111,8 @@ internal static class TriageEndpoints
             PerformedAt = performedAt,
             ClinicalAt = clinicalAt,
             ReceivedAt = now,
-            NurseId = author.StaffId,
+            TriagedBy = author.StaffId,
+            TriagedByRole = TriagerRole(author),
             EditorId = body.DraftAuthorId,
             RuleVersionId = ruleVersionId,
             Inputs = inputsJson,
@@ -166,7 +170,8 @@ internal static class TriageEndpoints
             seq = triage.Seq,
             performedAt,
             clinicalAt,
-            nurseId = triage.NurseId,
+            triagedBy = triage.TriagedBy,
+            triagedByRole = triage.TriagedByRole,
             suggestedZone = triage.SuggestedZone,
             confirmedZone = triage.ConfirmedZone,
             serverZone = verdict.Zone,

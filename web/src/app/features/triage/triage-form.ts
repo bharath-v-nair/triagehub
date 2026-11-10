@@ -12,6 +12,8 @@ import {
   untracked,
 } from '@angular/core';
 import { uuidv7 } from '../../core/ids/uuidv7';
+import { triagedBySelf } from '../../core/session/roles';
+import { SessionService } from '../../core/session/session.service';
 import { CommandService } from '../../core/sync/command.service';
 import { Icon } from '../../ui/icon';
 import { ZoneChip, zoneWord } from '../../ui/zone-chip';
@@ -174,6 +176,7 @@ function vars(node: unknown, out: Set<string>): Set<string> {
 })
 export class TriageForm {
   readonly #commands = inject(CommandService);
+  readonly #session = inject(SessionService);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly patient = input.required<TriagePatient>();
   readonly ruleVersion = input<Record<string, unknown> | null>(null);
@@ -557,6 +560,8 @@ export class TriageForm {
     const p = this.patient();
     const zones = [pending.zone, pending.body.suggestedZone];
     const dueAt = dueAfter(pending.body.performedAt, zones, version['retriageMinutes'] as never);
+    // Kept with the triage: after a person switch on this tablet, the list must still name who saved it (ADR 0022).
+    const triagedBy = triagedBySelf(this.#session.session());
     try {
       await this.#commands.send({
         kind: 'RecordTriage',
@@ -576,6 +581,7 @@ export class TriageForm {
             dueAt,
             // Identity only, so a re-triage on this tablet need not ask again. Vitals are never carried over.
             identity: pending.identity,
+            triagedBy,
           });
         },
       });

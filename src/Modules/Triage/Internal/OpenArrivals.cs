@@ -19,7 +19,7 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
                    coalesce(s.status, case when a.brought_dead_flag then 'awaiting_death_confirmation' else 'waiting' end),
                    s.next_retriage_due_at, s.current_zone_at, s.latest_triage_id,
                    t.id, t.inputs::text, t.validation_flags, t.confirmed_zone, t.server_zone, t.mismatch_flag,
-                   s.first_doctor_at, s.responsible_doctor_id
+                   s.first_doctor_at, s.responsible_doctor_id, t.triaged_by, t.triaged_by_role
               from registration.arrival a
               left join triage.arrival_state s on s.arrival_id = a.id
               left join triage.triage t on t.id = s.latest_triage_id
@@ -46,7 +46,8 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
             }
 
             open.Add(new OpenArrival(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetString(2), reader.GetString(3),
-                nextDue, timer, complaint, alert, Time(13), reader.IsDBNull(14) ? null : reader.GetGuid(14), dueAt));
+                nextDue, timer, complaint, alert, Time(13), reader.IsDBNull(14) ? null : reader.GetGuid(14), dueAt,
+                reader.IsDBNull(15) ? null : reader.GetGuid(15), reader.IsDBNull(16) ? null : reader.GetString(16)));
         }
 
         return open;

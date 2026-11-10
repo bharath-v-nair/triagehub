@@ -1026,7 +1026,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record a triage or re-triage (append-only) */
+        /** Record a triage or re-triage (append-only; nurse or doctor, ADR 0022) */
         post: {
             parameters: {
                 query?: never;
@@ -2735,8 +2735,18 @@ export interface components {
             seq?: number;
             /** Format: date-time */
             performedAt?: string;
-            /** Format: uuid */
-            nurseId?: string;
+            /**
+             * Format: uuid
+             * @description Who recorded the triage: a nurse or a doctor (ADR 0022 §2)
+             */
+            triagedBy?: string;
+            /**
+             * @description The role they triaged in; triages before step R1 (ADR 0022) are Nurse. Never changes the rules' result (ADR 0022 §6)
+             * @enum {string}
+             */
+            triagedByRole?: "Nurse" | "Doctor";
+            /** @description Their display name, for "Triaged by Dr X / Nurse Y"; in the arrival detail only (GET /arrivals/{arrivalId}), null when the site cannot name them */
+            triagedByName?: string | null;
             suggestedZone?: components["schemas"]["SuggestedZone"];
             confirmedZone?: components["schemas"]["Zone"];
             /**
@@ -2961,6 +2971,13 @@ export interface components {
              * @description "With" (ADR 0020 §3)
              */
             responsibleDoctorId?: string | null;
+            /** @description The latest triage's author, for "Triaged by Dr X / Nurse Y" (ADR 0022); null before the first triage or when the site cannot name them */
+            triagedByName?: string | null;
+            /**
+             * @description The latest triage's author role (ADR 0022); null before the first triage
+             * @enum {string|null}
+             */
+            triagedByRole?: "Nurse" | "Doctor" | null;
             /** Format: date-time */
             arrivedAt?: string;
             waitingMinutes?: number;

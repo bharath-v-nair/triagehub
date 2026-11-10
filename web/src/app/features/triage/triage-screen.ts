@@ -14,6 +14,7 @@ import { firstValueFrom } from 'rxjs';
 import { API_BASE, type Schemas } from '../../core/api/api';
 import { uuidv7 } from '../../core/ids/uuidv7';
 import { LiveConnection } from '../../core/live/live-connection';
+import { triagedByLabel, triagedBySelf } from '../../core/session/roles';
 import { SessionService } from '../../core/session/session.service';
 import { LiveDb } from '../../core/store/live-db';
 import { Icon } from '../../ui/icon';
@@ -69,13 +70,20 @@ export class TriageScreen {
     name: string;
     zone: ConfirmedZone;
     mlcQueued: boolean;
+    /** "Triaged by Dr X / Nurse Y" (ADR 0022): who saved it, fixed at save time. */
+    triagedBy: string;
   } | null>(null);
   protected readonly unit = computed(() => siteUnit(this.#session.session()?.temperatureUnit));
 
   protected readonly rows = computed(() => {
     const board = boardRows(this.feed.items(), this.feed.due(), this.feed.alertIds(), this.now());
     const device = this.local().map((t) => ({ ...t, unsent: this.unsent().has(t.arrivalId) }));
-    return nurseList(board, this.feed.fetchedAt(), device, this.now());
+    const authors = new Map(
+      this.feed
+        .items()
+        .map((i) => [i.arrivalId ?? '', triagedByLabel(i.triagedByName, i.triagedByRole)]),
+    );
+    return nurseList(board, this.feed.fetchedAt(), device, this.now(), authors);
   });
   /** "Due and overdue" drops only on-time re-triages: a patient waiting for a first triage is due, so stays in view. */
   protected readonly groups = computed(() =>
@@ -247,6 +255,7 @@ export class TriageScreen {
       name: e.patient.name ?? '',
       zone: e.zone,
       mlcQueued: e.mlcQueued,
+      triagedBy: triagedBySelf(this.#session.session()),
     });
   }
 }

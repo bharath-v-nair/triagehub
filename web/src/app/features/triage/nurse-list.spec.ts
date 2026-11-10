@@ -102,6 +102,33 @@ describe('nurseList (S4: every open arrival, with this tablet triages on top)', 
     expect(rows[0].arrivalId).toBe(merged.arrivalId);
   });
 
+  it("says who triaged each patient (ADR 0022): the board's author, or the author saved with a newer triage here", () => {
+    const byDoctor = board({ zone: 'red', stage: 'triaged', dueAt: at(5) });
+    const byHere = board({ zone: 'green', stage: 'triaged', dueAt: at(50) });
+    const waiting = board();
+    const authors = new Map([
+      [byDoctor.arrivalId, 'Triaged by Dr Anil K'],
+      [byHere.arrivalId, 'Triaged by Nurse Asha R'],
+    ]);
+    // Saved here by Dr Meera S; whoever is signed in now (after a person switch) does not change it.
+    const mine = device({
+      arrivalId: byHere.arrivalId,
+      performedAt: at(1),
+      unsent: true,
+      triagedBy: 'Triaged by Dr Meera S',
+    });
+    const older = device({ performedAt: at(1), unsent: true });
+
+    const rows = nurseList([byDoctor, byHere, waiting], T, [mine, older], T + 120_000, authors);
+
+    const by = (id: string) => rows.find((r) => r.arrivalId === id)?.triagedBy;
+    expect(by(byDoctor.arrivalId)).toBe('Triaged by Dr Anil K');
+    expect(by(byHere.arrivalId)).toBe('Triaged by Dr Meera S');
+    expect(by(waiting.arrivalId)).toBe('');
+    // A triage saved here before the author was kept names nobody rather than the wrong person.
+    expect(by(older.arrivalId)).toBe('');
+  });
+
   it('marks an arrival flagged "no signs of life" (ADR 0019 §12)', () => {
     const row = nurseList([board({ status: 'awaiting_death_confirmation' })], T, [], T)[0];
     expect(row.noSignsOfLife).toBe(true);

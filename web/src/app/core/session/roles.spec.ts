@@ -8,6 +8,8 @@ import {
   rerouteAfterRefresh,
   rerouteFor,
   roleLabel,
+  triagedByLabel,
+  triagedBySelf,
 } from './roles';
 
 const staff = (roles: string[], deviceKind = 'tablet'): Session => ({
@@ -46,12 +48,16 @@ describe('role routing', () => {
   describe('after a person switch', () => {
     it('sends the new person home when the screen on show is not theirs', () => {
       expect(rerouteFor('/triage', staff(['DEO']))).toBe('/registration');
-      expect(rerouteFor('/board/0193-abc?tab=mlc', staff(['Nurse']))).toBe('/triage');
+      expect(rerouteFor('/board/0193-abc?tab=mlc', staff(['DEO']))).toBe('/registration');
       expect(rerouteFor('/no-access', staff(['Doctor']))).toBe('/board');
     });
 
     it('stays on a screen the new person may use, and on sign-in', () => {
       expect(rerouteFor('/triage', staff(['Nurse']))).toBeNull();
+      // ADR 0022: nurses and doctors both triage and both use the board and the patient page.
+      expect(rerouteFor('/triage', staff(['Doctor']))).toBeNull();
+      expect(rerouteFor('/board', staff(['Nurse']))).toBeNull();
+      expect(rerouteFor('/board/0193-abc?tab=mlc', staff(['Nurse']))).toBeNull();
       expect(rerouteFor('/board/0193-abc', staff(['Doctor', 'Nurse']))).toBeNull();
       expect(rerouteFor('/signin', staff(['DEO']))).toBeNull();
       expect(rerouteFor('/no-access', staff(['Janitor']))).toBeNull();
@@ -92,13 +98,43 @@ describe('role label in the header', () => {
   });
 });
 
+describe('"Triaged by" (ADR 0022)', () => {
+  it.each([
+    ['Asha R', 'Nurse', 'Triaged by Nurse Asha R'],
+    ['Anil K', 'Doctor', 'Triaged by Dr Anil K'],
+    // A name that already carries the title is not doubled.
+    ['Dr. Anil K', 'Doctor', 'Triaged by Dr. Anil K'],
+    ['Dr Anil K', 'Doctor', 'Triaged by Dr Anil K'],
+    ['Drishya M', 'Nurse', 'Triaged by Nurse Drishya M'],
+    ['Drishya M', 'Doctor', 'Triaged by Dr Drishya M'],
+  ])('%s as %s reads %s', (name, role, label) => {
+    expect(triagedByLabel(name, role)).toBe(label);
+  });
+
+  it('names the person signed in, as the doctor when they hold both roles', () => {
+    expect(triagedBySelf({ ...staff(['Nurse']), displayName: 'Asha R' })).toBe(
+      'Triaged by Nurse Asha R',
+    );
+    expect(triagedBySelf({ ...staff(['Nurse', 'Doctor']), displayName: 'Anil K' })).toBe(
+      'Triaged by Dr Anil K',
+    );
+  });
+
+  it('says the role when the name is unknown, and nothing before a triage', () => {
+    expect(triagedByLabel(null, 'Doctor')).toBe('Triaged by a doctor');
+    expect(triagedByLabel(undefined, 'Nurse')).toBe('Triaged by a nurse');
+    expect(triagedByLabel('Asha R', null)).toBe('Triaged by Asha R');
+    expect(triagedByLabel(null, null)).toBe('');
+  });
+});
+
 describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
   const rail = (roles: string[]) =>
     RAIL.filter((r) => hasAnyRole(staff(roles), ROUTE_ROLES[r.path])).map((r) => r.label);
   it.each([
     [['DEO'], ['Register']],
-    [['Nurse'], ['Triage']],
-    [['Doctor'], ['Board']],
+    [['Nurse'], ['Triage', 'Board']],
+    [['Doctor'], ['Triage', 'Board']],
     [['Admin'], ['Live ops', 'Overview']],
     [['HospitalManager'], ['Live ops']],
     [['Coordinator'], ['Overview']],

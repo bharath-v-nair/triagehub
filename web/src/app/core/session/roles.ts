@@ -39,6 +39,27 @@ export function roleLabel(session: Session | null | undefined): string {
   return role ? (ROLE_LABELS[role] ?? role) : '';
 }
 
+/**
+ * "Triaged by Dr Anil K" / "Triaged by Nurse Asha R" (ADR 0022): a triage's author and the role they triaged in. A name
+ * that already starts with "Dr" keeps it; an unknown name still says the role.
+ */
+export function triagedByLabel(
+  name: string | null | undefined,
+  role: string | null | undefined,
+): string {
+  const who = name?.trim();
+  if (!who) return role ? `Triaged by a ${role.toLowerCase()}` : '';
+  if (role === 'Doctor') return /^dr\b/i.test(who) ? `Triaged by ${who}` : `Triaged by Dr ${who}`;
+  if (role === 'Nurse') return `Triaged by Nurse ${who}`;
+  return `Triaged by ${who}`;
+}
+
+/** "Triaged by …" for the person signed in: a staff member who holds both roles triages as the doctor, as the API records it. */
+export function triagedBySelf(session: Session | null | undefined): string {
+  const role = session?.roles?.includes('Doctor') ? 'Doctor' : 'Nurse';
+  return triagedByLabel(session?.displayName, role);
+}
+
 /** "Asha R" → "AR": the avatar on the header and the lock screen's name cards. */
 export function initials(name: string): string {
   return name
@@ -49,11 +70,14 @@ export function initials(name: string): string {
     .join('');
 }
 
-/** Roles allowed on each screen route. */
+/**
+ * Roles allowed on each screen route. ADR 0022: roles decide permissions, the device decides nothing; nurses and doctors
+ * both triage and both use the board and the patient page (doctor-only actions are gated there and by the API).
+ */
 export const ROUTE_ROLES = {
   registration: ['DEO'],
-  triage: ['Nurse'],
-  board: ['Doctor'],
+  triage: ['Nurse', 'Doctor'],
+  board: ['Nurse', 'Doctor'],
   ops: ['Admin', 'HospitalManager'],
   overview: [
     'PI',

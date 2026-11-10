@@ -24,7 +24,11 @@ internal sealed class TriageRecord
 
     public DateTimeOffset ReceivedAt { get; init; }
 
-    public Guid NurseId { get; init; }
+    /// <summary>Who recorded the triage: a nurse or a doctor (ADR 0022 §2).</summary>
+    public Guid TriagedBy { get; init; }
+
+    /// <summary>The role they triaged in: <c>Nurse</c> or <c>Doctor</c>. Reporting only; it never changes the rules' result (ADR 0022 §6).</summary>
+    public required string TriagedByRole { get; init; }
 
     public Guid? EditorId { get; init; }
 
@@ -284,6 +288,7 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
                 table.HasCheckConstraint("ck_triage_suggested_zone", "suggested_zone in ('red', 'yellow', 'green', 'incomplete')");
                 table.HasCheckConstraint("ck_triage_confirmed_zone", "confirmed_zone in ('red', 'yellow', 'green')");
                 table.HasCheckConstraint("ck_triage_server_zone", "server_zone in ('red', 'yellow', 'green', 'incomplete')");
+                table.HasCheckConstraint("ck_triage_triaged_by_role", "triaged_by_role in ('Nurse', 'Doctor')");
             });
             triage.Property(t => t.Id).ValueGeneratedNever();
             // Per site: a stub id that is another site's arrival id must not collide with (or reveal) that site's triages.

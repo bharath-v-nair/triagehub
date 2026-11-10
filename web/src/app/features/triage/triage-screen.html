@@ -103,6 +103,9 @@
                     <span class="name">{{ r.name || 'Name not on this tablet' }}</span>
                     <span class="meta">
                       {{ who(r) }}
+                      @if (r.triagedBy) {
+                        <span class="by">· {{ r.triagedBy }}</span>
+                      }
                       @if (r.unsent) {
                         <span class="unsent"><svg thIcon="sync"></svg>Not sent</span>
                       }
@@ -167,7 +170,10 @@
                 Triage saved for token {{ s.token }}{{ s.name ? ' · ' + s.name : '' }}
                 <th-zone-chip [zone]="s.zone" size="sm" />
               </p>
-              <p>It is sent from this tablet's queue; the list shows "Not sent" until it is.</p>
+              <p>
+                {{ s.triagedBy }}. It is sent from this tablet's queue; the list shows "Not sent"
+                until it is.
+              </p>
             </div>
           </div>
           @if (!s.mlcQueued) {

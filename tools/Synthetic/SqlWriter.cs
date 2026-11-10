@@ -140,8 +140,8 @@ public static class SqlWriter
     }
 
     private static void Triage(StringBuilder sql, SyntheticArrival a, SyntheticTriage t) => sql.Append($"""
-        insert into triage.triage (id, arrival_id, site_id, seq, performed_at, clinical_at, received_at, nurse_id, rule_version_id, inputs, validation_flags, suggested_zone, fired_rules, confirmed_zone, override_reason, server_zone, server_rule_version_id, server_result, mismatch_flag, offline)
-        values ({G(t.Id)}, {G(a.Id)}, {G(a.SiteId)}, {t.Seq}, {T(t.PerformedAt)}, {T(t.PerformedAt)}, {T(t.ReceivedAt)}, {G(t.NurseId)}, '{VitalsPool.RuleVersionId}', {L(t.Inputs)}::jsonb, {Flags(t.Flags)}, {L(t.Suggested)}, {L(JsonSerializer.Serialize(t.FiredRules))}::jsonb, {L(t.Confirmed)}, {L(t.OverrideReason)}, {L(t.Suggested)}, '{VitalsPool.RuleVersionId}', {L(t.Result)}::jsonb, false, {B(t.Offline)})
+        insert into triage.triage (id, arrival_id, site_id, seq, performed_at, clinical_at, received_at, triaged_by, triaged_by_role, rule_version_id, inputs, validation_flags, suggested_zone, fired_rules, confirmed_zone, override_reason, server_zone, server_rule_version_id, server_result, mismatch_flag, offline)
+        values ({G(t.Id)}, {G(a.Id)}, {G(a.SiteId)}, {t.Seq}, {T(t.PerformedAt)}, {T(t.PerformedAt)}, {T(t.ReceivedAt)}, {G(t.TriagedBy)}, 'Nurse', '{VitalsPool.RuleVersionId}', {L(t.Inputs)}::jsonb, {Flags(t.Flags)}, {L(t.Suggested)}, {L(JsonSerializer.Serialize(t.FiredRules))}::jsonb, {L(t.Confirmed)}, {L(t.OverrideReason)}, {L(t.Suggested)}, '{VitalsPool.RuleVersionId}', {L(t.Result)}::jsonb, false, {B(t.Offline)})
         on conflict (id) do nothing;
 
         """);

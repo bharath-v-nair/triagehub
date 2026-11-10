@@ -462,10 +462,6 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("mismatch_flag");
 
-                    b.Property<Guid>("NurseId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("nurse_id");
-
                     b.Property<bool>("Offline")
                         .HasColumnType("boolean")
                         .HasColumnName("offline");
@@ -526,6 +522,15 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                         .HasColumnType("text")
                         .HasColumnName("suggested_zone");
 
+                    b.Property<Guid>("TriagedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("triaged_by");
+
+                    b.Property<string>("TriagedByRole")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("triaged_by_role");
+
                     b.PrimitiveCollection<string[]>("ValidationFlags")
                         .IsRequired()
                         .HasColumnType("text[]")
@@ -543,6 +548,8 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                             t.HasCheckConstraint("ck_triage_server_zone", "server_zone in ('red', 'yellow', 'green', 'incomplete')");
 
                             t.HasCheckConstraint("ck_triage_suggested_zone", "suggested_zone in ('red', 'yellow', 'green', 'incomplete')");
+
+                            t.HasCheckConstraint("ck_triage_triaged_by_role", "triaged_by_role in ('Nurse', 'Doctor')");
                         });
                 });
 #pragma warning restore 612, 618
