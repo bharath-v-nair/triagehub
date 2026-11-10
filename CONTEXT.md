@@ -38,7 +38,7 @@ _Avoid_: Ticket, queue ID
 A pre-printed barcode band linked to an arrival at registration. Not every patient gets one.
 
 **Triage**:
-One assessment of an arrival by a nurse, ending in a confirmed zone. An arrival has one or more triages.
+One assessment of an arrival by a nurse or a doctor (ADR 0022), ending in a confirmed zone; it records who and in which role. An arrival has one or more triages.
 _Avoid_: Assessment, screening (assessment is the doctor's, below)
 
 **Re-triage**:
