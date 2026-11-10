@@ -24,8 +24,37 @@ describe('triageFindings (S5 read-only triage, ADR 0017 §4)', () => {
 
   it('keeps a version 1 triage as it was recorded', () => {
     expect(triageFindings({ cervicalSpineInjury: false })).toEqual([
-      { key: 'cervicalSpineInjury', label: 'Cervical Spine Injury', value: 'No' },
+      { key: 'cervicalSpineInjury', label: 'Cervical spine injury', value: 'No' },
     ]);
+  });
+
+  it('shows coded answers and ticked items in words, and age in years', () => {
+    expect(
+      triageFindings({
+        sex: 'male',
+        pregnancy: 'not_applicable',
+        airway: 'patent',
+        avpu: 'alert',
+        injuries: ['flail_chest_paradoxical_respiration', 'pelvic_fracture'],
+        ageMonths: 445,
+      }).map((f) => [f.label, f.value]),
+    ).toEqual([
+      ['Sex', 'Male'],
+      ['Pregnancy', 'Not applicable'],
+      ['Airway', 'Patent'],
+      ['AVPU', 'Alert'],
+      ['Injuries', 'Flail chest / paradoxical respiration, Pelvic fracture'],
+      ['Age', '37 y'],
+    ]);
+    expect(triageFindings({ ageMonths: 7 })[0]!.value).toBe('7 months');
+  });
+
+  it('keeps what the nurse typed as written, never read as a code', () => {
+    expect(
+      triageFindings({ otherComplaint: 'pain', drugAllergy: 'voice', avpu: 'pain' }).map(
+        (f) => f.value,
+      ),
+    ).toEqual(['pain', 'voice', 'Responds to pain']);
   });
 
   it('shows the temperature in the unit it was entered in and leaves out blanks', () => {

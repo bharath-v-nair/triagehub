@@ -1,3 +1,4 @@
+import { ANSWERS, answer, label } from '../../core/labels';
 import type { TimerState } from '../triage/retriage';
 import { showTemperature } from '../triage/temperature';
 import { CERVICAL_SPINE_ANSWERS } from '../triage/triage-command';
@@ -25,7 +26,7 @@ export function dispositionLabel(kind: string | null | undefined): string {
 /** "spo2" → "SpO2", "systolicBp" → "Systolic BP": labels for triage inputs shown read-only. */
 const INPUT_LABELS: Record<string, string> = {
   respiratoryRate: 'RR',
-  spo2: 'SpO2 %',
+  spo2: 'SpO₂ %',
   heartRate: 'Pulse',
   systolicBp: 'SBP',
   diastolicBp: 'DBP',
@@ -38,7 +39,26 @@ const INPUT_LABELS: Record<string, string> = {
   burnBsaPercent: 'Burn % BSA',
   noPulse: 'No pulse felt',
   cervicalSpine: 'Suspected cervical spine injury',
+  cervicalSpineInjury: 'Cervical spine injury',
+  ageMonths: 'Age',
+  fetalHeartRate: 'Fetal heart rate',
+  fallStairs: 'Fall (stairs)',
+  fallHeightMultiple: 'Fall (× patient height)',
+  complaints: 'Complaints',
+  otherComplaint: 'Other complaint',
+  injuries: 'Injuries',
+  mechanism: 'Mechanism of injury',
+  drugAllergy: 'Drug allergy',
 };
+
+/** Age from the months the form stores: months under 2 years, else whole years. */
+function ageText(months: unknown): string {
+  return typeof months === 'number'
+    ? months < 24
+      ? `${months} months`
+      : `${Math.floor(months / 12)} y`
+    : String(months);
+}
 export function inputLabel(key: string): string {
   return (
     INPUT_LABELS[key] ??
@@ -75,15 +95,19 @@ export function triageFindings(inputs: Record<string, unknown>): TriageFinding[]
       value:
         key === 'temperatureC'
           ? showTemperature(v as number, inputs['temperatureUnit'])
-          : key === 'cervicalSpine'
-            ? (CERVICAL_SPINE_ANSWERS.find((a) => a.value === v)?.label ?? String(v))
-            : Array.isArray(v)
-              ? v.join(', ')
-              : typeof v === 'boolean'
-                ? v
-                  ? 'Yes'
-                  : 'No'
-                : String(v),
+          : key === 'ageMonths'
+            ? ageText(v)
+            : key === 'cervicalSpine'
+              ? (CERVICAL_SPINE_ANSWERS.find((a) => a.value === v)?.label ?? answer(key, String(v)))
+              : Array.isArray(v)
+                ? v.map((x) => label(String(x))).join(', ')
+                : typeof v === 'boolean'
+                  ? v
+                    ? 'Yes'
+                    : 'No'
+                  : typeof v === 'string' && key in ANSWERS
+                    ? answer(key, v)
+                    : String(v),
     }));
 }
 
@@ -97,7 +121,7 @@ const ALERT_REASONS: Record<string, string> = {
 };
 /** TriageAlert reasons as words; an unknown reason is shown as sent, never dropped. */
 export function alertWords(reasons: string[]): string {
-  const words = reasons.map((r) => ALERT_REASONS[r] ?? r.replace(/_/g, ' '));
+  const words = reasons.map((r) => ALERT_REASONS[r] ?? label(r).toLowerCase());
   return words.length > 0 ? words.join(', ') : 'check the latest triage';
 }
 export const alertText = (reasons: string[]) => `Triage alert: ${alertWords(reasons)}`;
@@ -109,11 +133,11 @@ export function needText(n: Need): { next: string; why: string } {
     case 'no_signs_of_life':
       return { next: 'Resuscitate or confirm death', why: '' };
     case 'rules':
-      return { next: 'Review the zone', why: r.complaint ?? '' };
+      return { next: 'Review the zone', why: label(r.complaint) };
     case 'alert':
       return { next: 'Check the triage', why: alertWords(r.alertReasons) };
     case 'red':
-      return { next: 'See now', why: r.complaint ?? '' };
+      return { next: 'See now', why: label(r.complaint) };
     case 'unknown_zone':
       return { next: 'Check the zone', why: 'Zone this workstation does not know' };
   }

@@ -37,6 +37,7 @@ import { BoardFeed } from './board-feed';
 import { DoctorNames } from './doctor-names';
 import { alertText, needText, sexAge } from './labels';
 import { WaitCell, waitNote } from './wait-cell';
+import { LabelPipe } from '../../core/label.pipe';
 
 type Layout = 'table' | 'columns';
 const FILTER_KEY = 'boardZoneFilter';
@@ -58,7 +59,7 @@ const SHAPE: Record<string, IconName> = { red: 'triangle', yellow: 'circle', gre
 @Component({
   selector: 'th-board-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Icon, ZoneChip, WaitCell],
+  imports: [RouterLink, LabelPipe, Icon, ZoneChip, WaitCell],
   templateUrl: './board-screen.html',
   styleUrl: './board-screen.css',
 })

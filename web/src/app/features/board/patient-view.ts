@@ -36,6 +36,8 @@ import {
 } from './doctor-command';
 import { Icon } from '../../ui/icon';
 import { ZoneChip, zoneWord } from '../../ui/zone-chip';
+import { LabelPipe } from '../../core/label.pipe';
+import { label } from '../../core/labels';
 import { initials, moreUrgentRules } from './board';
 import { DoctorNames } from './doctor-names';
 import {
@@ -69,7 +71,7 @@ const blankTreatment = (): TreatmentDraft => ({ what: '', doseRoute: '', time: '
 @Component({
   selector: 'th-patient-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TitleCasePipe, Icon, ZoneChip, WaitCell],
+  imports: [RouterLink, TitleCasePipe, LabelPipe, Icon, ZoneChip, WaitCell],
   templateUrl: './patient-view.html',
   styleUrl: './patient-view.css',
 })
@@ -156,9 +158,7 @@ export class PatientView {
     };
     const other = typeof i.otherComplaint === 'string' ? i.otherComplaint.trim() : '';
     const ticked = Array.isArray(i.complaints)
-      ? i.complaints
-          .filter((c): c is string => typeof c === 'string')
-          .map((c) => c.replace(/_/g, ' '))
+      ? i.complaints.filter((c): c is string => typeof c === 'string').map(label)
       : [];
     return [other, ...ticked].filter(Boolean).join(' · ');
   });

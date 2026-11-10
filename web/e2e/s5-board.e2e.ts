@@ -497,7 +497,7 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
     const head = page.getByTestId('pv-head');
     // Measured against the rules' Red target (10 min), not Green's.
     await expect(head).toContainText('2 min over Red target');
-    await expect(page.getByTestId('pv-complaint')).toHaveText('Abdominal pain · vomiting');
+    await expect(page.getByTestId('pv-complaint')).toHaveText('Abdominal pain · Vomiting');
     await expect(page.getByTestId('pv-allergy')).toHaveText('Drug allergy: Penicillin');
     await expect(page.getByText(/Nurse chose\s*Green\s*Rules say\s*Red/).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^I'm taking this patient/ })).toBeVisible();

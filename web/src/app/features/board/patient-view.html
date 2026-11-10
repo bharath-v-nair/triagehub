@@ -40,7 +40,7 @@
       <div class="pv-id">
         <h1 id="pv-name">{{ d.patient?.name || d.patientLabel }}</h1>
         <p class="hint">
-          {{ d.patient?.sex ?? '' | titlecase }}
+          {{ d.patient?.sex | thLabel: 'sex' }}
           @if (d.patient?.ageYears !== null && d.patient?.ageYears !== undefined) {
             · {{ d.patient?.ageYears }} y
           }
@@ -167,7 +167,7 @@
               }
             </p>
             @if (t.firedRules?.length) {
-              <p class="hint">Rules fired: {{ t.firedRules?.join(' · ') }}</p>
+              <p class="hint">Rules fired: {{ t.firedRules | thLabel }}</p>
             }
             <dl class="inputs">
               @for (i of inputs(t); track i.key) {
@@ -178,7 +178,7 @@
               }
             </dl>
             @if (t.validationFlags?.length) {
-              <p class="hint">Flags: {{ t.validationFlags?.join(', ') }}</p>
+              <p class="hint">Flags: {{ t.validationFlags | thLabel }}</p>
             }
           </article>
         } @empty {

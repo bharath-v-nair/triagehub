@@ -215,7 +215,7 @@
                     <span class="flag"><svg thIcon="alert"></svg>Check triage</span>
                   }
                 </td>
-                <td class="complaint">{{ r.complaint ?? '' }}</td>
+                <td class="complaint">{{ r.complaint | thLabel }}</td>
                 <td><th-wait [row]="r" /></td>
                 <td>
                   @if (retriage(r); as rt) {
@@ -281,7 +281,7 @@
               } @else {
                 <th-wait [row]="r" [note]="false" />
               }
-              <span class="sub">{{ r.complaint ?? '' }}</span>
+              <span class="sub">{{ r.complaint | thLabel }}</span>
               @if (r.rulesZone || lateNote(r) || retriage(r)) {
                 <span class="acts">
                   @if (r.rulesZone) {

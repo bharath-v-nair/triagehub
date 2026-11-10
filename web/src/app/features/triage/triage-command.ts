@@ -1,6 +1,7 @@
 import type { Schemas } from '../../core/api/api';
 import type { Evaluation } from './rule-evaluator';
 import { type TempUnit, checkTemperature } from './temperature';
+import { label as codeLabel } from '../../core/labels';
 
 export type Sex = 'male' | 'female' | 'other' | 'unknown';
 export type ConfirmedZone = Schemas['RecordTriage']['confirmedZone'];
@@ -255,7 +256,11 @@ export function complaintGroups(ruleVersion: unknown): ComplaintGroup[] {
       const title = rule.section ?? '';
       let section = group.sections.find((s) => s.title === title);
       if (!section) group.sections.push((section = { title, items: [] }));
-      section.items.push({ id, list, label: items.length === 1 && rule.label ? rule.label : id });
+      section.items.push({
+        id,
+        list,
+        label: items.length === 1 && rule.label ? rule.label : codeLabel(id),
+      });
     }
   }
   return groups.filter((g) => g.sections.length > 0);
