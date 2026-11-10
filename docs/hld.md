@@ -112,13 +112,20 @@ flowchart LR
   K --> A
   CT[Cloudflare Tunnel<br/>only during a live session] -.-> W
 ```
-### 4b. Shareable link (free, on demand, ADR 0004)
+### 4b. Shareable link (free, ADR 0004 as revised by ADR 0021)
 ```mermaid
 flowchart LR
-  V[Visitor] --> CF[Cloudflare Pages<br/>Angular + static snapshot<br/>+ Pages Function proxy /api]
-  CF -->|/api/*| RN[Render Free<br/>.NET API, sleeps after 15 min]
-  RN --> NE[(Neon Free<br/>trimmed dataset < 800 MB)]
-  CJ[cron-job.org<br/>10-min ping 08:00–23:00 IST] -->|/health/live, no DB| RN
+  V[Visitor] -->|HTTPS| RN
+  subgraph RN["Render Free web service: one container, sleeps after 15 min idle"]
+    NG[nginx: Angular app,<br/>/api, /health, /ehealth/] --> API[.NET API]
+    NG --> EH[eHealth stand-in]
+    LF[Live feed: 7 sites, real time] 
+  end
+  API --> NE[(Neon Free<br/>roles by SQL, 0.25 CU)]
+  LF --> NE
+  API --> EH
+  CJ[cron-job.org<br/>10-min ping 08:00–21:00 IST] -->|/health/live, no DB| NG
+  GH[GitHub main] -->|render.yaml, build on merge| RN
 ```
 ### 4c. Production shape: KSDC (designed, not deployed)
 ```mermaid

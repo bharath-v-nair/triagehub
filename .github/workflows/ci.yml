@@ -148,3 +148,14 @@ jobs:
       - name: Stop
         if: always()
         run: docker compose down -v
+
+  hosted:
+    # The hosted demo's image (step 1.14, ADR 0021): what Render builds from main. Built and started cold against a fresh
+    # Postgres with a Neon-like admin role, smoke-tested behind the demo gate, restarted, smoke-tested again. Runs beside the others.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cold start, smoke, restart (deploy/hosted/cold-start-test.sh)
+        run: deploy/hosted/cold-start-test.sh

@@ -1,0 +1,41 @@
+# Render blueprint for the hosted demo (step 1.14, ADR 0021; steps in deploy/hosted/README.md). One free web service that
+# builds deploy/hosted/Dockerfile from main on every merge; the database is a Neon free project. Synthetic data only.
+services:
+  - type: web
+    name: triagehub-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    dockerfilePath: ./deploy/hosted/Dockerfile
+    dockerContext: .
+    # No database access: the keep-warm pinger and Render's checks never wake Neon on their own.
+    healthCheckPath: /health/live
+    # Build only when something in the image changes; plans, notes and research don't spend build minutes.
+    buildFilter:
+      paths:
+        - src/**
+        - web/**
+        - design/**
+        - rules/**
+        - tools/Synthetic/**
+        - tools/EhealthStandIn/**
+        - deploy/**
+        - .config/**
+        - global.json
+        - Directory.Build.props
+        - Directory.Packages.props
+        - render.yaml
+    envVars:
+      - key: DATABASE_URL
+        sync: false # The Neon connection string (admin role, direct, not pooled): paste it in the Render dashboard
+      - key: TRIAGEHUB_OWNER_PASSWORD
+        generateValue: true
+      - key: TRIAGEHUB_APP_PASSWORD
+        generateValue: true
+      - key: TRIAGEHUB_SYSTEM_PASSWORD
+        generateValue: true
+      # The shared demo password (user name "demo"): Render shows it under Environment. Removed when the launcher's gate lands.
+      - key: DEMO_GATE_PASSWORD
+        generateValue: true

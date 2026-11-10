@@ -1,0 +1,101 @@
+# Hosted demo (step 1.14, ADR 0021)
+
+One free Render web service runs everything in one container (`Dockerfile`): nginx serves the app and forwards `/api`,
+`/health` and `/ehealth/`; the API; the eHealth stand-in; the live feed that keeps synthetic patients arriving at all seven
+sites. The database is a free Neon project. Every merge to `main` that touches code rebuilds and redeploys it (`render.yaml`).
+Synthetic data only.
+
+| Piece | Free limit | What we use |
+|---|---|---|
+| Render web service | 750 h/month per workspace, 512 MB, 0.1 CPU, sleeps after 15 min idle | ~13 h/day with the pinger (~400 h/month), plus visits outside it |
+| Neon project | 100 CU-hours/month, 1 GB | awake while Render is (the API polls it): 13 h × 0.25 CU = 3.25 CU-h/day, ~98 in a 30-day month: just inside, so the pinger window stays 08:00–21:00 |
+| Render builds | build minutes per month | only merges that touch code (`buildFilter`) |
+| cron-job.org | free | one job, every 10 min, 08:00–20:50 IST |
+
+## One-time setup (him; about 20 minutes)
+
+Never paste a password or connection string into a chat: it goes only into the provider's dashboard.
+
+### 1. Neon: a new project
+1. Open https://console.neon.tech and sign in.
+2. Click **New project**. Name: `triagehub-demo`. Postgres version: **18**. Region: **AWS Asia Pacific (Singapore)**. Click **Create**.
+3. On the project page click **Connect** (top right). In the box that opens: Branch `main`, Database `neondb`, Role
+   `neondb_owner`, and switch **Connection pooling** **off**. Click **Copy snippet** next to the connection string
+   (it starts `postgresql://neondb_owner:` and ends `sslmode=require...`). Keep it on the clipboard for step 2.6.
+4. Limit the compute so the free hours last: left menu **Branches** → **main** → in **Computes**, click **Edit** on the
+   primary compute → set the size to **0.25 CU** (both ends of the slider if it shows a range) → keep **Scale to zero** on →
+   **Save**.
+
+### 2. Render: the blueprint
+1. Open https://dashboard.render.com and sign in.
+2. Top right **+ New** → **Blueprint**.
+3. Under **Connect a repository**, find `bharath-v-nair/triagehub`. If it isn't listed (the repo is private): click
+   **Configure account** under GitHub → on GitHub choose **Only select repositories** → add `triagehub` → **Save** → back on Render.
+4. Click **Connect** next to `triagehub`. Blueprint name: `triagehub-demo`. Branch: `main`.
+5. Render reads `render.yaml` and lists one service, `triagehub-demo` (Free, Singapore).
+6. It asks for **DATABASE_URL**: paste the Neon string from step 1.3. The three passwords are generated for you.
+7. Click **Deploy Blueprint**. The first build takes ~15–20 minutes (it builds the app and the API).
+8. When the service shows **Live**, click it; its address is at the top, e.g. `https://triagehub-demo.onrender.com`
+   (Render adds letters if the name is taken). Send that address to the build session, not the password.
+9. The demo password: in the service, left menu **Environment** → `DEMO_GATE_PASSWORD` → click the eye icon. The browser asks
+   for it once per visit: user name **demo**, that password. Send it to the doctors yourself (WhatsApp), never in a chat with an assistant.
+10. Check the free hours: workspace menu (top left) → **Billing** → the **Free instance hours** line. If his other free
+   service (AIPhysioTracker) is kept awake by its own pinger, both share the 750 hours: pause that pinger until December.
+
+### 3. cron-job.org: keep it awake 08:00–21:00 IST
+1. Open https://console.cron-job.org and sign in (or **Sign up**, free; confirm the email).
+2. **Settings** (left) → **Time zone**: **Asia/Kolkata** → **Save**.
+3. **Cronjobs** → **Create cronjob**.
+4. Title `triagehub keep-warm`. URL: the Render address + `/health/live`, e.g. `https://triagehub-demo.onrender.com/health/live`.
+5. Execution schedule: **Custom** → Minutes: every **10** (0, 10, 20, 30, 40, 50); Hours: **8 to 20**; every day, every month.
+   (Wider hours run Neon's free compute out before the month ends: see the table above.)
+6. Turn on **Notify me when it fails** (email). Click **Create**.
+7. On a demo morning it starts pinging at 08:00, so the service is warm well before a 10:00 meeting. For an earlier demo, open the address yourself an hour before.
+
+## Cold-start smoke (after a forced sleep)
+
+Force a cold start: Render → `triagehub-demo` → **Manual Deploy** → **Restart service** (or leave it unpinged for 20 minutes). Then:
+
+```bash
+SMOKE_GATE_PASSWORD='<the demo password>' deploy/hosted/smoke.sh https://triagehub-demo.onrender.com
+```
+
+It waits for the wake-up, then checks the app shell and headers, the eHealth stand-in, a doctor sign-in through the dev
+shortcuts and that the S01 board has a patient who arrived in the last 90 minutes. It prints counts and times only.
+
+## How it starts (`start.sh`)
+1. Creates or updates the roles `triagehub_owner`, `triagehub_app`, `triagehub_system` with SQL (`roles.sql`; ADR 0006: none bypasses RLS).
+2. On a new commit only: the migration bundles (as owner), then `dev-seed.sql` and `dev-logins.sql` (as system).
+3. Starts the stand-in, the API, the live feed (low priority) and nginx; if one stops, the container stops and Render restarts it.
+
+The live feed (`tools/Synthetic live`) starts 12 hours before the last arrival it wrote (12 hours before now on an empty
+database, at most 48), so a morning wake-up shows a full ED;
+each hour is generated from the seed and the hour, and every write skips rows already there, so restarts add nothing twice.
+
+## Run it locally (the same image)
+
+```bash
+docker build -f deploy/hosted/Dockerfile -t th-hosted .
+docker run --rm -p 10000:10000 -e DB_SSL_MODE=Disable -e DATABASE_URL=postgresql://admin:admin@host.docker.internal:5433/demo \
+  -e TRIAGEHUB_OWNER_PASSWORD=o -e TRIAGEHUB_APP_PASSWORD=a -e TRIAGEHUB_SYSTEM_PASSWORD=s th-hosted
+# then http://localhost:10000/api/v1/dev (no gate unless DEMO_GATE_PASSWORD is set)
+```
+
+`DATABASE_URL` must be a role that can create roles and owns the database (Neon's `neondb_owner` is one), not a superuser.
+
+## Until the demo launcher merges
+The container runs as Development with the dev sign-in page (`/api/v1/dev`) and the test logins of `dev-logins.md`. An
+`onrender.com` address is easy to guess, so nginx asks for the shared demo password (`DEMO_GATE_PASSWORD`, user `demo`)
+on everything except `/health/`. The launcher replaces this with its own gate and turns the dev page off
+(`HOSTED_ENVIRONMENT`, `HOSTED_DEV_ENROLMENT`, and removing `DEMO_GATE_PASSWORD` from `render.yaml`).
+
+## Check after the first deploy
+- Render's proxy must put the visitor's address last in `X-Forwarded-For` (nginx `real_ip`): open the app, then in Render →
+  **Logs** the `/api/` lines should start with your own public address, not a `10.x` one. If not, every visitor shares one
+  rate-limit bucket (60 a minute); tell the build session.
+- Memory: Render → **Metrics** → memory stays under ~450 MB after the first backfill.
+
+## Cold-start test (CI)
+`deploy/hosted/cold-start-test.sh` builds the image, starts it cold against a fresh Postgres 18 whose admin role is like
+Neon's (creates roles, owns the database, not a superuser), runs the smoke with the gate, restarts it and checks that the
+second start skips migrations and writes no arrival twice.

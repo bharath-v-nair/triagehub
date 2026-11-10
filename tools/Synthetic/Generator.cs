@@ -36,9 +36,12 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
         return (to.AddHours(-profile.Hours!.Value), to);
     }
 
-    public IEnumerable<SyntheticArrival> Arrivals(Profile profile, DateTimeOffset now)
+    /// <param name="asOf">Events after this time are left out (the arrival is still open); the window's end by default. The live
+    /// feed passes <see cref="DateTimeOffset.MaxValue"/> to play every stay to its end.</param>
+    public IEnumerable<SyntheticArrival> Arrivals(Profile profile, DateTimeOffset now, DateTimeOffset? asOf = null)
     {
         var (from, to) = Window(profile, now);
+        var cutOff = asOf ?? to;
         var sites = parameters.Sites.Take(profile.Sites ?? int.MaxValue).ToArray();
         var weights = parameters.Numbers("hourWeights");
         for (var n = 1; n <= sites.Length; n++)
@@ -58,7 +61,7 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
                 {
                     var day = DateOnly.FromDateTime(arrivedAt.DateTime);
                     tokens[day] = tokens.GetValueOrDefault(day) + 1;
-                    yield return Arrival(n, tokens[day], day, arrivedAt, to, rng);
+                    yield return Arrival(n, tokens[day], day, arrivedAt, cutOff, rng);
                 }
             }
         }

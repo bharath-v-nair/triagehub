@@ -61,6 +61,42 @@ public class SyntheticDataTests(PostgresFixture postgres)
         Assert.Equal(0L, await Sql.CountAsync(database.System, "platform.outbox where payload->>'token' is null and type = 'DisplayTokenChanged'", System));
     }
 
+    [Fact]
+    public async Task The_live_feed_backfills_and_a_restart_writes_nothing_twice_and_closes_what_was_open()
+    {
+        var database = await postgres.CreateDatabaseAsync("livefeed", migrateAndSeed: true);
+        var now = DateTimeOffset.UtcNow;
+        var pool = new VitalsPool(Outputs.DefaultSeed, entriesPerCategory: 2);
+        var cancel = TestContext.Current.CancellationToken;
+        await using var connection = new Npgsql.NpgsqlConnection(database.System);
+        await connection.OpenAsync(cancel);
+
+        // First start: 12 hours of backfill, all sites.
+        var feed = new LiveFeed(Parameters.Load(), pool, Outputs.DefaultSeed, now - LiveFeed.Backfill);
+        await LiveFeed.WriteAsync(connection, feed.TakeDue(now), cancel);
+        var first = await CountsAsync(database.System);
+        var open = await Sql.CountAsync(database.System, "triage.arrival_state where status <> 'closed'", System);
+
+        // The container slept for two hours and starts again: the same patients, their stays played on.
+        var later = now.AddHours(2);
+        var restarted = new LiveFeed(Parameters.Load(), pool, Outputs.DefaultSeed, later - LiveFeed.Backfill);
+        await LiveFeed.WriteAsync(connection, restarted.TakeDue(later), cancel);
+        var second = await CountsAsync(database.System);
+
+        Assert.True(first.Arrivals > 100, $"only {first.Arrivals} arrivals");
+        Assert.Equal(7L, await Sql.ScalarAsync<long>(database.System, "select count(distinct site_id) from registration.arrival", System));
+        Assert.Equal(0L, await Sql.CountAsync(database.System, "registration.arrival where not is_synthetic", System));
+        Assert.Equal(second.Arrivals, await Sql.ScalarAsync<long>(database.System,
+            "select count(distinct (site_id, token_day, token)) from registration.arrival", System));
+        Assert.Equal(second.Arrivals, second.Registered);
+        Assert.True(second.Arrivals > first.Arrivals);
+        Assert.True(second.Dispositions > first.Dispositions);
+        // A closed stay never reopens: every disposition's arrival shows as closed.
+        Assert.Equal(second.Dispositions, await Sql.CountAsync(database.System, "triage.arrival_state where status = 'closed'", System));
+        Assert.True(open > 0);
+        Assert.Equal(0L, await Sql.CountAsync(database.System, $"registration.arrival where arrived_at > '{later:O}'", System));
+    }
+
     private static async Task<(long Arrivals, long Patients, long Triages, long States, long Dispositions, long Registered, long Events)> CountsAsync(string connection) => (
         await Sql.CountAsync(connection, "registration.arrival", System),
         await Sql.CountAsync(connection, "registration.patient", System),

@@ -48,6 +48,18 @@ registration, triage, doctor-seen step and disposition goes in at its moment, wi
 displays update live. Replay stops after `--minutes` (at most 120) or on Ctrl+C. It never runs around the clock, so a
 hosted database can sleep between sessions (review S22). Each session gets a fresh seed unless you pass `--seed`.
 
+## Live feed (the hosted demo)
+
+```bash
+dotnet run --project tools/Synthetic -- live [--connection "..."]
+```
+
+Runs until stopped (SIGTERM or Ctrl+C): patients keep arriving at all seven sites at the real hourly pattern, each stay played
+to its end in real time, with the outbox events the boards and displays read, and the seeded devices keep reporting (S7).
+Each start backfills the last 12 hours. Every IST hour comes from the seed and the hour alone, and every write skips rows
+already there, so a restart (a hosted container waking up) fills in what it missed and writes nothing twice. The hosted
+container runs it (`deploy/hosted/`, ADR 0021); it stops when the container sleeps, so the database sleeps too.
+
 ## What the data contains
 
 - **Rule-consistent vitals:** a triage's inputs are kept only when the real evaluator gives the intended zone under rule

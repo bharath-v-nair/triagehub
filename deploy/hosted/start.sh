@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Starts the hosted demo (deploy/hosted/Dockerfile, ADR 0021). Needs:
+#   DATABASE_URL                 the Neon connection string of the database's admin role (pasted in the Render dashboard)
+#   TRIAGEHUB_{OWNER,APP,SYSTEM}_PASSWORD   the three role passwords (render.yaml has Render generate them)
+#   DEMO_GATE_PASSWORD           the shared demo password (user name "demo"; Render generates it); unset = no gate
+# Optional: DB_SSL_MODE (VerifyFull; Disable for a local test database), PORT (Render sets it), RENDER_GIT_COMMIT and
+# RENDER_EXTERNAL_URL (Render sets them).
+# 1. roles (every start, idempotent)  2. migrations + seed (only when this commit hasn't run them)  3. stand-in, API, live
+# feed and nginx. If any of the four stops, the container stops and Render starts it again.
+set -euo pipefail
+
+: "${DATABASE_URL:?DATABASE_URL is not set: paste the Neon connection string in the Render dashboard}"
+: "${TRIAGEHUB_OWNER_PASSWORD:?}" "${TRIAGEHUB_APP_PASSWORD:?}" "${TRIAGEHUB_SYSTEM_PASSWORD:?}"
+cd /opt/triagehub
+
+# postgresql://user:password@host[:port]/database?options
+rest="${DATABASE_URL#*://}"
+hostpart="${rest#*@}"
+hostport="${hostpart%%/*}"
+db="${hostpart#*/}"
+db="${db%%\?*}"
+host="${hostport%%:*}"
+# Neon's pooled host (PgBouncer, transaction mode) breaks the dispatcher's session work: the direct one is required.
+[[ "$host" == *-pooler.* ]] && { echo "DATABASE_URL is Neon's pooled address: copy it again with Connection pooling off" >&2; exit 1; }
+port=5432
+[[ "$hostport" == *:* ]] && port="${hostport##*:}"
+ssl="${DB_SSL_MODE:-VerifyFull}"
+case "$ssl" in Disable) pgssl=disable ;; *) pgssl=verify-full; export PGSSLROOTCERT=system ;; esac
+
+# Npgsql: a short pool life and keepalives ride out Neon closing idle connections; the pool stays small (Neon free, 512 MB).
+cs() { echo "Host=$host;Port=$port;Database=$db;Username=$1;Password=$2;SSL Mode=$ssl;Timeout=30;Command Timeout=30;Keepalive=30;Connection Lifetime=300;Connection Idle Lifetime=60;No Reset On Close=true;Maximum Pool Size=$3"; }
+owner_cs="$(cs triagehub_owner "$TRIAGEHUB_OWNER_PASSWORD" 2)"
+app_cs="$(cs triagehub_app "$TRIAGEHUB_APP_PASSWORD" 10)"
+system_cs="$(cs triagehub_system "$TRIAGEHUB_SYSTEM_PASSWORD" 5)"
+
+echo "Database: roles"
+# roles.sql reads the passwords from the environment (\getenv), so they never appear on a command line.
+psql "$DATABASE_URL" -q -v db="$db" -f hosted/roles.sql
+
+commit="${RENDER_GIT_COMMIT:-local-$(date +%s)}"
+# psql expands :'commit' only in input it reads, not in -c, hence the echo.
+done_already="$(echo "select count(*) from public.hosted_deploy where commit_sha = :'commit'" | psql "$DATABASE_URL" -qtA -v commit="$commit")"
+if [[ "$done_already" != "1" ]]; then
+  echo "Database: migrations"
+  for bundle in bundles/*; do
+    [[ "$bundle" == *.* ]] && continue
+    echo "  $(basename "$bundle")"
+    "./$bundle" --connection "$owner_cs" > /dev/null
+  done
+  echo "Database: seed (sites, staff, devices, test logins)"
+  PGHOST="$host" PGPORT="$port" PGDATABASE="$db" PGUSER=triagehub_system PGPASSWORD="$TRIAGEHUB_SYSTEM_PASSWORD" PGSSLMODE="$pgssl" \
+    psql -q -v ON_ERROR_STOP=1 -f seed/dev-seed.sql -f seed/dev-logins.sql > /dev/null
+  echo "insert into public.hosted_deploy (commit_sha) values (:'commit') on conflict do nothing" | psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -v commit="$commit"
+else
+  echo "Database: commit ${commit:0:7} already migrated and seeded"
+fi
+
+public_url="${RENDER_EXTERNAL_URL:-http://localhost:${PORT}}"
+
+# Request logging off (Warning): request lines carry URLs, and search URLs carry what was typed (no identifiers in logs).
+quiet='Logging__LogLevel__Microsoft.AspNetCore=Warning'
+
+env ASPNETCORE_URLS=http://127.0.0.1:5100 DOTNET_GCHeapHardLimit=0x3000000 "$quiet" dotnet ehealth/TriageHub.EhealthStandIn.dll &
+
+# Development + Dev:Enrolment keep the /api/v1/dev sign-in page until the demo launcher and its password gate replace it
+# (plan, session C). Until then the link is not shared.
+env ASPNETCORE_URLS=http://127.0.0.1:5000 \
+  ASPNETCORE_ENVIRONMENT="${HOSTED_ENVIRONMENT:-Development}" \
+  Dev__Enrolment="${HOSTED_DEV_ENROLMENT:-true}" \
+  ConnectionStrings__Live="$app_cs" \
+  ConnectionStrings__System="$system_cs" \
+  Database__MaxPoolSize=10 \
+  Proxies__KnownProxies__0=127.0.0.1 \
+  RateLimits__IpPerMinute=60 \
+  Ehealth__Adapter=Http \
+  Ehealth__BaseUrl=http://127.0.0.1:5100/ \
+  Ehealth__PublicBaseUrl="${public_url}/ehealth/" \
+  DOTNET_GCHeapHardLimit=0xC000000 \
+  "$quiet" \
+  dotnet api/TriageHub.Api.dll &
+
+# The live ED: all seven sites, real time; nice, so a visitor's request comes first on 0.1 CPU.
+nice -n 10 env DOTNET_GCHeapHardLimit=0x6000000 dotnet synthetic/TriageHub.Synthetic.dll live --connection "$system_cs" &
+
+gate=off
+if [[ -n "${DEMO_GATE_PASSWORD:-}" ]]; then
+  gate='"TriageHub demo"'
+  (umask 077; printf 'demo:{PLAIN}%s\n' "$DEMO_GATE_PASSWORD" > /tmp/demo-gate)
+else
+  : > /tmp/demo-gate
+fi
+sed -e "s/__PORT__/${PORT}/" -e "s/__GATE__/${gate}/" hosted/nginx.conf > /tmp/nginx.conf
+nginx -c /tmp/nginx.conf -g 'daemon off;' &
+
+trap 'kill $(jobs -p) 2>/dev/null' TERM INT
+wait -n || true
+echo "A process stopped; stopping the container so Render restarts it" >&2
+kill $(jobs -p) 2>/dev/null || true
+exit 1
