@@ -2,6 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { type Page, expect, test } from '@playwright/test';
 import { FakeApi, sessionFor, signIn } from './fake-api';
 
+/** Picks why the phone or address is blank (the chips shown under a blank field). */
+const blankBecause = (page: Page, field: 'phone' | 'address', reason: string) =>
+  page
+    .getByRole('radiogroup', { name: `Why is the ${field} blank?` })
+    .getByRole('radio', { name: reason, exact: true })
+    .click();
+
 // Layout integrity on every staff screen at the three laptop and desk widths (audit 4 Nov 2026): no sideways scroll, no
 // control spilling out of its panel, no two labels or controls on top of each other. Geometry, not pixels, so the
 // result is the same on a Mac and on the CI runner.
@@ -159,8 +166,8 @@ test.describe('layout integrity', () => {
     await page.getByRole('button', { name: /Unknown patient/ }).click();
     await page.getByRole('radio', { name: 'Male', exact: true }).click();
     await page.getByRole('textbox', { name: 'Approximate age' }).fill('40');
-    await page.getByLabel('Why is the phone blank?').selectOption('unconscious');
-    await page.getByLabel('Why is the address blank?').selectOption('unconscious');
+    await blankBecause(page, 'phone', 'Unconscious');
+    await blankBecause(page, 'address', 'Unconscious');
     await page.getByRole('button', { name: /^Register and print/ }).click();
     await expect(page.locator('iframe[title="Token slip preview"]')).toBeVisible();
     await expectCleanLayout(page, 'S2 registered');

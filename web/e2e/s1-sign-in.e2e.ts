@@ -182,8 +182,14 @@ test.describe('S1 sign-in and lock', () => {
     await page.getByRole('button', { name: /Unknown patient/ }).click();
     await page.getByRole('radio', { name: 'Male', exact: true }).click();
     await page.getByRole('textbox', { name: 'Approximate age' }).fill('40');
-    await page.getByLabel('Why is the phone blank?').selectOption('unconscious');
-    await page.getByLabel('Why is the address blank?').selectOption('unconscious');
+    await page
+      .getByRole('radiogroup', { name: 'Why is the phone blank?' })
+      .getByRole('radio', { name: 'Unconscious' })
+      .click();
+    await page
+      .getByRole('radiogroup', { name: 'Why is the address blank?' })
+      .getByRole('radio', { name: 'Unconscious' })
+      .click();
     await page.getByRole('button', { name: /^Register and print/ }).click();
     await expect(
       page.getByText('Sign in again to send saved work. Nothing is lost.'),

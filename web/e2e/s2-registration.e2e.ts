@@ -4,6 +4,12 @@ import { collectConsole, fakeApiFor, signIn } from './fake-api';
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const registerButton = (page: Page) => page.getByRole('button', { name: /^Register and print/ });
 const search = (page: Page) => page.getByLabel('Search name, UHID or phone');
+/** Picks why the phone or address is blank (the chips shown under a blank field). */
+const blankBecause = (page: Page, field: 'phone' | 'address', reason: string) =>
+  page
+    .getByRole('radiogroup', { name: `Why is the ${field} blank?` })
+    .getByRole('radio', { name: reason, exact: true })
+    .click();
 
 function localPatient(name: string, uhid: string) {
   return {
@@ -62,8 +68,8 @@ test.describe('S2 registration', () => {
     await page.getByRole('button', { name: 'Unknown patient' }).click();
     await page.getByRole('radio', { name: 'Female', exact: true }).click();
     await page.getByRole('textbox', { name: 'Approximate age' }).fill('30');
-    await page.getByLabel('Why is the phone blank?').selectOption('unconscious');
-    await page.getByLabel('Why is the address blank?').selectOption('unconscious');
+    await blankBecause(page, 'phone', 'Unconscious');
+    await blankBecause(page, 'address', 'Unconscious');
     await registerButton(page).click();
 
     await expect(page.getByTestId('issued-token')).toHaveText('056');
@@ -92,7 +98,7 @@ test.describe('S2 registration', () => {
     await expect(page.getByText('Give the phone or a reason it is blank')).toBeVisible();
     expect(api.sent('POST', '/arrivals')).toHaveLength(0);
 
-    await page.getByLabel('Why is the phone blank?').selectOption('no_phone');
+    await blankBecause(page, 'phone', 'Has none');
     await registerButton(page).click();
     await expect(page.getByTestId('issued-token')).toBeVisible();
     expect(api.sent('POST', '/arrivals')[0].body).toMatchObject({ phoneSkipReason: 'no_phone' });
@@ -107,8 +113,8 @@ test.describe('S2 registration', () => {
     await page.getByRole('radio', { name: 'Male', exact: true }).click();
     await page.getByRole('textbox', { name: 'Approximate age' }).fill('40');
     await page.getByLabel('Identifying marks').fill('Blue shirt');
-    await page.getByLabel('Why is the phone blank?').selectOption('unconscious');
-    await page.getByLabel('Why is the address blank?').selectOption('unconscious');
+    await blankBecause(page, 'phone', 'Unconscious');
+    await blankBecause(page, 'address', 'Unconscious');
     await registerButton(page).click();
     await expect(page.getByTestId('issued-token')).toBeVisible();
     expect(api.sent('POST', '/arrivals')[0].body).toMatchObject({
@@ -126,9 +132,9 @@ test.describe('S2 registration', () => {
     await expect(sex.getByRole('radio', { name: 'Other', exact: true })).toHaveCount(0);
     await sex.getByRole('radio', { name: 'Not sure', exact: true }).click();
     await page.getByRole('textbox', { name: 'Approximate age' }).fill('40');
-    await expect(page.getByText('Shown as Unknown ~40')).toBeVisible();
-    await page.getByLabel('Why is the phone blank?').selectOption('unconscious');
-    await page.getByLabel('Why is the address blank?').selectOption('unconscious');
+    await expect(page.getByRole('heading', { name: 'Unknown ~40', exact: true })).toBeVisible();
+    await blankBecause(page, 'phone', 'Unconscious');
+    await blankBecause(page, 'address', 'Unconscious');
     await registerButton(page).click();
     await expect(page.getByTestId('issued-token')).toBeVisible();
     expect(api.sent('POST', '/arrivals')[0].body).toMatchObject({
@@ -144,8 +150,8 @@ test.describe('S2 registration', () => {
     await signIn(page);
     await search(page).fill('Meera');
     await page.getByRole('option', { name: /Synthetic Meera/ }).click();
-    await page.getByLabel('Why is the phone blank?').selectOption('not_known');
-    await page.getByLabel('Why is the address blank?').selectOption('not_known');
+    await blankBecause(page, 'phone', 'Not known');
+    await blankBecause(page, 'address', 'Not known');
     await registerButton(page).click();
     await expect(page.getByTestId('issued-token')).toBeVisible();
     const body = api.sent('POST', '/arrivals')[0].body as Record<string, unknown>;
@@ -174,7 +180,7 @@ test.describe('S2 registration', () => {
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Register arrival' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Synthetic Meera B/ })).toBeVisible();
     await expect(page.getByText('UHID SYN-0002', { exact: true })).toBeVisible();
   });
 
@@ -308,11 +314,44 @@ test.describe('S2 registration', () => {
     await page.getByRole('button', { name: 'Unknown patient' }).click();
     await page.getByRole('radio', { name: 'Female', exact: true }).click();
     await page.getByRole('textbox', { name: 'Approximate age' }).fill('30');
-    await page.getByLabel('Why is the phone blank?').selectOption('unconscious');
-    await page.getByLabel('Why is the address blank?').selectOption('unconscious');
+    await blankBecause(page, 'phone', 'Unconscious');
+    await blankBecause(page, 'address', 'Unconscious');
     await registerButton(page).dblclick();
     await expect(page.getByTestId('issued-token')).toBeVisible();
     expect(api.sent('POST', '/arrivals')).toHaveLength(1);
+  });
+
+  test('the blank reasons show only while the field is blank, and arrows pick one', async ({
+    page,
+  }) => {
+    const api = await fakeApiFor(page, 'DEO');
+    await signIn(page);
+    await page.getByRole('button', { name: 'New patient' }).click();
+    const phoneWhy = page.getByRole('radiogroup', { name: 'Why is the phone blank?' });
+    await expect(phoneWhy).toBeVisible();
+    await page.getByLabel('Phone', { exact: true }).fill('9000000002');
+    await expect(phoneWhy).toHaveCount(0);
+
+    await page.getByLabel('Address', { exact: true }).focus();
+    await page.keyboard.press('Tab');
+    const addressWhy = page.getByRole('radiogroup', { name: 'Why is the address blank?' });
+    await expect(addressWhy.getByRole('radio', { name: 'Has none' })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(addressWhy.getByRole('radio', { name: 'Unconscious' })).toBeFocused();
+    await expect(addressWhy.getByRole('radio', { name: 'Unconscious' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await page.getByLabel('Name', { exact: true }).fill('Synthetic Devi');
+    await page.getByLabel('Age (years)').fill('41');
+    await page.getByRole('radio', { name: 'Female', exact: true }).click();
+    await registerButton(page).click();
+    await expect(page.getByTestId('issued-token')).toBeVisible();
+    expect(api.sent('POST', '/arrivals')[0].body).toMatchObject({
+      addressSkipReason: 'unconscious',
+      phoneSkipReason: null,
+    });
   });
 
   test('a failed search says so and never reads as "no match"', async ({ page }) => {

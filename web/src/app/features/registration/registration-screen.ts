@@ -182,6 +182,33 @@ export class RegistrationScreen {
     return sex && sex !== 'not_sure' ? `Unknown ${sex}${a}` : `Unknown${a}`;
   }
 
+  /** The unknown patient's heading: what the board will call them, or "Unknown patient" before sex or age. */
+  protected unknownTitle(sex: FormSex | null, age: string): string {
+    const label = this.unknownLabel(sex, age);
+    return label === 'Unknown' ? 'Unknown patient' : label;
+  }
+
+  /** "female · 52 y" for a found patient's heading; only the parts the record has. */
+  protected foundMeta(p: PatientSummary): string {
+    const age = p.ageYears ?? p.ageBand ?? null;
+    return [p.sex, age === null ? null : `${age} y`].filter(Boolean).join(' · ');
+  }
+
+  /** Arrows move the choice inside a blank-reason group (one Tab stop per group, as a radio group should). */
+  protected skipKey(e: KeyboardEvent, field: 'phoneSkipReason' | 'addressSkipReason'): void {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    // Read the choice from the form, not the template: a second arrow can come before the next render.
+    const at = SKIPS.findIndex((s) => s.value === this.form()?.[field]);
+    const next =
+      at < 0 ? (step > 0 ? 0 : SKIPS.length - 1) : (at + step + SKIPS.length) % SKIPS.length;
+    this.set(field, SKIPS[next].value);
+    // Focus moves with the choice now, so the next key acts on the chip the eye is on.
+    const chips = (e.currentTarget as HTMLElement).parentElement?.children;
+    (chips?.item(next) as HTMLElement | null)?.focus();
+  }
+
   protected onQuery(q: string): void {
     this.query.set(q);
     clearTimeout(this.#searchTimer);
@@ -243,11 +270,6 @@ export class RegistrationScreen {
     this.form.set({ ...f, [key]: value });
     this.dirty.set(true);
     this.escArmed.set(false);
-  }
-
-  protected skipValue(e: Event): SkipReason | null {
-    const v = (e.target as HTMLSelectElement).value;
-    return v === '' ? null : (v as SkipReason);
   }
 
   protected async register(e: Event): Promise<void> {
