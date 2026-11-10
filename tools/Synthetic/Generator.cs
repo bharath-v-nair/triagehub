@@ -116,7 +116,7 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
             var at = arrivedAt.AddMinutes(rng.Between(10, 30));
             if (at <= asOf)
             {
-                (seen, disposition) = (at, new SyntheticDisposition("brought_dead", at, Ids.Doctor(site)));
+                (seen, disposition) = (at, new SyntheticDisposition("brought_dead", at, Doctors.For(site, at, id)));
             }
         }
         else if (triage is not null)
@@ -127,7 +127,7 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
             leaveAt = leaveAt > doctorAt ? leaveAt : doctorAt.AddMinutes(rng.Between(5, 30));
             var kind = rng.Weighted(parameters.Mix("dispositionMix", zone));
             seen = doctorAt <= asOf ? Trim(doctorAt) : null;
-            disposition = seen is not null && leaveAt <= asOf ? new(kind, Trim(leaveAt), Ids.Doctor(site)) : null;
+            disposition = seen is { } by && leaveAt <= asOf ? new(kind, Trim(leaveAt), Doctors.For(site, by, id)) : null;
         }
 
         return new(id, site, patient, !returning, token, day, arrivedAt, mode, broughtDead, phoneSkip,

@@ -8,7 +8,11 @@ public sealed record SyntheticPatient(
 /// <param name="Result">The evaluator's output for <see cref="Inputs"/> under rule version 1 (stored as the server result).</param>
 public sealed record SyntheticTriage(
     Guid Id, DateTimeOffset PerformedAt, DateTimeOffset ReceivedAt, Guid NurseId, string Inputs, string[] Flags,
-    string Suggested, IReadOnlyList<string> FiredRules, string Confirmed, string? OverrideReason, string Result, bool Offline, InputPath Path);
+    string Suggested, IReadOnlyList<string> FiredRules, string Confirmed, string? OverrideReason, string Result, bool Offline, InputPath Path)
+{
+    /// <summary>1 for the arrival's first triage; re-triages count up from 2.</summary>
+    public int Seq { get; init; } = 1;
+}
 
 public sealed record SyntheticDisposition(string Kind, DateTimeOffset At, Guid DoctorId);
 

@@ -27,12 +27,14 @@ public class LiveFeedTests
     public void Each_arrival_keeps_its_event_order_even_when_a_late_entry_has_an_earlier_clock_time()
     {
         var events = LiveFeed.HourEvents(Parameters.Load(), Pool, Outputs.DefaultSeed, Hour);
-        var order = new[] { "register", "triage", "seen", "close" };
+        // Re-triages and the doctor's first look interleave by time between the triage and the close.
+        var order = new[] { "register", "triage", "retriage", "seen", "close" };
+        int Rank(string kind) => kind is "retriage" or "seen" ? 2 : Array.IndexOf(order, kind);
 
         Assert.All(events.GroupBy(e => e.Arrival.Id), arrival =>
         {
             var list = arrival.ToList();
-            Assert.Equal(list.OrderBy(e => Array.IndexOf(order, e.Kind)).Select(e => e.Kind), list.Select(e => e.Kind));
+            Assert.Equal(list.OrderBy(e => Rank(e.Kind)).Select(e => e.Kind), list.Select(e => e.Kind));
             Assert.Equal(list.OrderBy(e => e.At).Select(e => e.At), list.Select(e => e.At));
         });
     }

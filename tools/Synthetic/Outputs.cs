@@ -69,6 +69,12 @@ public static class Outputs
         await connection.OpenAsync();
         var count = 0;
         var profile = parameters.Profile(profileName);
+        // The doctors the arrivals name (dispositions, "With"), before the arrivals.
+        await using (var staff = new NpgsqlCommand(Doctors.StaffSql(), connection))
+        {
+            await staff.ExecuteNonQueryAsync();
+        }
+
         if (HistorySql(parameters, profile, seed, now) is { } history)
         {
             await using var schedule = new NpgsqlCommand(history, connection);
@@ -86,6 +92,8 @@ public static class Outputs
         {
             await using var devices = new NpgsqlCommand(SqlWriter.DeviceState(now), connection);
             await devices.ExecuteNonQueryAsync();
+            await using var doctors = new NpgsqlCommand(Doctors.SessionsSql(now), connection);
+            await doctors.ExecuteNonQueryAsync();
         }
 
         return count;

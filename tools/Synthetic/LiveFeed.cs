@@ -134,6 +134,7 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
         var today = DateOnly.MinValue;
         var devicesAt = DateTimeOffset.MinValue;
         var backfilled = false;
+        await ExecuteAsync(connection, Doctors.StaffSql(), cancel);
         while (!cancel.IsCancellationRequested)
         {
             var now = time.GetUtcNow();
@@ -157,6 +158,7 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
             if (now - devicesAt >= DeviceRefresh)
             {
                 await ExecuteAsync(connection, SqlWriter.DeviceState(now), cancel);
+                await ExecuteAsync(connection, Doctors.SessionsSql(now), cancel);
                 devicesAt = now;
             }
 

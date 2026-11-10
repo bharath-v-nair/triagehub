@@ -62,6 +62,10 @@ public static class SqlWriter
                 Triage(sql, a, a.Triage!);
                 Outbox(sql, e, "TriageRecorded", "arrival", $"'arrivalId', {G(a.Id)}, 'triageId', {G(a.Triage!.Id)}, 'seq', 1, 'zone', {L(a.Triage.Confirmed)}");
                 break;
+            case "retriage":
+                Triage(sql, a, a.Triage!);
+                Outbox(sql, e, "TriageRecorded", "arrival", $"'arrivalId', {G(a.Id)}, 'triageId', {G(a.Triage!.Id)}, 'seq', {a.Triage.Seq}, 'zone', {L(a.Triage.Confirmed)}");
+                break;
             case "seen":
                 Outbox(sql, e, "ArrivalSeen", "arrival", $"'arrivalId', {G(a.Id)}, 'status', {L(a.Status)}");
                 break;
@@ -137,7 +141,7 @@ public static class SqlWriter
 
     private static void Triage(StringBuilder sql, SyntheticArrival a, SyntheticTriage t) => sql.Append($"""
         insert into triage.triage (id, arrival_id, site_id, seq, performed_at, clinical_at, received_at, nurse_id, rule_version_id, inputs, validation_flags, suggested_zone, fired_rules, confirmed_zone, override_reason, server_zone, server_rule_version_id, server_result, mismatch_flag, offline)
-        values ({G(t.Id)}, {G(a.Id)}, {G(a.SiteId)}, 1, {T(t.PerformedAt)}, {T(t.PerformedAt)}, {T(t.ReceivedAt)}, {G(t.NurseId)}, '{VitalsPool.RuleVersionId}', {L(t.Inputs)}::jsonb, {Flags(t.Flags)}, {L(t.Suggested)}, {L(JsonSerializer.Serialize(t.FiredRules))}::jsonb, {L(t.Confirmed)}, {L(t.OverrideReason)}, {L(t.Suggested)}, '{VitalsPool.RuleVersionId}', {L(t.Result)}::jsonb, false, {B(t.Offline)})
+        values ({G(t.Id)}, {G(a.Id)}, {G(a.SiteId)}, {t.Seq}, {T(t.PerformedAt)}, {T(t.PerformedAt)}, {T(t.ReceivedAt)}, {G(t.NurseId)}, '{VitalsPool.RuleVersionId}', {L(t.Inputs)}::jsonb, {Flags(t.Flags)}, {L(t.Suggested)}, {L(JsonSerializer.Serialize(t.FiredRules))}::jsonb, {L(t.Confirmed)}, {L(t.OverrideReason)}, {L(t.Suggested)}, '{VitalsPool.RuleVersionId}', {L(t.Result)}::jsonb, false, {B(t.Offline)})
         on conflict (id) do nothing;
 
         """);
@@ -158,13 +162,14 @@ public static class SqlWriter
         }
 
         var zoneAt = a.Zone == "black" ? a.Disposition!.At : a.Triage!.PerformedAt;
+        var doctor = a.FirstDoctorAt is { } seen ? Doctors.For(a.SiteNo, seen, a.Id) : (Guid?)null;
         var pregnant = a.Triage?.Inputs.Contains("\"pregnancy\":\"pregnant\"", StringComparison.Ordinal) ?? false;
         sql.Append($"""
-            insert into triage.arrival_state (arrival_id, site_id, current_zone, current_zone_at, next_retriage_due_at, stage, status, mlc_status, is_pregnant, has_drug_allergy, first_doctor_at, latest_triage_id)
-            values ({G(a.Id)}, {G(a.SiteId)}, {L(a.Zone)}, {T(zoneAt)}, {T(a.NextRetriageDueAt)}, {L(a.Stage)}, {L(a.Status)}, 'none', {B(pregnant)}, false, {T(a.FirstDoctorAt)}, {G(a.Triage?.Id)})
+            insert into triage.arrival_state (arrival_id, site_id, current_zone, current_zone_at, next_retriage_due_at, stage, status, mlc_status, is_pregnant, has_drug_allergy, first_doctor_at, responsible_doctor_id, latest_triage_id)
+            values ({G(a.Id)}, {G(a.SiteId)}, {L(a.Zone)}, {T(zoneAt)}, {T(a.NextRetriageDueAt)}, {L(a.Stage)}, {L(a.Status)}, 'none', {B(pregnant)}, false, {T(a.FirstDoctorAt)}, {G(doctor)}, {G(a.Triage?.Id)})
             on conflict (arrival_id) do update set current_zone = excluded.current_zone, current_zone_at = excluded.current_zone_at,
                 next_retriage_due_at = excluded.next_retriage_due_at, stage = excluded.stage, status = excluded.status,
-                first_doctor_at = excluded.first_doctor_at, latest_triage_id = excluded.latest_triage_id;
+                first_doctor_at = excluded.first_doctor_at, responsible_doctor_id = excluded.responsible_doctor_id, latest_triage_id = excluded.latest_triage_id;
 
             """);
     }
@@ -172,7 +177,9 @@ public static class SqlWriter
     /// <summary>An outbox row with an id derived from the arrival and event, so re-running a file adds no second event.</summary>
     private static void Outbox(StringBuilder sql, ReplayEvent e, string type, string entity, string fields)
     {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{e.Arrival.Id}:{e.Kind}:{type}"));
+        // Re-triages add their seq: one arrival has several.
+        var kind = e.Kind == "retriage" ? $"retriage{e.Arrival.Triage!.Seq}" : e.Kind;
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{e.Arrival.Id}:{kind}:{type}"));
         hash[6] = (byte)(0x70 | (hash[6] & 0x0F));
         hash[8] = (byte)(0x80 | (hash[8] & 0x3F));
         sql.Append($"""

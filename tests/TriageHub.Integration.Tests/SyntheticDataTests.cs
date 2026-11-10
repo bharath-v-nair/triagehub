@@ -56,7 +56,7 @@ public class SyntheticDataTests(PostgresFixture postgres)
         Assert.True(registered > 0);
         Assert.Equal((long)registered, await Sql.CountAsync(database.System, "registration.arrival", System));
         Assert.Equal((long)registered, await Sql.CountAsync(database.System, "platform.outbox where type = 'ArrivalRegistered'", System));
-        Assert.Equal((long)events.Count(e => e.Kind == "triage"), await Sql.CountAsync(database.System, "triage.triage", System));
+        Assert.Equal((long)events.Count(e => e.Kind is "triage" or "retriage"), await Sql.CountAsync(database.System, "triage.triage", System));
         Assert.Equal((long)events.Count, await Sql.CountAsync(database.System, "platform.outbox where type = 'DisplayTokenChanged'", System));
         Assert.Equal(0L, await Sql.CountAsync(database.System, "platform.outbox where payload->>'token' is null and type = 'DisplayTokenChanged'", System));
     }
@@ -95,6 +95,42 @@ public class SyntheticDataTests(PostgresFixture postgres)
         Assert.Equal(second.Dispositions, await Sql.CountAsync(database.System, "triage.arrival_state where status = 'closed'", System));
         Assert.True(open > 0);
         Assert.Equal(0L, await Sql.CountAsync(database.System, $"registration.arrival where arrived_at > '{later:O}'", System));
+    }
+
+    [Fact]
+    public async Task The_live_feed_names_an_on_shift_doctor_for_each_patient_seen_and_keeps_the_latest_re_triage()
+    {
+        var database = await postgres.CreateDatabaseAsync("livefeed_doctors", migrateAndSeed: true);
+        var now = DateTimeOffset.UtcNow;
+        var cancel = TestContext.Current.CancellationToken;
+        await using var connection = new Npgsql.NpgsqlConnection(database.System);
+        await connection.OpenAsync(cancel);
+        foreach (var sql in new[] { Doctors.StaffSql(), Doctors.SessionsSql(now), Doctors.StaffSql(), Doctors.SessionsSql(now) })
+        {
+            await using var command = new Npgsql.NpgsqlCommand(sql, connection);
+            await command.ExecuteNonQueryAsync(cancel);
+        }
+
+        var feed = new LiveFeed(Parameters.Load(), new VitalsPool(Outputs.DefaultSeed, entriesPerCategory: 2), Outputs.DefaultSeed, now - LiveFeed.Backfill);
+        await LiveFeed.WriteAsync(connection, feed.TakeDue(now), cancel);
+
+        // Running the doctors' SQL twice added nothing; nine doctors per site, none able to sign in.
+        Assert.Equal(63L, await Sql.CountAsync(database.System, "identity.staff where user_name like 'syn.doctor.%' and password_hash is null", System));
+        // "With" names the doctor only while on shift (GET /staff/doctors-on-shift): every open patient seen has one.
+        var seen = await Sql.CountAsync(database.System, "triage.arrival_state where status = 'in_treatment'", System);
+        Assert.True(seen > 0);
+        Assert.Equal(seen, await Sql.CountAsync(database.System, """
+            triage.arrival_state a where a.status = 'in_treatment' and exists (
+              select 1 from identity.device_session s join identity.staff_role r on r.staff_id = s.staff_id and r.site_id = s.site_id and r.role = 'Doctor'
+               where s.staff_id = a.responsible_doctor_id and s.site_id = a.site_id and s.shift_started_at <= now() and s.expires_at > now()
+                 and (s.ended_at is null or s.ended_at > now()))
+            """, System));
+        // Re-triages are written, and the state points at the newest one.
+        Assert.True(await Sql.CountAsync(database.System, "triage.triage where seq > 1", System) > 0);
+        Assert.Equal(0L, await Sql.CountAsync(database.System, """
+            triage.arrival_state a join triage.triage t on t.id = a.latest_triage_id
+             where exists (select 1 from triage.triage n where n.arrival_id = a.arrival_id and n.seq > t.seq and n.performed_at <= now())
+            """, System));
     }
 
     private static async Task<(long Arrivals, long Patients, long Triages, long States, long Dispositions, long Registered, long Events)> CountsAsync(string connection) => (
