@@ -1,5 +1,8 @@
 import type { Schemas } from '../../core/api/api';
+import type { StatusItem } from '../kit/status-chip';
 import { type TimerState, timerState } from '../triage/retriage';
+import { zoneWord } from '../../ui/zone-chip';
+import { alertText } from './labels';
 
 export type BoardItem = Schemas['BoardItem'];
 export type GroupZone = 'none' | 'red' | 'yellow' | 'green';
@@ -266,6 +269,109 @@ export function retriageNote(
   return { state: 'critical', text: `critical · ${what} overdue${ago}` };
 }
 
+/**
+ * A row's status chip (board feedback, 10 Nov): every item that needs someone, most urgent first, each with two or three
+ * words for the chip and the whole sentence for the tooltip. "Critical" is said once, in the sentence; the chip's solid
+ * violet carries it on screen. Empty while nothing needs action. Fail safe: an unknown timer state is already critical
+ * (`boardRows`), and a rules zone more urgent than the zone given always comes first.
+ */
+export function rowStatus(r: BoardRow, now: number): StatusItem[] {
+  const out: [rank: number, item: StatusItem][] = [];
+  const add = (rank: number, s: StatusItem) => out.push([rank, s]);
+  if (r.noSignsOfLife)
+    return [
+      {
+        tone: 'critical',
+        icon: 'alert',
+        short: 'No signs of life',
+        full: 'No signs of life on arrival: resuscitate or confirm death now.',
+      },
+    ];
+  if (r.rulesZone)
+    add(0, {
+      tone: 'critical',
+      icon: 'arrowUp',
+      short: `Rules: ${zoneWord(r.rulesZone)}`,
+      full: `Triaged ${zoneWord(r.zone)}; the rules say ${zoneWord(r.rulesZone)}. Review the zone.`,
+    });
+  else if (r.alert)
+    add(1, {
+      tone: 'late',
+      icon: 'alert',
+      short: 'Check triage',
+      full: `${alertText(r.alertReasons)}.`,
+    });
+  if (unknownZone(r))
+    add(1, {
+      tone: 'late',
+      icon: 'alert',
+      short: 'Check zone',
+      full: 'This workstation does not know the zone. Check it.',
+    });
+
+  const w = waitState(r);
+  const zone = zoneWord(w.against ?? r.zone);
+  const waited = `Waiting ${w.min} min for a doctor`;
+  if (w.level === 'critical' || w.level === 'over')
+    add(w.level === 'critical' ? 2 : 4, {
+      tone: w.level === 'critical' ? 'critical' : 'late',
+      icon: 'timer',
+      short: `${w.over} min over`,
+      full: `${w.level === 'critical' ? 'Critical: ' : ''}${waited}, ${w.over} min over the ${zone} target (${w.target} min).`,
+    });
+  else if (w.level === 'due')
+    add(8, {
+      tone: 'soon',
+      icon: 'timer',
+      short: `${w.target! - w.min} min to target`,
+      full: `${waited}; the ${zone} target is ${w.target} min.`,
+    });
+
+  if (r.timer !== 'on_time') {
+    const what = r.zone ? 'Re-triage' : 'Triage';
+    const min = r.dueAt ? Math.round((Date.parse(r.dueAt) - now) / MIN) : NaN;
+    // Minutes only when they agree with the state: the server may call it overdue before this clock does.
+    const due = r.timer === 'due_soon';
+    const n = Number.isNaN(min) || (due ? min < 0 : min > 0) ? '' : `${Math.abs(min)} min`;
+    // Fail safe: any state other than due soon or plain overdue (critical, or one this app does not know) is critical.
+    const critical = !due && r.timer !== 'overdue';
+    if (due)
+      add(7, {
+        tone: 'soon',
+        icon: 'clock',
+        short: n ? `${what} in ${n}` : `${what} soon`,
+        full: n ? `${what} due in ${n}.` : `${what} due soon.`,
+      });
+    else
+      add(critical ? 3 : 5, {
+        tone: critical ? 'critical' : 'late',
+        icon: 'alert',
+        short: n ? `${what} ${n} late` : `${what} overdue`,
+        full: critical
+          ? `Critical: ${what.toLowerCase()} overdue${n ? ` by ${n}` : ''}.`
+          : `${what} overdue${n ? ` by ${n}` : ''}.`,
+      });
+  }
+  if (redNotSeen(r) && !out.some(([, s]) => s.icon === 'timer' && s.tone !== 'soon'))
+    add(6, {
+      tone: 'critical',
+      icon: 'stethoscope',
+      short: 'Not seen',
+      full: 'Red: no doctor has seen this patient yet.',
+    });
+
+  // Fail safe: the most urgent tone leads whatever its rank, so adding an item never makes the chip look calmer.
+  return out
+    .sort((a, b) => TONE_RANK[a[1].tone] - TONE_RANK[b[1].tone] || a[0] - b[0])
+    .map(([, s]) => s);
+}
+
+const TONE_RANK: Record<StatusItem['tone'], number> = { critical: 0, late: 1, soon: 2, note: 3 };
+
+/** Needs a doctor or nurse now: the row's chip pulses (never under reduced motion). */
+export const actNow = (r: BoardRow, status: readonly StatusItem[]) =>
+  r.noSignsOfLife || !!r.rulesZone || redNotSeen(r) || status.some((s) => s.tone === 'critical');
+
 /** "Dr Priya V" → "PV", for the "With" avatar. */
 export const initials = (name: string) =>
   name
@@ -275,3 +381,14 @@ export const initials = (name: string) =>
     .slice(0, 2)
     .map((p) => p[0]!.toUpperCase())
     .join('');
+
+/** "Dr Joseph Varghese" → "Dr J Varghese": the "With" name on cards and narrow boards, never just initials. */
+export function shortDoctor(name: string): string {
+  const parts = name
+    .replace(/^Dr\.?\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return '';
+  const last = parts.at(-1)!;
+  return parts.length === 1 ? `Dr ${last}` : `Dr ${parts[0]![0]!.toUpperCase()} ${last}`;
+}

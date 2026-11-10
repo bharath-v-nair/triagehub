@@ -39,7 +39,25 @@ export function waitNote(r: WaitIn): string {
       }
     </div>
   `,
-  styles: ':host { display: block; min-width: 0; }',
+  styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+    .wait {
+      min-width: 0;
+    }
+    /* Never under 14 px on the board (feedback 10 Nov). */
+    .wait-n small {
+      font-size: var(--density-small);
+    }
+    .wait-bar {
+      width: 64px;
+    }
+    .wait[data-s='seen'] .wait-note {
+      color: var(--muted-foreground);
+    }
+  `,
 })
 export class WaitCell {
   readonly row = input.required<WaitIn>();

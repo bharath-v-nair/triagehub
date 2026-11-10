@@ -20,6 +20,7 @@ import { ZoneChip, zoneWord } from '../../ui/zone-chip';
 import {
   type BoardRow,
   GROUPS,
+  actNow,
   type GroupZone,
   type ZoneFilter,
   boardRows,
@@ -29,15 +30,17 @@ import {
   inGroup,
   initials,
   needs,
-  retriageNote,
-  waitState,
+  rowStatus,
+  shortDoctor,
   zoneGroups,
 } from './board';
 import { BoardFeed } from './board-feed';
 import { DoctorNames } from './doctor-names';
 import { alertText, needText, sexAge } from './labels';
-import { WaitCell, waitNote } from './wait-cell';
-import { LabelPipe } from '../../core/label.pipe';
+import { WaitCell } from './wait-cell';
+import { label } from '../../core/labels';
+import { PopoverButton } from '../kit/popover';
+import { StatusChip, type StatusItem } from '../kit/status-chip';
 
 type Layout = 'table' | 'columns';
 const FILTER_KEY = 'boardZoneFilter';
@@ -59,7 +62,7 @@ const SHAPE: Record<string, IconName> = { red: 'triangle', yellow: 'circle', gre
 @Component({
   selector: 'th-board-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, LabelPipe, Icon, ZoneChip, WaitCell],
+  imports: [RouterLink, Icon, ZoneChip, WaitCell, StatusChip, PopoverButton],
   templateUrl: './board-screen.html',
   styleUrl: './board-screen.css',
 })
@@ -81,7 +84,6 @@ export class BoardScreen {
 
   protected readonly groupOf = groupOf;
   protected readonly zoneWord = zoneWord;
-  protected readonly initials = initials;
   protected readonly sexAge = sexAge;
   protected readonly needText = needText;
   protected readonly alertText = alertText;
@@ -98,6 +100,29 @@ export class BoardScreen {
     boardRows(this.feed.items(), this.feed.due(), this.feed.alerts(), this.now()),
   );
   protected readonly needs = computed(() => needs(this.rows()));
+  /** Each row's status chip items, most urgent first, and the rows that need action now (their chip pulses). */
+  protected readonly status = computed(
+    () => new Map(this.rows().map((r) => [r.arrivalId, rowStatus(r, this.now())])),
+  );
+  protected readonly act = computed(() => {
+    const st = this.status();
+    return new Set(
+      this.rows()
+        .filter((r) => actNow(r, st.get(r.arrivalId) ?? []))
+        .map((r) => r.arrivalId),
+    );
+  });
+  /** The ⓘ Key's sample chips (no patient data). */
+  protected readonly keyChips: Record<'critical' | 'late' | 'soon', StatusItem[]> = {
+    critical: [
+      { tone: 'critical', icon: 'timer', short: '12 min over', full: 'Critical: act now.' },
+    ],
+    late: [
+      { tone: 'late', icon: 'alert', short: '4 min late', full: 'Late.' },
+      { tone: 'soon', icon: 'clock', short: '', full: 'One more item.' },
+    ],
+    soon: [{ tone: 'soon', icon: 'clock', short: 'In 5 min', full: 'Coming up.' }],
+  };
   protected readonly needCount = computed(() => this.needs().length + this.feed.offBoard().length);
   /** The groups this filter and search show; "no signs of life" is in the band only. */
   protected readonly groups = computed(() => {
@@ -187,6 +212,11 @@ export class BoardScreen {
     const next: Partial<Record<GroupZone, number>> = {};
     for (const { nativeElement: ul } of this.lists()) {
       const zone = ul.dataset['z'] as GroupZone;
+      // A list the layout does not bound (a narrow board scrolls as a whole) shows every card.
+      if (getComputedStyle(ul).overflowY === 'visible') {
+        next[zone] = Infinity;
+        continue;
+      }
       const card = ul.querySelector<HTMLElement>('.zcard');
       const per = (card?.offsetHeight ?? CARD_PX - GAP_PX) + GAP_PX;
       next[zone] = Math.max(1, Math.floor((ul.clientHeight + GAP_PX) / per));
@@ -214,16 +244,29 @@ export class BoardScreen {
     return this.doctors.name(r.doctorId) ?? 'A doctor';
   }
 
-  protected lateNote(r: BoardRow): string {
-    return waitNote(r);
+  /** "Dr J Varghese" where the full name does not fit; "A doctor" when this workstation does not know the name. */
+  protected withShort(r: BoardRow): string {
+    const name = this.doctors.name(r.doctorId);
+    return name ? shortDoctor(name) : 'A doctor';
   }
 
-  protected waitLevel(r: BoardRow): string {
-    return waitState(r).level;
+  /** The avatar's initials, or "Dr" when the name is unknown (never initials of "A doctor"). */
+  protected withInitials(r: BoardRow): string {
+    return initials(this.doctors.name(r.doctorId) ?? '') || 'Dr';
   }
 
-  protected retriage(r: BoardRow) {
-    return retriageNote(r, this.now());
+  /** The band's words for a late wait ("16 min over"): the row's timer item, so "critical" is never written twice. */
+  protected waitItem(r: BoardRow): StatusItem | undefined {
+    return this.status()
+      .get(r.arrivalId)
+      ?.find((s) => s.icon === 'timer' && s.tone !== 'soon');
+  }
+
+  /** Card and row line 2: sex and age together, then the complaint in clinician words (never a raw code). */
+  protected line2(r: BoardRow): string {
+    return [sexAge(r.sex, r.ageYears), r.complaint ? label(r.complaint) : '']
+      .filter(Boolean)
+      .join(' · ');
   }
 
   protected moreText(hidden: BoardRow[]): string {

@@ -102,9 +102,35 @@ test.describe('S5 zone board', () => {
       /Yellow\s*1\s*target 30 min/,
       /Green\s*2\s*target 120 min/,
     ]);
-    // Red, 25 min: past twice its 10-minute target.
-    await expect(rows.filter({ hasText: '023' })).toContainText('critical · 15 min over target');
-    await expect(rows.filter({ hasText: '024' })).toContainText('re-triage overdue');
+    // Red, 25 min: past twice its 10-minute target. One chip; "critical" only in its full sentence, never on screen.
+    const red = rows.filter({ hasText: '023' });
+    const chip = red.getByTestId('status-chip');
+    await expect(chip).toHaveText('15 min over');
+    await expect(chip).toHaveAccessibleDescription(
+      'Critical: Waiting 25 min for a doctor, 15 min over the Red target (10 min).',
+    );
+    expect(await red.innerText()).not.toMatch(/critical/i);
+    await chip.hover();
+    await expect(page.getByRole('tooltip')).toContainText('15 min over the Red target');
+    await expect(rows.filter({ hasText: '024' }).getByTestId('status-chip')).toHaveText(
+      'Re-triage overdue',
+    );
+    // Only rows that need action now pulse, and not at all under reduced motion.
+    await expect(red).toHaveAttribute('data-act', 'true');
+    await expect(rows.filter({ hasText: '024' })).not.toHaveAttribute('data-act');
+    const ring = () => chip.evaluate((b) => getComputedStyle(b, '::after').animationName);
+    expect(await ring()).not.toBe('none');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await ring()).toBe('none');
+    await page.emulateMedia({ reducedMotion: null });
+    // The legend lives behind the Key button.
+    await expect(page.getByText('bar fills')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Key' }).click();
+    await expect(page.getByRole('dialog', { name: 'Board key' })).toContainText(
+      'The doctor who has the patient',
+    );
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Board key' })).toBeHidden();
     const needs = page.getByTestId('needs-row');
     await expect(needs).toHaveCount(1);
     await expect(needs.first()).toContainText('023');
@@ -136,7 +162,8 @@ test.describe('S5 zone board', () => {
     await signIn(page);
     const seen = page.getByTestId('board-row').filter({ hasText: '031' });
     await expect(seen).toContainText('Dr Priya V');
-    await expect(seen).toContainText('Seen');
+    // The wait has stopped: no minutes, the doctor's name says why.
+    await expect(seen.locator('th-wait')).toHaveCount(0);
     await expect(page.getByTestId('board-row').filter({ hasText: '032' })).not.toContainText('Dr');
     // Seen patients sort after those still waiting.
     expect(await tokens(page.getByTestId('board-row'))).toEqual(['032', '031']);
@@ -164,8 +191,10 @@ test.describe('S5 zone board', () => {
     await expect(needs.first()).toContainText(/Nurse chose\s*Green\s*Rules say\s*Red/);
     expect(await tokens(page.getByTestId('board-row'))).toEqual(['041', '042']);
     const row = page.getByTestId('board-row').filter({ hasText: '041' });
-    await expect(row).toContainText('Rules: Red');
-    await expect(row).toContainText('3 min over Red target');
+    await expect(row.getByTestId('status-chip')).toHaveText(/Rules: Red\s*\+1/);
+    await expect(row.getByTestId('status-chip')).toHaveAccessibleDescription(
+      /Triaged Green; the rules say Red\. Review the zone\..*3 min over the Red target/,
+    );
   });
 
   test('"no signs of life" is pinned first, counted in All and kept out of the zone groups', async ({
@@ -210,10 +239,15 @@ test.describe('S5 zone board', () => {
     const red = page.getByRole('region', { name: /^Red/ });
     const green = page.getByRole('region', { name: /^Green/ });
     await expect(red.getByTestId('zone-card')).toHaveCount(2);
-    // A card shows every action item: the late wait and the overdue re-triage, not just one.
-    const late = page.getByTestId('zone-card').filter({ hasText: '073' });
-    await expect(late).toContainText('11 min over target');
-    await expect(late).toContainText('re-triage overdue 8 min');
+    // A card's chip shows the most urgent item and counts the rest; every sentence is in its description.
+    const late = page
+      .getByTestId('zone-card')
+      .filter({ hasText: '073' })
+      .getByTestId('status-chip');
+    await expect(late).toHaveText(/11 min over\s*\+1/);
+    await expect(late).toHaveAccessibleDescription(
+      /11 min over the Yellow target.*Re-triage overdue by 8 min\./,
+    );
     await expect(page.getByTestId('board-row')).toHaveCount(0);
     const more = green.getByTestId('zone-more');
     await expect(more).toBeVisible();

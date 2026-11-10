@@ -6,7 +6,10 @@ import {
   hasAlert,
   inGroup,
   needs,
+  actNow,
   retriageNote,
+  rowStatus,
+  shortDoctor,
   waitState,
   zoneGroups,
 } from './board';
@@ -314,5 +317,101 @@ describe('retriageNote (re-triage only when it needs action)', () => {
       state: 'critical',
       text: 'critical · re-triage overdue',
     });
+  });
+});
+
+describe('rowStatus (one chip per row, most urgent first)', () => {
+  const row = (o: Partial<BoardItem> = {}, alerts: Parameters<typeof boardRows>[2] = new Set()) =>
+    boardRows([item(o)], [], alerts, T)[0];
+
+  it('is empty while nothing needs action, and nothing pulses', () => {
+    const r = row({ zone: 'green', arrivedAt: at(-30) });
+    expect(rowStatus(r, T)).toEqual([]);
+    expect(actNow(r, [])).toBe(false);
+  });
+
+  it('puts the rules zone first and says "critical" once, in a sentence, never on the chip', () => {
+    const a = item({ zone: 'green', arrivedAt: at(-25), timerState: 'critical' });
+    const alerts = new Map([[a.arrivalId!, { reasons: ['more_urgent'], serverZone: 'red' }]]);
+    const [r] = boardRows([a], [], alerts, T);
+    const st = rowStatus(r, T);
+    expect(st.map((s) => s.short)).toEqual(['Rules: Red', '15 min over', 'Re-triage overdue']);
+    expect(st[0].full).toBe('Triaged Green; the rules say Red. Review the zone.');
+    expect(st.some((s) => /critical/i.test(s.short))).toBe(false);
+    expect(st.filter((s) => /critical/i.test(s.full))).toHaveLength(2);
+    expect(actNow(r, st)).toBe(true);
+  });
+
+  it('words re-triage minutes from the due time, and "Triage" before the first one', () => {
+    const late = row({ zone: 'yellow', arrivedAt: at(-5), nextRetriageDueAt: at(-6) });
+    expect(rowStatus(late, T)).toMatchObject([
+      { tone: 'late', short: 'Re-triage 6 min late', full: 'Re-triage overdue by 6 min.' },
+    ]);
+    const soon = row({ zone: NONE, arrivedAt: at(-1), nextRetriageDueAt: at(4) });
+    expect(rowStatus(soon, T)).toMatchObject([{ tone: 'soon', short: 'Triage in 4 min' }]);
+  });
+
+  it('says a Red patient is not seen when the wait has not run out yet, and pulses it', () => {
+    const r = row({ zone: 'red', arrivedAt: at(-3) });
+    const st = rowStatus(r, T);
+    expect(st).toMatchObject([{ tone: 'critical', short: 'Not seen' }]);
+    expect(actNow(r, st)).toBe(true);
+  });
+
+  it('fail safe: a critical item always leads, even behind an alert ranked earlier', () => {
+    const a = item({ zone: 'green', arrivedAt: at(-300) });
+    const alerts = new Map([[a.arrivalId!, { reasons: ['offline_conflict'] }]]);
+    const [r] = boardRows([a], [], alerts, T);
+    const st = rowStatus(r, T);
+    expect(st[0]).toMatchObject({ tone: 'critical', short: '180 min over' });
+    expect(st.map((s) => s.short)).toContain('Check triage');
+  });
+
+  it('never calls a re-triage "late" by minutes still to come when the server already says overdue', () => {
+    const r = row({
+      zone: 'yellow',
+      arrivedAt: at(-5),
+      nextRetriageDueAt: at(5),
+      timerState: 'overdue',
+    });
+    expect(rowStatus(r, T)).toMatchObject([
+      { tone: 'late', short: 'Re-triage overdue', full: 'Re-triage overdue.' },
+    ]);
+  });
+
+  it('treats a timer state it does not know as critical', () => {
+    const r = { ...row({ zone: 'yellow', arrivedAt: at(-5) }), timer: 'paused' as never };
+    expect(rowStatus(r, T)[0]).toMatchObject({ tone: 'critical', short: 'Re-triage overdue' });
+  });
+
+  it('no signs of life is one critical chip, and it pulses', () => {
+    const r = row({ zone: NONE, arrivedAt: at(-2), status: 'awaiting_death_confirmation' });
+    const st = rowStatus(r, T);
+    expect(st).toMatchObject([{ tone: 'critical', short: 'No signs of life' }]);
+    expect(actNow(r, st)).toBe(true);
+  });
+
+  it('asks to check a zone this workstation does not know', () => {
+    const r = row({ zone: 'blue' as never, arrivedAt: at(-2) });
+    expect(rowStatus(r, T).map((s) => s.short)).toContain('Check zone');
+  });
+
+  it('counts down to the target once the wait nears it', () => {
+    const r = row({ zone: 'yellow', arrivedAt: at(-24) });
+    expect(rowStatus(r, T)).toMatchObject([{ tone: 'soon', short: '6 min to target' }]);
+  });
+
+  it('a seen patient has no wait items', () => {
+    const r = row({ zone: 'red', arrivedAt: at(-40), responsibleDoctorId: 'd-1' });
+    expect(rowStatus(r, T)).toEqual([]);
+  });
+});
+
+describe('shortDoctor (the "With" name where space is short)', () => {
+  it('keeps the title and surname, and the first initial', () => {
+    expect(shortDoctor('Dr Joseph Varghese')).toBe('Dr J Varghese');
+    expect(shortDoctor('Dr. Lakshmi Jose')).toBe('Dr L Jose');
+    expect(shortDoctor('Hari')).toBe('Dr Hari');
+    expect(shortDoctor('  ')).toBe('');
   });
 });

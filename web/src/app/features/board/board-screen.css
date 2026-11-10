@@ -7,6 +7,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 10px 16px 16px;
+  container: board / inline-size;
 }
 .toolbar {
   display: flex;
@@ -14,21 +15,9 @@
   align-items: center;
   gap: 8px 12px;
 }
-.legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 0 auto;
-}
-.legend .wait-bar {
-  width: 28px;
-}
-.legend .wait-bar i {
-  width: 100%;
-  background: var(--timer-overdue-fill);
-}
 .find {
   position: relative;
+  margin-left: auto;
 }
 .find svg {
   position: absolute;
@@ -40,8 +29,52 @@
   color: var(--muted-foreground);
 }
 .find .input {
-  width: 240px;
-  padding-left: 32px;
+  width: 220px;
+  padding-left: 34px;
+}
+
+/* ⓘ Key: symbol on the left, meaning on the right. */
+.bkey {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 16px;
+  width: min(480px, calc(100vw - 52px));
+  margin: 0;
+}
+.bkey dt {
+  display: flex;
+  justify-content: flex-start;
+}
+.bkey dd {
+  margin: 0;
+}
+.bkey-note {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: var(--density-small);
+}
+.bkey-zones {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.bkey-zones svg {
+  width: 16px;
+  height: 16px;
+}
+.bkey-zones .zs-none {
+  width: 14px;
+  height: 14px;
+}
+.bkey .wait-bar {
+  width: 64px;
+}
+.bkey .wait-bar i.bkey-over {
+  width: 100%;
+  background: var(--timer-overdue-fill);
 }
 .banner {
   margin: 0;
@@ -52,15 +85,15 @@
 }
 
 /* "Needs doctor now" (kit .needs): columns sized for 1280 px and up. */
-/* One grid for every row (subgrid), so the lead column is as wide as its widest label: "Nurse chose ● Yellow · Rules
-   say ▲ Red" is never clipped. */
+/* One grid for every row (subgrid): token first, as on the table, then the name, then the zone or "Nurse chose ●
+   Yellow · Rules say ▲ Red" (never clipped), the next action, the wait and Open. */
 .needs ul {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns:
-    max-content max-content minmax(0, 14rem) minmax(0, 1fr)
+    max-content minmax(9rem, max-content) max-content minmax(14rem, 1fr)
     max-content max-content;
 }
 .needs li {
@@ -74,11 +107,44 @@
 .needs .tok {
   font-size: 1.25rem;
 }
-.needs .who,
+/* One line each: the next action stays whole; the name and the reason end in an ellipsis. */
+.needs :is(.who, .what, .bw) {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
 .needs .what {
+  overflow: hidden;
+}
+.needs .who strong,
+.needs .what .hint {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.needs .who .hint,
+.needs .what .next {
+  flex: none;
+  margin: 0;
+}
+.needs .bn {
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--late-fg);
+}
+.needs .bn[data-tone='critical'] {
+  color: var(--crit-fg);
+  font-weight: 700;
+}
+.needs-h .count,
+.needs .mismatch-k {
+  font-size: var(--density-small);
+}
+.needs-h .count {
+  padding: 1px 8px;
 }
 .needs .dead-marker svg {
   width: 0.8em;
@@ -130,36 +196,25 @@
   background: var(--card);
   border-bottom: 1px solid var(--border);
 }
-/* Fixed columns in px (the root font grows with the screen; these must still fit 1280 px beside the rail). Patient gets
-   1.4 shares of the rest, complaint 1 (a percentage on the patient column; complaint takes what is left). */
+/* Fixed template: every cell is one line high, nothing wraps; the patient cell takes what is left. Sized so 1280 px
+   beside the rail still shows every column whole. */
 .bt .c-tok {
-  width: 88px;
+  width: 6.25rem;
 }
-.bt .c-who {
-  width: 24%;
-}
-/* Room for "25 min ▬ critical · 15 min over Yellow target" on one line at 1280 px. */
 .bt .c-wait {
-  width: 288px;
+  width: 9rem;
 }
-.bt .c-rt {
-  width: 184px;
+.bt .c-st {
+  width: 14rem;
 }
 .bt .c-with {
-  width: 148px;
-}
-/* Read from 2 m between beds: the token is the biggest thing on the row. */
-.bt td .tok {
-  font-size: 1.25rem;
-}
-.bt .wait-bar {
-  width: 56px;
+  width: 14.5rem;
 }
 .bt tr.grp th {
   position: sticky;
   top: 40px;
   z-index: 2;
-  height: 40px;
+  height: 44px;
   padding: 0;
   text-align: left;
   font-weight: 400;
@@ -170,6 +225,7 @@
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
   overflow: hidden;
+  white-space: nowrap;
 }
 .bt tr.zr {
   cursor: pointer;
@@ -177,9 +233,9 @@
 .bt tr.zr:hover td {
   background: var(--muted);
 }
-/* Zone rail on the first cell (kit: inset 3px in the zone colour; zone colour means zone only). */
+/* Zone rail on the first cell (zone colour means zone only). */
 .bt tr.zr td:first-child {
-  box-shadow: inset 3px 0 0 var(--rail, var(--input));
+  box-shadow: inset 4px 0 0 var(--rail, var(--input));
 }
 .zr-red {
   --rail: var(--zone-red-fill);
@@ -190,32 +246,85 @@
 .zr-green {
   --rail: var(--zone-green-fill);
 }
+/* Read from 2 m between beds: the token is the biggest thing on the row. */
 .bt .tk {
   color: inherit;
   text-decoration: none;
+  gap: 10px;
+}
+.bt .tk .tok {
+  font-size: 1.375rem;
+}
+.bt .tk svg,
+.bt .tk .zs-none {
+  width: 14px;
+  height: 14px;
 }
 .bt .tk:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 3px solid var(--ring);
   outline-offset: 2px;
 }
-.bt td.c-name {
-  white-space: nowrap;
-  text-overflow: ellipsis;
+/* Patient: the name, then sex · age · complaint on the same line (two lines on a narrow board); each ends in an
+   ellipsis, the complaint first, and nothing wraps. */
+.pt-in {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
 }
-.bt .flag {
-  margin-left: 8px;
+.pt .nm {
+  flex: 0 1 auto;
+  max-width: 65%;
 }
-/* Angular drops the space between the name and "F 40". */
-.who .hint {
-  margin-left: 5px;
+.pt .l2 {
+  flex: 1 1 0;
+  margin: 0;
 }
-.bt .rt {
-  white-space: normal;
+/* The doctor under the status chip: only on a narrow board, where the "With" column gives way. */
+.st-dr {
+  display: none;
 }
-.complaint {
+.pt .nm,
+.pt .l2,
+.zcard .nm,
+.zcard .l2 {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
+}
+.nm {
+  font-weight: 600;
+}
+.l2 {
+  margin-top: 2px;
+  color: var(--muted-foreground);
+  font-size: var(--density-small);
+}
+.with {
+  max-width: 100%;
+  gap: 8px;
+}
+.with .av {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  font-size: var(--density-small);
+  letter-spacing: -0.02em;
+}
+.with .dn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The zone chip is 0.875em of its parent: on a body-size header it stays at 14 px or more. */
+.grp-head,
+.zcol-h {
+  font-size: var(--density-body);
+}
+.grp-head :is(.n, .target, .late),
+.zcol-h :is(.n, .target, .late) {
+  font-size: var(--density-small);
 }
 
 /* Columns E (kit .zcols / .zcard); fills the height left. */
@@ -228,8 +337,24 @@
   list-style: none;
   margin: 0;
 }
-.zcol ul.open {
+/* Cards that need action never hide behind "+N more"; when they alone overflow, the column scrolls, never clips. */
+.zcol ul {
   overflow-y: auto;
+}
+/* One line: the count and "over" stay whole, the target gives way first. */
+.zcol-h {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  min-width: 0;
+}
+.zcol-h .target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.zcol-h .late,
+.grp-head .late {
+  font-weight: 600;
 }
 /* The token link covers the whole card, so a click anywhere opens the patient (and it stays one keyboard stop). */
 .zcard {
@@ -247,29 +372,38 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-/* Names wrap rather than truncate: two patients must never look alike. */
-.zcard .who {
-  white-space: normal;
+/* Fixed card: line 1 token · name · wait; line 2 sex · age · complaint; line 3 status and doctor. */
+.zcard {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 32px;
+  row-gap: 4px;
+  padding: 8px 12px;
 }
-/* Third line, only when something needs action: every item shows, wrapping if need be. */
-.zcard .acts {
+.zcard .tok {
+  font-size: 1.25rem;
+}
+.zcard .l2 {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.zcard .l3 {
   grid-column: 1 / -1;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 2px 10px;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.zcard .l3 .with {
+  /* Gives way long before the chip does. */
+  flex: 0 100 auto;
+  margin-left: auto;
+  min-width: 0;
   font-size: var(--density-small);
 }
-.zcard .late-note {
-  color: var(--muted-foreground);
-}
-.zcard .late-note[data-s='over'] {
-  color: var(--late-fg);
-  font-weight: 600;
-}
-.zcard .late-note[data-s='critical'] {
-  color: var(--crit-fg);
-  font-weight: 700;
+.zcard .l3 .with .av {
+  width: 26px;
+  height: 26px;
 }
 .zmore {
   border-style: solid;
@@ -288,4 +422,117 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* A row that needs action now: a faint violet wash under its pulsing chip (static, so reduced motion keeps it). */
+.bt tr.zr[data-act] td {
+  background: color-mix(in srgb, var(--timer-due-soon-tint) 55%, var(--card));
+}
+.bt tr.zr[data-act]:hover td {
+  background: var(--timer-due-soon-tint);
+}
+/* Line 3: the chip keeps its words before the doctor's short name gives way to an ellipsis. */
+.zcard .l3 th-status-chip {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+/* A narrow board (portrait tablet, split screen): the patient takes two lines and keeps its room; the doctor's short
+   name moves under the status chip; each band row takes two lines; the zone columns go two by two and the board
+   scrolls, so no column clips a card. */
+@container board (max-width: 1000px) {
+  .bt .c-tok {
+    width: 5.5rem;
+  }
+  .bt .c-wait {
+    width: 7.5rem;
+  }
+  .bt .c-st {
+    width: 12rem;
+  }
+  /* The "With" column folds to nothing (hiding table cells would break the fixed layout); its name moves under the
+     status chip, so screen readers still hear it once. */
+  .bt :is(.c-with, .cw) {
+    width: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .bt .cw > *,
+  .bt .c-with {
+    visibility: hidden;
+  }
+  .bt td {
+    height: 64px;
+  }
+  .pt-in {
+    display: block;
+  }
+  .pt .nm {
+    max-width: none;
+  }
+  .pt .l2 {
+    margin-top: 2px;
+  }
+  .st-dr {
+    display: block;
+    margin-top: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--muted-foreground);
+    font-size: var(--density-small);
+  }
+  .needs ul {
+    display: block;
+  }
+  /* Line 1: token, name, wait, Open. Line 2: the zone or mismatch, then the next action. */
+  .needs li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .needs li::before {
+    content: '';
+    order: 5;
+    flex-basis: 100%;
+  }
+  .needs .tok {
+    order: 1;
+  }
+  .needs .who {
+    order: 2;
+    flex: 1 1 0;
+  }
+  .needs .bw {
+    order: 3;
+  }
+  .needs li > a {
+    order: 4;
+  }
+  .needs .lead {
+    order: 6;
+    flex: none;
+    max-width: 100%;
+  }
+  .needs .what {
+    order: 7;
+    flex: 1 1 0;
+  }
+  .zcols {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+  .zcol {
+    flex: 1 1 calc(50% - 5px);
+    min-width: 0;
+  }
+  /* Not height-bound: every card shows (the column measure reads this as "no limit"). */
+  .zcol ul {
+    flex: none;
+    overflow: visible;
+    padding-bottom: 8px;
+  }
 }

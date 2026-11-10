@@ -32,10 +32,6 @@
       <svg thIcon="columns"></svg>Columns
     </button>
   </div>
-  <p class="legend hint">
-    <span class="wait-bar" aria-hidden="true"><i></i></span>
-    bar fills to the zone's target wait · violet = waiting too long
-  </p>
   <div class="find">
     <label class="sr-only" for="board-find">Find token or name</label>
     <svg thIcon="search"></svg>
@@ -48,6 +44,37 @@
       (input)="query.set(value($event))"
     />
   </div>
+  <th-popover-button label="Key" icon="info" panelLabel="Board key">
+    <dl class="bkey">
+      <dt>
+        <span class="bkey-zones">
+          <svg thIcon="triangle" class="zshape-red"></svg
+          ><svg thIcon="circle" class="zshape-yellow"></svg
+          ><svg thIcon="square" class="zshape-green"></svg><span class="zs-none"></span>
+        </span>
+      </dt>
+      <dd>Zone, named on each group</dd>
+      <dt>
+        <span class="wait-bar" aria-hidden="true"><i style="width: 60%"></i></span>
+      </dt>
+      <dd>Wait, filling to the target</dd>
+      <dt>
+        <span class="wait-bar" aria-hidden="true"><i class="bkey-over"></i></span>
+      </dt>
+      <dd>Wait over the target</dd>
+      <dt><th-status-chip [items]="keyChips.critical" [pulse]="true" /></dt>
+      <dd>Act now; the ring pulses</dd>
+      <dt><th-status-chip [items]="keyChips.late" /></dt>
+      <dd>Late; +1 is one more</dd>
+      <dt><th-status-chip [items]="keyChips.soon" /></dt>
+      <dd>Coming up</dd>
+      <dt>
+        <span class="with"><span class="av" aria-hidden="true">JV</span></span>
+      </dt>
+      <dd>The doctor who has the patient</dd>
+    </dl>
+    <p class="bkey-note">Tap or point at a status for the full sentence.</p>
+  </th-popover-button>
 </div>
 
 @switch (feed.state()) {
@@ -89,6 +116,11 @@
         @let r = n.row;
         @let t = needText(n);
         <li data-testid="needs-row">
+          <span class="tok">{{ r.token }}</span>
+          <span class="who"
+            ><strong>{{ r.name }}</strong>
+            <span class="hint">{{ sexAge(r.sex, r.ageYears) }}</span></span
+          >
           <span class="lead">
             @switch (n.kind) {
               @case ('no_signs_of_life') {
@@ -99,38 +131,38 @@
               @case ('rules') {
                 <span class="mismatch">
                   <span class="mismatch-k">Nurse chose</span>
-                  <th-zone-chip [zone]="r.zone" size="sm" />
+                  <th-zone-chip [zone]="r.zone" />
                   <span class="mismatch-k">Rules say</span>
-                  <th-zone-chip [zone]="r.rulesZone" size="sm" />
+                  <th-zone-chip [zone]="r.rulesZone" />
                 </span>
               }
               @default {
-                <th-zone-chip [zone]="r.zone" size="sm" />
+                <th-zone-chip [zone]="r.zone" />
               }
             }
           </span>
-          <span class="tok">{{ r.token }}</span>
-          <span class="who"
-            ><strong>{{ r.name }}</strong>
-            <span class="hint">{{ sexAge(r.sex, r.ageYears) }}</span></span
-          >
           <span class="what"
             ><span class="next">{{ t.next }}</span
             ><span class="hint">{{ t.why }}</span></span
           >
-          <th-wait [row]="r" [bar]="false" />
+          <span class="bw">
+            <th-wait [row]="r" [bar]="false" [note]="false" />
+            @if (waitItem(r); as w) {
+              <span class="bn" [attr.data-tone]="w.tone">{{ w.short }}</span>
+            }
+          </span>
           <a class="btn btn-primary btn-sm" [routerLink]="['/board', r.arrivalId]"
-            >Open {{ r.token }}</a
+            >Open<span class="sr-only"> {{ r.token }}</span></a
           >
         </li>
       }
       @for (a of feed.offBoard(); track a.id) {
         <li data-testid="needs-row">
-          <span class="lead"
-            ><th-zone-chip [zone]="a.serverZone ?? a.confirmedZone ?? null" size="sm"
-          /></span>
           <span class="tok">{{ a.stubToken ?? '—' }}</span>
           <span class="who">Not on this board</span>
+          <span class="lead"
+            ><th-zone-chip [zone]="a.serverZone ?? a.confirmedZone ?? null"
+          /></span>
           <span class="what"
             ><span class="next">Find the patient</span
             ><span class="hint">{{ alertText(a.reasons) }} · ask the triage nurse</span></span
@@ -159,10 +191,9 @@
       <thead>
         <tr>
           <th scope="col" class="c-tok">Token</th>
-          <th scope="col" class="c-who">Patient</th>
-          <th scope="col">Complaint</th>
-          <th scope="col" class="c-wait">Waiting for doctor</th>
-          <th scope="col" class="c-rt">Re-triage / status</th>
+          <th scope="col">Patient</th>
+          <th scope="col" class="c-wait">Wait for doctor</th>
+          <th scope="col" class="c-st">Status</th>
           <th scope="col" class="c-with">With</th>
         </tr>
       </thead>
@@ -170,9 +201,9 @@
         @if (g.rows.length > 0) {
           <tbody>
             <tr class="grp">
-              <th colspan="6" scope="rowgroup" data-testid="group-head">
+              <th colspan="5" scope="rowgroup" data-testid="group-head">
                 <span class="grp-head">
-                  <th-zone-chip [zone]="g.zone === 'none' ? null : g.zone" size="sm" />
+                  <th-zone-chip [zone]="g.zone === 'none' ? null : g.zone" />
                   <span class="n">{{ g.rows.length }}</span>
                   @if (g.target) {
                     <span class="target">target {{ g.target }} min</span>
@@ -184,10 +215,12 @@
               </th>
             </tr>
             @for (r of g.rows; track r.arrivalId) {
+              @let st = status().get(r.arrivalId) ?? [];
               <tr
                 data-testid="board-row"
                 [class]="'zr zr-' + groupOf(r.zone)"
                 [attr.data-alert]="r.alert || null"
+                [attr.data-act]="act().has(r.arrivalId) || null"
                 (click)="open(r, $event)"
               >
                 <td>
@@ -201,35 +234,30 @@
                     <span class="tok">{{ r.token }}</span></a
                   >
                 </td>
-                <td class="c-name">
-                  <span class="who"
-                    ><strong>{{ r.name }}</strong>
-                    <span class="hint">{{ sexAge(r.sex, r.ageYears) }}</span></span
+                <td class="pt">
+                  <span class="pt-in"
+                    ><span class="nm" [title]="r.name">{{ r.name }}</span
+                    ><span class="l2">{{ line2(r) }}</span></span
                   >
-                  @if (r.rulesZone) {
-                    <span class="flag flag-hot"
-                      ><svg thIcon="arrowUp"></svg>Rules:
-                      {{ r.rulesZone === 'red' ? 'Red' : 'Yellow' }}</span
-                    >
-                  } @else if (r.alert) {
-                    <span class="flag"><svg thIcon="alert"></svg>Check triage</span>
-                  }
-                </td>
-                <td class="complaint">{{ r.complaint | thLabel }}</td>
-                <td><th-wait [row]="r" /></td>
-                <td>
-                  @if (retriage(r); as rt) {
-                    <span class="rt" [attr.data-s]="rt.state"
-                      ><svg [thIcon]="rt.state === 'due-soon' ? 'clock' : 'alert'"></svg
-                      >{{ rt.text }}</span
-                    >
-                  }
                 </td>
                 <td>
+                  @if (!r.seen) {
+                    <th-wait [row]="r" [note]="false" />
+                  }
+                </td>
+                <td class="st">
+                  @if (st.length > 0) {
+                    <th-status-chip [items]="st" [pulse]="act().has(r.arrivalId)" />
+                  }
                   @if (r.seen) {
-                    <span class="with"
-                      ><span class="av" aria-hidden="true">{{ initials(withName(r)) || 'Dr' }}</span
-                      >{{ withName(r) }}</span
+                    <span class="st-dr">{{ withShort(r) }}</span>
+                  }
+                </td>
+                <td class="cw">
+                  @if (r.seen) {
+                    <span class="with" [title]="withName(r)"
+                      ><span class="av" aria-hidden="true">{{ withInitials(r) }}</span
+                      ><span class="dn">{{ withName(r) }}</span></span
                     >
                   }
                 </td>
@@ -250,7 +278,7 @@
     @for (c of columns(); track c.zone) {
       <section class="zcol" [attr.data-z]="c.zone" [attr.aria-label]="zoneWord(c.zone)">
         <header class="zcol-h">
-          <th-zone-chip [zone]="c.zone === 'none' ? null : c.zone" size="sm" />
+          <th-zone-chip [zone]="c.zone === 'none' ? null : c.zone" />
           <span class="n">{{ c.rows.length }}</span>
           @if (c.target) {
             <span class="target">target {{ c.target }} min</span>
@@ -265,39 +293,34 @@
           [class.open]="c.hidden.length === 0 && expanded().has(c.zone)"
         >
           @for (r of c.shown; track r.arrivalId) {
-            <li class="zcard" data-testid="zone-card" [attr.data-z]="groupOf(r.zone)">
+            @let st = status().get(r.arrivalId) ?? [];
+            <li
+              class="zcard"
+              data-testid="zone-card"
+              [attr.data-z]="groupOf(r.zone)"
+              [attr.data-act]="act().has(r.arrivalId) || null"
+            >
               <a class="tok" [routerLink]="['/board', r.arrivalId]"
                 ><span class="sr-only">Open </span>{{ r.token }}</a
               >
-              <span class="who"
-                ><strong>{{ r.name }}</strong>
-                <span class="hint">{{ sexAge(r.sex, r.ageYears) }}</span></span
-              >
+              <span class="nm" [title]="r.name">{{ r.name }}</span>
               @if (r.seen) {
-                <span class="with"
-                  ><span class="av" aria-hidden="true">{{ initials(withName(r)) || 'Dr' }}</span
-                  >{{ withName(r) }}</span
-                >
+                <span></span>
               } @else {
-                <th-wait [row]="r" [note]="false" />
+                <th-wait class="cw" [row]="r" [note]="false" [bar]="false" />
               }
-              <span class="sub">{{ r.complaint | thLabel }}</span>
-              @if (r.rulesZone || lateNote(r) || retriage(r)) {
-                <span class="acts">
-                  @if (r.rulesZone) {
-                    <span class="flag flag-hot"
-                      ><svg thIcon="arrowUp"></svg>Rules:
-                      {{ r.rulesZone === 'red' ? 'Red' : 'Yellow' }}</span
-                    >
-                  }
-                  @if (lateNote(r); as late) {
-                    <span class="late-note" [attr.data-s]="waitLevel(r)">{{ late }}</span>
-                  }
-                  @if (retriage(r); as rt) {
-                    <span class="rt" [attr.data-s]="rt.state">{{ rt.text }}</span>
-                  }
-                </span>
-              }
+              <span class="l2">{{ line2(r) }}</span>
+              <span class="l3">
+                @if (st.length > 0) {
+                  <th-status-chip [items]="st" [pulse]="act().has(r.arrivalId)" />
+                }
+                @if (r.seen) {
+                  <span class="with" [title]="withName(r)"
+                    ><span class="av" aria-hidden="true">{{ withInitials(r) }}</span
+                    ><span class="dn">{{ withShort(r) }}</span></span
+                  >
+                }
+              </span>
             </li>
           } @empty {
             <li class="hint empty">Nobody</li>
