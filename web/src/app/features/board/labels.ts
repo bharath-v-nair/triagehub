@@ -107,7 +107,7 @@ export function needText(n: Need): { next: string; why: string } {
   const r = n.row;
   switch (n.kind) {
     case 'no_signs_of_life':
-      return { next: 'Resuscitate or confirm death', why: 'Flagged at the desk' };
+      return { next: 'Resuscitate or confirm death', why: '' };
     case 'rules':
       return { next: 'Review the zone', why: r.complaint ?? '' };
     case 'alert':

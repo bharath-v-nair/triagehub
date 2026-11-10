@@ -199,7 +199,16 @@
 .disp {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
+}
+.disp-break {
+  flex: 1 1 100%;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--muted-foreground);
 }
 .form .input {
   width: 100%;

@@ -128,7 +128,7 @@
         @if (feed.state() === 'loading') {
           <li class="hint pad" role="status">Loading…</li>
         } @else if (feed.state() === 'ok' && filter() === 'all') {
-          <li class="empty-list">Nobody waiting. New arrivals from the desk appear here.</li>
+          <li class="empty-list">Nobody waiting.</li>
         } @else if (feed.state() === 'ok') {
           <li class="empty-list">Nobody due right now.</li>
         }

@@ -642,9 +642,6 @@
           } @else if (direction() === 'up') {
             <span class="dir"><svg thIcon="arrowUp"></svg>Moving up</span>
           }
-          <p class="hint ov-note">
-            The suggested {{ zoneWord(e.suggestion) }} stays on record for review.
-          </p>
         </div>
         @if (chosenZone(); as z) {
           <ng-container *ngTemplateOutlet="reasonPick" />
@@ -713,31 +710,23 @@
         </div>
       </div>
     } @else {
-      <div class="bar">
+      <div class="bar bar-pending">
         <div class="suggest" data-testid="suggestion" role="status">
           <p class="eyebrow">Suggested zone</p>
           @if (empty()) {
-            <th-zone-chip zone="none" size="xl" label="No suggestion yet" />
+            <th-zone-chip zone="none" size="lg" label="No suggestion yet" />
           } @else {
-            <th-zone-chip zone="incomplete" size="xl" />
+            <th-zone-chip zone="incomplete" size="lg" />
           }
         </div>
         <div class="why">
-          @if (empty()) {
-            <p>Enter airway, breathing, circulation and AVPU to see a suggested zone.</p>
-          } @else {
+          @if (!empty()) {
             @if (missing(e)) {
               <p class="why-title">Missing: {{ missing(e) }}</p>
             }
             @if (cervicalSpineNotAssessed()) {
               <p class="why-title cspine-na">
                 <svg thIcon="alert"></svg>Cervical spine not assessed
-              </p>
-            }
-            @if (!chosenZone() && (missing(e) || cervicalSpineNotAssessed())) {
-              <p class="hint">
-                {{ missing(e) ? 'Enter them' : 'Assess the neck' }}, or choose the zone yourself
-                with a reason.
               </p>
             }
           }
@@ -815,9 +804,6 @@
         Yes, save triage · {{ zoneWord(pd.zone) }}
       </button>
     </div>
-    <p class="hint">
-      "No" goes back to the form with the readings kept; nothing is saved to token {{ p.token }}.
-    </p>
   </div>
 }
 

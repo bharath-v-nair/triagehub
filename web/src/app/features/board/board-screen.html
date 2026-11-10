@@ -152,7 +152,7 @@
 @if (feed.state() === 'loading' && rows().length === 0) {
   <p class="hint pad" role="status">Loading the board…</p>
 } @else if (rows().length === 0 && feed.state() === 'ok') {
-  <p class="hint pad">No open arrivals. Registrations appear here within a couple of seconds.</p>
+  <p class="hint pad">No open arrivals.</p>
 } @else if (layout() === 'table') {
   <div class="table-wrap board-grid" tabindex="0" role="region" aria-label="Board">
     <table class="bt" aria-label="Open arrivals">

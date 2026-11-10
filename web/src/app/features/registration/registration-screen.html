@@ -23,10 +23,6 @@
             placeholder="e.g. a name, or SYN-0417-2291"
           />
         </div>
-        <p class="hint mt-1">
-          Partial names and phones search this hospital only. Other hospitals: exact UHID or full
-          phone.
-        </p>
       </div>
       <div class="flex flex-wrap gap-2">
         <button type="button" class="btn btn-primary" (click)="start('new')">
@@ -199,11 +195,6 @@
               <p class="text-sm text-muted-foreground">UHID {{ f.found.uhid ?? 'pending' }}</p>
             </div>
           } @else {
-            @if (f.kind === 'unknown') {
-              <p class="text-muted-foreground">
-                For a patient who can't give a name. Triage first; link the identity later.
-              </p>
-            }
             <div class="grid gap-3" [class.name-age]="f.kind === 'new'">
               @if (f.kind === 'new') {
                 <div>
@@ -274,7 +265,6 @@
                   [value]="f.marks"
                   (input)="set('marks', value($event))"
                 />
-                <p class="hint">Kept on the record, never on the display.</p>
               </div>
             }
           }

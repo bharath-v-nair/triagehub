@@ -8,13 +8,14 @@
 }
 .desk {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 32rem;
+  grid-template-columns: minmax(0, 1fr) clamp(480px, 36vw, 600px);
   grid-template-rows: minmax(0, 1fr);
   gap: 16px;
   padding: 16px;
   height: 100%;
 }
-svg {
+/* The screen's own inline svgs; kit icons (.th-icon) keep their own fill so zone shapes stay solid. */
+svg:not(.th-icon) {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;

@@ -98,9 +98,7 @@ test.describe('S4 re-triage list', () => {
   test('an empty list says so', async ({ page }) => {
     await fakeApiFor(page, 'Nurse');
     await signIn(page);
-    await expect(
-      page.getByText('Nobody waiting. New arrivals from the desk appear here.'),
-    ).toBeVisible();
+    await expect(page.getByText('Nobody waiting.')).toBeVisible();
   });
 
   test('tapping a due patient opens the re-triage for that arrival', async ({ page }) => {

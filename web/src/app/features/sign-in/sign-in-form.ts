@@ -27,7 +27,6 @@ const PIN = /^[0-9]{4}$/;
         } @else {
           <h1 id="signin-title" class="page-title">Sign in for your shift</h1>
         }
-        <p class="lead">Once per shift on this device. Then a 4-digit PIN resumes it.</p>
         <div class="who" role="group" aria-label="Who is signing in">
           <button
             type="button"
@@ -148,9 +147,7 @@ const PIN = /^[0-9]{4}$/;
         } @else {
           <h1 id="pin-title" class="page-title">Set a 4-digit PIN for this device</h1>
         }
-        <p class="lead" id="si-pin-hint">
-          Step 2 of 2. It resumes this device for this shift. Avoid 1234 and 0000.
-        </p>
+        <p class="lead" id="si-pin-hint">Not 1234 or 0000.</p>
         <form class="pin" (submit)="submit($event)" novalidate>
           <th-pin-pad
             label="PIN for this device"

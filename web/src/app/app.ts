@@ -109,7 +109,10 @@ export class App {
           minute: '2-digit',
         })
       : '';
-    return [deviceLabel(s), ends && `shift ends ${ends}`].filter(Boolean).join(' · ');
+    // Shifts matter on clinical devices only; central laptops show neither line.
+    const device = deviceLabel(s);
+    if (!device || device === 'Laptop') return '';
+    return [device, ends && `shift ends ${ends}`].filter(Boolean).join(' · ');
   });
   protected readonly title = computed(() => (this.locked() ? 'Locked' : this.#routeTitle()));
   /** A TV route shows no patient data to a staff session, so it is never hidden behind the lock. */

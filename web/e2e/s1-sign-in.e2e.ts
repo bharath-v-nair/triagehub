@@ -162,20 +162,15 @@ test.describe('S1 sign-in and lock', () => {
     await expect(panel.getByRole('listitem').filter({ hasText: 'Waiting' })).toContainText('3');
   });
 
-  test('without counts the panel shows the zone key alone, no made-up numbers', async ({
+  test('without counts the panel shows no pulse at all, never made-up numbers', async ({
     page,
   }) => {
     await fakeApiFor(page, 'DEO');
     await page.goto('/signin');
     const panel = page.getByRole('banner');
-    await expect(panel.getByText('Zones', { exact: true })).toBeVisible();
+    await expect(panel.getByText('TriageHub')).toBeVisible();
+    await expect(panel.getByRole('listitem')).toHaveCount(0);
     await expect(panel.getByText(/open$/)).toHaveCount(0);
-    await expect(panel.getByRole('listitem')).toHaveText([
-      /Red\s*Immediate$/,
-      /Yellow\s*Urgent$/,
-      /Green\s*Non-urgent$/,
-      /Waiting\s*For triage$/,
-    ]);
   });
 
   test('saved work the server refused for want of a session is still announced on sign-in (H19)', async ({

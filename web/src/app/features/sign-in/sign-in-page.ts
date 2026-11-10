@@ -39,7 +39,9 @@ const PULSE_EVERY_MS = 30_000;
             >Synthetic</span
           >
         </span>
-        <th-ed-pulse class="pulse" [counts]="pulse()" />
+        @if (pulse(); as counts) {
+          <th-ed-pulse class="pulse" [counts]="counts" />
+        }
         <p class="device">
           @if (device()) {
             <span>{{ device() }}</span>

@@ -11,6 +11,13 @@ Read this before touching any screen. ADR 0019 (direction D) and the design brie
 | Admin, coordinators | Laptop 1440×900, phone for S8 | Is anything broken; how is the trial doing | Denser, chart-first; still 16 px body |
 | Wall board, waiting-room TV | 43" at 2–5 m | Read tokens and waits | Kiosk: no chrome; numerals ≥ 7:1 contrast |
 
+## Minimalism: only what the task needs
+Each screen shows only what its user needs for the task in front of them. No explanatory subtext, helper paragraphs or "nice to know" lines. Where a visual signal does the job (zone bar, status dot, count badge, icon, timer), it replaces the sentence.
+- **Never colour or icon alone for clinical meaning:** zone and status keep a short word ("▲ Red", "Overdue 4 min") (WCAG 1.4.1, ADR 0019).
+- **Icons that are not universally known** keep a one-word label or a tooltip plus an accessible name.
+- **Safety text stays:** the Synthetic tag, fail-safe warnings (unsent work, rules say more urgent, no signs of life), error messages and what to do next.
+- **Review question for every screen:** "can anything here be removed?" The design-review agent asks it on every pass.
+
 ## Type (IBM Plex Sans, Plex Mono for numbers)
 `html` font size is the density body, so every `rem` (and Tailwind `text-*`) scales with it, from a 13" laptop to a 24" workstation, with no layout change.
 | Token | Desk / laptop (`compact`) | Tablet (`comfortable`) | Use |
@@ -65,7 +72,7 @@ Lucide (ISC, `lucide` package), 20 px, stroke 1.75, `currentColor`, through the 
 Text 4.5:1, shapes and focus 3:1 (tested in `design/tests`). Focus ring 3 px petrol, 2 px offset, always visible on keyboard focus. Targets ≥ 24 px everywhere (2.5.8), 48 px on tablets. No hover-only information: every tooltip's content is also on the screen or in an accessible name.
 
 ## Sign-in (S1)
-Split layout: left 40 % a petrol-ink panel with the product mark, the site and device line, and the **ED pulse** (per-zone counts: shape + word + number, a soft breathing dot showing it is live; counts only, never a name or token); right 60 % the form, left-aligned, 400 px column. On touch screens the PIN pad keys are 72 px. Under 900 px wide the panel becomes a 120 px band on top.
+Split layout: left 40 % a petrol-ink panel with the product mark, the site and device line, and the **ED pulse** (per-zone counts: shape + word + number, a soft breathing dot showing it is live; counts only, never a name or token; without live counts the panel shows the mark alone, never a legend or made-up numbers); right 60 % the form, left-aligned, 400 px column. On touch screens the PIN pad keys are 72 px. Under 900 px wide the panel becomes a 120 px band on top.
 
 ## Banned
 Gradient text, purple-blue "AI" gradients, glassmorphism, emoji, stock illustrations, centred forms, paragraphs of subtext, a second accent, card soup (cards only to group), all-caps eyebrows, decorative motion.

@@ -73,7 +73,7 @@
             [disabled]="busy()"
             (click)="markSeen()"
           >
-            <svg thIcon="check"></svg>I'm taking this patient ({{ time(nowIso()) }})
+            <svg thIcon="check"></svg>I'm taking this patient
           </button>
         }
       </div>
@@ -370,9 +370,7 @@
                 </form>
               }
             </li>
-          } @empty {
-            <li class="hint">Nothing recorded yet.</li>
-          }
+          } @empty {}
         </ol>
         @if (!closed()) {
           <form class="form tx-add" (submit)="$event.preventDefault(); saveTreatment()">
@@ -419,9 +417,7 @@
           <a class="btn btn-outline btn-sm" [href]="link" target="_blank" rel="noopener noreferrer"
             >Open in eHealth</a
           >
-        } @else {
-          <p class="hint">UHID pending: no eHealth link yet.</p>
-        }
+        } @else {}
         @if (visitsState() === 'ok') {
           <ol class="visits">
             @for (v of visits()?.items ?? []; track v.arrivalId) {
@@ -517,7 +513,11 @@
           </p>
         } @else {
           <div class="disp" role="radiogroup" aria-label="Disposition">
-            @for (o of dispositions; track o.kind) {
+            @for (o of dispositions; track o.kind; let i = $index) {
+              @if (o.death && !dispositions[i - 1]?.death) {
+                <!-- Death outcomes sit apart from the rest, so a hurried tap never lands on one (it also asks to confirm). -->
+                <span class="disp-break" aria-hidden="true">Death</span>
+              }
               <button
                 type="button"
                 class="chip"
@@ -555,7 +555,7 @@
                 Go back
               </button>
             }
-            <span class="hint">Doctor-signed, recorded once; the first disposition stands.</span>
+            <span class="hint">Recorded once; it cannot be changed.</span>
           </div>
         }
       </section>

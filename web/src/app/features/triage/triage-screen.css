@@ -163,6 +163,8 @@
 }
 .rt-row .dead-marker {
   justify-self: start;
+  max-width: 100%;
+  white-space: normal;
   font-size: var(--density-small);
 }
 .dead-marker svg {

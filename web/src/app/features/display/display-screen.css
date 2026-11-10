@@ -181,11 +181,11 @@ ol {
 }
 
 .safety {
-  font-size: 3vh;
+  font-size: 2.6vh;
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.25;
+  /* Safety text is never cut off: it wraps to a second line instead. */
+  text-wrap: balance;
 }
 
 .message {

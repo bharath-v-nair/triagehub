@@ -301,9 +301,9 @@
   overflow: auto;
   display: grid;
   gap: 12px;
-  padding: 16px 24px;
+  padding: 12px 24px;
   background: var(--card);
-  border-top: 2px solid var(--border);
+  border-top: 1px solid var(--border);
 }
 .bar {
   display: flex;
@@ -351,6 +351,26 @@
   display: grid;
   gap: 8px;
   justify-items: stretch;
+}
+/* Before a suggestion the bar is one row: what is missing (short), the next input, the manual zone pick; the
+   explanation goes under it, so the form keeps most of the tablet's height (review: footer ≤ ~120 px). */
+.bar-pending {
+  align-items: flex-end;
+}
+.bar-pending .why {
+  order: 3;
+  flex: 1 1 100%;
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+.bar-pending .bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+.bar-pending .bar-actions .btn-lg {
+  min-height: 48px;
 }
 .bar-actions .btn-primary :is(th-zone-chip) {
   margin-left: 4px;

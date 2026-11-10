@@ -135,7 +135,6 @@ import { SignInForm } from './sign-in-form';
               </span>
               <div>
                 <h2 id="lock-title" class="text-2xl">Locked · patient data hidden</h2>
-                <p class="text-muted-foreground">Nothing is lost; drafts stay with their author.</p>
               </div>
             </div>
             @if (roster().length) {
@@ -168,9 +167,6 @@ import { SignInForm } from './sign-in-form';
             } @else {
               <div class="mt-8 panel p-6">
                 <p class="font-semibold">Nobody is signed in on this device this shift.</p>
-                <p class="text-muted-foreground mt-1">
-                  Start with a shift sign-in (username and password, once per shift).
-                </p>
               </div>
             }
             <div class="mt-8 flex flex-wrap items-center gap-3">

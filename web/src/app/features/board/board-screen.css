@@ -40,7 +40,7 @@
   color: var(--muted-foreground);
 }
 .find .input {
-  width: 13rem;
+  width: 240px;
   padding-left: 32px;
 }
 .banner {
@@ -72,7 +72,7 @@
   overflow: hidden;
 }
 .needs .tok {
-  font-size: 1.15em;
+  font-size: 1.25rem;
 }
 .needs .who,
 .needs .what {
@@ -121,7 +121,7 @@
   position: sticky;
   top: 0;
   z-index: 3;
-  height: 34px;
+  height: 40px;
   padding: 0 10px;
   text-align: left;
   font-size: var(--density-small);
@@ -130,37 +130,43 @@
   background: var(--card);
   border-bottom: 1px solid var(--border);
 }
+/* Fixed columns in px (the root font grows with the screen; these must still fit 1280 px beside the rail). Patient gets
+   1.4 shares of the rest, complaint 1 (a percentage on the patient column; complaint takes what is left). */
 .bt .c-tok {
-  width: 6.5rem;
+  width: 88px;
 }
 .bt .c-who {
-  width: 16rem;
+  width: 24%;
 }
 /* Room for "25 min ▬ critical · 15 min over Yellow target" on one line at 1280 px. */
 .bt .c-wait {
-  width: 22rem;
+  width: 288px;
 }
 .bt .c-rt {
-  width: 13rem;
+  width: 184px;
 }
 .bt .c-with {
-  width: 9.5rem;
+  width: 148px;
+}
+/* Read from 2 m between beds: the token is the biggest thing on the row. */
+.bt td .tok {
+  font-size: 1.25rem;
 }
 .bt .wait-bar {
   width: 56px;
 }
 .bt tr.grp th {
   position: sticky;
-  top: 34px;
+  top: 40px;
   z-index: 2;
-  height: 34px;
+  height: 40px;
   padding: 0;
   text-align: left;
   font-weight: 400;
 }
 .bt td {
-  height: 48px;
-  padding: 0 10px;
+  height: 52px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
   overflow: hidden;
