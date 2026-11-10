@@ -169,14 +169,18 @@
             @if (t.firedRules?.length) {
               <p class="hint">Rules fired: {{ t.firedRules | thLabel }}</p>
             }
-            <dl class="inputs">
-              @for (i of inputs(t); track i.key) {
-                <div>
-                  <dt>{{ i.label }}</dt>
-                  <dd>{{ i.value }}</dd>
-                </div>
-              }
-            </dl>
+            @if (first) {
+              <th-patient-readings [groups]="readings()" [flagged]="!!flags()" />
+            } @else {
+              <dl class="inputs">
+                @for (i of inputs(t); track i.key) {
+                  <div>
+                    <dt>{{ i.label }}</dt>
+                    <dd>{{ i.value }}</dd>
+                  </div>
+                }
+              </dl>
+            }
             @if (t.validationFlags?.length) {
               <p class="hint">Flags: {{ t.validationFlags | thLabel }}</p>
             }

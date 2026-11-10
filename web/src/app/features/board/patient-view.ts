@@ -48,6 +48,13 @@ import {
   triageFindings,
 } from './labels';
 import { WaitCell } from './wait-cell';
+import {
+  type FlagMap,
+  type ReadingGroup,
+  flagReadings,
+  groupReadings,
+} from './patient-view.vitals';
+import { PatientReadings } from './patient-view.readings';
 
 type Detail = Schemas['ArrivalDetail'];
 interface Visits {
@@ -71,7 +78,7 @@ const blankTreatment = (): TreatmentDraft => ({ what: '', doseRoute: '', time: '
 @Component({
   selector: 'th-patient-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TitleCasePipe, LabelPipe, Icon, ZoneChip, WaitCell],
+  imports: [RouterLink, TitleCasePipe, LabelPipe, Icon, ZoneChip, WaitCell, PatientReadings],
   templateUrl: './patient-view.html',
   styleUrl: './patient-view.css',
 })
@@ -103,6 +110,8 @@ export class PatientView {
   protected readonly mlcErrors = signal<string[]>([]);
   protected readonly disposition = signal<DispositionKind | null>(null);
   protected readonly confirmDeath = signal(false);
+  /** The active rule version: the same limits the triage used flag abnormal readings. */
+  protected readonly ruleVersion = signal<unknown>(null);
 
   protected readonly findings = FINDINGS;
   protected readonly dispositions = DISPOSITIONS;
@@ -117,6 +126,15 @@ export class PatientView {
       (b.performedAt ?? '').localeCompare(a.performedAt ?? ''),
     ),
   );
+  /** The latest triage's readings as the primary survey, A → E, flagged by the rule version (null: no rule version). */
+  protected readonly flags = computed<FlagMap>(() => {
+    const t = this.triages()[0];
+    return t ? flagReadings(this.ruleVersion(), (t.inputs ?? {}) as Record<string, unknown>) : null;
+  });
+  protected readonly readings = computed<ReadingGroup[]>(() => {
+    const t = this.triages()[0];
+    return t ? groupReadings((t.inputs ?? {}) as Record<string, unknown>, this.flags()) : [];
+  });
   protected readonly latestAssessment = computed(
     () => this.detail()?.assessments?.find((a) => !a.superseded) ?? null,
   );
@@ -208,6 +226,7 @@ export class PatientView {
         );
       });
     });
+    void this.#loadRules();
     const unlisten = this.#live.listen((name, payload) => {
       const c = payload as Schemas['Change'] | undefined;
       const id = (c?.data as { arrivalId?: string } | null)?.arrivalId ?? c?.entityId;
@@ -412,6 +431,25 @@ export class PatientView {
     return Number.isNaN(d.getTime())
       ? ''
       : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  /** The rule version this workstation last had, then the server's active one (as the triage screen keeps it). */
+  async #loadRules(): Promise<void> {
+    try {
+      const id = await this.#db.getMeta<string>('activeRuleVersionId');
+      const cached = id ? await this.#db.ruleVersions.get(id) : undefined;
+      if (cached && !this.ruleVersion()) this.ruleVersion.set(cached);
+    } catch {
+      // No local copy: the server's copy below, or no flags (the view says so).
+    }
+    try {
+      const v = await firstValueFrom(
+        this.#http.get<Record<string, unknown>>(`${API_BASE}/rules/active`),
+      );
+      if (v && Array.isArray(v['rules'])) this.ruleVersion.set(v);
+    } catch {
+      // Offline or refused: keep the local copy.
+    }
   }
 
   protected inputs(t: Schemas['Triage']): TriageFinding[] {

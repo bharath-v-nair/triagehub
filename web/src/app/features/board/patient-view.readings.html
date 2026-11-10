@@ -1,0 +1,82 @@
+@if (!flagged()) {
+  <p class="noflags" role="status">
+    <svg thIcon="info"></svg>The rules haven't loaded here, so abnormal values aren't marked. Read
+    each value yourself.
+  </p>
+}
+<div class="abcde" data-testid="readings">
+  @for (g of groups(); track g.id) {
+    <div class="vg" [attr.data-g]="g.id">
+      <p class="vg-k">
+        @if (g.letter) {
+          <span class="vg-l" aria-hidden="true">{{ g.letter }}</span>
+        }
+        <span class="vg-t">{{ g.title }}</span>
+      </p>
+      <ul class="vg-items" [attr.aria-label]="g.title">
+        @for (r of g.items; track r.key) {
+          <li class="rd" [attr.data-flag]="r.flag?.tone ?? null">
+            <span class="rd-l">{{ r.label }}</span>
+            <span class="rd-v" [class.rd-num]="r.numeric"
+              >{{ r.value }}
+              @if (r.unit) {
+                <span class="rd-u">{{ r.unit }}</span>
+              }
+            </span>
+            @if (r.flag; as f) {
+              <span class="rd-f"><svg thIcon="alert"></svg>{{ f.word }}</span>
+              <span class="rd-why">{{ f.reasons.join(' · ') }}</span>
+            }
+          </li>
+        } @empty {
+          <li class="rd rd-none">Not recorded</li>
+        }
+      </ul>
+    </div>
+  }
+</div>
+@if (flagged()) {
+  <p class="legend">
+    Marked: past a Red limit of the triage rules. Unmarked values are not graded.
+  </p>
+}
+<ng-content />
+@if (earlier().length > 0) {
+  <button
+    type="button"
+    class="btn btn-ghost btn-sm more"
+    [attr.aria-expanded]="showEarlier()"
+    aria-controls="pv-earlier"
+    (click)="showEarlier.set(!showEarlier())"
+  >
+    <svg thIcon="chevron" [class.open]="showEarlier()"></svg>Earlier triages ({{
+      earlier().length
+    }})
+  </button>
+  @if (showEarlier()) {
+    <ol class="tri-list" id="pv-earlier">
+      @for (e of earlier(); track e.id) {
+        <li class="tri">
+          <time>{{ e.time }}</time>
+          <th-zone-chip [zone]="e.zone" size="sm" />
+          <span class="tri-line">
+            @for (r of e.line; track r.key) {
+              <span class="tri-rd" [attr.data-flag]="r.flag?.tone ?? null">
+                @if (r.flag) {
+                  <svg thIcon="alert" aria-hidden="true"></svg>
+                }
+                {{ r.label }} {{ r.value }} {{ r.unit }}
+                @if (r.flag) {
+                  <span class="sr-only"> ({{ r.flag.word }})</span>
+                }
+              </span>
+            }
+            @if (e.remark) {
+              <span class="tri-rd">Remark: {{ e.remark }}</span>
+            }
+          </span>
+        </li>
+      }
+    </ol>
+  }
+}

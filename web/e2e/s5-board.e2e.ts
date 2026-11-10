@@ -522,4 +522,34 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
     await expect(page.getByTestId('pv-head')).toContainText('No signs of life · doctor now');
     await expect(page.getByTestId('pv-head')).not.toContainText('Not triaged');
   });
+
+  test('readings follow A → E and abnormal values say so in words, by the rule version', async ({
+    page,
+  }) => {
+    const api = await doctor(page);
+    const r = item('091', 'red');
+    api.board = [r];
+    const d = detail(r);
+    d.triages[0] = {
+      ...d.triages[0],
+      inputs: { airway: 'patent', respiratoryRate: 32, spo2: 86, heartRate: 128, avpu: 'voice' },
+    } as never;
+    api.details.set(r.arrivalId, d);
+    await signIn(page);
+    await expect(page).toHaveURL(/\/board$/);
+    await page.goto(`/board/${r.arrivalId}`);
+
+    const groups = page.getByTestId('readings').locator('.vg-t');
+    await expect(groups).toHaveText([
+      'Airway',
+      'Breathing',
+      'Circulation',
+      'Disability',
+      'Exposure',
+    ]);
+    await expect(page.getByRole('listitem').filter({ hasText: 'SpO₂' })).toContainText('Abnormal');
+    // Codes read as words, never the stored code.
+    await expect(page.getByRole('list', { name: 'Disability' })).toContainText('Responds to voice');
+    await expect(page.getByRole('list', { name: 'Exposure' })).toContainText('Not recorded');
+  });
 });

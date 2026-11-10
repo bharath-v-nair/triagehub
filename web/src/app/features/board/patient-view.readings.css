@@ -1,0 +1,217 @@
+/* The latest triage as the primary survey (A → E), and the earlier triages in one line each. */
+:host {
+  display: grid;
+  gap: 12px;
+}
+.noflags {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--alert-warning-tint);
+  color: var(--foreground);
+  font-size: var(--density-small);
+}
+.noflags svg {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  color: var(--alert-warning-fg);
+}
+
+/* ---------- A → E: the primary survey, one row per letter ---------- */
+.abcde {
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.vg {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  align-items: stretch;
+}
+.vg + .vg {
+  border-top: 1px solid var(--border);
+}
+.vg-k {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--muted);
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.vg-l {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 600;
+}
+.vg-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rd {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 8px 12px;
+  border-left: 1px solid var(--border);
+}
+.rd-l {
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+.rd-v {
+  font-weight: 600;
+  line-height: 1.3;
+}
+.rd-num {
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.rd-u {
+  font-family: var(--font-sans);
+  font-size: var(--density-small);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted-foreground);
+}
+.rd-none {
+  align-content: center;
+  color: var(--muted-foreground);
+}
+/* Abnormal: the violet urgency family (ADR 0019 §4), icon + word + the rule's own limit; the value stays in view. */
+.rd[data-flag] {
+  background: var(--alert-critical-tint);
+  box-shadow: inset 3px 0 0 var(--alert-critical-fg);
+}
+.rd[data-flag] .rd-v {
+  color: var(--alert-critical-fg);
+}
+.rd-f {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  font-size: var(--density-small);
+  font-weight: 700;
+  color: var(--alert-critical-fg);
+}
+.rd-f svg {
+  width: 1em;
+  height: 1em;
+}
+.rd-why {
+  font-size: var(--density-small);
+  color: var(--foreground);
+}
+.rd[data-flag='check'] {
+  background: var(--alert-warning-tint);
+  box-shadow: inset 3px 0 0 var(--alert-warning-fg);
+}
+.rd[data-flag='check'] .rd-v,
+.rd[data-flag='check'] .rd-f {
+  color: var(--alert-warning-fg);
+}
+
+.more {
+  justify-self: start;
+  margin-left: -8px;
+}
+.more svg {
+  width: 1em;
+  height: 1em;
+  transition: transform var(--duration-fast) var(--ease);
+}
+.more svg.open {
+  transform: rotate(90deg);
+}
+.tri-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tri {
+  display: grid;
+  grid-template-columns: 3.5rem auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.tri time {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.tri-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+.tri-rd {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tri-rd[data-flag] {
+  font-weight: 700;
+  color: var(--alert-critical-fg);
+}
+.tri-rd[data-flag='check'] {
+  color: var(--alert-warning-fg);
+}
+.tri-rd svg {
+  width: 0.9em;
+  height: 0.9em;
+}
+
+:host :focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tri-list {
+    transition:
+      opacity var(--duration-base) var(--ease),
+      transform var(--duration-base) var(--ease);
+    @starting-style {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .vg {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.legend {
+  margin: -4px 0 0;
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
