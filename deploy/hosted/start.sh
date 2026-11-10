@@ -26,6 +26,8 @@ port=5432
 [[ "$hostport" == *:* ]] && port="${hostport##*:}"
 ssl="${DB_SSL_MODE:-VerifyFull}"
 case "$ssl" in Disable) pgssl=disable ;; *) pgssl=verify-full; export PGSSLROOTCERT=system ;; esac
+# Neon's copied string says sslmode=require, which libpq refuses next to sslrootcert=system: use our own mode instead.
+admin_url="${DATABASE_URL%%\?*}?sslmode=$pgssl"
 
 # Npgsql: a short pool life and keepalives ride out Neon closing idle connections; the pool stays small (Neon free, 512 MB).
 cs() { echo "Host=$host;Port=$port;Database=$db;Username=$1;Password=$2;SSL Mode=$ssl;Timeout=30;Command Timeout=30;Keepalive=30;Connection Lifetime=300;Connection Idle Lifetime=60;No Reset On Close=true;Maximum Pool Size=$3"; }
@@ -35,11 +37,11 @@ system_cs="$(cs triagehub_system "$TRIAGEHUB_SYSTEM_PASSWORD" 5)"
 
 echo "Database: roles"
 # roles.sql reads the passwords from the environment (\getenv), so they never appear on a command line.
-psql "$DATABASE_URL" -q -v db="$db" -f hosted/roles.sql
+psql "$admin_url" -q -v db="$db" -f hosted/roles.sql
 
 commit="${RENDER_GIT_COMMIT:-local-$(date +%s)}"
 # psql expands :'commit' only in input it reads, not in -c, hence the echo.
-done_already="$(echo "select count(*) from public.hosted_deploy where commit_sha = :'commit'" | psql "$DATABASE_URL" -qtA -v commit="$commit")"
+done_already="$(echo "select count(*) from public.hosted_deploy where commit_sha = :'commit'" | psql "$admin_url" -qtA -v commit="$commit")"
 if [[ "$done_already" != "1" ]]; then
   echo "Database: migrations"
   for bundle in bundles/*; do
@@ -50,7 +52,7 @@ if [[ "$done_already" != "1" ]]; then
   echo "Database: seed (sites, staff, devices, test logins)"
   PGHOST="$host" PGPORT="$port" PGDATABASE="$db" PGUSER=triagehub_system PGPASSWORD="$TRIAGEHUB_SYSTEM_PASSWORD" PGSSLMODE="$pgssl" \
     psql -q -v ON_ERROR_STOP=1 -f seed/dev-seed.sql -f seed/dev-logins.sql > /dev/null
-  echo "insert into public.hosted_deploy (commit_sha) values (:'commit') on conflict do nothing" | psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -v commit="$commit"
+  echo "insert into public.hosted_deploy (commit_sha) values (:'commit') on conflict do nothing" | psql "$admin_url" -q -v ON_ERROR_STOP=1 -v commit="$commit"
 else
   echo "Database: commit ${commit:0:7} already migrated and seeded"
 fi
