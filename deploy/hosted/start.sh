@@ -25,9 +25,11 @@ host="${hostport%%:*}"
 port=5432
 [[ "$hostport" == *:* ]] && port="${hostport##*:}"
 ssl="${DB_SSL_MODE:-VerifyFull}"
-case "$ssl" in Disable) pgssl=disable ;; *) pgssl=verify-full; export PGSSLROOTCERT=system ;; esac
+# psql (libpq) checks the server against the system CAs with sslrootcert=system. Only psql gets it: Npgsql would read
+# PGSSLROOTCERT as a file path ("system") and fail, and with VerifyFull and no root cert it uses the system CAs anyway.
+case "$ssl" in Disable) pgssl=disable; pgroot= ;; *) pgssl=verify-full; pgroot=system ;; esac
 # Neon's copied string says sslmode=require, which libpq refuses next to sslrootcert=system: use our own mode instead.
-admin_url="${DATABASE_URL%%\?*}?sslmode=$pgssl"
+admin_url="${DATABASE_URL%%\?*}?sslmode=$pgssl${pgroot:+&sslrootcert=$pgroot}"
 
 # Npgsql: a short pool life and keepalives ride out Neon closing idle connections; the pool stays small (Neon free, 512 MB).
 cs() { echo "Host=$host;Port=$port;Database=$db;Username=$1;Password=$2;SSL Mode=$ssl;Timeout=30;Command Timeout=30;Keepalive=30;Connection Lifetime=300;Connection Idle Lifetime=60;No Reset On Close=true;Maximum Pool Size=$3"; }
@@ -55,7 +57,7 @@ if [[ "$done_already" != "1" ]]; then
     fi
   done
   echo "Database: seed (sites, staff, devices, test logins)"
-  PGHOST="$host" PGPORT="$port" PGDATABASE="$db" PGUSER=triagehub_system PGPASSWORD="$TRIAGEHUB_SYSTEM_PASSWORD" PGSSLMODE="$pgssl" \
+  PGHOST="$host" PGPORT="$port" PGDATABASE="$db" PGUSER=triagehub_system PGPASSWORD="$TRIAGEHUB_SYSTEM_PASSWORD" PGSSLMODE="$pgssl" PGSSLROOTCERT="$pgroot" \
     psql -q -v ON_ERROR_STOP=1 -f seed/dev-seed.sql -f seed/dev-logins.sql > /dev/null
   echo "insert into public.hosted_deploy (commit_sha) values (:'commit') on conflict do nothing" | psql "$admin_url" -q -v ON_ERROR_STOP=1 -v commit="$commit"
 else
