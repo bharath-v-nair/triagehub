@@ -13,6 +13,7 @@ import {
   type Overview,
   type SiteOverview,
   cell,
+  crudeComparison,
   formatCount,
   formatMinutes,
   formatPercent,
@@ -55,6 +56,15 @@ export class OverviewScreen {
   protected readonly totalToday = computed(() =>
     (this.data()?.sites ?? []).reduce((sum, s) => sum + s.today.arrivals, 0),
   );
+  /** Control against TriageHub periods, crude (the wedge card says so). */
+  protected readonly crude = computed(() => crudeComparison(this.data()?.sites ?? []));
+  protected readonly modes = computed(() => {
+    const c = this.crude();
+    return [
+      { id: 'control', name: 'Control', fig: c.control },
+      { id: 'triagehub', name: 'TriageHub', fig: c.triagehub },
+    ];
+  });
   protected readonly updated = computed(() => (this.data() ? hhmm(this.data()!.asOf) : ''));
   protected readonly rows = computed(() => {
     const o = this.data();
@@ -64,7 +74,11 @@ export class OverviewScreen {
       modeText: modeLabel(s.mode),
       modeLine: modeLine(s, o.today),
       subtitle: siteSubtitle(s),
-      cells: s.periods.map((p) => cell(s, p)),
+      // Only a row's first planned cell names its mode; the dashed fill and the legend carry the rest.
+      cells: s.periods.map((p, i) => ({
+        ...cell(s, p),
+        firstPlanned: p.state === 'planned' && s.periods[i - 1]?.state !== 'planned',
+      })),
     }));
   });
 

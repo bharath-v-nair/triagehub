@@ -2,6 +2,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { FakeApi, FakeHub, sessionFor } from './fake-api';
+import { smallText } from './text-size';
 
 // S8 seven-site overview (step 1.11). The fixture is the real GET /overview/sites answer for the synthetic demo at
 // 14:00 IST on 10 Nov 2026 (seed 11): S01–S04 on TriageHub, S05–S07 control, period 5 of 8.
@@ -97,7 +98,7 @@ test.describe('S8 seven-site overview', () => {
     const wedge = page.locator('table.wedge');
     await expect(wedge.locator('tbody tr')).toHaveCount(7);
     await expect(wedge.locator('td.c')).toHaveCount(56);
-    await expect(wedge.locator('thead th.now')).toContainText(/P5\s*Now\s*29 Oct · so far/);
+    await expect(wedge.locator('thead th.now')).toContainText(/Period 5\s*Now\s*29 Oct · so far/);
     await expect(wedge.locator('td.c.now')).toHaveCount(7);
     for (let n = 1; n <= 7; n++) {
       const cells = wedge
@@ -117,6 +118,24 @@ test.describe('S8 seven-site overview', () => {
     await expect(
       page.getByText(/invented for this demonstration; it is not a trial result/),
     ).toBeVisible();
+  });
+
+  test("the trial's question at a glance: door to triage by arm, labelled crude", async ({
+    page,
+  }) => {
+    await open(page);
+    const crude = page.getByRole('region', {
+      name: 'Door to triage by site mode, crude comparison',
+    });
+    // The fixture's done and current periods: control medians 19–25 min, TriageHub 8–12 min.
+    await expect(crude.locator('.mode-fig.control')).toContainText(/Control periods\s*2\d\s*min/);
+    await expect(crude.locator('.mode-fig.triagehub')).toContainText(
+      /TriageHub periods\s*(?:[89]|1[0-2])\s*min/,
+    );
+    await expect(crude).toContainText('Crude, not a trial result');
+    await expect(crude).toContainText(/of \d+ site-periods/);
+    // DESIGN.md: no text under 14 px, on a laptop and on a phone.
+    expect(await smallText(page.locator('th-overview-screen'))).toEqual([]);
   });
 
   test('no zone colour and no urgency violet anywhere on the screen', async ({ page }) => {

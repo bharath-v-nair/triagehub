@@ -105,3 +105,38 @@ export function cell(site: Pick<SiteOverview, 'code'>, p: Period): Cell {
       : String(p.doorToTriageMinutes);
   return { index: p.index, mode: p.mode, state: p.state, median, minutes, count, label };
 }
+
+export interface ModeFigure {
+  /** Median of the site-period medians, whole minutes; null when no period has a figure yet. */
+  minutes: number | null;
+  /** How many site-periods it is taken over. */
+  periods: number;
+}
+
+function median(values: number[]): number | null {
+  if (!values.length) return null;
+  const v = [...values].sort((a, b) => a - b);
+  const mid = v.length >> 1;
+  return Math.round(v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2);
+}
+
+/**
+ * A crude look at the trial's question for the wedge card: door to triage under control and under TriageHub, as the
+ * median of the site-period medians over periods that have a figure (done or so far). Not adjusted for calendar time
+ * or site, as the trial's analysis will be, so the screen calls it crude. Planned periods, training and switching
+ * periods, and periods with no figure are left out.
+ */
+export function crudeComparison(sites: Pick<SiteOverview, 'periods'>[]): {
+  control: ModeFigure;
+  triagehub: ModeFigure;
+} {
+  const byMode = (mode: Period['mode']): ModeFigure => {
+    const values = sites.flatMap((s) =>
+      s.periods
+        .filter((p) => p.mode === mode && p.state !== 'planned' && p.doorToTriageMinutes != null)
+        .map((p) => p.doorToTriageMinutes as number),
+    );
+    return { minutes: median(values), periods: values.length };
+  };
+  return { control: byMode('control'), triagehub: byMode('triagehub') };
+}

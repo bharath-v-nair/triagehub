@@ -137,10 +137,33 @@
           <span class="swatch triagehub" aria-hidden="true"></span>TriageHub
           <span class="swatch planned" aria-hidden="true"></span>Planned
           <span class="sep" aria-hidden="true">·</span>
-          <span class="wide">large: median door to triage · small: arrivals</span>
+          <span class="wide">each cell: median door to triage, then arrivals</span>
           <span class="narrow">each cell: median door to triage, minutes</span>
         </p>
       </header>
+      <section class="crude" aria-label="Door to triage by site mode, crude comparison">
+        @for (m of modes(); track m.id) {
+          <dl [class]="'mode-fig ' + m.id">
+            <dt><span [class]="'swatch ' + m.id" aria-hidden="true"></span>{{ m.name }} periods</dt>
+            <dd>
+              @if (m.fig.minutes !== null) {
+                <span class="fig num">{{ m.fig.minutes }}</span
+                ><span class="unit">min</span>
+              } @else {
+                <span class="fig num" aria-hidden="true">—</span
+                ><span class="sr-only">no figure yet</span>
+              }
+              <span class="over">of {{ m.fig.periods }} site-periods</span>
+            </dd>
+          </dl>
+        }
+        <p class="crude-note">
+          Median door to triage, each site-period counted once{{
+            o.currentPeriod !== null ? '; Period ' + (o.currentPeriod + 1) + ' so far' : ''
+          }}. Crude, not a trial result: TriageHub periods fall later in the trial and sites differ,
+          and the trial's analysis adjusts for both.
+        </p>
+      </section>
       <div class="wedge-wrap">
         <table class="wedge">
           <caption class="sr-only">
@@ -152,7 +175,7 @@
               @for (p of o.periods; track p.index) {
                 <th scope="col" [class.now]="p.index === o.currentPeriod">
                   <span class="p"
-                    >P{{ p.index + 1 }}
+                    ><span class="pw">Period </span><span class="pn">{{ p.index + 1 }}</span>
                     @if (p.index === o.currentPeriod) {
                       <span class="now-tag">Now</span>
                     }
@@ -177,9 +200,11 @@
                     <span class="sr-only">{{ c.label }}</span>
                     <span aria-hidden="true">
                       @if (c.state === 'planned') {
-                        <span class="plan">{{
-                          c.mode === 'triagehub' ? 'TriageHub' : 'Control'
-                        }}</span>
+                        @if (c.firstPlanned) {
+                          <span class="plan">{{
+                            c.mode === 'triagehub' ? 'TriageHub' : 'Control'
+                          }}</span>
+                        }
                       } @else {
                         <span class="m"
                           >{{ c.minutes }}
@@ -207,8 +232,9 @@
   <p class="message">The seven-site overview is for the central trial team.</p>
 } @else if (state() === 'error') {
   <p class="message">
-    Could not load the overview.
-    <button type="button" class="btn" (click)="refresh()">Try again</button>
+    Could not load the overview. If it keeps failing, tell the system admin: live ops shows whether
+    the server is up.
+    <button type="button" class="btn btn-outline" (click)="refresh()">Try again</button>
   </p>
 } @else {
   <p class="message" role="status">Loading the seven sites…</p>

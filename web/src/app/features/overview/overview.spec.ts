@@ -1,5 +1,6 @@
 import {
   cell,
+  crudeComparison,
   formatMinutes,
   formatPercent,
   headline,
@@ -116,5 +117,50 @@ describe('S8 overview view model', () => {
         { index: 1, mode: 'triagehub', state: 'past', arrivals: 123456, doorToTriageMinutes: 11 },
       ).count,
     ).toBe('1,23,456');
+  });
+
+  it('compares door to triage by mode over periods with data only, and says nothing from no data', () => {
+    const p = (
+      index: number,
+      mode: SiteOverview['periods'][number]['mode'],
+      state: 'past' | 'current' | 'planned',
+      doorToTriageMinutes: number | null,
+    ) => ({ index, mode, state, arrivals: 100, doorToTriageMinutes });
+    const a = {
+      ...site('S01', 'triagehub', null),
+      periods: [
+        p(0, 'control', 'past', 20),
+        p(1, 'triagehub', 'past', 9),
+        p(2, 'triagehub', 'current', 11),
+      ],
+    };
+    const b = {
+      ...site('S02', 'control', null),
+      periods: [
+        p(0, 'control', 'past', 24),
+        p(1, 'control', 'past', null),
+        p(2, 'control', 'current', 22),
+        // Planned periods have no figures yet, and a training period is neither arm.
+        p(3, 'triagehub', 'planned', 5),
+        p(4, 'training', 'past', 1),
+      ],
+    };
+    expect(crudeComparison([a, b])).toEqual({
+      control: { minutes: 22, periods: 3 },
+      triagehub: { minutes: 10, periods: 2 },
+    });
+    // An even count with a half-minute middle rounds up: 9 and 12 → 11.
+    expect(
+      crudeComparison([
+        {
+          ...site('S04', 'triagehub', null),
+          periods: [p(1, 'triagehub', 'past', 9), p(2, 'triagehub', 'past', 12)],
+        },
+      ]).triagehub,
+    ).toEqual({ minutes: 11, periods: 2 });
+    expect(crudeComparison([site('S03', 'control', null)])).toEqual({
+      control: { minutes: null, periods: 0 },
+      triagehub: { minutes: null, periods: 0 },
+    });
   });
 });
