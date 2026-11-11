@@ -1,4 +1,5 @@
 import type { Schemas } from '../../core/api/api';
+import type { StatusItem } from '../kit/status-chip';
 import {
   type BoardItem,
   type BoardRow,
@@ -6,8 +7,7 @@ import {
   boardRows,
   fitColumn,
   needs,
-  retriageNote,
-  waitState,
+  rowStatus,
 } from '../board/board';
 
 export type WallBoardItem = Schemas['WallBoardItem'];
@@ -55,40 +55,53 @@ export function wallRows(items: WallBoardItem[], now: number): WallRow[] {
   });
 }
 
-/** A tile's status line; `rules` puts the "↑ Rules say <zone>" chip before the words. */
+/** A tile's status: up to two of the board chip's items, most urgent first, then "With" (quiet) when nothing needs action. */
 export interface TileStatus {
-  text: string;
-  hot: boolean;
-  rules?: string;
+  parts: Pick<StatusItem, 'tone' | 'icon' | 'short'>[];
+  with: string | null;
 }
 
+/** Two pills fit a tile read at 3–5 m; a third need is on the doctor's board and in "Needs doctor now". */
+const TILE_PARTS = 2;
+
 /**
- * One short line per tile, read at 3–5 m, most urgent first (wall board mockup): Red not seen (or, for a lower zone, "Rules say
- * Red · not seen": never worded as if the patient were in Red), a late (re-)triage, a late wait, a (re-)triage due soon, a wait
- * near its target, then "With". Every hot line is violet with words (ADR 0019 §4); null when nothing needs saying.
+ * One tile's status, read at 3–5 m: the doctor board's own chip items (`rowStatus`: same words, same tones, same order, the
+ * most urgent tone first; ADR 0019 §2), so the TV can never read calmer than the board. The TV has no tooltip, so it shows the
+ * top two items as pills rather than "+N". "With <doctor>" stays under them; alone (quiet) when nothing needs action.
  */
 export function tileStatus(r: WallRow, now: number): TileStatus | null {
-  const w = waitState(r);
-  const late = w.level === 'over' || w.level === 'critical';
-  if (r.rulesZone === 'red' && !r.seen) return { text: 'not seen', hot: true, rules: 'red' };
-  if (r.zone === 'red' && !r.seen)
-    return { text: late ? `Red not seen · ${w.over} min over` : 'Red not seen', hot: true };
-  const rt = retriageNote(r, now);
-  const what = r.zone ? 're-triage' : 'triage';
-  const min = r.dueAt ? Math.abs(Math.round((Date.parse(r.dueAt) - now) / 60_000)) : null;
-  const mins = min === null || Number.isNaN(min) ? '' : ` ${min} min`;
-  if (rt && rt.state !== 'due-soon') return { text: `${what} late${mins}`, hot: true };
-  if (late) return { text: `${w.over} min over target`, hot: true };
-  if (rt) return { text: mins ? `${what} in${mins}` : `${what} due soon`, hot: true };
-  if (w.level === 'due' && w.target)
-    return { text: `${w.target - w.min} min to target`, hot: true };
-  if (r.withDoctor) return { text: `With ${r.withDoctor}`, hot: false };
-  if (r.seen) return { text: 'With doctor', hot: false };
-  return null;
+  const parts = rowStatus(r, now)
+    .slice(0, TILE_PARTS)
+    .map(({ tone, icon, short }) => ({ tone, icon, short }));
+  const withWho = r.withDoctor ? `With ${r.withDoctor}` : r.seen ? 'With doctor' : null;
+  return parts.length || withWho ? { parts, with: withWho } : null;
 }
 
 /** "Needs doctor now" on the TV: the board's own list (no signs of life, rules more urgent, Red not seen, unknown zone). */
 export const wallNeeds = (rows: WallRow[]): Need<WallRow>[] => needs(rows);
+
+/** One marker in "Needs doctor now" with every token it applies to, in the list's order. */
+export interface NeedGroup {
+  kind: Need['kind'];
+  rulesZone: string | null;
+  tokens: string[];
+}
+
+/**
+ * "Needs doctor now" on the TV, one marker per kind ("▲ Red not seen 052 116 117"), so a busy shift's strip stays one line
+ * and leaves the wall to the tiles; the order (most urgent kind first, then the list's own order) is kept. Rules more urgent
+ * are grouped per rules zone.
+ */
+export function needGroups(list: Need<WallRow>[]): NeedGroup[] {
+  const out: NeedGroup[] = [];
+  for (const { row, kind } of list) {
+    const rulesZone = kind === 'rules' ? (row.rulesZone ?? null) : null;
+    const g = out.find((o) => o.kind === kind && o.rulesZone === rulesZone);
+    if (g) g.tokens.push(row.token);
+    else out.push({ kind, rulesZone, tokens: [row.token] });
+  }
+  return out;
+}
 
 export type WallDensity = 'normal' | 'compact' | 'dense';
 

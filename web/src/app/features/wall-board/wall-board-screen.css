@@ -94,10 +94,7 @@
 }
 .wall[data-density='dense'] .wall-item .meta,
 .wall[data-density='dense'] .wall-item .wait {
-  font-size: 24px;
-}
-.wall[data-density='dense'] .wall-item .st {
-  font-size: 20px;
+  font-size: 28px;
 }
 .message {
   align-items: center;
@@ -136,32 +133,144 @@
 .wall-item .meta:empty {
   display: none;
 }
-/* Design review (3 m): status lines at least 24 px; "With" in near-foreground semibold; the synthetic tag readable. */
-.wall-item > .st {
+/* Read at 3 m (design review): every key text at least 28 px at 1920×1080 (tokens, waits, statuses, group counts, needs). */
+.wall-h {
+  font-size: 28px;
+}
+.wall-grp-h,
+.wall-needs .zone-badge,
+.wall-needs .flag-hot,
+.wall-needs h2 {
+  font-size: 28px;
+}
+.wall-legend {
   font-size: 24px;
 }
-.wall-item > .st .flag-hot {
-  font-size: 22px;
-  margin-right: 6px;
+/* Zone chip and count on one line, the target and "N over target" under it: short lines that never wrap in the column. */
+.gh-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
-.wall-item > .st:not(.hot) {
+.gh-top .count {
+  font-size: 36px;
+  line-height: 1;
+}
+.wall-grp-h {
+  gap: 4px;
+}
+/* A full department (49 or more, 7 tiles a row): statuses step down to 24 px so a tile keeps to two or three lines. */
+.wall[data-density='dense'] .wall-item > .st {
+  font-size: 24px;
+}
+/* The status line in the doctor board's chip tones (kit status chip, ADR 0019 §4): critical solid violet, late violet tint,
+   soon quiet outline; "With" plain. Words always. One pill per phrase ("Not seen", "4 min over"), so a status that wraps on
+   a narrow tile breaks between phrases, and a phrase longer than the tile is cloned per line, never a stretched blob. */
+.wall-item > .st {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.wall-item > .st.with {
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--foreground);
+}
+.pill {
+  padding: 1px 12px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.pill svg {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 4px;
+  vertical-align: -0.05em;
+}
+.pill[data-tone='critical'] {
+  background: var(--timer-critical-fill);
+  border-color: var(--timer-critical-edge);
+  color: var(--timer-critical-ink);
+}
+.pill[data-tone='late'] {
+  background: var(--timer-due-soon-tint);
+  border-color: var(--timer-due-soon-edge);
+  color: var(--timer-due-soon-fg);
+}
+.pill[data-tone='soon'] {
+  border-color: var(--border);
+  color: var(--muted-foreground);
+}
+.pill[data-tone='note'] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   color: var(--foreground);
   font-weight: 600;
 }
-.wall-h .synthetic-tag {
-  font-size: 16px;
-  padding: 2px 8px;
+.wall-item .wait-bar {
+  min-width: 0;
 }
-.census {
-  font-size: 26px;
+.wall-item .meta {
+  overflow: hidden;
 }
-.more-t {
-  font-size: 26px;
-  white-space: nowrap;
-  color: var(--foreground);
-}
-/* Not live: everything below the header and the banner greys out, zone chips and violet counts included. */
-.wall.stale > :not(.wall-h):not(.wall-stale) {
+/* Not live: everything below the header and the banner greys out and fades, zone chips and violet counts included, so an
+   old board never passes for a current one from across the room. */
+.wall.stale > :not(.wall-h):not(.wall-stale),
+.wall.stale .census {
   filter: grayscale(1);
-  opacity: 0.75;
+  opacity: 0.5;
+}
+/* A new tile (DESIGN.md §Motion): slides in 8 px and holds a petrol ring for 2 s; transform and opacity only. */
+.wall-arrive {
+  position: relative;
+  /* wall-hold keeps the class (and its ring) for 2 s: the enter binding waits for the tile's own longest animation only. */
+  animation:
+    wall-in 200ms cubic-bezier(0.2, 0, 0, 1),
+    wall-hold 2s linear;
+}
+.wall-arrive::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 3px solid var(--primary);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  animation: wall-ring 2s cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes wall-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes wall-hold {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes wall-ring {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wall {
+    transition: none;
+  }
+  .wall-arrive,
+  .wall-arrive::after {
+    animation: none;
+  }
 }

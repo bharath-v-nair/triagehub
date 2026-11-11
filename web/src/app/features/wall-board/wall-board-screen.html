@@ -9,9 +9,7 @@
           ><strong class="mono">{{ rows().length }}</strong> in department</span
         >
         @if (stale()) {
-          <span class="status-chip" data-status="offline" role="status" data-testid="live"
-            >Not live · last update {{ since() }}</span
-          >
+          <span class="sr-only" role="status" data-testid="live">Not live</span>
         } @else if (live.state() === 'polling') {
           <span class="status-chip" data-status="connecting" role="status" data-testid="live"
             >Updates every 10 s</span
@@ -43,9 +41,8 @@
       @if (needs().length > 0) {
         <section class="wall-needs" aria-labelledby="wn-h" data-testid="wall-needs">
           <h2 id="wn-h"><svg thIcon="alert"></svg>Needs doctor now</h2>
-          @for (n of needs(); track n.row.arrivalId) {
+          @for (n of needGroups(); track n.kind + n.rulesZone) {
             <span class="item" data-testid="need">
-              <span class="tok">{{ n.row.token }}</span>
               @switch (n.kind) {
                 @case ('no_signs_of_life') {
                   <span class="dead-marker"
@@ -54,7 +51,7 @@
                 }
                 @case ('rules') {
                   <span class="flag flag-hot"
-                    ><svg thIcon="arrowUp"></svg>Rules say {{ zoneWord(n.row.rulesZone) }}</span
+                    ><svg thIcon="arrowUp"></svg>Rules say {{ zoneWord(n.rulesZone) }}</span
                   >
                 }
                 @case ('red') {
@@ -67,6 +64,9 @@
                   <span class="flag flag-hot"><svg thIcon="alert"></svg>Check the zone</span>
                 }
               }
+              @for (t of n.tokens; track t) {
+                <span class="tok">{{ t }}</span>
+              }
             </span>
           }
         </section>
@@ -75,13 +75,16 @@
       @for (g of groups(); track g.zone) {
         <section class="wall-grp" [attr.aria-label]="g.label" [attr.data-zone]="g.zone">
           <div class="wall-grp-h">
-            <th-zone-chip [zone]="g.zone === 'none' ? null : g.zone" />
-            <span
-              ><strong class="mono">{{ g.rows.length }}</strong>
-              @if (g.target) {
-                · <span class="target">target {{ g.target }} min</span>
-              }
-            </span>
+            <span class="gh-top"
+              ><th-zone-chip [zone]="g.zone === 'none' ? null : g.zone" /><strong
+                class="mono count"
+                data-testid="group-count"
+                >{{ g.rows.length }}</strong
+              ></span
+            >
+            @if (g.target) {
+              <span class="target">target {{ g.target }} min</span>
+            }
             @if (g.late > 0) {
               <span class="late">{{ g.late }} over target</span>
             }
@@ -95,25 +98,32 @@
             >
               @for (r of g.shown; track r.arrivalId) {
                 @let st = tileStatus(r, now());
-                <li class="wall-item" [attr.data-z]="r.zone ?? 'none'" data-testid="tile">
+                <li
+                  class="wall-item"
+                  [attr.data-z]="r.zone ?? 'none'"
+                  data-testid="tile"
+                  [animate.enter]="arrive()"
+                >
                   <span class="tok">{{ r.token }}</span>
                   <span class="meta">
                     @if (!r.seen) {
                       <th-wait [row]="r" [note]="false" />
                     }
                   </span>
-                  @if (st) {
-                    <span class="st" [class.hot]="st.hot">
-                      @if (st.rules) {
-                        <span class="flag flag-hot"
-                          ><svg thIcon="arrowUp"></svg>Rules say {{ zoneWord(st.rules) }}</span
+                  @if (st?.parts?.length) {
+                    <span class="st" data-testid="tile-status">
+                      @for (p of st!.parts; track p.short) {
+                        <span class="pill" [attr.data-tone]="p.tone">
+                          @if (p.icon === 'arrowUp') {
+                            <svg thIcon="arrowUp"></svg>
+                          }
+                          {{ p.short }}</span
                         >
                       }
-                      {{ st.text }}</span
-                    >
+                    </span>
                   }
-                  @if (r.withDoctor && st?.hot) {
-                    <span class="st with">With {{ r.withDoctor }}</span>
+                  @if (st?.with) {
+                    <span class="st with">{{ st!.with }}</span>
                   }
                 </li>
               }

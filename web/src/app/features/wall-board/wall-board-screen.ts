@@ -19,7 +19,15 @@ import { ZoneChip, zoneWord } from '../../ui/zone-chip';
 import { type GroupZone, hasAlert, zoneGroups } from '../board/board';
 import { WaitCell } from '../board/wait-cell';
 import { isStale } from '../display/display';
-import { fitWall, rowBudget, tileStatus, wallLayout, wallNeeds, wallRows } from './wall-board';
+import {
+  fitWall,
+  needGroups,
+  rowBudget,
+  tileStatus,
+  wallLayout,
+  wallNeeds,
+  wallRows,
+} from './wall-board';
 import { WallBoardFeed } from './wall-board-feed';
 import { WallPairing, spaced } from './wall-pairing';
 
@@ -82,6 +90,7 @@ export class WallBoardScreen {
 
   protected readonly rows = computed(() => wallRows(this.feed.items(), this.now()));
   protected readonly needs = computed(() => wallNeeds(this.rows()));
+  protected readonly needGroups = computed(() => needGroups(this.needs()));
   protected readonly layout = computed(() => wallLayout(this.rows().length));
   /** Rows of tiles the screen holds, measured after a render that overflowed; unlimited until then. */
   readonly #budget = signal(Infinity);
@@ -152,16 +161,24 @@ export class WallBoardScreen {
   );
   protected readonly code = computed(() => spaced(this.pairing.code() ?? ''));
   protected readonly zoneWord = zoneWord;
+  /**
+   * The enter class for a new tile (DESIGN.md §Motion: slide in 8 px, a 2 s petrol ring): empty until the first board has
+   * been drawn, so opening the screen never animates every tile.
+   */
+  protected readonly arrive = signal('');
+  #arriveSoon: ReturnType<typeof setTimeout> | undefined;
+  /** One grow pass after the department changes shape, so freed room fills again without first drawing every tile. */
+  #regrow = false;
   protected readonly tileStatus = tileStatus;
 
   constructor() {
     const destroy = inject(DestroyRef);
     // A TV cannot scroll: after a render that overflows, take off as many tile rows as the measured overflow needs (usually one
-    // pass; it settles because the budget only goes down, to 0 at most), from the biggest quiet group first (rowBudget). A new
-    // shape starts again from everything shown.
+    // pass), from the biggest quiet group first (rowBudget). A new shape keeps the budget and may grow it once by the free
+    // rows measured above the legend, so it settles (one grow, then cuts only) and never flashes an overflowing frame.
     effect(() => {
       this.#shape();
-      untracked(() => this.#budget.set(Infinity));
+      this.#regrow = true;
     });
     afterRenderEffect(() => {
       const groups = this.groups();
@@ -169,15 +186,37 @@ export class WallBoardScreen {
       const wall = this.wallEl()?.nativeElement;
       const tile = wall?.querySelector<HTMLElement>('.wall-item');
       if (!wall || !tile) return;
+      // Turned on a moment after the first board is drawn: the enter binding is read after this render, so setting it now
+      // would animate every tile of the first board.
+      if (!this.#arriveSoon)
+        this.#arriveSoon = setTimeout(() => this.arrive.set('wall-arrive'), 500);
+      const regrow = this.#regrow;
+      this.#regrow = false;
       const over = wall.scrollHeight - wall.clientHeight;
-      if (over <= 1) return;
       const gap = parseFloat(getComputedStyle(tile.parentElement!).rowGap) || 0;
+      const rowH = tile.offsetHeight + gap;
       const shown = groups.reduce(
         (n, g) => n + Math.ceil((g.shown.length + (g.hidden.length ? 1 : 0)) / cols),
         0,
       );
-      const cut = Math.ceil(over / (tile.offsetHeight + gap));
-      untracked(() => this.#budget.set(Math.max(0, shown - cut)));
+      if (over > 1) {
+        untracked(() => this.#budget.set(Math.max(0, shown - Math.ceil(over / rowH))));
+        return;
+      }
+      // Room freed (fewer patients, a shorter "Needs doctor now"): bring hidden tiles back by the rows that now fit. Never a
+      // reset to "everything", which would draw an overflowing frame and cut it again (a visible flicker on the TV).
+      const legend = wall.querySelector<HTMLElement>('.wall-legend');
+      const last = legend?.previousElementSibling as HTMLElement | null;
+      const free =
+        legend && last
+          ? legend.offsetTop -
+            (last.offsetTop + last.offsetHeight) -
+            (parseFloat(getComputedStyle(wall).rowGap) || 0)
+          : 0;
+      const hidden = groups.some((g) => g.hidden.length > 0);
+      if (regrow && hidden && free >= rowH) {
+        untracked(() => this.#budget.set(shown + Math.floor(free / rowH)));
+      }
     });
     const fit = () =>
       this.scale.set(Math.min(window.innerWidth / DESIGN_W, window.innerHeight / DESIGN_H));
@@ -250,6 +289,7 @@ export class WallBoardScreen {
       clearInterval(tick);
       clearInterval(timer);
       clearInterval(rehub);
+      clearTimeout(this.#arriveSoon);
       unlisten();
     });
     void this.feed.load();

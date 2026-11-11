@@ -13,9 +13,9 @@ test.describe('Staff wall board (ADR 0019 §10)', () => {
     await openWall(page, api);
 
     await expect(page.getByTestId('need')).toHaveText([
-      /061\s*No signs of life · doctor now/,
-      /058\s*Rules say Red/,
-      /052\s*Red\s*not seen/,
+      /No signs of life · doctor now\s*061/,
+      /Rules say Red\s*058/,
+      /Red\s*not seen\s*052/,
     ]);
     await expect(group(page, 'Not triaged').getByTestId('tile')).toHaveCount(2);
     await expect(group(page, 'Red').getByTestId('tile')).toHaveCount(2);
@@ -23,10 +23,11 @@ test.describe('Staff wall board (ADR 0019 §10)', () => {
     await expect(group(page, 'Green').getByTestId('tile').first()).toContainText('058');
     await expect(group(page, 'Green').getByTestId('tile').last()).toContainText('040');
     await expect(group(page, 'Yellow')).toContainText('1 over target');
-    await expect(tile(page, '052')).toContainText('Red not seen');
-    await expect(tile(page, '047')).toContainText('re-triage late 4 min');
-    await expect(tile(page, '041')).toContainText('18 min over target');
-    await expect(tile(page, '049')).toContainText('re-triage in 3 min');
+    await expect(tile(page, '052')).toContainText('4 min over');
+    await expect(tile(page, '058')).toContainText('Rules: Red');
+    await expect(tile(page, '047')).toContainText('Re-triage 4 min late');
+    await expect(tile(page, '041')).toContainText('18 min over');
+    await expect(tile(page, '049')).toContainText('Re-triage in 3 min');
     await expect(tile(page, '044')).toContainText('With Dr Anil K');
     await expect(page.getByTestId('live')).toHaveText('Live');
     // A paired TV: no staff header, no sign-in, no lock.
@@ -71,6 +72,8 @@ test.describe('Staff wall board (ADR 0019 §10)', () => {
     await expect(page.getByRole('alert')).toContainText('Not live · board as of');
     await expect(page.getByRole('alert')).toContainText('check the Red area in person');
     await expect(page.getByTestId('live')).toContainText('Not live');
+    // The census greys with the board: a bright "23 in department" beside "Not live" would read as current.
+    await expect(page.getByTestId('census')).toHaveCSS('opacity', '0.5');
     await expect(page.getByTestId('clock')).toHaveCount(0);
     await expect(tile(page, '052')).toBeVisible();
   });
@@ -166,4 +169,147 @@ test.describe('Staff wall board (ADR 0019 §10)', () => {
     await expect(group(page, 'Red').getByTestId('tile').first()).toBeVisible();
     await expect(page.getByTestId('overfull')).toHaveCount(0);
   });
+
+  test('read at 3 m: tokens, waits, statuses, group counts and "Needs doctor now" are at least 28 px on a 1080p TV', async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name !== 'tv-1920', '1920×1080 only');
+    await openWall(page, wallApi());
+    await expect(page.getByTestId('live')).toHaveText('Live');
+    const sizes = await page.evaluate(() =>
+      [
+        '.wall-item .tok',
+        '.wall-item .wait-n',
+        '[data-testid="tile-status"] .pill',
+        '.wall-item > .st.with',
+        '[data-testid="group-count"]',
+        '.wall-grp-h .target',
+        '.wall-grp-h .late',
+        '.wall-needs .tok',
+        '.wall-needs .item',
+        '.wall-h',
+      ].map((sel) => {
+        const all = [...document.querySelectorAll<HTMLElement>(sel)];
+        return [
+          sel,
+          all.length,
+          Math.min(...all.map((e) => parseFloat(getComputedStyle(e).fontSize))),
+        ] as const;
+      }),
+    );
+    for (const [sel, count, px] of sizes) {
+      expect(count, sel).toBeGreaterThan(0);
+      expect(px, sel).toBeGreaterThanOrEqual(28);
+    }
+  });
+
+  test('a live update with hidden tiles never redraws the whole department first (no flicker), and keeps the order', async ({
+    page,
+  }) => {
+    const many = [
+      ...department(),
+      ...Array.from({ length: 40 }, () => wall({ zone: 'green', arrivedAt: ago(15) })),
+    ];
+    const api = wallApi(many);
+    const hub = await openWall(page, api);
+    await expect(page.getByTestId('live')).toHaveText('Live');
+    await expect(group(page, 'Green').getByTestId('more')).toBeVisible();
+    const before = await page.getByTestId('tile').count();
+    await page.evaluate(() => {
+      const w = window as unknown as { maxTiles: number };
+      w.maxTiles = 0;
+      new MutationObserver(() => {
+        w.maxTiles = Math.max(w.maxTiles, document.querySelectorAll('[data-testid="tile"]').length);
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+
+    api.wallBoard = [...many, wall({ token: '099', zone: 'green', arrivedAt: ago(1) })];
+    hub.push('wallChanged', { version: 41 });
+    await expect(group(page, 'Green').getByTestId('more')).toContainText(/\+\d+/);
+    await page.waitForTimeout(1_000);
+
+    const most = await page.evaluate(() => (window as unknown as { maxTiles: number }).maxTiles);
+    expect(most).toBeLessThanOrEqual(before + 1);
+  });
+
+  test('reduced motion: a new tile appears with no slide or ring, and the burn-in shift does not glide', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const api = wallApi();
+    const hub = await openWall(page, api);
+    await expect(page.getByTestId('live')).toHaveText('Live');
+
+    api.wallBoard = [...department(), wall({ token: '066', zone: 'green', arrivedAt: ago(1) })];
+    hub.push('wallChanged', { version: 41 });
+    await expect(tile(page, '066')).toBeVisible();
+
+    const moving = await tile(page, '066').evaluate(
+      (e) => e.getAnimations({ subtree: true }).length,
+    );
+    expect(moving).toBe(0);
+    const glide = await page
+      .locator('.wall')
+      .evaluate((e) => getComputedStyle(e).transitionDuration);
+    expect(glide).toMatch(/^0s/);
+  });
+
+  test('a new tile slides in and holds a petrol ring; the first board drawn does not animate', async ({
+    page,
+  }) => {
+    // The enter class lives only while it animates: record every tile that gets it, from the first board on.
+    await page.addInitScript(() => {
+      const w = window as unknown as { arrived: string[] };
+      w.arrived = [];
+      new MutationObserver((list) => {
+        for (const m of list) {
+          const el = m.target;
+          if (el instanceof HTMLElement && el.classList.contains('wall-arrive'))
+            w.arrived.push(el.textContent?.trim().slice(0, 3) ?? '');
+        }
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    });
+
+    const base = department();
+    const api = wallApi(base);
+    const hub = await openWall(page, api);
+    await expect(page.getByTestId('live')).toHaveText('Live');
+    await page.waitForTimeout(600);
+    api.wallBoard = [...base, wall({ token: '066', zone: 'green', arrivedAt: ago(1) })];
+    hub.push('wallChanged', { version: 41 });
+    await expect(tile(page, '066')).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { arrived: string[] }).arrived)).toEqual(
+      ['066'],
+    );
+    // The ring holds for about 2 s, not just the 200 ms slide.
+    await page.waitForTimeout(1_200);
+    await expect(tile(page, '066')).toHaveClass(/wall-arrive/);
+  });
+
+  for (const [w, h] of [
+    [1920, 1080],
+    [3840, 2160],
+  ] as const) {
+    test(`when room frees up, hidden tiles come back without a reload (${w}×${h})`, async ({
+      page,
+    }) => {
+      test.skip(test.info().project.name !== 'tv-1920', 'sets its own TV size');
+      await page.setViewportSize({ width: w, height: h });
+      const base = department();
+      const quiet = Array.from({ length: 40 }, () => wall({ zone: 'green', arrivedAt: ago(15) }));
+      const api = wallApi([...base, ...quiet]);
+      const hub = await openWall(page, api);
+      await expect(page.getByTestId('live')).toHaveText('Live');
+      await expect(group(page, 'Green').getByTestId('more')).toBeVisible();
+
+      // Most quiet patients leave: everyone left fits, so nobody stays behind "+N more".
+      api.wallBoard = [...base, ...quiet.slice(0, 8)];
+      hub.push('wallChanged', { version: 41 });
+
+      await expect(group(page, 'Green').getByTestId('more')).toHaveCount(0);
+      await expect(group(page, 'Green').getByTestId('tile')).toHaveCount(6 + 8);
+      const fits = await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
+      expect(fits).toBe(true);
+    });
+  }
 });

@@ -1,12 +1,14 @@
 import {
   type WallBoardItem,
   fitWall,
+  needGroups,
   rowBudget,
   tileStatus,
   wallLayout,
   wallNeeds,
   wallRows,
 } from './wall-board';
+import { rowStatus } from '../board/board';
 
 const T = Date.parse('2026-11-09T10:00:00Z');
 const at = (min: number) => new Date(T + min * 60_000).toISOString();
@@ -93,52 +95,87 @@ describe('wallRows (the display-safe projection, read with the board functions)'
   });
 });
 
-describe('tileStatus (one short line per tile, most urgent first)', () => {
-  const one = (o: Partial<WallBoardItem>) => tileStatus(wallRows([item(o)], T)[0], T);
+describe('tileStatus (the doctor board chip items, never calmer than the board)', () => {
+  const row = (o: Partial<WallBoardItem>) => wallRows([item(o)], T)[0];
+  const one = (o: Partial<WallBoardItem>) => tileStatus(row(o), T);
+  const words = (o: Partial<WallBoardItem>) => one(o)?.parts.map((p) => `${p.tone}:${p.short}`);
 
-  it('Red not seen comes first, with how far over the Red target', () => {
-    expect(one({ zone: 'red', arrivedAt: at(-2) })).toEqual({ text: 'Red not seen', hot: true });
-    expect(one({ zone: 'red', arrivedAt: at(-14) })?.text).toBe('Red not seen · 4 min over');
+  it('uses the board chip items word for word, in the same order and tones', () => {
+    for (const o of [
+      { zone: 'red', arrivedAt: at(-2) },
+      { zone: 'red', arrivedAt: at(-14) },
+      { zone: 'yellow', timerState: 'overdue', nextRetriageDueAt: at(-8) },
+      { zone: 'yellow', arrivedAt: at(-45) },
+      { zone: 'yellow', timerState: 'due_soon', nextRetriageDueAt: at(4) },
+      { zone: 'green', rulesZone: 'yellow', alert: true },
+    ] as Partial<WallBoardItem>[]) {
+      const board = rowStatus(row(o), T).slice(0, 2);
+      expect(one(o)?.parts).toEqual(board.map(({ tone, icon, short }) => ({ tone, icon, short })));
+    }
   });
 
-  it('a lower zone the rules say is Red reads as the rules, never as a Red patient', () => {
-    expect(one({ zone: 'green', rulesZone: 'red' })).toEqual({
-      text: 'not seen',
-      hot: true,
-      rules: 'red',
-    });
+  it('Red not seen, a late wait, a late or due re-triage', () => {
+    expect(words({ zone: 'red', arrivedAt: at(-2) })).toEqual(['critical:Not seen']);
+    expect(
+      words({
+        zone: 'yellow',
+        arrivedAt: at(-10),
+        timerState: 'overdue',
+        nextRetriageDueAt: at(-8),
+      }),
+    ).toEqual(['late:Re-triage 8 min late']);
+    expect(
+      words({
+        zone: 'yellow',
+        arrivedAt: at(-10),
+        timerState: 'due_soon',
+        nextRetriageDueAt: at(4),
+      }),
+    ).toEqual(['soon:Re-triage in 4 min']);
   });
 
-  it('a late re-triage, then a late wait, then a re-triage due soon', () => {
-    expect(one({ zone: 'yellow', timerState: 'overdue', nextRetriageDueAt: at(-8) })).toEqual({
-      text: 're-triage late 8 min',
-      hot: true,
-    });
-    expect(one({ zone: null, timerState: 'critical', nextRetriageDueAt: at(-12) })?.text).toBe(
-      'triage late 12 min',
+  it('fails safe: the most urgent tone leads (a wait far over target beats a plain late re-triage)', () => {
+    expect(
+      words({
+        zone: 'yellow',
+        arrivedAt: at(-75),
+        timerState: 'overdue',
+        nextRetriageDueAt: at(-8),
+      }),
+    ).toEqual(['critical:45 min over', 'late:Re-triage 8 min late']);
+  });
+
+  it('fails safe: rules more urgent, an alert, and no signs of life always say so, seen or not', () => {
+    expect(words({ zone: 'green', rulesZone: 'yellow', alert: true })?.[0]).toBe(
+      'critical:Rules: Yellow',
     );
-    expect(one({ zone: 'yellow', arrivedAt: at(-45) })).toEqual({
-      text: '15 min over target',
-      hot: true,
-    });
-    expect(one({ zone: 'yellow', timerState: 'due_soon', nextRetriageDueAt: at(4) })?.text).toBe(
-      're-triage in 4 min',
-    );
+    expect(
+      words({
+        zone: 'green',
+        rulesZone: 'red',
+        alert: true,
+        stage: 'seen',
+        withDoctor: 'Dr Anil K',
+      })?.[0],
+    ).toBe('critical:Rules: Red');
+    expect(words({ zone: 'green', alert: true })?.[0]).toBe('late:Check triage');
+    expect(
+      words({ zone: null, stage: 'registered', status: 'awaiting_death_confirmation' }),
+    ).toEqual(['critical:No signs of life']);
   });
 
-  it('a wait near its target says so in words, not only with the bar (ADR 0019 §4)', () => {
-    expect(one({ zone: 'yellow', arrivedAt: at(-25) })).toEqual({
-      text: '5 min to target',
-      hot: true,
-    });
+  it('a past due time never reads "in N min"', () => {
+    expect(
+      words({ zone: 'yellow', timerState: 'due_soon', nextRetriageDueAt: at(-3) })?.[0],
+    ).toMatch(/late|overdue/);
   });
 
-  it('with a doctor: "With" and the name, quiet; nothing for an on-time wait', () => {
-    expect(one({ zone: 'yellow', withDoctor: 'Dr Anil K' })).toEqual({
-      text: 'With Dr Anil K',
-      hot: false,
+  it('"With" the doctor under the pills, alone and quiet when nothing needs action; nothing for an on-time wait', () => {
+    expect(one({ zone: 'yellow', withDoctor: 'Dr Anil K', stage: 'seen' })).toEqual({
+      parts: [],
+      with: 'With Dr Anil K',
     });
-    expect(one({ zone: 'yellow', stage: 'seen' })?.text).toBe('With doctor');
+    expect(one({ zone: 'yellow', stage: 'seen' })?.with).toBe('With doctor');
     expect(one({ zone: 'green', arrivedAt: at(-5) })).toBeNull();
   });
 });
@@ -160,6 +197,25 @@ describe('wallNeeds ("Needs doctor now" on the TV)', () => {
       ['M', 'rules'],
       ['R2', 'red'],
       ['R1', 'red'],
+    ]);
+  });
+});
+
+describe('needGroups (one marker per kind, every token beside it)', () => {
+  it('groups by kind in the list order, rules per rules zone, keeping each token once', () => {
+    const rows = wallRows(
+      [
+        item({ token: '052', zone: 'red', arrivedAt: at(-14) }),
+        item({ token: '058', zone: 'green', rulesZone: 'red', alert: true }),
+        item({ token: '061', zone: 'red', arrivedAt: at(-3) }),
+        item({ token: '070', zone: 'green', rulesZone: 'yellow', alert: true }),
+      ],
+      T,
+    );
+    expect(needGroups(wallNeeds(rows))).toEqual([
+      { kind: 'rules', rulesZone: 'red', tokens: ['058'] },
+      { kind: 'rules', rulesZone: 'yellow', tokens: ['070'] },
+      { kind: 'red', rulesZone: null, tokens: ['052', '061'] },
     ]);
   });
 });
