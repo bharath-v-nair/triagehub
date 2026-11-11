@@ -7,7 +7,10 @@ import {
   buildTriage,
   complaintGroups,
   confirmedZone,
+  isUndecided,
+  listHeading,
   pregnancyAsked,
+  sectionsMissing,
 } from './triage-command';
 
 const ids = { ruleVersionId: crypto.randomUUID(), performedAt: '2026-10-29T10:00:00.000Z' };
@@ -261,5 +264,59 @@ describe('complaintGroups (form items from the rule version, in form order)', ()
 
   it('is empty for a missing rule version', () => {
     expect(complaintGroups(null)).toEqual([]);
+  });
+});
+
+describe('listHeading (a G.O. list title in words, never its section code)', () => {
+  it('keeps the zone and drops the form letter', () => {
+    expect(listHeading('RED — B. MEDICAL — FAST TRACK')).toEqual({
+      zone: 'red',
+      label: 'Red · Medical: fast track',
+    });
+    expect(listHeading('GREEN — B. MEDICAL')).toEqual({ zone: 'green', label: 'Green · Medical' });
+    expect(listHeading('YELLOW — C. TRAUMA — Injuries Identified')).toEqual({
+      zone: 'yellow',
+      label: 'Yellow · Trauma: injuries identified',
+    });
+    expect(listHeading('RED — Mechanism of Injury')?.label).toBe('Red · Mechanism of injury');
+  });
+
+  it('a title with no zone is not given one', () => {
+    expect(listHeading('Gap fill (provisional)')).toBeNull();
+  });
+
+  it('every list title of rule version 2 reads without a section code', () => {
+    const titles = complaintGroups(ruleSet).flatMap((g) => g.sections.map((s) => s.title));
+    for (const t of titles) expect(listHeading(t)?.label ?? t).not.toMatch(/\b[A-C]\.\s/);
+  });
+});
+
+describe('sectionsMissing (the form sections the nav marks as still needed)', () => {
+  it('maps each rule input to its A–E section', () => {
+    expect([...sectionsMissing(['spo2', 'avpuOrGcs', 'cervicalSpine'])].sort()).toEqual([
+      'b',
+      'd',
+      'inj',
+    ]);
+    expect(sectionsMissing(['ageMonths', 'pregnancy'])).toEqual(new Set(['id']));
+  });
+
+  it('an input it does not know marks no section rather than a wrong one', () => {
+    expect(sectionsMissing(['somethingNew'])).toEqual(new Set());
+  });
+});
+
+describe('isUndecided (incomplete with nothing left to enter)', () => {
+  const e = (over: Partial<Evaluation>): Evaluation => ({ ...result('incomplete'), ...over });
+
+  it('is true only when the rules are incomplete and nothing is missing or invalid', () => {
+    expect(isUndecided(e({}), [])).toBe(true);
+    expect(isUndecided(e({}), ['spo2'])).toBe(false);
+    expect(isUndecided(e({ invalidInputs: ['gcs'] }), [])).toBe(false);
+  });
+
+  it('never applies to a suggested zone', () => {
+    for (const z of ['red', 'yellow', 'green'] as const)
+      expect(isUndecided(result(z), [])).toBe(false);
   });
 });

@@ -1,11 +1,25 @@
-/* One row of glove-sized numbers (48 px); wraps only when the tile is narrower than the whole scale. */
+/* One row of glove-sized numbers (48 px, 6 px apart); when that does not fit, two even rows (--half). The thresholds are
+   the row's own minimum width: 11 values (pain) 588 px, 13 values (GCS) 696 px. */
+:host {
+  display: block;
+  container: sc / inline-size;
+}
 .sc-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(48px, 1fr));
   gap: 6px;
 }
+@container sc (width < 590px) {
+  .sc-row {
+    grid-template-columns: repeat(var(--half), minmax(48px, 1fr));
+  }
+}
+@container sc (width < 700px) {
+  .sc-row.long {
+    grid-template-columns: repeat(var(--half), minmax(48px, 1fr));
+  }
+}
 .sc-b {
-  flex: 1 0 48px;
   min-height: 48px;
   border: 1px solid var(--input);
   border-radius: var(--radius);

@@ -265,3 +265,48 @@ export function complaintGroups(ruleVersion: unknown): ComplaintGroup[] {
   }
   return groups.filter((g) => g.sections.length > 0);
 }
+
+const LIST_ZONE = /^(RED|YELLOW|GREEN)\s*[—-]\s*(.+)$/;
+const sentence = (t: string) => t.charAt(0) + t.slice(1).toLowerCase();
+
+/**
+ * A G.O. list title ("RED — B. MEDICAL — FAST TRACK") as the zone and words for its heading ("Red · Medical: fast
+ * track"): the form's section letters (A., B., C.) are codes, never shown. A title with no zone gets none (null).
+ */
+export function listHeading(title: string): { zone: string; label: string } | null {
+  const m = LIST_ZONE.exec(title.trim());
+  if (!m) return null;
+  const parts = m[2]
+    .replace(/^[A-Z]\.\s*/, '')
+    .split(/\s+[—-]\s+/)
+    .map((t, i) => (i === 0 ? sentence(t) : t.toLowerCase()));
+  return { zone: m[1].toLowerCase(), label: `${sentence(m[1])} · ${parts.join(': ')}` };
+}
+
+/** The form section (nav id) that holds each rule input a suggestion can be missing. */
+const SECTION_OF: Record<string, string> = {
+  ageMonths: 'id',
+  pregnancy: 'id',
+  airway: 'a',
+  respiratoryRate: 'b',
+  spo2: 'b',
+  heartRate: 'c',
+  systolicBp: 'c',
+  diastolicBp: 'c',
+  avpuOrGcs: 'd',
+  cervicalSpine: 'inj',
+  singleBreathCount: 'inj',
+};
+
+/** The sections still missing a rule input; an input not mapped marks none rather than a wrong one. */
+export function sectionsMissing(inputs: readonly string[]): Set<string> {
+  return new Set(inputs.flatMap((i) => (SECTION_OF[i] ? [SECTION_OF[i]] : [])));
+}
+
+/**
+ * Incomplete with nothing left to enter (`toEnter`) and nothing invalid: no Red or Yellow rule fired, and Green needs a
+ * ticked Green item (rules README). Never true for a suggested zone, so it can never hide a missing input.
+ */
+export function isUndecided(e: Evaluation, toEnter: readonly string[]): boolean {
+  return e.suggestion === 'incomplete' && toEnter.length === 0 && e.invalidInputs.length === 0;
+}

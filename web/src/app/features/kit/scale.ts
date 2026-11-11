@@ -9,7 +9,14 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
   selector: 'th-scale',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="sc-row" role="radiogroup" [attr.aria-label]="label()">
+    <div
+      class="sc-row"
+      role="radiogroup"
+      [class.long]="values().length > 11"
+      [style.--n]="values().length"
+      [style.--half]="half()"
+      [attr.aria-label]="label()"
+    >
       @for (n of values(); track n; let first = $first) {
         <button
           type="button"
@@ -40,6 +47,9 @@ export class Scale {
   protected readonly values = computed(() =>
     Array.from({ length: this.max() - this.min() + 1 }, (_, i) => String(this.min() + i)),
   );
+
+  /** When the row does not fit, two even rows (GCS 3–15: 7 + 6), never one lone stretched button. */
+  protected readonly half = computed(() => Math.ceil(this.values().length / 2));
 
   /** One tab stop (radio group pattern): the chosen value, or the first when none is chosen. */
   protected readonly focusable = computed(() => {

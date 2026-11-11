@@ -1,4 +1,4 @@
-<div class="two-pane">
+<div class="two-pane" [attr.data-open]="patient() ? 'true' : null">
   <nav class="list-pane" aria-labelledby="rt-title">
     <div class="list-head">
       <h2 id="rt-title" class="list-title">
@@ -81,6 +81,7 @@
                   type="button"
                   class="rt-row zone-stripe"
                   data-testid="retriage-row"
+                  [attr.data-arrival]="r.arrivalId"
                   [class]="'stripe-' + (r.zone ?? 'none')"
                   [attr.data-timer]="r.state === 'awaiting' ? 'awaiting' : timerAttr(r)"
                   [attr.aria-current]="selected(r) ? 'true' : null"
@@ -158,7 +159,7 @@
         [ruleVersion]="ruleVersion()"
         [unit]="unit()"
         (saved)="onSaved($event)"
-        (closed)="patient.set(null)"
+        (closed)="backToList()"
       />
     } @else {
       <div class="rest">

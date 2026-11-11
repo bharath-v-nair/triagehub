@@ -4,6 +4,7 @@
   display: block;
   flex: 1 1 0;
   min-height: 34rem;
+  container: tri / inline-size;
 }
 .two-pane {
   display: grid;
@@ -12,9 +13,35 @@
   height: 100%;
 }
 /* px, not rem: the list keeps its width whatever the type size (18 px on a tablet); the breakpoint matches the desk width. */
-@media (max-width: 1366px) {
+@container tri (width < 1300px) {
   .two-pane {
     grid-template-columns: 340px minmax(0, 1fr);
+  }
+}
+/* Portrait tablet: one pane at a time. An open patient fills the screen ("Back to list" in the form); otherwise the
+   list does, with the last save's message above it. Hidden panes are whole regions, never table cells. */
+@container tri (width < 1100px) {
+  .two-pane {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .two-pane[data-open='true'] {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .two-pane[data-open='true'] .list-pane {
+    display: none;
+  }
+  .two-pane:not([data-open='true']) .form-pane {
+    order: -1;
+  }
+  .two-pane:not([data-open='true']) :is(.next, .empty) {
+    display: none;
+  }
+  .two-pane:not([data-open='true']) .rest {
+    padding: 12px 16px 0;
+  }
+  .list-pane {
+    border-right: 0;
   }
 }
 .pad {

@@ -10,29 +10,59 @@
   (submit)="$event.preventDefault(); review()"
 >
   <header class="who-bar">
+    <button type="button" class="btn btn-outline back" (click)="back()">
+      <svg thIcon="arrowLeft"></svg>Back to list
+    </button>
     <span class="who-tok num" data-identity="token">{{ p.token }}</span>
     <div class="who-main">
-      <h2 id="tf-title" class="who-name">
+      <!-- One heading, so the form's name says who: "Triage · token 061 · Name · Male · 58 y …". -->
+      <h2 id="tf-title" class="who-h" tabindex="-1">
         <span class="sr-only"
           >{{ p.retriage ? 'Re-triage' : 'Triage' }} · token {{ p.token }} ·
         </span>
-        {{ f.name || 'Name not on this tablet' }}
-        @if (!askSex() || f.sex) {
-          <span class="who-meta">· {{ sexLabel(f.sex) }}</span>
-        }
-        @if (!askAge() || f.age) {
-          <span class="who-meta">· {{ f.age }} {{ f.ageUnit === 'months' ? 'months' : 'y' }}</span>
-        }
+        <span class="who-name">{{ f.name || 'Name not on this tablet' }}</span>
+        <span class="who-sub">
+          @if (!askSex() || f.sex) {
+            <span>{{ sexLabel(f.sex) }}</span>
+          }
+          @if (!askAge() || f.age) {
+            <span class="num">{{ f.age }} {{ f.ageUnit === 'months' ? 'months' : 'y' }}</span>
+          }
+          @if (p.retriage) {
+            <span>Re-triage</span>
+          }
+          @if (arrived()) {
+            <span
+              >arrived <span class="num">{{ arrived() }}</span></span
+            >
+          }
+        </span>
       </h2>
-      <p class="who-sub">
-        {{ p.retriage ? 'Re-triage' : 'First triage'
-        }}{{ arrived() ? ' · arrived ' + arrived() : '' }}
-      </p>
     </div>
   </header>
+  @if (leaving()) {
+    <div class="alert leave" data-tone="warning" role="alert">
+      <svg thIcon="alert"></svg>
+      <p class="alert-title">Readings for token {{ p.token }} are not saved.</p>
+      <button type="button" class="btn btn-outline" (click)="leaving.set(false)">Stay</button>
+      <button type="button" class="btn btn-outline" (click)="closed.emit()">
+        Leave without saving
+      </button>
+    </div>
+  }
   <nav class="sec-nav" aria-label="Form sections">
-    @for (s of navSections(); track s[1]) {
-      <button type="button" class="btn btn-ghost" (click)="jump(s[1])">{{ s[0] }}</button>
+    @for (s of navSections(); track s.id) {
+      <button
+        type="button"
+        class="sec-b"
+        [attr.data-needed]="sectionNeeded(s.id) ? 'true' : null"
+        (click)="jump(s.id)"
+      >
+        @if (s.letter) {
+          <span class="sec-l" aria-hidden="true">{{ s.letter }}</span>
+        }
+        <span [class.sec-t]="!!s.letter">{{ s.title }}</span>
+      </button>
     }
   </nav>
 
@@ -55,7 +85,7 @@
           <li>
             <button
               type="button"
-              class="chip chip-sm"
+              class="chip"
               [attr.aria-label]="'Untick ' + i.label"
               (click)="toggle(i)"
             >
@@ -170,10 +200,16 @@
                 "
               />
               <ng-container
-                *ngTemplateOutlet="tile; context: { key: 'gravida', label: 'Gravida', unit: '' }"
+                *ngTemplateOutlet="
+                  stepTile;
+                  context: { key: 'gravida', label: 'Gravida', max: 20, start: 1 }
+                "
               />
               <ng-container
-                *ngTemplateOutlet="tile; context: { key: 'parity', label: 'Parity', unit: '' }"
+                *ngTemplateOutlet="
+                  stepTile;
+                  context: { key: 'parity', label: 'Parity', max: 20, start: 0 }
+                "
               />
               <ng-container
                 *ngTemplateOutlet="
@@ -192,10 +228,9 @@
       </section>
     }
 
-    <section class="tsec" aria-labelledby="sec-ab-h" id="sec-ab">
-      <h3 id="sec-ab-h">Airway and breathing</h3>
+    <section class="tsec" aria-labelledby="sec-a-h" id="sec-a">
+      <h3 id="sec-a-h"><span class="sec-l" aria-hidden="true">A</span>Airway</h3>
       <div class="field">
-        <p class="label" id="tf-airway-l">Airway</p>
         <div class="chips" role="radiogroup" aria-label="Airway">
           <button
             type="button"
@@ -222,6 +257,10 @@
           <ng-container *ngTemplateOutlet="flag; context: { $implicit: fl }" />
         }
       </div>
+    </section>
+
+    <section class="tsec" aria-labelledby="sec-b-h" id="sec-b">
+      <h3 id="sec-b-h"><span class="sec-l" aria-hidden="true">B</span>Breathing</h3>
       <div class="tiles">
         <ng-container
           *ngTemplateOutlet="
@@ -237,14 +276,14 @@
         <ng-container
           *ngTemplateOutlet="
             tile;
-            context: { key: 'spo2', label: 'SpO2', unit: '%', name: 'SpO2 (%)' }
+            context: { key: 'spo2', label: 'SpO₂', unit: '%', name: 'SpO2 (%)' }
           "
         />
       </div>
     </section>
 
     <section class="tsec" aria-labelledby="sec-c-h" id="sec-c">
-      <h3 id="sec-c-h">Circulation</h3>
+      <h3 id="sec-c-h"><span class="sec-l" aria-hidden="true">C</span>Circulation</h3>
       <div class="tiles">
         <ng-container
           *ngTemplateOutlet="
@@ -282,7 +321,7 @@
         />
       </div>
       @if (asksNoPulse()) {
-        <div class="field no-pulse">
+        <div class="inline-toggle">
           <button
             type="button"
             id="tf-noPulse"
@@ -295,14 +334,14 @@
             <svg thIcon="check" class="check"></svg>No pulse felt
           </button>
           <p class="hint" id="tf-noPulse-hint">
-            Tick only after you checked and felt no pulse. Not checked yet? Enter the rate.
+            Only after you checked. Not checked yet? Enter the rate.
           </p>
         </div>
       }
     </section>
 
     <section class="tsec" aria-labelledby="sec-d-h" id="sec-d">
-      <h3 id="sec-d-h">Disability</h3>
+      <h3 id="sec-d-h"><span class="sec-l" aria-hidden="true">D</span>Disability</h3>
       <div class="field">
         <p class="label">AVPU</p>
         <div class="chips" role="radiogroup" aria-label="AVPU">
@@ -334,58 +373,45 @@
         }
       </div>
       <div class="tiles">
+        <div class="vital wide" [attr.data-fired]="flags().get('gcs') ? 'true' : null">
+          <span class="v-label" aria-hidden="true">GCS</span>
+          <th-scale
+            label="GCS (3–15)"
+            inputId="tf-gcs"
+            [min]="3"
+            [max]="15"
+            [value]="f.gcs"
+            (valueChange)="set('gcs', $event)"
+          />
+          @if (flags().get('gcs'); as fl) {
+            <ng-container *ngTemplateOutlet="flag; context: { $implicit: fl }" />
+          }
+        </div>
         <ng-container
           *ngTemplateOutlet="
             tile;
-            context: { key: 'gcs', label: 'GCS', unit: '/15', name: 'GCS (3–15)' }
+            context: { key: 'grbsMgDl', label: 'GRBS', unit: 'mg/dL', name: 'GRBS (mg/dL)' }
           "
         />
       </div>
-      <div class="field">
-        <p class="label" id="tf-cervicalSpine-l">Suspected cervical spine injury</p>
-        <div class="chips" role="radiogroup" aria-labelledby="tf-cervicalSpine-l">
-          @for (c of cervicalSpineAnswers; track c.value; let first = $first) {
-            <button
-              type="button"
-              class="chip"
-              role="radio"
-              [attr.id]="first ? 'tf-cervicalSpine' : null"
-              [attr.aria-checked]="f.cervicalSpine === c.value"
-              [attr.data-unknown]="c.value === 'not_assessed' ? 'true' : null"
-              [attr.data-missing]="
-                needed('cervicalSpine') && f.cervicalSpine === null ? 'true' : null
-              "
-              (click)="set('cervicalSpine', c.value)"
-            >
-              @if (c.value === 'not_assessed' && f.cervicalSpine === c.value) {
-                <svg thIcon="alert"></svg>
-              } @else {
-                <svg thIcon="check" class="check"></svg>
-              }
-              {{ c.label }}
-            </button>
-          }
-        </div>
-        @if (f.cervicalSpine === 'not_assessed') {
-          <p class="hint cspine-na">
-            <svg thIcon="alert"></svg>Not assessed counts as unknown: the zone is yours to choose.
-          </p>
+      <div class="inline-toggle">
+        <button
+          type="button"
+          class="chip"
+          role="checkbox"
+          [attr.aria-checked]="f.knownDiabetic"
+          (click)="set('knownDiabetic', !f.knownDiabetic)"
+        >
+          <svg thIcon="check" class="check"></svg>Known diabetic
+        </button>
+        @if (promptGrbs() && f.grbsMgDl === '') {
+          <p class="field-error"><svg thIcon="alert"></svg>Check GRBS for this patient</p>
         }
       </div>
-      @if (f.cervicalSpine === 'suspected') {
-        <div class="tiles">
-          <ng-container
-            *ngTemplateOutlet="
-              tile;
-              context: { key: 'singleBreathCount', label: 'Single breath count', unit: '' }
-            "
-          />
-        </div>
-      }
     </section>
 
-    <section class="tsec" aria-labelledby="sec-o-h" id="sec-o">
-      <h3 id="sec-o-h">Other readings</h3>
+    <section class="tsec" aria-labelledby="sec-e-h" id="sec-e">
+      <h3 id="sec-e-h"><span class="sec-l" aria-hidden="true">E</span>Exposure</h3>
       <div class="tiles">
         <div class="temp-field">
           <label
@@ -399,6 +425,7 @@
                 class="v-input"
                 inputmode="decimal"
                 autocomplete="off"
+                enterkeyhint="next"
                 [attr.aria-label]="'Temperature (°' + f.temperatureUnit + ')'"
                 [attr.aria-invalid]="
                   hasError('temperature') || t.kind === 'out_of_range' || t.kind === 'unreadable'
@@ -434,14 +461,15 @@
             }
           </div>
           @if (e.suggestion === 'red' || f.temperatureNotMeasured) {
-            <label class="check-row">
-              <input
-                type="checkbox"
-                [checked]="f.temperatureNotMeasured"
-                (change)="set('temperatureNotMeasured', !f.temperatureNotMeasured)"
-              />
-              Could not measure
-            </label>
+            <button
+              type="button"
+              class="chip"
+              role="checkbox"
+              [attr.aria-checked]="f.temperatureNotMeasured"
+              (click)="set('temperatureNotMeasured', !f.temperatureNotMeasured)"
+            >
+              <svg thIcon="check" class="check"></svg>Could not measure
+            </button>
           }
           @if (t.kind === 'out_of_range') {
             <p class="field-error">
@@ -477,32 +505,98 @@
             </div>
           </div>
         }
-        <div class="grbs-field">
+        <div class="vital wide">
+          <span class="v-label" aria-hidden="true">Pain</span>
+          <th-scale
+            label="Pain (0–10)"
+            inputId="tf-painScore"
+            [value]="f.painScore"
+            (valueChange)="set('painScore', $event)"
+          />
+        </div>
+      </div>
+    </section>
+
+    <section class="tsec" aria-labelledby="sec-inj-h" id="sec-inj">
+      <h3 id="sec-inj-h">Injury</h3>
+      <div class="field">
+        <p class="label" id="tf-cervicalSpine-l">Suspected cervical spine injury</p>
+        <div class="chips" role="radiogroup" aria-labelledby="tf-cervicalSpine-l">
+          @for (c of cervicalSpineAnswers; track c.value; let first = $first) {
+            <button
+              type="button"
+              class="chip"
+              role="radio"
+              [attr.id]="first ? 'tf-cervicalSpine' : null"
+              [attr.aria-checked]="f.cervicalSpine === c.value"
+              [attr.data-unknown]="c.value === 'not_assessed' ? 'true' : null"
+              [attr.data-missing]="
+                needed('cervicalSpine') && f.cervicalSpine === null ? 'true' : null
+              "
+              (click)="set('cervicalSpine', c.value)"
+            >
+              @if (c.value === 'not_assessed' && f.cervicalSpine === c.value) {
+                <svg thIcon="alert"></svg>
+              } @else {
+                <svg thIcon="check" class="check"></svg>
+              }
+              {{ c.label }}
+            </button>
+          }
+        </div>
+        @if (f.cervicalSpine === 'not_assessed') {
+          <p class="hint cspine-na">
+            <svg thIcon="alert"></svg>Not assessed counts as unknown: the zone is yours to choose.
+          </p>
+        }
+      </div>
+      <div class="tiles">
+        @if (f.cervicalSpine === 'suspected') {
           <ng-container
             *ngTemplateOutlet="
               tile;
-              context: { key: 'grbsMgDl', label: 'GRBS', unit: 'mg/dL', name: 'GRBS (mg/dL)' }
+              context: { key: 'singleBreathCount', label: 'Single breath count', unit: '' }
             "
           />
-          @if (promptGrbs() && f.grbsMgDl === '') {
-            <p class="field-error"><svg thIcon="alert"></svg>Check GRBS for this patient</p>
-          }
-        </div>
+        }
         <ng-container
           *ngTemplateOutlet="
             tile;
-            context: { key: 'painScore', label: 'Pain (0–10)', unit: '', name: 'Pain score (0–10)' }
+            context: {
+              key: 'burnBsaPercent',
+              label: 'Burns',
+              unit: '% BSA',
+              name: 'Burns (% body surface)',
+            }
+          "
+        />
+        <ng-container
+          *ngTemplateOutlet="
+            stepTile;
+            context: {
+              key: 'fallStairs',
+              label: 'Fall',
+              unit: 'stairs',
+              name: 'Fall (stairs)',
+              max: 50,
+              start: 1,
+            }
+          "
+        />
+        <ng-container
+          *ngTemplateOutlet="
+            stepTile;
+            context: {
+              key: 'fallHeightMultiple',
+              label: 'Fall',
+              unit: '× height',
+              name: 'Fall (× own height)',
+              max: 20,
+              start: 1,
+            }
           "
         />
       </div>
-      <label class="check-row">
-        <input
-          type="checkbox"
-          [checked]="f.knownDiabetic"
-          (change)="set('knownDiabetic', !f.knownDiabetic)"
-        />
-        Known diabetic
-      </label>
     </section>
 
     <section class="tsec" aria-labelledby="sec-cx-h" id="sec-cx">
@@ -536,7 +630,7 @@
               @for (i of s.items; track i.list + i.id) {
                 <button
                   type="button"
-                  class="chip chip-sm"
+                  class="chip"
                   [attr.aria-pressed]="ticked(i.list, i.id)"
                   (click)="toggle(i)"
                 >
@@ -549,40 +643,10 @@
       } @empty {
         <p class="hint">No item matches "{{ search() }}". Use "Other complaint" below.</p>
       }
-      <div class="tiles">
-        <ng-container
-          *ngTemplateOutlet="
-            tile;
-            context: {
-              key: 'burnBsaPercent',
-              label: 'Burns',
-              unit: '% BSA',
-              name: 'Burns (% body surface)',
-            }
-          "
-        />
-        <ng-container
-          *ngTemplateOutlet="
-            tile;
-            context: { key: 'fallStairs', label: 'Fall', unit: 'stairs', name: 'Fall (stairs)' }
-          "
-        />
-        <ng-container
-          *ngTemplateOutlet="
-            tile;
-            context: {
-              key: 'fallHeightMultiple',
-              label: 'Fall',
-              unit: '× own height',
-              name: 'Fall (× own height)',
-            }
-          "
-        />
-      </div>
     </section>
 
-    <section class="tsec" aria-labelledby="sec-p-h" id="sec-p">
-      <h3 id="sec-p-h">Patient factors</h3>
+    <section class="tsec" aria-labelledby="sec-o-h" id="sec-o">
+      <h3 id="sec-o-h">Other</h3>
       <div class="row-fields">
         <label class="field">
           <span class="label">Other complaint (no rule)</span>
@@ -602,14 +666,19 @@
         </label>
       </div>
       @if (!p.stub) {
-        <label class="check-row">
-          <input
-            type="checkbox"
-            [checked]="f.possibleMlc"
-            (change)="set('possibleMlc', !f.possibleMlc)"
-          />
-          Possible MLC (the doctor confirms or clears it)
-        </label>
+        <div class="inline-toggle">
+          <button
+            type="button"
+            class="chip"
+            role="checkbox"
+            [attr.aria-checked]="f.possibleMlc"
+            aria-describedby="tf-mlc-hint"
+            (click)="set('possibleMlc', !f.possibleMlc)"
+          >
+            <svg thIcon="check" class="check"></svg>Possible MLC
+          </button>
+          <p class="hint" id="tf-mlc-hint">The doctor confirms or clears it.</p>
+        </div>
       }
     </section>
   </div>
@@ -620,7 +689,7 @@
         <svg thIcon="alert"></svg>
         <span>Not saved:</span>
         @for (er of errors(); track er) {
-          <button type="button" class="btn btn-outline btn-sm" (click)="focus(er)">
+          <button type="button" class="btn btn-outline" (click)="focus(er)">
             {{ errorWord(er) }}
           </button>
         }
@@ -629,7 +698,6 @@
     @if (overriding() && e.suggestion !== 'incomplete') {
       <div class="override">
         <div class="ov-head">
-          <p class="eyebrow">Override</p>
           <th-zone-chip [zone]="e.suggestion" size="lg" />
           <svg thIcon="chevron" class="ov-arrow"></svg>
           <ng-container
@@ -645,7 +713,12 @@
         </div>
         @if (chosenZone(); as z) {
           <ng-container *ngTemplateOutlet="reasonPick" />
-          <div class="actions">
+        }
+        <div class="actions">
+          <button type="button" class="btn btn-outline btn-lg" (click)="keepSuggestion()">
+            Keep {{ zoneWord(e.suggestion) }}
+          </button>
+          @if (chosenZone(); as z) {
             <button
               type="submit"
               class="btn btn-primary btn-lg"
@@ -653,17 +726,8 @@
             >
               Save {{ zoneWord(z) }} with reason
             </button>
-            <button type="button" class="btn btn-outline btn-lg" (click)="keepSuggestion()">
-              Keep {{ zoneWord(e.suggestion) }}
-            </button>
-          </div>
-        } @else {
-          <div class="actions">
-            <button type="button" class="btn btn-outline btn-lg" (click)="keepSuggestion()">
-              Keep {{ zoneWord(e.suggestion) }}
-            </button>
-          </div>
-        }
+          }
+        </div>
       </div>
     } @else if (e.suggestion !== 'incomplete') {
       <div class="bar">
@@ -682,11 +746,7 @@
             <ul class="why-list">
               @for (r of findings().slice(0, 4); track r.id) {
                 <li>
-                  <th-zone-chip
-                    [zone]="r.info!.zone"
-                    [text]="true"
-                    [label]="r.info!.label + (reading(r.id) ? ' · ' + reading(r.id) : '')"
-                  />
+                  <th-zone-chip [zone]="r.info!.zone" [text]="true" [label]="finding(r.id)" />
                 </li>
               }
               @if (findings().length > 4) {
@@ -694,18 +754,21 @@
               }
             </ul>
           }
+          @if (notAnswered()) {
+            <p class="quiet">Not answered: {{ notAnswered() }}</p>
+          }
           <ng-container *ngTemplateOutlet="alerts; context: { $implicit: 'other' }" />
         </div>
         <div class="bar-actions">
+          <button type="button" class="btn btn-outline btn-lg" (click)="overriding.set(true)">
+            Choose another zone
+          </button>
           <button
             type="submit"
             class="btn btn-primary btn-lg"
             [disabled]="!ruleVersion() || busy()"
           >
             Confirm <th-zone-chip [zone]="e.suggestion" size="sm" />
-          </button>
-          <button type="button" class="btn btn-outline" (click)="overriding.set(true)">
-            Choose another zone
           </button>
         </div>
       </div>
@@ -729,18 +792,27 @@
                 <svg thIcon="alert"></svg>Cervical spine not assessed
               </p>
             }
+            @if (undecided()) {
+              <p class="why-title">No Red or Yellow rule fired. Green needs a Green list item.</p>
+            }
+          } @else {
+            <p class="why-title quiet">Airway, breathing, circulation and AVPU first</p>
           }
           <ng-container *ngTemplateOutlet="alerts" />
         </div>
         <div class="bar-actions">
-          @if (firstMissing(e); as m) {
-            @if (!chosenZone()) {
+          <ng-container *ngTemplateOutlet="zonePick; context: { label: 'Or choose the zone' }" />
+          @if (!chosenZone()) {
+            @if (firstMissing(e); as m) {
               <button type="button" class="btn btn-primary btn-lg" (click)="focus(m)">
                 Enter {{ inputLabel(m) }}
               </button>
+            } @else if (undecided()) {
+              <button type="button" class="btn btn-primary btn-lg" (click)="jump('cx')">
+                Tick a complaint
+              </button>
             }
           }
-          <ng-container *ngTemplateOutlet="zonePick; context: { label: 'Or choose the zone' }" />
         </div>
       </div>
       @if (chosenZone(); as z) {
@@ -791,6 +863,7 @@
         class="v-input"
         inputmode="decimal"
         autocomplete="off"
+        enterkeyhint="next"
         [id]="'tf-' + key"
         [attr.aria-label]="name ?? label"
         [placeholder]="off || (needed(key) ? 'Needed' : '—')"
@@ -808,9 +881,43 @@
   </label>
 </ng-template>
 
+<!-- Small whole numbers: − / + at 48 px (kit stepper); the number stays typeable. -->
+<ng-template
+  #stepTile
+  let-key="key"
+  let-label="label"
+  let-unit="unit"
+  let-name="name"
+  let-min="min"
+  let-max="max"
+  let-start="start"
+>
+  <div
+    class="vital step"
+    [attr.data-fired]="flags().get(key) ? 'true' : null"
+    [attr.data-missing]="needed(key) && text(key) === '' ? 'true' : null"
+  >
+    <span class="v-label" aria-hidden="true">{{ label }}</span>
+    <th-stepper
+      [label]="name ?? label"
+      [inputId]="'tf-' + key"
+      [unit]="unit ?? ''"
+      [min]="min ?? 0"
+      [max]="max"
+      [start]="start"
+      [placeholder]="needed(key) ? 'Needed' : '—'"
+      [value]="text(key)"
+      (valueChange)="set(key, $event)"
+    />
+    @if (flags().get(key); as fl) {
+      <ng-container *ngTemplateOutlet="flag; context: { $implicit: fl }" />
+    }
+  </div>
+</ng-template>
+
 <ng-template #flag let-fl>
   <span class="v-fired" [attr.data-zone]="fl.zone">
-    <th-zone-chip [zone]="fl.zone" [text]="true" [label]="zoneWord(fl.zone) + ' · ' + fl.label" />
+    <th-zone-chip [zone]="fl.zone" [text]="true" />
   </span>
 </ng-template>
 
@@ -820,7 +927,7 @@
     @if (a === noPulseAlert) {
       @if (part !== 'other') {
         <p class="no-pulse-alert" role="alert">
-          <span class="dead-marker"><svg thIcon="cross" class="x"></svg>{{ label(a) }}</span>
+          <span class="dead-marker"><svg thIcon="cross" class="x"></svg>{{ ruleLabel(a) }}</span>
           <span>Tell the doctor in person now.</span>
         </p>
       }

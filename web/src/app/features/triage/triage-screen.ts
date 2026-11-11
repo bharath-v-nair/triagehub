@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -54,6 +55,7 @@ export class TriageScreen {
   readonly #http = inject(HttpClient);
   readonly #db = inject(LiveDb);
   readonly #session = inject(SessionService);
+  readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly feed = new BoardFeed(this.#http, this.#db);
   protected readonly live = inject(LiveConnection);
 
@@ -242,6 +244,17 @@ export class TriageScreen {
   #open(p: TriagePatient): void {
     this.savedFor.set(null);
     this.patient.set(p);
+  }
+
+  /** Back from the form (portrait): the list again, with focus on the patient's row, so the place is not lost. */
+  protected backToList(): void {
+    const id = this.patient()?.arrivalId;
+    this.patient.set(null);
+    setTimeout(() =>
+      this.#host.nativeElement
+        .querySelector<HTMLElement>(`[data-arrival="${CSS.escape(id ?? '')}"]`)
+        ?.focus(),
+    );
   }
 
   protected selected(r: NurseRow): boolean {

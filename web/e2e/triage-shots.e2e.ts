@@ -111,6 +111,17 @@ async function critical(page: Page) {
 }
 
 async function minor(page: Page) {
+  // Portrait shows one pane: back to the list first.
+  const back = page.getByRole('button', { name: /^Back to list/ });
+  if (await back.isVisible()) {
+    await back.click();
+    const leave = page.getByRole('button', { name: 'Leave without saving' });
+    // Either the list comes back, or (readings entered) the form asks first.
+    await leave.waitFor({ timeout: 1500 }).then(
+      () => leave.click(),
+      () => undefined,
+    );
+  }
   await page.getByTestId('retriage-row').filter({ hasText: '062' }).click();
   await page.getByRole('radio', { name: 'Patent airway' }).click();
   await fill(page, {
@@ -119,9 +130,17 @@ async function minor(page: Page) {
     'Pulse (/min)': '82',
     'Systolic BP (mmHg)': '118',
     'Diastolic BP (mmHg)': '76',
+    'Temperature (°F)': '98.6',
   });
   await page.getByRole('radio', { name: 'Alert', exact: true }).click();
-  await page.getByRole('radio', { name: /^No\b/ }).first().click();
+  const preg = page.getByRole('radiogroup', { name: 'Pregnant' });
+  if (await preg.isVisible()) await preg.getByRole('radio', { name: 'No', exact: true }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Suspected cervical spine injury' })
+    .getByRole('radio', { name: 'No', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Fever', exact: true }).click();
+  await expect(page.getByTestId('suggestion')).toContainText('Green');
 }
 
 for (const role of ['Nurse', 'Doctor'] as const) {
@@ -135,8 +154,21 @@ for (const role of ['Nurse', 'Doctor'] as const) {
       await shot(page, `${r}-list-${w}x${h}`);
       await critical(page);
       await shot(page, `${r}-critical-${w}x${h}`);
+      if (w === 800) {
+        await page
+          .getByRole('navigation', { name: 'Form sections' })
+          .getByRole('button', { name: 'Injury' })
+          .click();
+        await page.getByRole('button', { name: 'Fall (stairs), 1 more' }).click();
+        await shot(page, `${r}-injury-${w}x${h}`);
+      }
       await minor(page);
       await shot(page, `${r}-minor-${w}x${h}`);
+      if (w === 800) {
+        await page.getByRole('button', { name: /^Confirm/ }).click();
+        await shot(page, `${r}-confirm-${w}x${h}`);
+        await page.getByRole('button', { name: 'No, wrong patient' }).click();
+      }
       await page.reload();
       await expect(page.getByTestId('retriage-row').first()).toBeVisible();
     }

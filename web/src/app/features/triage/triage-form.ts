@@ -12,11 +12,14 @@ import {
   untracked,
 } from '@angular/core';
 import { uuidv7 } from '../../core/ids/uuidv7';
+import { LABELS } from '../../core/labels';
 import { triagedBySelf } from '../../core/session/roles';
 import { SessionService } from '../../core/session/session.service';
 import { CommandService } from '../../core/sync/command.service';
 import { Icon } from '../../ui/icon';
 import { ZoneChip, zoneWord } from '../../ui/zone-chip';
+import { Scale } from '../kit/scale';
+import { Stepper } from '../kit/stepper';
 import { TriageConfirm } from './triage-confirm';
 import { type TempUnit, checkTemperature, TEMP_RANGE } from './temperature';
 import { type Zone, dueAfter } from './retriage';
@@ -36,7 +39,10 @@ import {
   buildTriage,
   complaintGroups,
   confirmedZone,
+  isUndecided,
+  listHeading,
   pregnancyAsked,
+  sectionsMissing,
 } from './triage-command';
 
 /** The arrival being triaged; identity is the desk's (B3) or what this tablet knows, never earlier vitals. */
@@ -120,6 +126,8 @@ const INPUT_LABEL: Record<string, string> = {
   singleBreathCount: 'single breath count',
   cervicalSpine: 'cervical spine',
   pregnancy: 'pregnancy',
+  ruleVersion: 'rule version',
+  painScore: 'pain score',
 };
 /** The element to focus for a missing rule input or a form error (B4: focus and name the first one). */
 const FIELD_ID: Record<string, string> = {
@@ -141,8 +149,6 @@ const ERROR_TEXT: Record<TriageError, string> = {
   zone: 'Choose the zone',
   reason: 'Choose the reason for a different zone',
 };
-const LIST_ZONE = /^(RED|YELLOW|GREEN)\s*[—-]\s*(.+)$/;
-const sentence = (t: string) => t.charAt(0) + t.slice(1).toLowerCase();
 /** Rule variables that are not a reading on the form, and the field a reading variable sits in. */
 const GUARDS = new Set(['ageMonths', 'sex', 'pregnancy', 'temperatureUnit']);
 const VAR_FIELD: Record<string, string> = {
@@ -152,6 +158,32 @@ const VAR_FIELD: Record<string, string> = {
 };
 /** The rule version 2 alert that shows the "No pulse on arrival · doctor now" marker (ADR 0019 §12). */
 export const NO_PULSE_ALERT = 'alert_no_pulse_unresponsive';
+/** A–E as the patient page groups the readings, then the G.O. lists and the rest. */
+const SECTIONS = [
+  { id: 'a', letter: 'A', title: 'Airway' },
+  { id: 'b', letter: 'B', title: 'Breathing' },
+  { id: 'c', letter: 'C', title: 'Circulation' },
+  { id: 'd', letter: 'D', title: 'Disability' },
+  { id: 'e', letter: 'E', title: 'Exposure' },
+  { id: 'inj', letter: '', title: 'Injury' },
+  { id: 'cx', letter: '', title: 'Complaints' },
+  { id: 'o', letter: '', title: 'Other' },
+];
+/** A reading's name as on its tile, for the findings in the bar. */
+const FIELD_LABEL: Record<string, string> = {
+  respiratoryRate: 'Resp. rate',
+  spo2: 'SpO₂',
+  heartRate: 'Pulse',
+  systolicBp: 'Systolic BP',
+  diastolicBp: 'Diastolic BP',
+  gcs: 'GCS',
+  singleBreathCount: 'Breath count',
+  grbsMgDl: 'GRBS',
+  burnBsaPercent: 'Burns',
+  fallStairs: 'Fall, stairs',
+  fallHeightMultiple: 'Fall, × height',
+  fetalHeartRate: 'Fetal heart rate',
+};
 
 function vars(node: unknown, out: Set<string>): Set<string> {
   if (Array.isArray(node)) node.forEach((n) => vars(n, out));
@@ -173,7 +205,7 @@ function vars(node: unknown, out: Set<string>): Set<string> {
 @Component({
   selector: 'th-triage-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, Icon, ZoneChip, TriageConfirm],
+  imports: [NgTemplateOutlet, Icon, ZoneChip, Stepper, Scale, TriageConfirm],
   templateUrl: './triage-form.html',
   styleUrl: './triage-form.css',
 })
@@ -186,6 +218,8 @@ export class TriageForm {
   /** The site's default temperature unit (ADR 0019 §9), pre-selected on every new entry. */
   readonly unit = input<TempUnit>('F');
   readonly saved = output<TriageSaved>();
+  /** "Back to list" (portrait, one pane at a time): the screen shows the list again; nothing is saved. */
+  readonly closed = output<void>();
 
   protected readonly sexes = SEXES;
   protected readonly zones = ZONES;
@@ -205,6 +239,13 @@ export class TriageForm {
   protected readonly pending = signal<Pending | null>(null);
   protected readonly busy = signal(false);
   protected readonly saveError = signal<string | null>(null);
+  /** "Back to list" with readings entered asks first (a glove brush must never drop them silently). */
+  protected readonly leaving = signal(false);
+  /** The form as it opened, to tell whether anything was entered since. */
+  readonly #opened = signal<Form | null>(null);
+  protected readonly dirty = computed(
+    () => JSON.stringify(this.form()) !== JSON.stringify(this.#opened()),
+  );
 
   protected readonly groups = computed(() => complaintGroups(this.ruleVersion()));
   /** Complaint search: sections and groups with no match are left out; ticked items stay in the chips at the top. */
@@ -257,9 +298,9 @@ export class TriageForm {
   );
   protected readonly flags = computed(() => {
     const out = new Map<string, Finding>();
-    for (const { info } of this.findings())
+    for (const { id, info } of this.findings())
       for (const field of info!.fields)
-        if (!out.has(field)) out.set(field, { zone: info!.zone!, label: info!.label });
+        if (!out.has(field)) out.set(field, { zone: info!.zone!, label: this.label(id) });
     return out;
   });
   /** Rule inputs the suggestion is waiting for, as tile keys (for the dashed "needed" tiles). */
@@ -293,21 +334,13 @@ export class TriageForm {
       f.complaints.includes('active_seizure')
     );
   });
-  /** The form's sections in their order on screen; "Patient" only when something about the patient is asked. */
+  /** The form's sections in their order on screen: A–E as on the patient page; "Patient" only when something is asked. */
   protected readonly navSections = computed(() => {
     const patient =
       this.askAge() || this.askSex() || !this.patient().fromDesk || this.askPregnancy();
-    return [
-      ...(patient ? [['Patient', 'id']] : []),
-      ['Airway', 'ab'],
-      ['Circulation', 'c'],
-      ['Disability', 'd'],
-      ['Other readings', 'o'],
-      ['Complaints', 'cx'],
-      ['Patient factors', 'p'],
-    ] as [string, string][];
+    return [...(patient ? [{ id: 'id', letter: '', title: 'Patient' }] : []), ...SECTIONS];
   });
-  /** The rule version's number, for the confirm step ("rules v2"); ADR 0019 §7 keeps it off the working screen. */
+  /** The rule version's number, for the confirm step ("Rules v2"); ADR 0019 §7 keeps it off the working screen. */
   protected readonly rulesNo = computed(() => {
     const n = this.ruleVersion()?.['versionNo'];
     return typeof n === 'number' ? n : null;
@@ -335,13 +368,22 @@ export class TriageForm {
       const unit = this.unit();
       untracked(() => {
         const infant = p.fromDesk && p.age === '0';
-        this.form.set({
+        const start: Form = {
           ...blankTriage(unit),
           name: p.name ?? '',
           age: infant ? '' : (p.age ?? ''),
           ageUnit: infant ? 'months' : (p.ageUnit ?? 'years'),
           sex: p.sex ?? null,
-        });
+        };
+        this.form.set(start);
+        this.#opened.set(start);
+        this.leaving.set(false);
+        // Focus follows the pane (portrait shows one at a time): the heading names the patient being triaged.
+        queueMicrotask(() =>
+          this.#host.nativeElement
+            .querySelector<HTMLElement>('#tf-title')
+            ?.focus({ preventScroll: true }),
+        );
         this.chosenZone.set(null);
         this.overriding.set(false);
         this.reason.set('');
@@ -359,6 +401,11 @@ export class TriageForm {
         this.#host.nativeElement.querySelector('.slip')?.scrollIntoView({ block: 'nearest' }),
       );
     });
+  }
+
+  protected back(): void {
+    if (this.dirty() && !this.leaving()) this.leaving.set(true);
+    else this.closed.emit();
   }
 
   protected value(e: Event): string {
@@ -414,9 +461,22 @@ export class TriageForm {
     ];
   }
 
+  /** A rule or item in the clinician's words (core labels), else the rule version's own label. */
   protected label(id: string): string {
+    return LABELS[id] ?? this.ruleLabel(id);
+  }
+
+  protected ruleLabel(id: string): string {
     return this.rules().get(id)?.label ?? id;
   }
+
+  /** A section with a rule input still missing, once the nurse has started (the nav marks it). */
+  protected sectionNeeded(id: string): boolean {
+    return this.started() && this.#neededSections().has(id);
+  }
+
+  /** "Not assessed" is an answer, so its section is not marked again (as the bar's "Missing"). */
+  readonly #neededSections = computed(() => sectionsMissing(this.#toEnter(this.evaluation())));
 
   /** "Not assessed" is an answer, not a gap to fill: the bar says so instead of sending the nurse back to it. */
   protected readonly cervicalSpineNotAssessed = computed(
@@ -429,8 +489,24 @@ export class TriageForm {
     );
   }
 
+  /** Incomplete with nothing to enter: no Red or Yellow finding, and Green needs a ticked Green item (rules README). */
+  protected readonly undecided = computed(
+    () =>
+      !this.empty() &&
+      !this.cervicalSpineNotAssessed() &&
+      isUndecided(this.evaluation(), this.#toEnter(this.evaluation())),
+  );
+
+  /** Rule inputs left blank under a Red or Yellow suggestion: they change nothing now, but the record should have them. */
+  protected readonly notAnswered = computed(() => {
+    const e = this.evaluation();
+    return e.suggestion === 'incomplete' ? '' : this.missing(e);
+  });
+
   protected missing(e: Evaluation): string {
-    return [...this.#toEnter(e), ...e.invalidInputs].map((i) => INPUT_LABEL[i] ?? i).join(', ');
+    return [...this.#toEnter(e), ...e.invalidInputs]
+      .map((i) => INPUT_LABEL[i] ?? FIELD_LABEL[i] ?? this.label(i))
+      .join(', ');
   }
 
   protected firstMissing(e: Evaluation): string | null {
@@ -441,28 +517,27 @@ export class TriageForm {
     return INPUT_LABEL[id] ?? id;
   }
 
-  /** The reading a finding is about, for the bar ("SpO2 <95% · 88"); a ticked item says so. */
-  protected reading(id: string): string {
+  /**
+   * A finding in words, the reading first ("Pulse 124 · PR <60 or >100 /min"), so "PR" is never read as per rectum and the
+   * nurse sees her own number before the rule; a ticked item says so ("Fever · ticked").
+   */
+  protected finding(id: string): string {
     const info = this.rules().get(id);
     const f = this.form() as unknown as Record<string, unknown>;
     for (const field of info?.fields ?? []) {
       const v = f[field];
-      if (typeof v === 'string' && /^\d/.test(v.trim())) return v.trim();
+      if (typeof v === 'string' && /^\d/.test(v.trim()))
+        return `${FIELD_LABEL[field] ?? this.label(field)} ${v.trim()} · ${this.label(id)}`;
     }
     const items = [...this.form().complaints, ...this.form().injuries, ...this.form().mechanism];
-    return items.includes(id) ? 'ticked' : '';
+    return items.includes(id) ? `${this.label(id)} · ticked` : this.label(id);
   }
 
   protected needed(key: string): boolean {
     return this.started() && this.missingKeys().has(key);
   }
 
-  /** "RED — B. MEDICAL — FAST TRACK" as the zone's shape and word, then the rest in sentence case. */
-  protected listZone(title: string): { zone: string; label: string } | null {
-    const m = LIST_ZONE.exec(title.trim());
-    if (!m) return null;
-    return { zone: m[1].toLowerCase(), label: `${sentence(m[1])} · ${sentence(m[2])}` };
-  }
+  protected readonly listZone = listHeading;
 
   protected errorWord(e: TriageError): string {
     if (e === 'temperature' && this.temp().kind === 'slip')

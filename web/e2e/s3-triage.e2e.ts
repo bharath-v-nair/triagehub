@@ -75,14 +75,14 @@ test.describe('S3 triage', () => {
 
     const suggestion = page.getByTestId('suggestion');
     await expect(suggestion).toContainText('Red');
-    await expect(page.getByTestId('decision')).toContainText('SpO2 <95% · 88');
+    await expect(page.getByTestId('decision')).toContainText('SpO₂ 88 · SpO₂ <95%');
     // The reading that fired carries its own flag.
     await expect(page.locator('label.vital', { has: page.getByLabel('SpO2 (%)') })).toContainText(
-      'Red · SpO2 <95%',
+      'Red',
     );
     await expect(
       page.locator('label.vital', { has: page.getByLabel('Pulse (/min)') }),
-    ).not.toContainText('Red ·');
+    ).not.toContainText('Red');
 
     // Temperature (°F, the site default) is required before anything is saved: the error names it and focuses it (B4).
     await confirmButton(page).click();
@@ -351,10 +351,13 @@ test.describe('S3 rule version 2: "No pulse" and the cervical-spine answer (step
     await expect(page.getByTestId('decision')).toContainText('Tell the doctor in person now.');
     await expect(
       page.locator('label.vital', { has: page.getByLabel('Pulse (/min)') }),
-    ).toContainText('Red · No pulse felt');
+    ).toContainText('Red');
 
     // Unstable Red: "could not measure" temperature is allowed (ADR 0017).
-    await page.getByRole('checkbox', { name: /could not measure/i }).check();
+    // A toggle the size of every other choice (no browser check box), so tap it and read its state.
+    const notMeasured = page.getByRole('checkbox', { name: /could not measure/i });
+    await notMeasured.click();
+    await expect(notMeasured).toHaveAttribute('aria-checked', 'true');
     await confirmButton(page).click();
     await yes(page).click();
     const sent = await sentOnce(page, api);
@@ -411,7 +414,7 @@ test.describe('S3 rule version 2: "No pulse" and the cervical-spine answer (step
     await vitals(page, { 'Single breath count': '12' });
     await expect(suggestion).toContainText('Red');
     await expect(page.getByTestId('decision')).toContainText(
-      'Cervical Spine Injury with SBC <15 · 12',
+      'Breath count 12 · Cervical spine injury with SBC <15',
     );
   });
 });
