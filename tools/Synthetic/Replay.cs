@@ -4,7 +4,11 @@ using Npgsql;
 namespace TriageHub.Synthetic;
 
 /// <param name="Arrival">The arrival as it stands right after this event.</param>
-public sealed record ReplayEvent(DateTimeOffset At, string Kind, SyntheticArrival Arrival);
+public sealed record ReplayEvent(DateTimeOffset At, string Kind, SyntheticArrival Arrival)
+{
+    /// <summary>The doctor the derived state names after this event.</summary>
+    public Guid? ResponsibleDoctor => Arrival.ResponsibleDoctorAt(At);
+}
 
 /// <summary>
 /// Replay (ADR 0008, review S22): streams a freshly generated stretch of one site's day into the live database, sped up,
@@ -22,11 +26,16 @@ public static class Replay
 
     public const int LateMax = 12;
 
+    /// <inheritdoc cref="Events(SyntheticArrival, DateTimeOffset?)"/>
+    public static IEnumerable<ReplayEvent> Events(SyntheticArrival a) => Events(a, null);
+
     /// <summary>
-    /// An arrival's events in order: register, triage, re-triages, seen, close. Each event carries the latest triage at its
-    /// moment, so the derived state (next re-triage due, latest triage) never steps back to an older one.
+    /// An arrival's events in order: register, triage, re-triages, seen, handovers, close. Each event carries the latest triage at
+    /// its moment, so the derived state (next re-triage due, latest triage) never steps back to an older one. A patient still in
+    /// treatment at a shift change is handed to the incoming shift (a "handover", up to the close, or to
+    /// <paramref name="openUntil"/> for a stay still open then).
     /// </summary>
-    public static IEnumerable<ReplayEvent> Events(SyntheticArrival a)
+    public static IEnumerable<ReplayEvent> Events(SyntheticArrival a, DateTimeOffset? openUntil)
     {
         yield return new(a.ArrivedAt, "register", a with { Triage = null, FirstDoctorAt = null, Disposition = null });
         if (a.Triage is not { } t)
@@ -34,6 +43,10 @@ public static class Replay
             if (a.FirstDoctorAt is { } early && !a.BroughtDead)
             {
                 yield return new(early, "seen", a with { Disposition = null });
+                foreach (var change in Doctors.ChangesBetween(early, a.Disposition?.At ?? openUntil ?? early))
+                {
+                    yield return new(change, "handover", a with { Disposition = null });
+                }
             }
 
             if (a.Disposition is { } closed)
@@ -61,6 +74,10 @@ public static class Replay
         if (a.FirstDoctorAt is { } seen && !a.BroughtDead)
         {
             middle.Add(new(seen, "seen", a with { Triage = Latest(seen), Disposition = null }));
+            foreach (var change in Doctors.ChangesBetween(seen, a.Disposition?.At ?? openUntil ?? seen))
+            {
+                middle.Add(new(change, "handover", a with { Triage = Latest(change), Disposition = null }));
+            }
         }
 
         foreach (var e in middle.OrderBy(e => e.At))

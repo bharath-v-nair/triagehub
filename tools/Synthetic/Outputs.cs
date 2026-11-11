@@ -35,7 +35,7 @@ public static class Outputs
 
             foreach (var batch in generator.Arrivals(profile, now).Chunk(ArrivalsPerTransaction))
             {
-                sql.Write(Batch(batch, profile.Hours is not null));
+                sql.Write(Batch(batch, profile.Hours is not null, now));
                 foreach (var a in batch)
                 {
                     summary.Add(a);
@@ -83,7 +83,7 @@ public static class Outputs
 
         foreach (var batch in generator.Arrivals(profile, now).Chunk(ArrivalsPerTransaction))
         {
-            await using var command = new NpgsqlCommand(Batch(batch, profile.Hours is not null), connection);
+            await using var command = new NpgsqlCommand(Batch(batch, profile.Hours is not null, now), connection);
             await command.ExecuteNonQueryAsync();
             count += batch.Length;
         }
@@ -116,12 +116,12 @@ public static class Outputs
         return History.Sql(History.Schedule(parameters), History.Days(parameters, seed, today, profile.Scale));
     }
 
-    private static string Batch(SyntheticArrival[] batch, bool events)
+    private static string Batch(SyntheticArrival[] batch, bool events, DateTimeOffset asOf)
     {
         var sql = new StringBuilder(SqlWriter.Begin);
         foreach (var a in batch)
         {
-            SqlWriter.Load(sql, a, events);
+            SqlWriter.Load(sql, a, events, asOf);
         }
 
         return sql.Append(SqlWriter.Commit).ToString();

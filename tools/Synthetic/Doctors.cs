@@ -50,6 +50,16 @@ public static class Doctors
 
     public static TimeSpan Length(int shift) => TimeSpan.FromHours(shift == 2 ? 12 : 6);
 
+    /// <summary>Every shift change strictly after <paramref name="from"/> and before <paramref name="to"/>.</summary>
+    public static IEnumerable<DateTimeOffset> ChangesBetween(DateTimeOffset from, DateTimeOffset to)
+    {
+        var (shift, start) = ShiftAt(from);
+        for (var next = start + Length(shift); next < to; next = ShiftAt(next).Start + Length(ShiftAt(next).Shift))
+        {
+            yield return next;
+        }
+    }
+
     public static Guid Id(int site, int shift, int k) => Guid.Parse($"01930000-0006-7000-8000-{Index(site, shift, k):000000000000}");
 
     public static string Name(int site, int shift, int k)
@@ -90,15 +100,17 @@ public static class Doctors
     }
 
     /// <summary>
-    /// The shift sign-ins on each site's workstation for the shift holding <paramref name="now"/> and the one before it (still
-    /// in handover). They end at their expiry, so a doctor's sign-in on the next day's shift never clashes with the old one.
+    /// The shift sign-ins on each site's workstation for the shift holding <paramref name="now"/>, the one before it (still
+    /// in handover) and the next one (it counts as on shift only from its start, so patients handed over at the change never
+    /// wait for the next refresh to name a doctor). They end at their expiry, so a doctor's sign-in on the next day's shift never clashes with the old one.
     /// </summary>
     public static string SessionsSql(DateTimeOffset now)
     {
         var sql = new StringBuilder(SqlWriter.Begin);
         var (shift, start) = ShiftAt(now);
         var previous = ShiftAt(start.AddMinutes(-1));
-        foreach (var (s, from) in new[] { (shift, start), previous })
+        var next = ShiftAt(start + Length(shift));
+        foreach (var (s, from) in new[] { (shift, start), previous, next })
         {
             var expires = from + Length(s) + Handover;
             for (var site = 1; site <= 7; site++)

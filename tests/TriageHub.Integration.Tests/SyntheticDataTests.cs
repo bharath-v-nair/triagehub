@@ -101,17 +101,22 @@ public class SyntheticDataTests(PostgresFixture postgres)
         Assert.Equal(0L, await Sql.CountAsync(database.System, $"registration.arrival where arrived_at > '{later:O}'", System));
     }
 
-    // The doctor named for a patient is the one on shift when they were first seen, signed in until Doctors.Handover after
-    // the end of that doctor's shift. A patient still in treatment after then shows no doctor: the generator does not hand
-    // patients over yet. Run at fixed hours this fails at 00, 02, 12, 13, 15, 18, 19, 21 and 23 IST; two of them are kept
-    // here, skipped. Remove the skips once the live feed hands patients to the incoming shift.
-    private const string NoHandoverYet = "Known gap: a patient still in treatment after their doctor's sign-in ends shows no doctor";
-
+    // Every hour around each shift change (08, 14, 20 IST) and the end of each doctor's sign-in (Doctors.Handover later).
     [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(8)]
     [InlineData(10)]
+    [InlineData(12)]
+    [InlineData(13)]
+    [InlineData(14)]
+    [InlineData(15)]
     [InlineData(17)]
-    [InlineData(18, Skip = NoHandoverYet)]
-    [InlineData(0, Skip = NoHandoverYet)]
+    [InlineData(18)]
+    [InlineData(19)]
+    [InlineData(20)]
+    [InlineData(21)]
+    [InlineData(23)]
     public async Task The_live_feed_names_an_on_shift_doctor_for_each_patient_seen_and_keeps_the_latest_re_triage(int istHour)
     {
         var database = await postgres.CreateDatabaseAsync("livefeed_doctors", migrateAndSeed: true);
@@ -133,18 +138,37 @@ public class SyntheticDataTests(PostgresFixture postgres)
         // "With" names the doctor only while on shift (GET /staff/doctors-on-shift): every open patient seen has one.
         var seen = await Sql.CountAsync(database.System, "triage.arrival_state where status = 'in_treatment'", System);
         Assert.True(seen > 0);
-        Assert.Equal(seen, await Sql.CountAsync(database.System, $"""
-            triage.arrival_state a where a.status = 'in_treatment' and exists (
-              select 1 from identity.device_session s join identity.staff_role r on r.staff_id = s.staff_id and r.site_id = s.site_id and r.role = 'Doctor'
-               where s.staff_id = a.responsible_doctor_id and s.site_id = a.site_id and s.shift_started_at <= '{now:O}' and s.expires_at > '{now:O}'
-                 and (s.ended_at is null or s.ended_at > '{now:O}'))
-            """, System));
+        Assert.Equal(seen, await WithOnShiftDoctorAsync(database.System, now));
         // Re-triages are written, and the state points at the newest one.
         Assert.True(await Sql.CountAsync(database.System, "triage.triage where seq > 1", System) > 0);
         Assert.Equal(0L, await Sql.CountAsync(database.System, $"""
             triage.arrival_state a join triage.triage t on t.id = a.latest_triage_id
              where exists (select 1 from triage.triage n where n.arrival_id = a.arrival_id and n.seq > t.seq and n.performed_at <= '{now:O}')
             """, System));
+    }
+
+    /// <summary>Patients in treatment whose responsible doctor is on shift at <paramref name="now"/> (GET /staff/doctors-on-shift).</summary>
+    private static Task<long> WithOnShiftDoctorAsync(string connection, DateTimeOffset now) => Sql.CountAsync(connection, $"""
+            triage.arrival_state a where a.status = 'in_treatment' and exists (
+              select 1 from identity.device_session s join identity.staff_role r on r.staff_id = s.staff_id and r.site_id = s.site_id and r.role = 'Doctor'
+               where s.staff_id = a.responsible_doctor_id and s.site_id = a.site_id and s.shift_started_at <= '{now:O}' and s.expires_at > '{now:O}'
+                 and (s.ended_at is null or s.ended_at > '{now:O}'))
+            """, System);
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(13)]
+    [InlineData(18)]
+    public async Task The_demo_load_names_an_on_shift_doctor_for_each_patient_in_treatment(int istHour)
+    {
+        var database = await postgres.CreateDatabaseAsync("demo_doctors", migrateAndSeed: true);
+        var now = At(istHour);
+
+        await Outputs.LoadAsync(Parameters.Load(), "demo", 3, now, database.System, poolSize: 2);
+
+        var seen = await Sql.CountAsync(database.System, "triage.arrival_state where status = 'in_treatment'", System);
+        Assert.True(seen > 0);
+        Assert.Equal(seen, await WithOnShiftDoctorAsync(database.System, now));
     }
 
     private static async Task<(long Arrivals, long Patients, long Triages, long States, long Dispositions, long Registered, long Events)> CountsAsync(string connection) => (

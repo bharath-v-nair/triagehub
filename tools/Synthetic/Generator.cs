@@ -127,7 +127,7 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
             leaveAt = leaveAt > doctorAt ? leaveAt : doctorAt.AddMinutes(rng.Between(5, 30));
             var kind = rng.Weighted(parameters.Mix("dispositionMix", zone));
             seen = doctorAt <= asOf ? Trim(doctorAt) : null;
-            disposition = seen is { } by && leaveAt <= asOf ? new(kind, Trim(leaveAt), Doctors.For(site, by, id)) : null;
+            disposition = seen is { } by && leaveAt <= asOf ? new(kind, Trim(leaveAt), Doctors.For(site, Trim(leaveAt) > by ? Trim(leaveAt) : by, id)) : null;
         }
 
         return new(id, site, patient, !returning, token, day, arrivedAt, mode, broughtDead, phoneSkip,

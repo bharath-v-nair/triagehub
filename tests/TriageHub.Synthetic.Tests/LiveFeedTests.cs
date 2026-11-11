@@ -24,12 +24,42 @@ public class LiveFeedTests
     }
 
     [Fact]
+    public void A_patient_still_in_treatment_at_a_shift_change_is_handed_to_a_doctor_of_the_incoming_shift()
+    {
+        // Stays from a morning hour run through the 14:00 and 20:00 changes; the board names a doctor only while on shift.
+        var events = LiveFeed.HourEvents(Parameters.Load(), Pool, Outputs.DefaultSeed, Hour.AddHours(3));
+        var checkedAt = 0;
+
+        foreach (var arrival in events.GroupBy(e => e.Arrival.Id))
+        {
+            var list = arrival.ToList();
+            var seen = list.FirstOrDefault(e => e.Kind == "seen")?.At;
+            var closed = list.FirstOrDefault(e => e.Kind == "close")?.At;
+            if (seen is null || closed is null)
+            {
+                continue;
+            }
+
+            for (var t = seen.Value; t < closed.Value; t = t.AddMinutes(20))
+            {
+                var latest = list.Last(e => e.At <= t);
+                var shift = Doctors.ShiftAt(t).Shift;
+                var onShift = Enumerable.Range(0, Doctors.PerShift).Select(k => Doctors.Id(latest.Arrival.SiteNo, shift, k));
+                Assert.Contains(latest.ResponsibleDoctor!.Value, onShift);
+                checkedAt += Doctors.ShiftAt(t).Start > seen.Value ? 1 : 0;
+            }
+        }
+
+        Assert.True(checkedAt > 0, "no stay crossed a shift change");
+    }
+
+    [Fact]
     public void Each_arrival_keeps_its_event_order_even_when_a_late_entry_has_an_earlier_clock_time()
     {
         var events = LiveFeed.HourEvents(Parameters.Load(), Pool, Outputs.DefaultSeed, Hour);
-        // Re-triages and the doctor's first look interleave by time between the triage and the close.
+        // Re-triages, the doctor's first look and shift handovers interleave by time between the triage and the close.
         var order = new[] { "register", "triage", "retriage", "seen", "close" };
-        int Rank(string kind) => kind is "retriage" or "seen" ? 2 : Array.IndexOf(order, kind);
+        int Rank(string kind) => kind is "retriage" or "seen" or "handover" ? 2 : Array.IndexOf(order, kind);
 
         Assert.All(events.GroupBy(e => e.Arrival.Id), arrival =>
         {

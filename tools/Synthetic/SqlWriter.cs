@@ -19,12 +19,13 @@ public static class SqlWriter
 
     /// <summary>The arrival in its final state: patient, arrival, triage, derived state and disposition. With
     /// <paramref name="events"/>, written event by event with the outbox rows, so the change feed that drives the boards
-    /// and displays has them too (the live-window profiles; the 2-year datasets skip the feed).</summary>
-    public static void Load(StringBuilder sql, SyntheticArrival a, bool events)
+    /// and displays has them too (the live-window profiles; the 2-year datasets skip the feed). A stay still open at
+    /// <paramref name="asOf"/> names a doctor of the shift on duty then.</summary>
+    public static void Load(StringBuilder sql, SyntheticArrival a, bool events, DateTimeOffset asOf)
     {
         if (events)
         {
-            foreach (var e in Replay.Events(a))
+            foreach (var e in Replay.Events(a, asOf))
             {
                 Event(sql, e);
             }
@@ -43,7 +44,7 @@ public static class SqlWriter
             Disposition(sql, a, d);
         }
 
-        State(sql, a);
+        State(sql, a, a.Disposition?.At ?? asOf);
     }
 
     /// <summary>One replay event: the rows that change at that moment plus the outbox events the API would raise, so the
@@ -67,6 +68,8 @@ public static class SqlWriter
                 Outbox(sql, e, "TriageRecorded", "arrival", $"'arrivalId', {G(a.Id)}, 'triageId', {G(a.Triage!.Id)}, 'seq', {a.Triage.Seq}, 'zone', {L(a.Triage.Confirmed)}");
                 break;
             case "seen":
+            case "handover":
+                // A handover is the incoming doctor's contact, which the API also raises as ArrivalSeen.
                 Outbox(sql, e, "ArrivalSeen", "arrival", $"'arrivalId', {G(a.Id)}, 'status', {L(a.Status)}");
                 break;
             default:
@@ -75,7 +78,7 @@ public static class SqlWriter
                 break;
         }
 
-        State(sql, a);
+        State(sql, a, e.At);
         var display = Changes.ForDisplay("", a.Status, a.Zone);
         Outbox(sql, e, Changes.DisplayType, "display", $"'token', {TokenOf(a)}, 'zone', {L(display.Zone)}, 'state', {L(display.State)}");
     }
@@ -154,7 +157,7 @@ public static class SqlWriter
         """);
 
     /// <summary>Triage-owned derived state (ADR 0015 B8); like the API, an arrival has none until it is triaged or disposed.</summary>
-    private static void State(StringBuilder sql, SyntheticArrival a)
+    private static void State(StringBuilder sql, SyntheticArrival a, DateTimeOffset at)
     {
         if (a.Triage is null && a.Disposition is null)
         {
@@ -162,7 +165,7 @@ public static class SqlWriter
         }
 
         var zoneAt = a.Zone == "black" ? a.Disposition!.At : a.Triage!.PerformedAt;
-        var doctor = a.FirstDoctorAt is { } seen ? Doctors.For(a.SiteNo, seen, a.Id) : (Guid?)null;
+        var doctor = a.ResponsibleDoctorAt(at);
         var pregnant = a.Triage?.Inputs.Contains("\"pregnancy\":\"pregnant\"", StringComparison.Ordinal) ?? false;
         sql.Append($"""
             insert into triage.arrival_state (arrival_id, site_id, current_zone, current_zone_at, next_retriage_due_at, stage, status, mlc_status, is_pregnant, has_drug_allergy, first_doctor_at, responsible_doctor_id, latest_triage_id)
@@ -177,8 +180,13 @@ public static class SqlWriter
     /// <summary>An outbox row with an id derived from the arrival and event, so re-running a file adds no second event.</summary>
     private static void Outbox(StringBuilder sql, ReplayEvent e, string type, string entity, string fields)
     {
-        // Re-triages add their seq: one arrival has several.
-        var kind = e.Kind == "retriage" ? $"retriage{e.Arrival.Triage!.Seq}" : e.Kind;
+        // Re-triages add their seq and handovers their time: one arrival has several of each.
+        var kind = e.Kind switch
+        {
+            "retriage" => $"retriage{e.Arrival.Triage!.Seq}",
+            "handover" => $"handover{e.At.ToUnixTimeSeconds()}",
+            _ => e.Kind,
+        };
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{e.Arrival.Id}:{kind}:{type}"));
         hash[6] = (byte)(0x70 | (hash[6] & 0x0F));
         hash[8] = (byte)(0x80 | (hash[8] & 0x3F));

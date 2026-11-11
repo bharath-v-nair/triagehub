@@ -36,6 +36,12 @@ public sealed record SyntheticArrival(
     /// <summary>Black only through a doctor's death disposition (ADR 0015 B10); otherwise the confirmed zone of the triage.</summary>
     public string? Zone => Disposition?.Kind is "died_in_ed" or "brought_dead" ? "black" : Triage?.Confirmed;
 
+    /// <summary>
+    /// The doctor responsible for the patient at <paramref name="at"/>: once seen, a doctor of the shift on duty then. At each
+    /// shift change the patient is handed to the incoming shift, so the board names a doctor who is still signed in.
+    /// </summary>
+    public Guid? ResponsibleDoctorAt(DateTimeOffset at) => FirstDoctorAt is { } seen ? Doctors.For(SiteNo, at > seen ? at : seen, Id) : null;
+
     public DateTimeOffset? NextRetriageDueAt => Disposition is null && Triage is { } t
         ? t.PerformedAt.AddMinutes(t.Confirmed == "green" ? 60 : 15)
         : null;
