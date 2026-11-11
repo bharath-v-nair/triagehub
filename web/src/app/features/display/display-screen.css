@@ -1,24 +1,25 @@
-/* S6 on a 43" TV read at 5–10 m (N28). Sizes in vh so the same layout fits 720p to 1080p. Dark, no fixed bright bars.
-   Polish from BACKLOG: clear gaps between banner, panels and the with-doctor line, light panel tints (not olive or
-   dark teal), and a grey "waiting to see a nurse" panel: never black (black means dead in Kerala EDs, ADR 0017). */
+/* S6 on a 43" TV read at 5–10 m (N28). Sizes in vh, and tokens sized to their panel (container units), so one layout
+   fills a 1080p TV and still fits a 16:10 laptop with nothing cut off. Dark, calm, no fixed bright bars.
+   Panels share one neutral surface; a zone shows only as its top edge, its shape and its word (ADR 0019 §4). The
+   "waiting to see a nurse" panel is grey, never black (black means dead in Kerala EDs, ADR 0017). */
 :host {
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 2.2vh;
+  gap: 1.8vh;
   /* Burn-in drift (--dx, --dy) moves the content inside the margin; the margin itself never reaches 0. */
-  padding: calc(2vh + var(--dy, 0vh)) calc(3vw - var(--dx, 0vw)) calc(1.6vh - var(--dy, 0vh))
+  padding: calc(2vh + var(--dy, 0vh)) calc(3vw - var(--dx, 0vw)) calc(1.8vh - var(--dy, 0vh))
     calc(3vw + var(--dx, 0vw));
   overflow: hidden;
   background: var(--background);
   color: var(--foreground);
   font-size: 3vh;
   transition: padding 2s ease;
-  --triage-panel: #333c47;
-  --triage-edge: #a6b1bd;
-  /* Lifted off the page background so no panel reads as black; a light hint of the zone, not olive or dark teal. */
-  --panel-base: #222a33;
+  --surface: #1c2229;
+  --surface-line: #2c343d;
+  --triage-edge: #9aa5b1;
+  --quiet: #b9b4ab;
 }
 .sr-only {
   position: absolute;
@@ -32,7 +33,7 @@
   display: block;
 }
 .ml {
-  font-size: 1.06em;
+  font-size: 1.04em;
 }
 h2 {
   margin: 0;
@@ -48,54 +49,97 @@ ol {
   padding: 0;
 }
 .pre {
-  font-size: 0.42em;
+  font-size: 0.6em;
+  letter-spacing: 0;
 }
 
-.display-banner {
-  height: 20vh;
-  padding: 1.6vh 2.2vw;
-}
-.banner-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2vw;
-}
-.banner-top h2 {
-  font-size: 3.6vh;
-  white-space: nowrap;
-}
-.meta {
+/* Place and time: one quiet line, never inside the call banner, so long text there cannot push it off screen. */
+.strip {
   display: flex;
   align-items: center;
-  gap: 1.5vw;
-  font-size: 2.4vh;
-  white-space: nowrap;
+  justify-content: space-between;
+  gap: 2vw;
+  flex: none;
+  min-height: 4.4vh;
 }
-.meta time {
+.place {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8vw;
+  min-width: 0;
+  font-size: 2.6vh;
+  color: var(--quiet);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.place > span:first-child {
   color: var(--foreground);
-  font-size: 3vh;
   font-weight: 600;
+}
+.syn {
+  flex: none;
+  margin-right: auto;
+  padding: 0.2vh 0.7vw;
+  border: 0.18vh solid var(--surface-line);
+  border-radius: var(--radius-sm);
+  font-size: 2vh;
+}
+.state {
+  display: flex;
+  align-items: center;
+  gap: 1.4vw;
+  flex: none;
+}
+.clock {
+  font-size: 4.4vh;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 .not-live,
 .polling {
-  font-size: 2.4vh;
+  font-size: 2.6vh;
+  padding: 0.5vh 1vw;
+}
+/* One colour family for the warning chip (the kit's border is the violet timer edge). */
+.not-live {
+  border-color: currentColor;
+}
+.glyph {
+  width: 0.9em;
+  height: 0.9em;
+  fill: currentColor;
+}
+
+/* Call banner: a label column and a message column; fixed height so the panels never move. */
+.banner {
+  height: 15vh;
+  padding: 0 2.2vw;
+  flex-direction: row;
+  align-items: center;
+  gap: 3vw;
+  background: var(--surface);
+  border: 0.3vh solid var(--surface-line);
+}
+.banner h2 {
+  flex: none;
+  font-size: 3.6vh;
+  padding-right: 3vw;
+  border-right: 0.3vh solid var(--surface-line);
 }
 .banner-body {
   flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
+  min-width: 0;
 }
 .waiting-call {
-  font-size: 3.6vh;
-  color: var(--muted-foreground);
-  line-height: 1.35;
+  font-size: 3.4vh;
+  color: var(--quiet);
+  line-height: 1.3;
 }
 .paused {
-  font-size: 3.6vh;
+  font-size: 2.9vh;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .queues {
@@ -103,89 +147,176 @@ ol {
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2.4vw;
+  gap: 1.6vw;
 }
 .display-panel {
   min-width: 0;
-  padding: 1.8vh 1.6vw;
-  border-top-width: 0.8vh;
-}
-.display-panel[data-panel='triage'] {
-  background: var(--triage-panel);
-  border-top-color: var(--triage-edge);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 1.8vh 1.6vw 1.4vh;
+  background: var(--surface);
+  border-top: 0.9vh solid var(--triage-edge);
 }
 .display-panel[data-panel='yellow'] {
-  background: color-mix(in srgb, var(--zone-yellow-edge) 9%, var(--panel-base));
+  border-top-color: var(--zone-yellow-edge);
 }
 .display-panel[data-panel='green'] {
-  background: color-mix(in srgb, var(--zone-green-edge) 9%, var(--panel-base));
+  border-top-color: var(--zone-green-edge);
 }
 .display-panel header {
+  position: relative;
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 1vw;
-  margin-bottom: 2vh;
+  flex: none;
+  min-height: 9vh;
+  padding-bottom: 1.4vh;
+  border-bottom: 0.2vh solid var(--surface-line);
 }
 .display-panel h2 {
-  font-size: 3.2vh;
+  min-width: 0;
+  font-size: 3.1vh;
   align-items: flex-start;
+  white-space: normal;
+}
+.title {
+  min-width: 0;
+}
+/* The pager sits beside the English line only; the Malayalam line keeps the panel's full width, on one line. */
+.display-panel:has(.pager) .title > span:first-child {
+  padding-right: 7vh;
+}
+.title > .ml {
+  white-space: nowrap;
 }
 .shape {
-  width: 3.2vh;
-  height: 3.2vh;
+  width: 3vh;
+  height: 3vh;
   margin-top: 0.4vh;
   flex: none;
   fill: currentColor;
 }
+/* Tokens fill the panel: 2 columns × 3 rows, sized by whichever runs out first, height or width. */
 .tokens {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.6vh 2vw;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  column-gap: 1vw;
+  padding-top: 1vh;
 }
 .display-token {
-  font-size: 10vh;
+  /* Sized for the widest token a day can bring ("1043", an offline "D1-107") so neighbours never touch. */
+  font-size: min(27cqh, 19cqi);
+  letter-spacing: -0.03em;
+}
+/* An offline token ("D1-107") is wider: a little smaller, so it still fits beside its neighbour. */
+.display-token:has(.pre:not(:empty)) {
+  font-size: min(27cqh, 16cqi);
 }
 .pager {
-  font-size: 3.4vh;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.8vh;
+  flex: none;
+  font-size: 2.8vh;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
+  color: var(--quiet);
+}
+.display-panel .pager {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.dots {
+  display: flex;
+  gap: 0.5vh;
+}
+.dots i {
+  width: 1.1vh;
+  height: 1.1vh;
+  border-radius: 50%;
+  border: 0.2vh solid var(--quiet);
+}
+.dots i.on {
+  background: var(--foreground);
+  border-color: var(--foreground);
 }
 .none {
-  font-size: 3.4vh;
-  color: var(--muted-foreground);
+  padding-top: 2vh;
+  font-size: 3.2vh;
+  color: var(--quiet);
 }
 
+/* With doctor: one neutral line for every zone (Red included); five tokens that always fit the line. */
 .with-doctor {
   display: flex;
   align-items: center;
   gap: 2.4vw;
-  padding: 1.6vh 1.6vw;
+  flex: none;
+  height: 12vh;
+  padding: 0 1.6vw;
   border-radius: var(--radius-lg);
-  background: var(--card);
+  background: var(--surface);
 }
 .with-doctor h2 {
   flex: none;
-  font-size: 3vh;
+  font-size: 2.8vh;
+  padding-right: 2.4vw;
+  border-right: 0.3vh solid var(--surface-line);
 }
 .with-doctor ol {
-  display: flex;
-  gap: 2.6vw;
   flex: 1;
   min-width: 0;
-  overflow: hidden;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.display-token-sm {
+  font-size: min(8.5vh, 7.5cqi);
+}
+.display-token-sm:has(.pre:not(:empty)) {
+  font-size: min(8.5vh, 6.5cqi);
 }
 .with-doctor .none {
   flex: 1;
+  padding: 0;
+}
+.with-doctor .pager {
+  flex-direction: row;
+  align-items: center;
+  gap: 1vw;
 }
 
+/* Safety line: always on, never cut off (wraps instead), marked so it reads as the one instruction on the screen. */
 .safety {
+  display: flex;
+  align-items: center;
+  gap: 1.2vw;
+  flex: none;
   font-size: 2.6vh;
   font-weight: 600;
   line-height: 1.25;
-  /* Safety text is never cut off: it wraps to a second line instead. */
+}
+.safety p {
   text-wrap: balance;
+}
+.safety-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 4.4vh;
+  height: 4.4vh;
+  border-radius: 50%;
+  border: 0.35vh solid currentColor;
+  font-size: 2.8vh;
+  font-weight: 700;
 }
 
 .message {
@@ -207,6 +338,6 @@ ol {
 .staff {
   margin-top: 4vh;
   max-width: 70vw;
-  font-size: 2.2vh;
-  color: var(--muted-foreground);
+  font-size: 2.4vh;
+  color: var(--quiet);
 }

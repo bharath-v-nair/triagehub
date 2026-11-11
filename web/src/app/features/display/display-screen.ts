@@ -37,7 +37,7 @@ const hhmm = (t: number) =>
  * S6 waiting-room display (ADR 0016, LLD §4.7). Read-only, on a paired TV with a device credential only: tokens, never
  * names. "Now calling" on top, then Waiting for a nurse, Yellow and Green waiting, and one neutral "with doctor" line;
  * Red has no list. Live through the hub, caught up by version after a reconnect; when it is not live the clock goes,
- * tokens dim and the banner says calls are paused, so an old list never passes for a current one.
+ * tokens dim and the banner says staff will call in person, so an old list never passes for a current one.
  */
 @Component({
   selector: 'th-display-screen',
@@ -145,6 +145,11 @@ export class DisplayScreen {
       unlisten();
     });
     void this.feed.load();
+  }
+
+  /** 1..n, for the page dots beside "1/2"; past 5 pages the numbers alone say it (the dots would not fit). */
+  protected dots(pages: number): number[] {
+    return pages > 5 ? [] : Array.from({ length: pages }, (_, i) => i + 1);
   }
 
   protected pre(token: string): string {

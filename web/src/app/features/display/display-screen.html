@@ -1,43 +1,50 @@
 <h1 class="sr-only">Waiting-room token display</h1>
 @switch (view()) {
   @case ('board') {
+    <header class="strip">
+      <p class="place">
+        <span>Emergency Department</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span lang="ml" class="ml">അത്യാഹിത വിഭാഗം</span>
+      </p>
+      @if (demo()) {
+        <span class="syn">Synthetic demo</span>
+      }
+      <p class="state">
+        @if (stale()) {
+          <span class="status-chip not-live" data-status="offline" role="status"
+            ><svg class="glyph" viewBox="0 0 10 10" aria-hidden="true">
+              <path d="M5 0.6 9.6 9.4H0.4Z" /></svg
+            >Not live · <span lang="ml">ലൈവ് അല്ല</span></span
+          >
+        } @else {
+          @if (live.state() === 'polling') {
+            <span class="status-chip polling" data-status="polling" role="status"
+              >Updates every 10 s</span
+            >
+          }
+          <time class="num clock" data-testid="clock">{{ clock() }}</time>
+        }
+      </p>
+    </header>
+
     <section
-      class="display-banner"
+      class="display-banner banner"
       data-active="false"
       aria-label="Now calling"
       [attr.data-stale]="stale() ? 'true' : null"
       data-testid="now-calling"
     >
-      <div class="banner-top">
-        <h2><span>Now calling</span> · <span lang="ml" class="ml">ഇപ്പോൾ വിളിക്കുന്നു</span></h2>
-        <p class="display-banner-meta meta">
-          @if (stale()) {
-            <span class="status-chip not-live" data-status="offline" role="status"
-              >Not live · <span lang="ml">ലൈവ് അല്ല</span></span
-            >
-          }
-          <span>Emergency Department · <span lang="ml">അത്യാഹിത വിഭാഗം</span></span>
-          @if (demo()) {
-            <span>Synthetic demo</span>
-          }
-          @if (!stale() && live.state() === 'polling') {
-            <span class="status-chip polling" data-status="polling" role="status"
-              >Updates every 10 s</span
-            >
-          }
-          @if (!stale()) {
-            <time class="num" data-testid="clock">{{ clock() }}</time>
-          }
-        </p>
-      </div>
+      <h2>
+        <span class="block">Now calling</span>
+        <span lang="ml" class="block ml">ഇപ്പോൾ വിളിക്കുന്നു</span>
+      </h2>
       <div class="banner-body" aria-live="polite">
         @if (stale()) {
           <p class="paused">
-            <span class="block"
-              >Not live since {{ since() }}: calls paused. Staff will call you in person.</span
-            >
+            <span class="block">Not live since {{ since() }}. Staff will call you in person.</span>
             <span lang="ml" class="block ml"
-              >{{ since() }} മുതൽ ലൈവ് അല്ല: വിളി നിർത്തിവച്ചു. ജീവനക്കാർ നേരിട്ട് വിളിക്കും.</span
+              >{{ since() }} മുതൽ ലൈവ് അല്ല. ജീവനക്കാർ നേരിട്ട് വിളിക്കും.</span
             >
           </p>
         } @else {
@@ -66,7 +73,7 @@
                   <rect x="0.5" y="0.5" width="9" height="9" />
                 </svg>
               }
-              <span
+              <span class="title"
                 ><span class="block">{{ q.en }}</span
                 ><span lang="ml" class="block ml">{{ q.ml }}</span></span
               >
@@ -78,7 +85,12 @@
                   'Page ' + q.page + ' of ' + q.pages + ', next page in 15 seconds'
                 "
               >
-                {{ q.page }} / {{ q.pages }} →
+                <span>{{ q.page }}/{{ q.pages }}</span>
+                <span class="dots" aria-hidden="true">
+                  @for (d of dots(q.pages); track d) {
+                    <i [class.on]="d === q.page"></i>
+                  }
+                </span>
               </p>
             }
           </header>
@@ -121,14 +133,22 @@
             'Page ' + withDoctor().page + ' of ' + withDoctor().pages + ', next page in 15 seconds'
           "
         >
-          {{ withDoctor().page }} / {{ withDoctor().pages }} →
+          <span>{{ withDoctor().page }}/{{ withDoctor().pages }}</span>
+          <span class="dots" aria-hidden="true">
+            @for (d of dots(withDoctor().pages); track d) {
+              <i [class.on]="d === withDoctor().page"></i>
+            }
+          </span>
         </p>
       }
     </section>
 
     <footer class="safety">
-      Feeling worse while you wait? Tell a staff member now. ·
-      <span lang="ml">അസുഖം കൂടിയാൽ ഉടൻ ജീവനക്കാരെ അറിയിക്കുക.</span>
+      <span class="safety-mark" aria-hidden="true">!</span>
+      <p>
+        <span class="block">Feeling worse while you wait? Tell a staff member now.</span>
+        <span lang="ml" class="block ml">അസുഖം കൂടിയാൽ ഉടൻ ജീവനക്കാരെ അറിയിക്കുക.</span>
+      </p>
     </footer>
   }
   @case ('loading') {
@@ -141,10 +161,9 @@
     <div class="message" role="alert">
       <p class="big">This display isn't paired to a site</p>
       <p lang="ml" class="big ml">ഈ ഡിസ്‌പ്ലേ ഇതുവരെ ബന്ധിപ്പിച്ചിട്ടില്ല</p>
-      <p class="staff">
-        Staff: ask the system admin to pair this display again. It never shows names or clinical
-        details.
-      </p>
+      <p class="sub">Staff will call you in person. Please ask at the desk.</p>
+      <p lang="ml" class="sub ml">ജീവനക്കാർ നേരിട്ട് വിളിക്കും. ഡെസ്കിൽ ചോദിക്കുക.</p>
+      <p class="staff">Staff: ask the system admin to pair this display again.</p>
     </div>
   }
   @default {
