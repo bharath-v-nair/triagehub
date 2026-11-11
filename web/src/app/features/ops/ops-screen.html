@@ -14,6 +14,13 @@
       <div>
         <div class="alert-title">The ops figures did not load</div>
         Clinical screens are not affected. It tries again every 5 seconds.
+        <ul class="steps">
+          <li>
+            Still failing after a minute: open the
+            <a href="/health/ready" target="_blank" rel="noopener">API health page</a>.
+          </li>
+          <li>Healthy there: check this laptop's network, then the API logs.</li>
+        </ul>
       </div>
     </div>
   }
@@ -64,7 +71,7 @@
         <span class="v num">{{ s.unsentCommands }}</span>
         <span class="n">{{
           s.unsentCommands
-            ? 'records on ' +
+            ? (s.unsentCommands === 1 ? 'record on ' : 'records on ') +
               s.devicesWithUnsent +
               (s.devicesWithUnsent === 1 ? ' device' : ' devices')
             : 'every device has sent everything'
@@ -74,7 +81,7 @@
     <div>
       <dt>System</dt>
       <dd [attr.data-state]="systemState()">
-        <span class="v">{{ systemWord() }}</span>
+        <span class="v word">{{ systemWord() }}</span>
         <span class="n">{{ s.signalrConnections }} screens live</span>
       </dd>
     </div>
@@ -97,8 +104,8 @@
         >
         <span class="n">{{
           (s.writeP95Ms ?? 0) > writeTarget
-            ? 'over the ' + writeTarget + ' ms target'
-            : '95% under this · target ' + writeTarget
+            ? 'over ' + writeTarget + ' ms target'
+            : 'target under ' + writeTarget + ' ms'
         }}</span>
       </dd>
     </div>
@@ -114,8 +121,8 @@
         >
         <span class="n">{{
           (s.readP95Ms ?? 0) > readTarget
-            ? 'over the ' + readTarget + ' ms target'
-            : '95% under this · target ' + readTarget
+            ? 'over ' + readTarget + ' ms target'
+            : 'target under ' + readTarget + ' ms'
         }}</span>
       </dd>
     </div>
@@ -123,19 +130,76 @@
       <dt>Server errors</dt>
       <dd [attr.data-state]="s.errors15m > 0 ? 'some' : 'ok'">
         <span class="v num">{{ s.errors15m }}</span>
-        <span class="n">of {{ s.requests15m | number }} requests, 15 min</span>
+        <span class="n">of {{ s.requests15m | number }} · 15 min</span>
       </dd>
     </div>
     <div>
       <dt>Rule check</dt>
       <dd [attr.data-state]="s.rulesMismatches24h ? 'over' : 'ok'">
         <span class="v num">{{ s.rulesMismatches24h }}</span>
-        <span class="n">{{
-          s.rulesMismatches24h ? 'tablet and server disagreed, 24 h' : 'tablet = server zone, 24 h'
-        }}</span>
+        <span class="n">{{ s.rulesMismatches24h ? 'disagreed · 24 h' : 'none in 24 h' }}</span>
       </dd>
     </div>
   </dl>
+
+  <section class="panel devices" aria-labelledby="dev-title">
+    <div class="panel-head">
+      <h3 id="dev-title" class="panel-title">Devices</h3>
+      <span class="hint">{{ deviceCounts() }}</span>
+    </div>
+    @if (groups().active.length) {
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Device</th>
+            <th scope="col">Site</th>
+            <th scope="col">Last seen</th>
+            <th scope="col">Not yet on server</th>
+            <th scope="col">Storage</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of groups().active; track d.deviceId) {
+            <tr [attr.data-status]="status(d)">
+              <th scope="row">
+                <span class="dev-name">{{ d.label }}</span>
+                <span class="kind">{{ kindLabel(d.kind) }}</span>
+              </th>
+              <td>{{ d.siteCode }}</td>
+              <td class="num">{{ seen(d) }}</td>
+              <td class="num unsent">{{ unsent(d) }}</td>
+              <td [class.muted]="d.storagePersisted === null">{{ storageWord(d) }}</td>
+              <td>
+                <span class="status">
+                  @if (status(d) !== 'ok') {
+                    <svg [thIcon]="status(d) === 'unsent' ? 'sync' : 'alert'"></svg>
+                  }
+                  {{ statusWord(d) }}
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p class="pad hint">No device has connected yet.</p>
+    }
+    @if (groups().neverSeen.length) {
+      <details class="never">
+        <summary>
+          <svg thIcon="chevron" class="chev"></svg>
+          {{ groups().neverSeen.length }} registered
+          {{ groups().neverSeen.length === 1 ? 'device has' : 'devices have' }} never connected
+        </summary>
+        <p class="hint">
+          @for (d of groups().neverSeen; track d.deviceId; let last = $last) {
+            {{ d.label }}{{ last ? '' : ' · ' }}
+          }
+        </p>
+      </details>
+    }
+  </section>
 
   <div class="charts">
     <section class="panel chart" aria-labelledby="c-traffic">
@@ -184,7 +248,7 @@
 
     <section class="panel chart" aria-labelledby="c-latency">
       <div class="panel-head">
-        <h3 id="c-latency" class="panel-title">Response time, p95</h3>
+        <h3 id="c-latency" class="panel-title">How long saving and loading take</h3>
         <span class="hint">{{
           latency().overWrite || latency().overRead
             ? latency().overWrite + latency().overRead + ' minutes over target'
@@ -199,11 +263,11 @@
             preserveAspectRatio="none"
             role="img"
             [attr.aria-label]="
-              'Saving p95 ' +
+              '95% of saves within ' +
               (s.writeP95Ms ?? 0) +
               ' ms against ' +
               writeTarget +
-              ' ms; loading p95 ' +
+              ' ms; 95% of loads within ' +
               (s.readP95Ms ?? 0) +
               ' ms against ' +
               readTarget +
@@ -260,64 +324,6 @@
       </ul>
     </section>
   </div>
-
-  <section class="panel devices" aria-labelledby="dev-title">
-    <div class="panel-head">
-      <h3 id="dev-title" class="panel-title">Devices</h3>
-      <span class="hint">{{ deviceCounts() }}</span>
-    </div>
-    @if (groups().active.length) {
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Device</th>
-            <th scope="col">Site</th>
-            <th scope="col">Last seen</th>
-            <th scope="col">Not yet on server</th>
-            <th scope="col">Storage</th>
-            <th scope="col">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (d of groups().active; track d.deviceId) {
-            <tr [attr.data-status]="status(d)">
-              <th scope="row">
-                <span class="dev-name">{{ d.label }}</span>
-                <span class="kind">{{ kindLabel(d.kind) }}</span>
-              </th>
-              <td>{{ d.siteCode }}</td>
-              <td class="num">{{ seen(d) }}</td>
-              <td class="num unsent">{{ unsent(d) }}</td>
-              <td>{{ storageWord(d) }}</td>
-              <td>
-                <span class="status">
-                  @if (status(d) !== 'ok') {
-                    <svg [thIcon]="status(d) === 'unsent' ? 'sync' : 'alert'"></svg>
-                  }
-                  {{ statusWord(d) }}
-                </span>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    } @else {
-      <p class="pad hint">No device has connected yet.</p>
-    }
-    @if (groups().neverSeen.length) {
-      <details class="never">
-        <summary>
-          {{ groups().neverSeen.length }} registered
-          {{ groups().neverSeen.length === 1 ? 'device has' : 'devices have' }} never connected
-        </summary>
-        <p class="hint">
-          @for (d of groups().neverSeen; track d.deviceId; let last = $last) {
-            {{ d.label }}{{ last ? '' : ' · ' }}
-          }
-        </p>
-      </details>
-    }
-  </section>
 } @else if (feed.state() === 'loading') {
   <div class="loading" aria-hidden="true">
     <div class="skeleton h-16"></div>

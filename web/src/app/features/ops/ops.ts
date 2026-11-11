@@ -68,7 +68,7 @@ export function deviceGroups(devices: readonly OpsDevice[]): {
 /** An N33 alert as a call to action, action first: who to call, what it holds, what to do. Device and counts only. */
 export function alertText(a: OpsAlert): { title: string; body: string } {
   const age = duration(a.oldestUnsentSeconds ?? 0);
-  const holds = `${a.backlog} ${a.backlog === 1 ? 'record' : 'records'} not yet on the server (${age})`;
+  const holds = `${a.backlog} ${a.backlog === 1 ? 'record' : 'records'} not yet on the server for ${age}`;
   const quiet = a.notSeenSeconds ?? Infinity;
   return quiet >= 120
     ? {
@@ -94,7 +94,7 @@ export function headline(s: OpsSummary): { tone: Tone; title: string; detail: st
       tone: 'critical',
       title:
         s.alerts.length === 1 ? '1 device needs action' : `${s.alerts.length} devices need action`,
-      detail: `Unsent for ${ALERT_MINUTES} min or more`,
+      detail: `Not on the server for ${ALERT_MINUTES} min or more`,
     };
   if (s.health.liveUpdates.status === 'stopped')
     return {
@@ -108,13 +108,20 @@ export function headline(s: OpsSummary): { tone: Tone; title: string; detail: st
       title: 'Live updates behind',
       detail: `Oldest event waiting ${duration(s.health.liveUpdates.oldestPendingSeconds ?? 0)}`,
     };
+  // Fail safe: a status the server cannot give is never shown as fine.
+  if (s.health.liveUpdates.status !== 'ok')
+    return {
+      tone: 'warning',
+      title: 'Live updates not reporting',
+      detail: 'Boards may be slow to change; check the API health page',
+    };
   if (s.unsentCommands > 0)
     return {
       tone: 'ok',
       title: 'All clear',
-      detail: `${s.unsentCommands} unsent on ${s.devicesWithUnsent} ${s.devicesWithUnsent === 1 ? 'device' : 'devices'}, oldest ${duration(s.oldestUnsyncedSeconds ?? 0)} · alerts at ${ALERT_MINUTES} min`,
+      detail: `${s.unsentCommands} ${s.unsentCommands === 1 ? 'record' : 'records'} not yet on the server, on ${s.devicesWithUnsent} ${s.devicesWithUnsent === 1 ? 'device' : 'devices'}; oldest ${duration(s.oldestUnsyncedSeconds ?? 0)} · alerts at ${ALERT_MINUTES} min`,
     };
-  return { tone: 'ok', title: 'All clear', detail: 'Nothing unsent on any device' };
+  return { tone: 'ok', title: 'All clear', detail: 'Every device has sent everything' };
 }
 
 /** 1, 2, 5 × 10ⁿ at or above the value; 10 at least, so an idle hour does not draw a flat line at the top. */

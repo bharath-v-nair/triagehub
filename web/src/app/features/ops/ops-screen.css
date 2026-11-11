@@ -142,13 +142,19 @@ dd .v {
   line-height: 1.1;
 }
 dd .v small {
-  font-size: 0.55em;
+  font-size: var(--density-small);
   font-weight: 600;
   color: var(--muted-foreground);
   margin-left: 2px;
 }
+/* A word in place of a number ("Updates behind") is set smaller so it holds one line. */
+dd .v.word {
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
 dd .n {
   font-size: var(--density-small);
+  text-wrap: balance;
   color: var(--muted-foreground);
 }
 dd[data-state='over'] .n,
@@ -264,9 +270,13 @@ dd[data-state='alert'] .v {
   border-radius: 2px;
   margin-left: 6px;
 }
-.k.bar,
-.k.write {
+.k.bar {
   background: var(--chart-live);
+}
+/* Lines in the chart are lines in the key. */
+.k.write {
+  height: 0;
+  border-top: 3px solid var(--chart-live);
 }
 .k.err {
   background: var(--alert-critical-fill);
@@ -374,9 +384,32 @@ tr[data-status='unsent'] .status {
   padding: 10px 14px 12px;
 }
 .never summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
   cursor: pointer;
+  list-style: none;
   color: var(--muted-foreground);
   font-weight: 600;
+}
+/* The app's own chevron, not the browser's disclosure triangle. */
+.never summary::-webkit-details-marker {
+  display: none;
+}
+.never .chev {
+  transition: transform var(--duration-fast) var(--ease);
+}
+.never[open] .chev {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .never .chev {
+    transition: none;
+  }
+}
+td.muted {
+  color: var(--muted-foreground);
 }
 .never p {
   margin-top: 6px;
@@ -387,4 +420,15 @@ tr[data-status='unsent'] .status {
 .loading {
   display: grid;
   gap: 12px;
+}
+
+/* What to try next when the figures do not load (the admin is the person who fixes it). */
+.steps {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+  list-style: disc;
+}
+.steps a {
+  color: var(--primary);
+  text-decoration: underline;
 }

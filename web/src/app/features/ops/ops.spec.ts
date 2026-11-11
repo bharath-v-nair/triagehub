@@ -97,7 +97,7 @@ describe('alert wording', () => {
       notSeenSeconds: 14 * 60,
     });
     expect(text.title).toBe(
-      'Call the S03 ED in-charge: triage tablet holding 2 records not yet on the server (16 min)',
+      'Call the S03 ED in-charge: triage tablet holding 2 records not yet on the server for 16 min',
     );
     expect(text.body).toBe(
       'Find S03 tablet and bring it back into Wi-Fi range; it sends by itself. Last seen 14 min ago.',
@@ -116,7 +116,7 @@ describe('alert wording', () => {
       notSeenSeconds: 20,
     });
     expect(text.title).toBe(
-      'S01 tablet is online but holding 1 record not yet on the server (11 min)',
+      'S01 tablet is online but holding 1 record not yet on the server for 11 min',
     );
     expect(text.body).toContain('Sign in again');
   });
@@ -150,7 +150,7 @@ describe('headline', () => {
     expect(headline(base)).toEqual({
       tone: 'ok',
       title: 'All clear',
-      detail: 'Nothing unsent on any device',
+      detail: 'Every device has sent everything',
     });
   });
 
@@ -184,6 +184,18 @@ describe('headline', () => {
     ).toBe('Live updates stopped');
   });
 
+  it('never calls live updates fine when the server cannot say (fail safe)', () => {
+    const h = headline({
+      ...base,
+      health: {
+        ...base.health,
+        liveUpdates: { status: 'unknown', oldestPendingSeconds: null, deadLetters: 0 },
+      },
+    });
+    expect(h.tone).toBe('warning');
+    expect(h.title).toBe('Live updates not reporting');
+  });
+
   it('notes commands being sent without raising an alert', () => {
     const h = headline({
       ...base,
@@ -192,7 +204,13 @@ describe('headline', () => {
       oldestUnsyncedSeconds: 120,
     });
     expect(h.tone).toBe('ok');
-    expect(h.detail).toBe('3 unsent on 2 devices, oldest 2 min · alerts at 10 min');
+    expect(h.detail).toBe(
+      '3 records not yet on the server, on 2 devices; oldest 2 min · alerts at 10 min',
+    );
+    expect(
+      headline({ ...base, unsentCommands: 1, devicesWithUnsent: 1, oldestUnsyncedSeconds: 30 })
+        .detail,
+    ).toBe('1 record not yet on the server, on 1 device; oldest under 1 min · alerts at 10 min');
   });
 });
 

@@ -131,6 +131,7 @@ export class OpsScreen {
     const h = this.s()?.health;
     if (!h) return 'ok';
     if (h.database === 'down' || h.liveUpdates.status === 'stopped') return 'down';
+    // Lagging or not reporting: a warning, never "fine" (fail safe).
     return h.liveUpdates.status === 'ok' ? 'ok' : 'over';
   });
   protected readonly systemWord = computed(() => {
@@ -138,9 +139,12 @@ export class OpsScreen {
     if (!h) return '';
     if (h.database === 'down') return 'Database down';
     return (
-      { ok: 'OK', lagging: 'Updates behind', stopped: 'Updates stopped', unknown: 'OK' }[
-        h.liveUpdates.status
-      ] ?? 'Check'
+      {
+        ok: 'OK',
+        lagging: 'Updates behind',
+        stopped: 'Updates stopped',
+        unknown: 'Not reporting',
+      }[h.liveUpdates.status] ?? 'Check'
     );
   });
   protected readonly deviceCounts = computed(() => {
@@ -173,7 +177,7 @@ export class OpsScreen {
       ? 'Protected'
       : d.storagePersisted === false
         ? 'Not protected'
-        : '';
+        : 'Not needed';
   }
 
   protected status(d: OpsDevice): string {
