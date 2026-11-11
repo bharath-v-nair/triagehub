@@ -1,3 +1,4 @@
+import { triagedByLabel } from '../../core/session/roles';
 import type { Schemas } from '../../core/api/api';
 import type { StatusItem } from '../kit/status-chip';
 import { type TimerState, timerState } from '../triage/retriage';
@@ -34,6 +35,9 @@ export interface BoardRow {
   doctorId: string | null;
   /** A doctor has the patient: the wait for a doctor has stopped. */
   seen: boolean;
+  /** The latest triage's author and the role they triaged in (ADR 0022); null before the first triage. */
+  triagedByName?: string | null;
+  triagedByRole?: string | null;
 }
 
 /** What the board needs of a triage alert: a Set of ids (alert, no detail) or the feed's alerts by arrival. */
@@ -116,6 +120,8 @@ export function boardRows(
         noSignsOfLife: status === 'awaiting_death_confirmation',
         doctorId,
         seen: !!doctorId || stage === 'seen' || status === 'in_treatment',
+        triagedByName: i.triagedByName ?? null,
+        triagedByRole: i.triagedByRole ?? null,
       };
     });
 }
@@ -391,4 +397,16 @@ export function shortDoctor(name: string): string {
   if (parts.length === 0) return '';
   const last = parts.at(-1)!;
   return parts.length === 1 ? `Dr ${last}` : `Dr ${parts[0]![0]!.toUpperCase()} ${last}`;
+}
+
+/**
+ * Who triaged, for the row (ADR 0022): "by Nurse Asha R" / "by Dr Anil K" on the row, "Triaged by …" as the sentence
+ * (the row's words are inside it: label in name). A name the site cannot give still says the role ("by a nurse");
+ * null before the first triage.
+ */
+export function triagedByChip(r: Pick<BoardRow, 'triagedByName' | 'triagedByRole'>) {
+  const full = triagedByLabel(r.triagedByName, r.triagedByRole);
+  if (!full) return null;
+  // triagedByLabel always starts "Triaged by …"; the row shows the rest.
+  return { short: full.startsWith('Triaged ') ? full.slice('Triaged '.length) : full, full };
 }

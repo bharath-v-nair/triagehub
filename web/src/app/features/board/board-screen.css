@@ -277,8 +277,56 @@
   max-width: 65%;
 }
 .pt .l2 {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   margin: 0;
+}
+/* Who triaged (ADR 0022): quiet words right after the complaint ("by Nurse Asha R"), never a column of its own and
+   never a pill (only status is a pill). The 28 px target overlaps the line's padding, so rows keep their height. */
+.tb {
+  flex: 0 1 auto;
+  align-self: center;
+  min-width: 0;
+  max-width: 40%;
+  margin: -4px 0 -4px -8px;
+}
+.tb-i {
+  display: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.tb-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.zcard .l2row {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.zcard .l2row .l2 {
+  flex: 0 1 auto;
+}
+.zcard {
+  container: zcard / inline-size;
+}
+.zcard .tb {
+  flex: 0 4 auto;
+  max-width: 50%;
+}
+/* A narrow card keeps the complaint: who triaged becomes its icon (the name and tooltip still say who). */
+@container zcard (max-width: 340px) {
+  .zcard .tb-t {
+    display: none;
+  }
+  .zcard .tb-i {
+    display: block;
+  }
+  .zcard .tb {
+    flex: none;
+  }
 }
 /* The doctor under the status chip: only on a narrow board, where the "With" column gives way. */
 .st-dr {
@@ -464,11 +512,26 @@
   .bt td {
     height: 64px;
   }
+  /* Name on top; the second line carries sex · age · complaint and, at its end, who triaged as an icon only: the
+     complaint keeps the room, and the chip's name and tooltip still say who. */
   .pt-in {
-    display: block;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+    align-items: center;
   }
   .pt .nm {
+    grid-column: 1 / -1;
     max-width: none;
+  }
+  .pt .tb {
+    margin: 2px 0 0;
+  }
+  .pt .tb-t {
+    display: none;
+  }
+  .pt .tb-i {
+    display: block;
   }
   .pt .l2 {
     margin-top: 2px;

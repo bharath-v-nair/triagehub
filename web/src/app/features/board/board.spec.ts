@@ -11,6 +11,7 @@ import {
   rowStatus,
   shortDoctor,
   waitState,
+  triagedByChip,
   zoneGroups,
 } from './board';
 
@@ -413,5 +414,29 @@ describe('shortDoctor (the "With" name where space is short)', () => {
     expect(shortDoctor('Dr. Lakshmi Jose')).toBe('Dr L Jose');
     expect(shortDoctor('Hari')).toBe('Dr Hari');
     expect(shortDoctor('  ')).toBe('');
+  });
+});
+
+describe('who triaged, for the row chip (ADR 0022)', () => {
+  it('says the role and the name, and the whole sentence', () => {
+    expect(triagedByChip({ triagedByName: 'Asha R', triagedByRole: 'Nurse' })).toEqual({
+      short: 'by Nurse Asha R',
+      full: 'Triaged by Nurse Asha R',
+    });
+    expect(triagedByChip({ triagedByName: 'Dr Anil K', triagedByRole: 'Doctor' })).toEqual({
+      short: 'by Dr Anil K',
+      full: 'Triaged by Dr Anil K',
+    });
+  });
+
+  it('still names the role when the site cannot name the person', () => {
+    expect(triagedByChip({ triagedByName: null, triagedByRole: 'Nurse' })).toEqual({
+      short: 'by a nurse',
+      full: 'Triaged by a nurse',
+    });
+  });
+
+  it('names nobody before the first triage', () => {
+    expect(triagedByChip({ triagedByName: null, triagedByRole: null })).toBeNull();
   });
 });

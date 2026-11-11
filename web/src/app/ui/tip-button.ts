@@ -26,6 +26,7 @@ const SCROLL = { capture: true, passive: true } as const;
       #btn
       type="button"
       class="bt"
+      [class.chip]="variant() === 'chip'"
       [attr.aria-label]="label()"
       [attr.data-testid]="testId() || null"
       [attr.aria-describedby]="tip() ? id : null"
@@ -64,6 +65,29 @@ const SCROLL = { capture: true, passive: true } as const;
       min-width: 48px;
       min-height: 48px;
     }
+    /* Quiet metadata in a row (board "Triaged by"): text, not a pill, so it never reads as a status (DESIGN.md: no
+       pills except the status chip). Its own 28 px target on every density (WCAG 2.5.8: 24 px), like the status chip;
+       positioned, so it sits above a card's full-card link. */
+    .bt.chip,
+    :host-context([data-density='comfortable']) .bt.chip {
+      position: relative;
+      min-width: 0;
+      min-height: 28px;
+      max-width: 100%;
+      padding: 0 4px;
+      border-radius: 4px;
+      color: var(--muted-foreground);
+      font-size: var(--density-small);
+      font-weight: 400;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .bt.chip:hover {
+        background: var(--muted);
+        color: var(--foreground);
+      }
+    }
     .bt:focus-visible {
       outline: 3px solid var(--ring);
       outline-offset: 2px;
@@ -92,6 +116,8 @@ export class TipButton {
   readonly label = input.required<string>();
   readonly tip = input('');
   readonly testId = input('');
+  /** `plain` (top bar: the content is the look) or `chip` (quiet row metadata with a hover tint). */
+  readonly variant = input<'plain' | 'chip'>('plain');
   protected readonly id = popoverId('tip');
   private readonly btn = viewChild.required<ElementRef<HTMLElement>>('btn');
   private readonly tipEl = viewChild.required<ElementRef<HTMLElement>>('pop');

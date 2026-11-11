@@ -73,6 +73,12 @@ function item(token: string, zone: string | null, o: Record<string, unknown> = {
     stage: zone ? 'triaged' : 'registered',
     nextRetriageDueAt: inMin(25),
     version: 1,
+    // Who triaged (ADR 0022): mostly nurses, sometimes the doctor.
+    ...(zone
+      ? n % 4 === 0
+        ? { triagedByName: 'Dr Joseph V', triagedByRole: 'Doctor' }
+        : { triagedByName: ['Asha R', 'Bindu S', 'Remya K'][n % 3], triagedByRole: 'Nurse' }
+      : {}),
     ...o,
   };
 }

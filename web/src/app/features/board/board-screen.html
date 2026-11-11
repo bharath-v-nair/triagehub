@@ -237,7 +237,17 @@
                 <td class="pt">
                   <span class="pt-in"
                     ><span class="nm" [title]="r.name">{{ r.name }}</span
-                    ><span class="l2">{{ line2(r) }}</span></span
+                    ><span class="l2">{{ line2(r) }}</span>
+                    @if (triagedBy(r); as t) {
+                      <th-tip-button
+                        class="tb"
+                        variant="chip"
+                        testId="triaged-by"
+                        [label]="t.full"
+                        ><svg class="tb-i" thIcon="activity" aria-hidden="true"></svg
+                        ><span class="tb-t">{{ t.short }}</span></th-tip-button
+                      >
+                    }</span
                   >
                 </td>
                 <td>
@@ -309,7 +319,15 @@
               } @else {
                 <th-wait class="cw" [row]="r" [note]="false" [bar]="false" />
               }
-              <span class="l2">{{ line2(r) }}</span>
+              <span class="l2row"
+                ><span class="l2">{{ line2(r) }}</span>
+                @if (triagedBy(r); as t) {
+                  <th-tip-button class="tb" variant="chip" testId="triaged-by" [label]="t.full"
+                    ><svg class="tb-i" thIcon="activity" aria-hidden="true"></svg
+                    ><span class="tb-t">{{ t.short }}</span></th-tip-button
+                  >
+                }</span
+              >
               <span class="l3">
                 @if (st.length > 0) {
                   <th-status-chip [items]="st" [pulse]="act().has(r.arrivalId)" />

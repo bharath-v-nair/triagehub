@@ -32,6 +32,7 @@ import {
   needs,
   rowStatus,
   shortDoctor,
+  triagedByChip,
   zoneGroups,
 } from './board';
 import { BoardFeed } from './board-feed';
@@ -41,6 +42,7 @@ import { WaitCell } from './wait-cell';
 import { label } from '../../core/labels';
 import { PopoverButton } from '../kit/popover';
 import { StatusChip, type StatusItem } from '../kit/status-chip';
+import { TipButton } from '../../ui/tip-button';
 
 type Layout = 'table' | 'columns';
 const FILTER_KEY = 'boardZoneFilter';
@@ -62,7 +64,7 @@ const SHAPE: Record<string, IconName> = { red: 'triangle', yellow: 'circle', gre
 @Component({
   selector: 'th-board-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Icon, ZoneChip, WaitCell, StatusChip, PopoverButton],
+  imports: [RouterLink, Icon, ZoneChip, WaitCell, StatusChip, PopoverButton, TipButton],
   templateUrl: './board-screen.html',
   styleUrl: './board-screen.css',
 })
@@ -249,6 +251,9 @@ export class BoardScreen {
     const name = this.doctors.name(r.doctorId);
     return name ? shortDoctor(name) : 'A doctor';
   }
+
+  /** Who triaged (ADR 0022): "by Nurse Asha R" on the row, "Triaged by Nurse Asha R" in its name and tooltip. */
+  protected readonly triagedBy = triagedByChip;
 
   /** The avatar's initials, or "Dr" when the name is unknown (never initials of "A doctor"). */
   protected withInitials(r: BoardRow): string {
