@@ -1,0 +1,39 @@
+/* One row of glove-sized numbers (48 px); wraps only when the tile is narrower than the whole scale. */
+.sc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sc-b {
+  flex: 1 0 48px;
+  min-height: 48px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease);
+}
+.sc-b:hover {
+  background: var(--muted);
+}
+.sc-b:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+/* Selected like every other choice (petrol), never a zone colour. */
+.sc-b[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  border: 2px solid var(--primary);
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-b {
+    transition: none;
+  }
+}

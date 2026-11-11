@@ -1,0 +1,81 @@
+/* The control row of a value tile: [−] value unit [+]. The tile around it (label, flag) is the screen's. Buttons are
+   glove-sized on every density (48 px, 8 px apart: DESIGN.md tablet rule). */
+:host {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.st-v {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+}
+.v-input {
+  min-width: 0;
+  width: 100%;
+  max-width: 3.5ch;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.v-input::placeholder {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.v-unit {
+  font-size: var(--density-small);
+  font-weight: 500;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.st-b {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.st-b svg {
+  width: 22px;
+  height: 22px;
+}
+.st-b:hover:not([aria-disabled='true']) {
+  background: var(--muted);
+}
+.st-b:active:not([aria-disabled='true']) {
+  transform: scale(0.97);
+}
+.st-b:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.st-b[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-b {
+    transition: none;
+  }
+}

@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { EdPulse } from '../../ui/ed-pulse';
 import { Icon, type IconName } from '../../ui/icon';
 import { ZoneChip } from '../../ui/zone-chip';
+import { Scale } from './scale';
+import { Stepper } from './stepper';
 
 const ICONS: IconName[] = [
   'stethoscope',
@@ -24,6 +26,8 @@ const ICONS: IconName[] = [
   'wifiOff',
   'sync',
   'keyboard',
+  'minus',
+  'plus',
 ];
 
 /**
@@ -32,7 +36,7 @@ const ICONS: IconName[] = [
  */
 @Component({
   selector: 'th-kit-specimen',
-  imports: [Icon, ZoneChip, EdPulse],
+  imports: [Icon, ZoneChip, EdPulse, Stepper, Scale],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="sheet">
@@ -165,6 +169,28 @@ const ICONS: IconName[] = [
         </div>
       </section>
 
+      <section class="block" aria-labelledby="k-readings">
+        <h2 id="k-readings" class="section-title">Readings (gloves: 48 px)</h2>
+        <div class="readings">
+          <div class="vital">
+            <span class="v-label">GCS</span>
+            <th-stepper
+              label="GCS (3–15)"
+              unit="/15"
+              [min]="3"
+              [max]="15"
+              [start]="15"
+              [value]="gcs()"
+              (valueChange)="gcs.set($event)"
+            />
+          </div>
+          <div class="vital pain">
+            <span class="v-label">Pain</span>
+            <th-scale label="Pain (0–10)" [value]="pain()" (valueChange)="pain.set($event)" />
+          </div>
+        </div>
+      </section>
+
       <section class="block" aria-labelledby="k-icons">
         <h2 id="k-icons" class="section-title">Icons: Lucide, 20 px, stroke 1.75</h2>
         <ul class="icons">
@@ -196,6 +222,19 @@ const ICONS: IconName[] = [
     }
     .head {
       padding-top: 32px;
+    }
+    .readings {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: start;
+    }
+    .readings .vital {
+      width: 13rem;
+    }
+    .readings .pain {
+      width: 38rem;
+      max-width: 100%;
     }
     .toggles {
       display: inline-flex;
@@ -308,6 +347,8 @@ export class KitSpecimen {
   protected readonly dark = signal(document.documentElement.classList.contains('dark'));
   protected readonly tablet = signal(document.documentElement.dataset['density'] === 'comfortable');
   protected readonly replay = signal(0);
+  protected readonly gcs = signal('');
+  protected readonly pain = signal('');
   protected readonly swatches = [
     { name: 'Canvas', v: '--background' },
     { name: 'Surface', v: '--card' },
