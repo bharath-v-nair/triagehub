@@ -765,46 +765,17 @@
 </form>
 
 @if (pending(); as pd) {
-  <div class="backdrop"></div>
-  <div
-    class="dialog confirm"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="cp-title"
-    aria-describedby="cp-desc"
-  >
-    <h2 id="cp-title">Confirm patient before saving</h2>
-    <p id="cp-desc" class="hint">
-      Ask the patient's name and age, and match the token on their slip or wristband.
-    </p>
-    <div class="cp-card">
-      <span class="cp-tok num" data-identity="token">{{ p.token }}</span>
-      <p class="cp-name" data-identity="name">
-        {{ pd.identity.name || 'Name not on this tablet' }}
-      </p>
-      <p class="cp-meta">
-        <span data-identity="sex">{{ sexLabel(pd.identity.sex) }}</span> ·
-        <span data-identity="age">{{ pd.identity.age }} {{ pd.identity.ageUnit }}</span>
-      </p>
-    </div>
-    <div class="cp-zone">
-      <p class="label">Saving as</p>
-      <th-zone-chip [zone]="pd.zone" size="lg" />
-    </div>
-    <div class="cp-actions">
-      <button
-        type="button"
-        class="btn btn-outline btn-lg"
-        [disabled]="busy()"
-        (click)="wrongPatient()"
-      >
-        No, wrong patient
-      </button>
-      <button type="button" class="btn btn-primary btn-lg" [disabled]="busy()" (click)="confirm()">
-        Yes, save triage · {{ zoneWord(pd.zone) }}
-      </button>
-    </div>
-  </div>
+  <th-triage-confirm
+    [token]="p.token"
+    [identity]="pd.identity"
+    [zone]="pd.zone"
+    [suggested]="pd.body.suggestedZone"
+    [rulesNo]="pd.rulesNo"
+    [triagedBy]="triagedBy()"
+    [busy]="busy()"
+    (yes)="confirm()"
+    (no)="wrongPatient()"
+  />
 }
 
 <ng-template #tile let-key="key" let-label="label" let-unit="unit" let-name="name" let-off="off">

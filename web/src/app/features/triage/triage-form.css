@@ -260,12 +260,6 @@
   outline-offset: 4px;
   border-radius: var(--radius);
 }
-.backdrop {
-  z-index: 30;
-}
-.confirm {
-  z-index: 40;
-}
 .cx-head {
   display: flex;
   align-items: center;
@@ -428,52 +422,6 @@
   .why {
     flex-basis: 60%;
   }
-}
-
-/* ---------- Confirm patient ---------- */
-.confirm {
-  width: min(40rem, calc(100vw - 32px));
-  padding: 24px;
-  display: grid;
-  gap: 16px;
-}
-.confirm h2 {
-  font-size: 1.25rem;
-}
-.cp-card {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 24px;
-  align-items: center;
-  padding: 20px;
-  border-radius: var(--radius-lg);
-  background: var(--muted);
-}
-.cp-tok {
-  grid-row: span 2;
-  font-size: 3.75rem;
-  font-weight: 700;
-  line-height: 1;
-}
-.cp-name {
-  font-size: 1.5rem;
-  font-weight: 600;
-}
-.cp-meta {
-  font-size: 1.125rem;
-}
-.cp-zone {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.cp-zone .label {
-  margin: 0;
-}
-.cp-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
 }
 
 /* "No pulse felt" (rule version 2): the pulse tile reads "No pulse" and takes no value while it is ticked. */

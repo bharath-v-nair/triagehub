@@ -17,6 +17,7 @@ import { SessionService } from '../../core/session/session.service';
 import { CommandService } from '../../core/sync/command.service';
 import { Icon } from '../../ui/icon';
 import { ZoneChip, zoneWord } from '../../ui/zone-chip';
+import { TriageConfirm } from './triage-confirm';
 import { type TempUnit, checkTemperature, TEMP_RANGE } from './temperature';
 import { type Zone, dueAfter } from './retriage';
 import { type Evaluation, evaluate } from './rule-evaluator';
@@ -68,6 +69,8 @@ interface Pending {
   identity: { name: string; age: string; ageUnit: 'years' | 'months'; sex: Sex | null };
   zone: ConfirmedZone;
   raiseMlc: boolean;
+  /** The rule version that made the suggestion, frozen with it (a newer version may arrive during the step). */
+  rulesNo: number | null;
 }
 
 interface RuleInfo {
@@ -170,7 +173,7 @@ function vars(node: unknown, out: Set<string>): Set<string> {
 @Component({
   selector: 'th-triage-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, Icon, ZoneChip],
+  imports: [NgTemplateOutlet, Icon, ZoneChip, TriageConfirm],
   templateUrl: './triage-form.html',
   styleUrl: './triage-form.css',
 })
@@ -304,6 +307,13 @@ export class TriageForm {
       ['Patient factors', 'p'],
     ] as [string, string][];
   });
+  /** The rule version's number, for the confirm step ("rules v2"); ADR 0019 §7 keeps it off the working screen. */
+  protected readonly rulesNo = computed(() => {
+    const n = this.ruleVersion()?.['versionNo'];
+    return typeof n === 'number' ? n : null;
+  });
+  /** Who is triaging, as the record will name them ("Triaged by Dr Anil K", ADR 0022). */
+  protected readonly triagedBy = computed(() => triagedBySelf(this.#session.session()));
   /** "Needed" marks wait until the nurse has started (or tried to save): a blank form is not an error screen. */
   protected readonly started = computed(() => !this.empty() || this.errors().length > 0);
   protected readonly arrived = computed(() => {
@@ -543,6 +553,7 @@ export class TriageForm {
         identity: { name: f.name, age: f.age, ageUnit: f.ageUnit, sex: f.sex },
         zone: body.confirmedZone,
         raiseMlc: f.possibleMlc && !p.stub,
+        rulesNo: this.rulesNo(),
       });
   }
 

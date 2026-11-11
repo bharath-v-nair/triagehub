@@ -103,6 +103,9 @@ test.describe('S3 triage', () => {
     await expect(dialog).toContainText('40 years');
     await expect(dialog).toContainText('Male');
     await expect(dialog).toContainText('Red');
+    // Who is triaging and which rules suggested the zone, before anything is saved (ADR 0022).
+    await expect(dialog).toContainText('Triaged by Nurse Test Nurse');
+    await expect(dialog).toContainText(`matches rules v${api.ruleVersion['versionNo']}`);
 
     // "No" goes back to the form without saving.
     await dialog.getByRole('button', { name: 'No, wrong patient' }).click();

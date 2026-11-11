@@ -1,0 +1,67 @@
+.backdrop {
+  z-index: 30;
+}
+.confirm {
+  z-index: 40;
+  width: min(40rem, calc(100vw - 32px));
+  padding: 24px;
+  display: grid;
+  gap: 16px;
+}
+.confirm h2 {
+  font-size: 1.25rem;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.cp-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 24px;
+  align-items: center;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--muted);
+}
+.cp-tok {
+  grid-row: span 2;
+  font-family: var(--font-mono);
+  font-size: 3.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.cp-name {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.cp-meta {
+  font-size: 1.125rem;
+}
+.cp-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0;
+}
+.cp-facts dt {
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.cp-facts dd {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+.cp-rules {
+  color: var(--muted-foreground);
+}
+.cp-by {
+  font-weight: 600;
+}
+.cp-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
