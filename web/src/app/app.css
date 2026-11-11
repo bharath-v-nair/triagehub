@@ -1,7 +1,18 @@
-/* The shell (docs/design/DESIGN.md §Shell): an 80 px rail of the role's own screens, a top bar, and the screen. */
+/* The shell (docs/design/DESIGN.md §Shell; app frame feedback, 10 Nov): a full-width top bar, then a rail of the role's
+   own screens (only when it has more than one) beside the screen. */
 :host {
+  --bar-h: 56px;
   display: flex;
+  flex-direction: column;
   min-height: 100dvh;
+}
+:host-context([data-density='comfortable']) {
+  --bar-h: 64px;
+}
+.frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }
 .stage {
   flex: 1;
@@ -10,37 +21,196 @@
   flex-direction: column;
 }
 
+/* ---------- Top bar ---------- */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--bar-h);
+  /* The mark's centre lines up with the rail's icons (80 px rail: centre 40 px). */
+  padding: 0 20px 0 26px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.mark {
+  width: 28px;
+  height: 28px;
+  color: var(--primary);
+}
+/* No text under 14 px in the frame (the shared tag is 12 px). */
+.brand .synthetic-tag {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.brand th-tip-button {
+  margin-left: -4px;
+}
+.bar-divider {
+  flex: none;
+  width: 1px;
+  height: 24px;
+  background: var(--border);
+}
+.bar-title {
+  min-width: 0;
+  font-size: var(--text-page);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar-note {
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.bar-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.bar-end > :not(th-live-status) {
+  flex: none;
+}
+.bar-warning {
+  color: var(--alert-warning-fg);
+}
+.bar-warning .th-icon {
+  width: 20px;
+  height: 20px;
+}
+/* Time of day, then when this shift's sign-in runs out: one quiet line. */
+.when {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.bar-clock {
+  font-family: var(--font-mono);
+  font-size: var(--density-body);
+  font-weight: 600;
+  color: var(--foreground);
+}
+.shift {
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+.shift .num {
+  font-family: var(--font-mono);
+}
+.person {
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+.person-text {
+  display: grid;
+  text-align: left;
+  line-height: 1.25;
+}
+.person-name {
+  font-weight: 600;
+  font-size: var(--density-small);
+  white-space: nowrap;
+}
+.person-sub {
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.bar-lock {
+  gap: 6px;
+  margin-left: 8px;
+}
+/* Desks: as tall as the avatar, so Lock is not the heaviest thing in the bar; tablets keep the 48 px target. */
+:host-context([data-density='compact']) .bar-lock {
+  min-height: 32px;
+  padding: 0 12px;
+}
+:host-context([data-density='comfortable']) .bar-lock {
+  min-height: 48px;
+}
+.bar-lock .th-icon {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 1100px) {
+  .shift {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .brand-name {
+    display: none;
+  }
+  /* Initials only, so the title keeps its room when the connection chip shows words; the name stays for screen readers. */
+  .person-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .person {
+    padding-left: 8px;
+  }
+  .bar {
+    padding-right: 16px;
+  }
+  /* While the connection chip carries words, it outranks the clock (the device shows the time too); the title keeps
+     its room. */
+  .bar-end:has(th-live-status.has-words) .when {
+    display: none;
+  }
+}
+
 /* ---------- Rail ---------- */
 .rail {
   position: sticky;
-  top: 0;
-  height: 100dvh;
+  top: var(--bar-h);
+  height: calc(100dvh - var(--bar-h));
   flex: none;
   width: 80px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
   padding: 12px 8px;
   background: var(--card);
   border-right: 1px solid var(--border);
 }
-.rail-mark {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 40px;
-  margin-bottom: 12px;
-  color: var(--primary);
-}
-.rail-mark svg {
-  width: 32px;
-  height: 32px;
-}
 .rail-items {
   display: grid;
   gap: 4px;
-  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -53,18 +223,15 @@
   justify-content: center;
   gap: 4px;
   width: 100%;
-  min-height: 56px;
+  min-height: 60px;
   padding: 6px 2px;
-  border: 0;
   border-radius: var(--radius);
-  background: transparent;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
-  cursor: pointer;
   transition:
     background-color var(--duration-fast) var(--ease),
     color var(--duration-fast) var(--ease);
@@ -74,6 +241,10 @@
     background: var(--muted);
     color: var(--foreground);
   }
+}
+.rail-item:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
 }
 .rail-item.active {
   background: var(--accent);
@@ -89,120 +260,8 @@
   border-radius: 0 3px 3px 0;
   background: var(--primary);
 }
-.rail-lock {
-  margin-top: auto;
-}
 :host-context([data-density='comfortable']) .rail-item {
-  min-height: 64px;
-  font-size: 13px;
-}
-
-/* ---------- Top bar ---------- */
-.bar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 56px;
-  padding: 0 24px;
-  background: var(--card);
-  border-bottom: 1px solid var(--border);
-}
-.bar-tall {
-  height: 64px;
-  padding: 0 16px;
-}
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-.bar-divider {
-  width: 1px;
-  height: 20px;
-  background: var(--border);
-}
-.bar-title {
-  min-width: 0;
-  font-size: var(--text-page);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bar-end {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-left: auto;
-  flex: none;
-}
-.bar-context {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--density-small);
-  color: var(--muted-foreground);
-  white-space: nowrap;
-}
-.bar-warning {
-  color: var(--alert-warning-fg);
-  font-weight: 600;
-}
-.bar-context .th-icon {
-  width: 16px;
-  height: 16px;
-}
-.bar-clock {
-  font-family: var(--font-mono);
-  font-size: var(--density-small);
-  color: var(--foreground);
-}
-.person {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-left: 16px;
-  border-left: 1px solid var(--border);
-}
-.avatar {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-foreground);
-  font-size: 13px;
-  font-weight: 600;
-}
-.person-text {
-  display: grid;
-  line-height: 1.2;
-}
-.person-name {
-  font-weight: 600;
-  font-size: var(--density-small);
-}
-.person-role {
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-@media (max-width: 1100px) {
-  .bar-context:not([role='status']) {
-    display: none;
-  }
-}
-@media (max-width: 900px) {
-  .person-text {
-    display: none;
-  }
+  min-height: 72px;
 }
 
 .notices:not(:empty) {

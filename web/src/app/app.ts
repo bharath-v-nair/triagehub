@@ -27,16 +27,27 @@ import { SessionService } from './core/session/session.service';
 import { SyncWorker } from './core/sync/sync-worker';
 import { LockScreen } from './features/sign-in/lock-screen';
 import { Icon } from './ui/icon';
-import { SyncStatusChip } from './ui/sync-status-chip';
+import { TipButton } from './ui/tip-button';
+import { LiveStatus } from './ui/live-status';
 
 /**
- * The app shell (docs/design/DESIGN.md §Shell): a left rail with the role's own screens and Lock; a top bar with the
- * screen title, device and shift, status chip, clock and the person; the unsynced alarm; and the routed screen (hidden
+ * The app shell (docs/design/DESIGN.md §Shell; app frame feedback, 10 Nov): a top bar with the product mark, the screen
+ * title, the storage warning and live dot (words in tooltips), the clock and shift end, the person with their role and
+ * device, and Lock; a left rail only for a role with several screens; the unsynced alarm; and the routed screen (hidden
  * while locked). S1 sign-in and the paired TVs draw their own full-screen layouts.
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, DatePipe, SyncStatusChip, LockScreen, Icon],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    DatePipe,
+    LiveStatus,
+    TipButton,
+    LockScreen,
+    Icon,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -99,36 +110,45 @@ export class App {
     const s = this.session.session();
     return RAIL.filter((r) => hasAnyRole(s, ROUTE_ROLES[r.path]));
   });
-  /** "Triage tablet · shift ends 20:00": which device this is and when the shift sign-in runs out. */
-  protected readonly context = computed(() => {
+  /** Navigation only when the role has more than one screen: a desk or a manager's single screen needs none. */
+  protected readonly showRail = computed(
+    () => !this.kiosk() && !this.signInPage() && !this.locked() && this.rail().length > 1,
+  );
+  /** "Red area tablet": which device this is, on clinical devices only. */
+  readonly #device = computed(() => {
+    const device = deviceLabel(this.session.session());
+    return device === 'Laptop' ? '' : device;
+  });
+  /** "20:00": when the shift sign-in runs out. Shifts matter on clinical devices only; central laptops show none. */
+  protected readonly shiftEnds = computed(() => {
     const s = this.session.session();
-    if (!s?.staffId || this.locked()) return '';
-    const ends = s.shiftExpiresAt
-      ? new Date(s.shiftExpiresAt).toLocaleTimeString('en-GB', {
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : '';
-    // Shifts matter on clinical devices only; central laptops show neither line.
-    const device = deviceLabel(s);
-    if (!device || device === 'Laptop') return '';
-    return [device, ends && `shift ends ${ends}`].filter(Boolean).join(' · ');
+    if (!s?.staffId || this.locked() || !s.shiftExpiresAt || !this.#device()) return '';
+    return new Date(s.shiftExpiresAt).toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   });
   protected readonly title = computed(() => (this.locked() ? 'Locked' : this.#routeTitle()));
   /** A TV route shows no patient data to a staff session, so it is never hidden behind the lock. */
   protected readonly locked = computed(() => this.lock.locked() && !this.kiosk());
   protected readonly person = computed(() => {
     const s = this.session.session();
-    return s?.staffId && !this.locked()
-      ? { name: s.displayName ?? '', role: roleLabel(s), initials: initials(s.displayName ?? '') }
-      : null;
+    if (!s?.staffId || this.locked()) return null;
+    const name = s.displayName ?? '';
+    const sub = [roleLabel(s), this.#device()].filter(Boolean).join(' · ');
+    const ends = this.shiftEnds();
+    return {
+      name,
+      sub,
+      initials: initials(name),
+      /** "Asha R · Triage nurse · Triage tablet · shift ends 20:00": the name and tooltip, all of it on a tablet. */
+      sentence: [name, sub, ends && `shift ends ${ends}`].filter(Boolean).join(' · '),
+    };
   });
   /** The read-only snapshot tour (S22): no one signed in, not locked, and not the sign-in screen itself. */
   protected readonly tour = computed(
     () => this.session.mode() === 'tour' && !this.locked() && this.#routeTitle() !== 'Sign in',
   );
-  /** Tablets use the comfortable density: a taller header and bigger lock button (mockup topBar). */
-  protected readonly comfortable = computed(() => this.session.session()?.deviceKind === 'tablet');
   protected readonly clock = computed(() =>
     new Date(this.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
   );

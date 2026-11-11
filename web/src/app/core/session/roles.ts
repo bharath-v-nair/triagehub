@@ -60,9 +60,10 @@ export function triagedBySelf(session: Session | null | undefined): string {
   return triagedByLabel(session?.displayName, role);
 }
 
-/** "Asha R" → "AR": the avatar on the header and the lock screen's name cards. */
+/** "Asha R" → "AR", "Dr Anil K" → "AK": the avatar on the header and the lock screen's name cards. */
 export function initials(name: string): string {
   return name
+    .replace(/^Dr\.?\s+/i, '')
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)

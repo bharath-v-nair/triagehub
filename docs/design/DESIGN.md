@@ -38,18 +38,19 @@ Weights: 400 body, 600 titles and labels, 700 tokens and zone words only. Senten
 
 ## Shell
 ```
-┌──────┬──────────────────────────────────────────────────────────────┐
-│ mark │ Page title          Device · Shift until 20:00 · [sync] 10:42 · AR Asha R │
-│──────│──────────────────────────────────────────────────────────────│
-│ icon │                                                              │
-│ label│                     screen                                   │
-│ …    │                                                              │
-│      │                                                              │
-│ Lock │                                                              │
-└──────┴──────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ mark TriageHub [Synthetic] │ Page title      ⚠ ● 10:42 shift ends 20:00 │ AR Asha R      [Lock] │
+│                                                         Nurse · Red area tablet │
+├──────┬───────────────────────────────────────────────────────────────────────┤
+│ icon │                                                                       │
+│ label│                     screen                                            │
+│ …    │                                                                       │
+└──────┴───────────────────────────────────────────────────────────────────────┘
 ```
-- **Left rail** 80 px: product mark + Synthetic tag, then only the role's own screens (ADR 0019 §6) as icon (20 px) over label (12–13 px); `Lock / Switch user` at the bottom. Active = petrol tint + 3 px accent bar on the left edge, `aria-current="page"`.
-- **Top bar** 56 px desk / 64 px tablet: `h1` page title left; right side: device + shift end, sync chip, clock, person (avatar initials + name + role).
+- **Top bar** (full width) 56 px desk / 64 px tablet: product mark + name + Synthetic tag, `h1` page title; right side: storage warning (icon only, amber, tooltip), connection status, clock + "shift ends HH:MM" (clinical devices only), person (initials + name over "Role · Device"), and `Lock` (outlined, the word stays on tablets). Under 960 px: initials only and no product name; the title keeps its room.
+- **Connection status:** live with nothing to send = a quiet petrol dot (filled circle, a slow halo that stops under reduced motion); its sentence is the accessible name and the tooltip. Any other state keeps its words on screen beside its shape (fail safe; never hover-only): ○ "Not live · connecting…", ◐ "Not live · every 10 s" (neutral grey, not petrol), ▲ "Offline · data from N min ago" (amber), ■ unsent alarm (critical), plus "N to send".
+- **Tooltips** in the frame are the app's own (top-layer popover on hover, focus or tap; Escape or a tap elsewhere closes), never the browser's `title`.
+- **Left rail** 80 px, only for a role with more than one screen (Nurse and Doctor: Triage, Board; Admin: Live ops, Overview). A one-screen role (desk, manager) gets none. Icon (20 px) over label (14 px), the role's own screens only (ADR 0019 §6). Active = petrol tint + 3 px accent bar on the left edge, `aria-current="page"`. Its icons line up under the product mark.
 - Kiosk screens (S6 display, wall board) have no rail or bar.
 
 ## Colour (literal values in `design/tokens/tokens.json`)

@@ -1,8 +1,8 @@
 <!-- A paired TV (S6 display, staff wall board) is full screen: no staff chrome. S1 sign-in draws its own split layout. -->
 @if (!kiosk() && !signInPage()) {
-  <nav class="rail" aria-label="Screens">
-    <span class="rail-mark" title="TriageHub">
-      <svg viewBox="0 0 32 32" aria-hidden="true">
+  <header class="bar">
+    <span class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
         <rect width="32" height="32" rx="7" fill="currentColor" />
         <path
           d="M6 17h5l2.5-6 4 11 2.5-5H26"
@@ -13,8 +13,72 @@
           stroke-linecap="round"
         />
       </svg>
+      <span class="brand-name">TriageHub</span>
+      <!-- Phase 1 serves synthetic data only: a small tag on every screen (ADR 0019 §8). -->
+      <th-tip-button label="Synthetic data · demo only, not for clinical use" testId="synthetic-tag"
+        ><span class="synthetic-tag" aria-hidden="true">Synthetic</span></th-tip-button
+      >
     </span>
-    @if (!locked()) {
+    @if (title()) {
+      <span class="bar-divider" aria-hidden="true"></span>
+      <h1 class="bar-title">{{ title() }}</h1>
+    }
+    @if (tour()) {
+      <span class="bar-note">Tour · sample data, read-only</span>
+    }
+    <div class="bar-end">
+      @if (storage() === 'not-protected' && savesOffline()) {
+        <th-tip-button
+          class="bar-warning"
+          testId="storage-warning"
+          label="Storage not protected: this browser may clear saved work, so send it before closing."
+          ><svg thIcon="alert" aria-hidden="true"></svg
+        ></th-tip-button>
+      }
+      <th-live-status
+        [state]="live.state()"
+        [pending]="sync.pending()"
+        [conflicts]="sync.conflicts()"
+        [rejected]="sync.rejected()"
+        [alarm]="sync.alarm()"
+        [lastDataAt]="live.lastDataAt()"
+        [now]="now()"
+      />
+      <span class="when">
+        <time class="num bar-clock" [attr.datetime]="now() | date: 'yyyy-MM-ddTHH:mm'">{{
+          clock()
+        }}</time>
+        @if (shiftEnds(); as ends) {
+          <span class="shift">shift ends <span class="num">{{ ends }}</span></span>
+        }
+      </span>
+      @if (person(); as p) {
+        <!-- On a tablet only the initials show; the name, role, device and shift end are in the tooltip and the name. -->
+        <th-tip-button class="person" [label]="p.sentence" testId="person">
+          <span class="avatar" aria-hidden="true">{{ p.initials }}</span>
+          <span class="person-text" aria-hidden="true"
+            ><span class="person-name">{{ p.name }}</span>
+            <span class="person-sub">{{ p.sub }}</span></span
+          >
+        </th-tip-button>
+      }
+      @if (session.mode() === 'live' && !locked()) {
+        <button
+          type="button"
+          class="btn btn-outline bar-lock"
+          aria-label="Lock / Switch user"
+          (click)="lock.lock()"
+        >
+          <svg thIcon="lock" aria-hidden="true"></svg><span>Lock</span>
+        </button>
+      }
+    </div>
+  </header>
+}
+<div class="frame">
+  <!-- Only a role with several screens gets the rail (ADR 0019 §6; app frame feedback, 10 Nov). -->
+  @if (showRail()) {
+    <nav class="rail" aria-label="Screens">
       <ul class="rail-items">
         @for (item of rail(); track item.path) {
           <li>
@@ -30,111 +94,47 @@
           </li>
         }
       </ul>
-    }
-    @if (session.mode() === 'live' && !locked()) {
-      <button
-        type="button"
-        class="rail-item rail-lock"
-        aria-label="Lock / Switch user"
-        title="Lock / Switch user"
-        (click)="lock.lock()"
-      >
-        <svg thIcon="lock"></svg>
-        <span aria-hidden="true">Lock</span>
-      </button>
-    }
-  </nav>
-}
-<div class="stage">
-  @if (!kiosk() && !signInPage()) {
-    <header class="bar" [class.bar-tall]="comfortable()">
-      <span class="brand">
-        TriageHub
-        <!-- Phase 1 serves synthetic data only: a small tag on every screen (ADR 0019 §8). -->
-        <span class="synthetic-tag" title="Synthetic data · demo only, not for clinical use"
-          >Synthetic</span
-        >
-      </span>
-      @if (title()) {
-        <span class="bar-divider" aria-hidden="true"></span>
-        <h1 class="bar-title">{{ title() }}</h1>
-      }
-      @if (tour()) {
-        <span class="text-muted-foreground">Tour · sample data, read-only</span>
-      }
-      <div class="bar-end">
-        @if (context(); as c) {
-          <span class="bar-context">{{ c }}</span>
+    </nav>
+  }
+  <div class="stage">
+    <!-- The unsent-work alarms show on every staff screen, sign-in included (hazard H19): a 401 after idle lands there. -->
+    @if (!kiosk()) {
+      <div class="notices">
+        @if (sync.rejected() > 0) {
+          <div class="alert" data-tone="critical-solid" role="alert">
+            <div>
+              <div class="alert-title">
+                The server could not accept {{ sync.rejected() }} saved item(s)
+              </div>
+              They are kept on this device. Tell the site admin now; record the patient's care on
+              paper meanwhile.
+            </div>
+          </div>
+        } @else if (sync.alarm()) {
+          <div class="alert" data-tone="critical-solid" role="alert">
+            <div>
+              <div class="alert-title">Not sent for over a minute</div>
+              Saved on this device only. Keep it on and connected; tell the charge nurse if this
+              stays.
+            </div>
+          </div>
         }
-        @if (storage() === 'not-protected' && savesOffline()) {
-          <span
-            class="bar-context bar-warning"
-            role="status"
-            title="Storage not protected: this browser may clear saved work, so send it before closing."
-            ><svg thIcon="alert" aria-hidden="true"></svg><span class="sr-only">Storage not protected</span></span
-          >
-        }
-        <th-sync-status-chip
-          [state]="live.state()"
-          [pending]="sync.pending()"
-          [conflicts]="sync.conflicts()"
-          [rejected]="sync.rejected()"
-          [alarm]="sync.alarm()"
-          [lastDataAt]="live.lastDataAt()"
-          [now]="now()"
-        />
-        <time class="num bar-clock" [attr.datetime]="now() | date: 'yyyy-MM-ddTHH:mm'">{{
-          clock()
-        }}</time>
-        @if (person(); as p) {
-          <span class="person">
-            <span class="avatar" aria-hidden="true">{{ p.initials }}</span>
-            <span class="person-text"
-              ><span class="person-name">{{ p.name }}</span>
-              <span class="person-role">{{ p.role }}</span></span
-            >
-          </span>
+        @if (sync.needsAuth()) {
+          <div class="alert" data-tone="warning" role="alert">
+            <div>Sign in again to send saved work. Nothing is lost.</div>
+          </div>
         }
       </div>
-    </header>
-  }
-  <!-- The unsent-work alarms show on every staff screen, sign-in included (hazard H19): a 401 after idle lands there. -->
-  @if (!kiosk()) {
-    <div class="notices">
-      @if (sync.rejected() > 0) {
-        <div class="alert" data-tone="critical-solid" role="alert">
-          <div>
-            <div class="alert-title">
-              The server could not accept {{ sync.rejected() }} saved item(s)
-            </div>
-            They are kept on this device. Tell the site admin now; record the patient's care on
-            paper meanwhile.
-          </div>
-        </div>
-      } @else if (sync.alarm()) {
-        <div class="alert" data-tone="critical-solid" role="alert">
-          <div>
-            <div class="alert-title">Not sent for over a minute</div>
-            Saved on this device only. Keep it on and connected; tell the charge nurse if this
-            stays.
-          </div>
-        </div>
-      }
-      @if (sync.needsAuth()) {
-        <div class="alert" data-tone="warning" role="alert">
-          <div>Sign in again to send saved work. Nothing is lost.</div>
-        </div>
+    }
+
+    <!-- One outlet for every route (swapping outlets would re-create the next screen). On S1 the container is not a
+         landmark: S1 owns its landmarks, the product panel as banner and the form as main. -->
+    <div class="main" [attr.role]="signInPage() ? null : 'main'">
+      @if (locked()) {
+        <th-lock-screen />
+      } @else {
+        <router-outlet />
       }
     </div>
-  }
-
-  <!-- One outlet for every route (swapping outlets would re-create the next screen). On S1 the container is not a
-       landmark: S1 owns its landmarks, the product panel as banner and the form as main. -->
-  <div class="main" [attr.role]="signInPage() ? null : 'main'">
-    @if (locked()) {
-      <th-lock-screen />
-    } @else {
-      <router-outlet />
-    }
   </div>
 </div>

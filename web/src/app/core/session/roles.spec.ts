@@ -3,6 +3,7 @@ import {
   RAIL,
   ROUTE_ROLES,
   deviceLabel,
+  initials,
   hasAnyRole,
   homeFor,
   rerouteAfterRefresh,
@@ -153,4 +154,12 @@ describe('device line', () => {
     [{ deviceKind: 'display' }, ''],
     [null, ''],
   ])('%j is "%s"', (s, label) => expect(deviceLabel(s as Session | null)).toBe(label));
+});
+
+describe('avatar initials in the header', () => {
+  it('skips the "Dr" title', () => {
+    expect(initials('Dr Anil K')).toBe('AK');
+    expect(initials('Dr. Priya V')).toBe('PV');
+    expect(initials('Asha R')).toBe('AR');
+  });
 });

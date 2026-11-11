@@ -18,10 +18,15 @@ test.describe('app shell', () => {
     await signIn(page);
     const header = page.getByRole('banner');
     await expect(header.getByRole('heading', { level: 1, name: 'Registration' })).toBeVisible();
-    await expect(header.getByText('Shabna T')).toBeVisible();
-    await expect(header.getByText('DEO')).toBeVisible();
+    await expect(header.getByText('Shabna T', { exact: true })).toBeVisible();
+    await expect(header.getByText('DEO · Registration desk', { exact: true })).toBeVisible();
     await expect(header.locator('time')).toHaveText(/^\d{2}:\d{2}$/);
-    await expect(page.getByRole('button', { name: 'Lock / Switch user' })).toBeVisible();
+    await expect(header.getByText(/^shift ends \d{2}:\d{2}$/)).toBeVisible();
+    // On a tablet only the initials show: the person's name carries all of it.
+    await expect(header.getByTestId('person')).toHaveAccessibleName(
+      /^Shabna T · DEO · Registration desk · shift ends \d{2}:\d{2}$/,
+    );
+    await expect(header.getByRole('button', { name: 'Lock / Switch user' })).toBeVisible();
   });
 
   test('the lock screen hides the lock button and the person', async ({ page }) => {
@@ -63,8 +68,8 @@ test.describe('app shell', () => {
     const hub = new FakeHub();
     await hub.attach(page, api);
     await signIn(page);
-    const chip = page.getByRole('banner').locator('.status-chip');
-    await expect(chip).toHaveText('Live');
+    const chip = page.getByRole('banner').getByTestId('live-status');
+    await expect(chip).toHaveAccessibleName('Live updates: connected');
 
     // The server ties a hub connection to one session and closes it when another person signs in (LiveHub).
     const deo = sessionFor('DEO');
@@ -82,19 +87,63 @@ test.describe('app shell', () => {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/registration$/);
     await expect.poll(() => hub.connected).toBe(1);
-    await expect(chip).toHaveText('Live');
+    await expect(chip).toHaveAccessibleName('Live updates: connected');
   });
 
-  test("the rail lists only the role's own screens and marks the one on show", async ({ page }) => {
+  test('a role with one screen gets no rail; Lock sits in the top bar', async ({ page }) => {
     await new FakeApi(sessionFor('DEO')).attach(page);
     await signIn(page);
+    await expect(page.getByRole('heading', { level: 1, name: 'Registration' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Screens' })).toHaveCount(0);
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: 'Lock / Switch user' }),
+    ).toBeVisible();
+  });
+
+  test("a role with several screens gets the rail of its own screens, the one on show marked", async ({
+    page,
+  }) => {
+    await new FakeApi(sessionFor('Nurse')).attach(page);
+    await signIn(page);
     const rail = page.getByRole('navigation', { name: 'Screens' });
-    await expect(rail.getByRole('link')).toHaveText(['Register']);
-    await expect(rail.getByRole('link', { name: 'Register' })).toHaveAttribute(
+    await expect(rail.getByRole('link')).toHaveText(['Triage', 'Board']);
+    await expect(rail.getByRole('link', { name: 'Triage' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    await expect(rail.getByRole('button', { name: 'Lock / Switch user' })).toBeVisible();
+    await expect(rail.getByRole('button')).toHaveCount(0);
+  });
+
+  test('the live dot and the storage warning say their words on hover and in their names', async ({
+    page,
+  }) => {
+    const api = new FakeApi(sessionFor('Nurse'));
+    await api.attach(page);
+    const hub = new FakeHub();
+    await hub.attach(page, api);
+    // This browser may evict the device's saved work (hazard H7).
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator.storage, 'persisted', { value: () => Promise.resolve(false) });
+      Object.defineProperty(navigator.storage, 'persist', { value: () => Promise.resolve(false) });
+    });
+    await signIn(page);
+    const header = page.getByRole('banner');
+    const dot = header.getByTestId('live-status');
+    await expect(dot).toHaveAccessibleName('Live updates: connected');
+    await expect(dot).not.toContainText('Live');
+    await dot.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Live updates: connected');
+
+    const storage = header.getByTestId('storage-warning');
+    await expect(storage).toHaveAccessibleName(/^Storage not protected/);
+    await expect(storage).toHaveText('');
+    await storage.focus();
+    await expect(page.getByRole('tooltip')).toHaveText(/^Storage not protected/);
+
+    // A degraded connection is never hover-only: its words stay on screen.
+    api.answers.set('POST /hubs/live/negotiate', () => ({ status: 0 }));
+    hub.close();
+    await expect(dot).toContainText(/Not live|Offline/);
   });
 
   test('the UI kit specimen opens without sign-in and asks for no patient data', async ({
