@@ -57,7 +57,7 @@ public static class Replay
             yield break;
         }
 
-        var triages = Retriages(a).Prepend(t).ToList();
+        var triages = Retriages(a, openUntil).Prepend(t).ToList();
         SyntheticTriage Latest(DateTimeOffset at) => triages.Last(x => x.Seq == 1 || x.PerformedAt <= at);
 
         yield return new(t.ReceivedAt, "triage", a with { FirstDoctorAt = null, Disposition = null });
@@ -92,14 +92,15 @@ public static class Replay
     }
 
     /// <summary>
-    /// The re-triages of a stay that ends (a disposition is known): every 15 minutes for Red and Yellow, 60 for Green, mostly just
-    /// before due and sometimes a few minutes late, so a board shows only the odd overdue patient. The same answers as the first
-    /// triage; ids and times come from the arrival id, so a re-run writes nothing twice. An open stay gets none: its end, and so
-    /// how many re-triages it needs, is not known yet.
+    /// The re-triages of a stay up to its end (the disposition), or up to <paramref name="openUntil"/> for a stay still open
+    /// then: every 15 minutes for Red and Yellow, 60 for Green, mostly just before due and sometimes a few minutes late, so a
+    /// board shows only the odd overdue patient. The same answers as the first triage; ids and times come from the arrival id,
+    /// so a re-run writes nothing twice. An open stay with no <paramref name="openUntil"/> gets none: how long it lasts is not
+    /// known yet.
     /// </summary>
-    public static IEnumerable<SyntheticTriage> Retriages(SyntheticArrival a)
+    public static IEnumerable<SyntheticTriage> Retriages(SyntheticArrival a, DateTimeOffset? openUntil = null)
     {
-        if (a.Triage is not { } first || a.Disposition is not { } end)
+        if (a.Triage is not { } first || (a.Disposition?.At ?? openUntil) is not { } end)
         {
             yield break;
         }
@@ -112,7 +113,7 @@ public static class Replay
             var due = last + interval;
             var at = rng.Chance(LateShare) ? due.AddMinutes(rng.Between(LateMin, LateMax)) : due.AddMinutes(-rng.Between(0, 4));
             at = at > last ? at : last.AddMinutes(1);
-            if (at >= end.At)
+            if (at >= end)
             {
                 yield break;
             }

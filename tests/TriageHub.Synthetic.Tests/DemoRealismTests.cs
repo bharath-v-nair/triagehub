@@ -84,6 +84,26 @@ public class DemoRealismTests
     }
 
     [Fact]
+    public void A_stay_still_open_when_loaded_has_its_re_triages_up_to_then_so_it_is_at_most_a_little_late()
+    {
+        // The demo load (SqlWriter, asOf = now) cuts stays still open then: their re-triages so far are done, as on a working
+        // board, not none (which showed every open Red and Yellow patient hours overdue).
+        var open = Day.Value.GroupBy(e => e.Arrival.Id)
+            .Where(g => g.Any(e => e.Kind == "triage") && g.Any(e => e.Kind == "close"))
+            .Select(g => (Arrival: g.First(e => e.Kind == "triage").Arrival, AsOf: g.First(e => e.Kind == "close").At))
+            .Where(x => x.AsOf - x.Arrival.Triage!.PerformedAt > TimeSpan.FromMinutes(90))
+            .ToList();
+
+        Assert.NotEmpty(open);
+        Assert.All(open, x =>
+        {
+            var last = Replay.Events(x.Arrival, x.AsOf).Last(e => e.At <= x.AsOf).Arrival;
+            Assert.True(last.Triage!.Seq > 1, "re-triages before the load time");
+            Assert.True(last.NextRetriageDueAt >= x.AsOf.AddMinutes(-Replay.LateMax), $"due {last.NextRetriageDueAt} at {x.AsOf}");
+        });
+    }
+
+    [Fact]
     public void An_arrivals_state_never_steps_back_to_an_older_triage()
     {
         Assert.All(Day.Value.GroupBy(e => e.Arrival.Id), arrival =>

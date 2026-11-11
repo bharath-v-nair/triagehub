@@ -41,7 +41,8 @@ export function roleLabel(session: Session | null | undefined): string {
 
 /**
  * "Triaged by Dr Anil K" / "Triaged by Nurse Asha R" (ADR 0022): a triage's author and the role they triaged in. A name
- * that already starts with "Dr" keeps it; an unknown name still says the role.
+ * that already starts with "Dr", "Doctor" or "Nurse" (the seeded staff, named by role and site) keeps it; an unknown name
+ * still says the role.
  */
 export function triagedByLabel(
   name: string | null | undefined,
@@ -49,8 +50,9 @@ export function triagedByLabel(
 ): string {
   const who = name?.trim();
   if (!who) return role ? `Triaged by a ${role.toLowerCase()}` : '';
-  if (role === 'Doctor') return /^dr\b/i.test(who) ? `Triaged by ${who}` : `Triaged by Dr ${who}`;
-  if (role === 'Nurse') return `Triaged by Nurse ${who}`;
+  if (role === 'Doctor')
+    return /^(dr|doctor)\b/i.test(who) ? `Triaged by ${who}` : `Triaged by Dr ${who}`;
+  if (role === 'Nurse') return /^nurse\b/i.test(who) ? `Triaged by ${who}` : `Triaged by Nurse ${who}`;
   return `Triaged by ${who}`;
 }
 

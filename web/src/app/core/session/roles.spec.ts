@@ -108,6 +108,10 @@ describe('"Triaged by" (ADR 0022)', () => {
     ['Dr Anil K', 'Doctor', 'Triaged by Dr Anil K'],
     ['Drishya M', 'Nurse', 'Triaged by Nurse Drishya M'],
     ['Drishya M', 'Doctor', 'Triaged by Dr Drishya M'],
+    // Seeded staff are named by role and site (deploy/db/seed/dev-seed.sql): the role is not said twice.
+    ['Nurse S01', 'Nurse', 'Triaged by Nurse S01'],
+    ['Doctor S01', 'Doctor', 'Triaged by Doctor S01'],
+    ['Nursery R', 'Nurse', 'Triaged by Nurse Nursery R'],
   ])('%s as %s reads %s', (name, role, label) => {
     expect(triagedByLabel(name, role)).toBe(label);
   });

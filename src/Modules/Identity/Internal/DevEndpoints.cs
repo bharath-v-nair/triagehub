@@ -218,24 +218,53 @@ internal static class DevEndpoints
             const json = await response.json().catch(() => ({}));
             return { ok: response.ok, status: response.status, json };
           }
+          const buttons = (disabled) => document.querySelectorAll('button').forEach(b => b.disabled = disabled);
+          async function enrol(kind) {
+            const r = await post('/api/v1/dev/device', { kind });
+            if (r.ok && r.json.kind === 'wall_board') { say('Paired as the staff wall board. Opening it…'); location.assign('/wall'); return null; }
+            say(r.ok ? 'This browser is now a ' + r.json.kind + ' of site S01. Now pick who signs in.' : 'Could not set up this browser (' + r.status + ').', !r.ok);
+            return r.ok;
+          }
+          async function signIn(role) {
+            const r = await post('/api/v1/dev/session', { role });
+            if (r.ok) { say('Signed in. Opening the app…'); location.assign('/'); return true; }
+            say(r.status === 401 ? 'Do step 1 first: this browser is not set up yet.' : 'Could not sign in (' + r.status + ').', true);
+            return false;
+          }
           document.querySelectorAll('button').forEach(button => button.addEventListener('click', async () => {
-            document.querySelectorAll('button').forEach(b => b.disabled = true);
+            buttons(true);
             try {
-              if (button.dataset.kind) {
-                const r = await post('/api/v1/dev/device', { kind: button.dataset.kind });
-                if (r.ok && r.json.kind === 'wall_board') { say('Paired as the staff wall board. Opening it…'); location.assign('/wall'); return; }
-                say(r.ok ? 'This browser is now a ' + r.json.kind + ' of site S01. Now pick who signs in.' : 'Could not set up this browser (' + r.status + ').', !r.ok);
-              } else {
-                const r = await post('/api/v1/dev/session', { role: button.dataset.role });
-                if (r.ok) { say('Signed in. Opening the app…'); location.assign('/'); return; }
-                say(r.status === 401 ? 'Do step 1 first: this browser is not set up yet.' : 'Could not sign in (' + r.status + ').', true);
-              }
+              if (button.dataset.kind) await enrol(button.dataset.kind);
+              else await signIn(button.dataset.role);
             } catch {
               say('The app is not answering. Is the stack running?', true);
             } finally {
-              document.querySelectorAll('button').forEach(b => b.disabled = false);
+              buttons(false);
             }
           }));
+          // One address per demo window (deploy/demo/open-ed.sh): #device=tablet&role=Nurse signs in, setting the browser up
+          // first only when it is not a device yet; #device=wall_board pairs the TV. Same calls as the buttons.
+          (async () => {
+            const auto = new URLSearchParams(location.hash.slice(1));
+            const kind = auto.get('device'), role = auto.get('role');
+            if (!kind) return;
+            buttons(true);
+            try {
+              if (!role) {
+                // A wall board already paired keeps its pairing: opening it again does not make another device.
+                if (kind === 'wall_board' && (await fetch('/api/v1/wall-board', { credentials: 'same-origin' })).ok) { location.assign('/wall'); return; }
+                await enrol(kind);
+                return;
+              }
+              const first = await post('/api/v1/dev/session', { role });
+              if (first.ok) { say('Signed in. Opening the app…'); location.assign('/'); return; }
+              if (await enrol(kind)) await signIn(role);
+            } catch {
+              say('The app is not answering. Is the stack running?', true);
+            } finally {
+              buttons(false);
+            }
+          })();
         </script>
         </body>
         </html>
