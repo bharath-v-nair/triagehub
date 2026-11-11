@@ -1,12 +1,35 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Icon, type IconName } from './icon';
 
-/** How many open arrivals wait in each place of this ED, counts only: never a name, token or complaint. */
+type Group = 'waiting' | 'red' | 'yellow' | 'green';
+
+/**
+ * How many open arrivals wait in each place of this ED, counts only: never a name, token or complaint; `longest` is each
+ * group's longest wait in minutes among those no doctor has seen yet (null: nobody waiting).
+ */
 export interface PulseCounts {
   waiting: number;
   red: number;
   yellow: number;
   green: number;
+  longest?: Record<Group, number | null>;
+}
+
+const GROUPS: Group[] = ['waiting', 'red', 'yellow', 'green'];
+
+/** Each group's longest wait when every one is a whole number ≥ 0 or null; anything else is no waits (never a wrong one). */
+function longestOf(body: unknown): Record<Group, number | null> | undefined {
+  if (!body || typeof body !== 'object') return undefined;
+  const b = body as Record<string, unknown>;
+  const ok = GROUPS.every(
+    (g) => b[g] === null || (Number.isInteger(b[g]) && (b[g] as number) >= 0),
+  );
+  return ok
+    ? (Object.fromEntries(GROUPS.map((g) => [g, b[g] as number | null])) as Record<
+        Group,
+        number | null
+      >)
+    : undefined;
 }
 
 /**
@@ -23,11 +46,12 @@ export function pulseCounts(body: unknown): PulseCounts | null {
         red: b['red'] as number,
         yellow: b['yellow'] as number,
         green: b['green'] as number,
+        longest: longestOf(b['longest']),
       }
     : null;
 }
 
-const ROWS: { key: keyof PulseCounts; word: string; meaning: string; icon: IconName | null }[] = [
+const ROWS: { key: Group; word: string; meaning: string; icon: IconName | null }[] = [
   { key: 'red', word: 'Red', meaning: 'Immediate', icon: 'triangle' },
   { key: 'yellow', word: 'Yellow', meaning: 'Urgent', icon: 'circle' },
   { key: 'green', word: 'Green', meaning: 'Non-urgent', icon: 'square' },
@@ -61,13 +85,13 @@ const ROWS: { key: keyof PulseCounts; word: string; meaning: string; icon: IconN
             }
           </span>
           <span class="word"
-            >{{ r.word }} <span class="meaning">{{ r.meaning }}</span></span
+            >{{ r.word }}
+            <span class="meaning" [attr.data-testid]="'longest-' + r.key">{{
+              counts() ? waitText(r.key) : r.meaning
+            }}</span></span
           >
           @if (counts(); as c) {
             <span class="count">{{ c[r.key] }}</span>
-            <span class="bar" aria-hidden="true"
-              ><span class="fill" [style.transform]="'scaleX(' + share(c[r.key]) + ')'"></span
-            ></span>
           }
         </li>
       }
@@ -111,10 +135,10 @@ const ROWS: { key: keyof PulseCounts; word: string; meaning: string; icon: IconN
     .row {
       display: grid;
       grid-template-columns: 24px 1fr auto;
-      grid-template-areas: 'mark word count' 'bar bar bar';
+      grid-template-areas: 'mark word count';
       align-items: center;
       column-gap: 12px;
-      padding: 12px 0 10px;
+      padding: 14px 0;
       border-top: 1px solid var(--border);
     }
     .mark {
@@ -149,29 +173,35 @@ const ROWS: { key: keyof PulseCounts; word: string; meaning: string; icon: IconN
       line-height: 1;
       font-variant-numeric: tabular-nums;
     }
-    .bar {
-      grid-area: bar;
-      height: 3px;
-      margin-top: 10px;
-      border-radius: 2px;
-      background: var(--border);
-      overflow: hidden;
-    }
-    .fill {
-      display: block;
-      height: 100%;
-      background: var(--muted-foreground);
-      transform-origin: left;
-      transition: transform var(--duration-base) var(--ease);
-    }
-    .row[data-zone='red'] .fill {
-      background: var(--zone-red-edge);
-    }
-    .row[data-zone='yellow'] .fill {
-      background: var(--zone-yellow-edge);
-    }
-    .row[data-zone='green'] .fill {
-      background: var(--zone-green-edge);
+    /* Portrait tablet (sign-in band under 900 px): one line, the live dot and total, then shape, word and count per group. */
+    @media (max-width: 900px) {
+      :host {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 24px;
+      }
+      .head {
+        margin: 0;
+      }
+      .title,
+      .meaning {
+        display: none;
+      }
+      .rows {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 20px;
+      }
+      .row {
+        display: inline-flex;
+        gap: 8px;
+        padding: 0;
+        border: 0;
+      }
+      .count {
+        font-size: 1.25rem;
+      }
     }
     @keyframes beat {
       0%,
@@ -193,9 +223,13 @@ export class EdPulse {
     return c ? c.waiting + c.red + c.yellow + c.green : 0;
   });
 
-  protected share(n: number): number {
-    const c = this.counts();
-    const max = c ? Math.max(c.waiting, c.red, c.yellow, c.green, 1) : 1;
-    return Math.min(1, n / max);
+  /**
+   * The group's longest wait, in the wall board's words: "not seen 6 min" in a zone (no doctor yet, since arrival), "longest
+   * 12 min" in Waiting (for triage); empty when nobody waits or the server sent no waits.
+   */
+  protected waitText(g: Group): string {
+    const m = this.counts()?.longest?.[g];
+    if (m === null || m === undefined) return '';
+    return g === 'waiting' ? `longest ${m} min` : `not seen ${m} min`;
   }
 }

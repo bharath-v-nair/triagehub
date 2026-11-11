@@ -82,6 +82,29 @@ internal static class SessionMiddleware
             return;
         }
 
+        if (access == EndpointAccess.SiteDevice)
+        {
+            // A registered device before anyone signs in (sign-in's ED pulse): read-only, its own site; the endpoint decides
+            // which kinds of device get an answer.
+            actor.SetDevice(device.Id);
+            services.GetRequiredService<RequestSession>().SetDevice(device.Id, device.SiteId, device.Kind);
+            var deviceLimits = services.GetRequiredService<RateLimits>();
+            if (!deviceLimits.TryAcquire($"device:{device.Id}:r", deviceLimits.ReadsPerMinute, out var deviceWait))
+            {
+                await RateLimits.RefuseAsync(context, deviceWait);
+                return;
+            }
+
+            var deviceTransaction = services.GetRequiredService<RequestTransaction>();
+            if (deviceTransaction.IsActive)
+            {
+                await deviceTransaction.ApplyScopeAsync(SiteScope.Site(device.SiteId), cancel);
+            }
+
+            await next(context);
+            return;
+        }
+
         if (access == EndpointAccess.DeviceOnly)
         {
             services.GetRequiredService<CurrentDevice>().Info = device;
@@ -134,7 +157,7 @@ internal static class SessionMiddleware
         // Before any session check, so a tablet whose shift has idled out still reports what it holds (B6).
         await SyncReport.SaveAsync(tx, device.Id, report, now, cancel);
 
-        if (access == EndpointAccess.DeviceOnly || (access == EndpointAccess.SessionOrDisplay && DeviceKinds.IsScreen(device.Kind)))
+        if (access is EndpointAccess.DeviceOnly or EndpointAccess.SiteDevice || (access == EndpointAccess.SessionOrDisplay && DeviceKinds.IsScreen(device.Kind)))
         {
             return new Outcome(null, device, default, null, [], default);
         }

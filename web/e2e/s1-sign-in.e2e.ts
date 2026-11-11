@@ -162,6 +162,53 @@ test.describe('S1 sign-in and lock', () => {
     await expect(panel.getByRole('listitem').filter({ hasText: 'Waiting' })).toContainText('3');
   });
 
+  test('each zone shows its longest wait for a doctor, Waiting its longest wait for triage, nothing when nobody waits', async ({
+    page,
+  }) => {
+    const api = await fakeApiFor(page, 'DEO');
+    api.answers.set('GET /pulse', () => ({
+      status: 200,
+      body: {
+        waiting: 3,
+        red: 1,
+        yellow: 5,
+        green: 0,
+        longest: { waiting: 12, red: 4, yellow: 48, green: null },
+      },
+    }));
+    await page.goto('/signin');
+    const panel = page.getByRole('banner');
+    await expect(panel.getByTestId('longest-yellow')).toHaveText('not seen 48 min');
+    await expect(panel.getByTestId('longest-waiting')).toHaveText('longest 12 min');
+    await expect(panel.getByTestId('longest-green')).toHaveText('');
+  });
+
+  test('a portrait tablet keeps the pulse as one line in the top band', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 1280 });
+    const api = await fakeApiFor(page, 'Nurse');
+    api.answers.set('GET /pulse', () => ({
+      status: 200,
+      body: { waiting: 3, red: 2, yellow: 5, green: 8 },
+    }));
+    await page.goto('/signin');
+    const red = page.getByRole('banner').getByRole('listitem').filter({ hasText: 'Red' });
+    await expect(red).toBeVisible();
+    await expect(red).toContainText('2');
+    const band = await page.getByRole('banner').evaluate((e) => e.getBoundingClientRect().height);
+    expect(band).toBeLessThanOrEqual(140);
+  });
+
+  test('a device the server gives no counts (a laptop) stops asking and shows the mark alone', async ({
+    page,
+  }) => {
+    const api = await fakeApiFor(page, 'DEO');
+    api.answers.set('GET /pulse', () => ({ status: 403, body: { code: 'pulse_not_here' } }));
+    await page.goto('/signin');
+    await expect(page.getByRole('banner').getByText('TriageHub')).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('listitem')).toHaveCount(0);
+    expect(api.sent('GET', '/pulse')).toHaveLength(1);
+  });
+
   test('without counts the panel shows no pulse at all, never made-up numbers', async ({
     page,
   }) => {

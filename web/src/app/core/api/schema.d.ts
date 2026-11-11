@@ -2058,6 +2058,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pulse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ED pulse on sign-in (a registered ED device, device credential alone; DESIGN.md §Sign-in)
+         * @description Before anyone signs in, a triage tablet, registration desk or doctor workstation reads its own site's open arrivals: how many wait for triage and how many are in each zone, and each group's longest wait in whole minutes among those no doctor has seen yet (null when nobody waits). Counts and minutes only, never a token, name, complaint or id. A laptop (central team) and a paired screen get 403 pulse_not_here; an unregistered browser gets 401.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Counts and longest waits of this device's site */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Open arrivals not yet triaged */
+                            waiting: number;
+                            red: number;
+                            yellow: number;
+                            green: number;
+                            longest: {
+                                waiting: number | null;
+                                red: number | null;
+                                yellow: number | null;
+                                green: number | null;
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/display/changes": {
         parameters: {
             query?: never;

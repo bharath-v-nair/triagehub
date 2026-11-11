@@ -118,7 +118,10 @@ const PULSE_EVERY_MS = 30_000;
         gap: 16px;
         padding: 20px 24px;
       }
-      .pulse,
+      .pulse {
+        margin-top: 0;
+        max-width: none;
+      }
       .device {
         display: none;
       }
@@ -157,7 +160,7 @@ export class SignInPage {
     void this.#router.navigateByUrl(homeFor(session));
   }
 
-  /** Counts only, from this device's site; none (the zone key alone) when this device cannot read them. */
+  /** Counts and longest waits only, from this device's site; none (the mark alone) when this device cannot read them. */
   async #readPulse(): Promise<void> {
     // A TV (waiting-room display, wall board) reads its own display endpoints only.
     if (this.#session.session()?.deviceKind === 'display') return;
@@ -168,8 +171,9 @@ export class SignInPage {
       );
     } catch (err) {
       this.pulse.set(null);
-      // No such endpoint on this server: stop asking; the zone key stays.
-      if (err instanceof HttpErrorResponse && err.status === 404) this.#unavailable = true;
+      // No such endpoint, or no counts for this kind of device (a laptop, a paired screen): stop asking; the mark stays alone.
+      if (err instanceof HttpErrorResponse && (err.status === 404 || err.status === 403))
+        this.#unavailable = true;
     }
   }
 }

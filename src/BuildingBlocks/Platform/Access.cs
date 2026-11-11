@@ -21,6 +21,9 @@ public enum EndpointAccess
 
     /// <summary>Nothing: enrolment, pairing.</summary>
     Anonymous,
+
+    /// <summary>A registered device's credential alone, no staff session, its own site scope (sign-in's ED pulse).</summary>
+    SiteDevice,
 }
 
 /// <summary>Endpoint conventions read by the CSRF, rate-limit and session middleware.</summary>
@@ -40,6 +43,13 @@ public static class Access
     public static TBuilder AllowHubFrames<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(Marker.HubFrames);
 
+    /// <summary>
+    /// Any registered device may call it with its device credential alone, before anyone signs in, read-only, at its own site; the
+    /// endpoint decides which kinds of device get an answer (sign-in's ED pulse: counts only).
+    /// </summary>
+    public static TBuilder AllowEdDevice<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(Marker.SiteDevice);
+
     public static TBuilder WithoutSession<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(Marker.Anonymous);
 
@@ -55,6 +65,7 @@ public static class Access
         : metadata.GetMetadata<Marker>() is null ? EndpointAccess.None
         : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.DeviceOnly) ? EndpointAccess.DeviceOnly
         : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.Anonymous) ? EndpointAccess.Anonymous
+        : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.SiteDevice) ? EndpointAccess.SiteDevice
         : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.Display) ? EndpointAccess.SessionOrDisplay
         : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.SessionRequired) ? EndpointAccess.Session
         : EndpointAccess.None;
@@ -67,6 +78,7 @@ public static class Access
         public static readonly Marker DeviceOnly = new("device");
         public static readonly Marker Anonymous = new("anonymous");
         public static readonly Marker Display = new("display");
+        public static readonly Marker SiteDevice = new("site-device");
         public static readonly Marker HubFrames = new("hub-frames");
         public static readonly Marker Csrf = new("csrf");
         public static readonly Marker IpLimited = new("ip-limited");

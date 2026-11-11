@@ -59,10 +59,16 @@ for (const [w, h] of [
     const api = await fakeApiFor(page, 'DEO');
     api.answers.set('GET /pulse', () => ({
       status: 200,
-      body: { waiting: 3, red: 2, yellow: 5, green: 8 },
+      body: {
+        waiting: 3,
+        red: 2,
+        yellow: 5,
+        green: 8,
+        longest: { waiting: 12, red: 6, yellow: 41, green: null },
+      },
     }));
     await page.goto('/signin');
-    await page.getByText('In the ED now').waitFor();
+    await page.getByRole('banner').getByRole('listitem').first().waitFor();
     await shot(page, `signin-${w}x${h}`);
     await page.getByLabel('Username').fill('asha.r');
     await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);

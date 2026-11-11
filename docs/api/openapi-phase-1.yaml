@@ -928,6 +928,42 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
 
+  /pulse:
+    get:
+      tags: [Display]
+      summary: ED pulse on sign-in (a registered ED device, device credential alone; DESIGN.md §Sign-in)
+      description: >-
+        Before anyone signs in, a triage tablet, registration desk or doctor workstation reads its own site's open arrivals: how
+        many wait for triage and how many are in each zone, and each group's longest wait in whole minutes among those no doctor
+        has seen yet (null when nobody waits). Counts and minutes only, never a token, name, complaint or id. A laptop (central
+        team) and a paired screen get 403 pulse_not_here; an unregistered browser gets 401.
+      security: [{ device: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [waiting, red, yellow, green, longest]
+                properties:
+                  waiting: { type: integer, minimum: 0, description: Open arrivals not yet triaged }
+                  red: { type: integer, minimum: 0 }
+                  yellow: { type: integer, minimum: 0 }
+                  green: { type: integer, minimum: 0 }
+                  longest:
+                    type: object
+                    additionalProperties: false
+                    required: [waiting, red, yellow, green]
+                    properties:
+                      waiting: { type: integer, minimum: 0, nullable: true }
+                      red: { type: integer, minimum: 0, nullable: true }
+                      yellow: { type: integer, minimum: 0, nullable: true }
+                      green: { type: integer, minimum: 0, nullable: true }
+          description: Counts and longest waits of this device's site
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+
   /display/changes:
     get:
       tags: [Display]

@@ -68,6 +68,14 @@ public sealed class RequestSession
         SiteId = siteId;
     }
 
+    /// <summary>A registered device with no staff session (a site-device read before sign-in): its kind and site only.</summary>
+    public void SetDevice(Guid deviceId, Guid siteId, string kind)
+    {
+        DeviceId = deviceId;
+        DeviceKind = kind;
+        SiteId = siteId;
+    }
+
     public bool InRole(string role) => Roles.Contains(role);
 
     /// <summary>

@@ -17,6 +17,7 @@ public static class BoardModule
         BoardEndpoints.Map(api);
         ChangeEndpoints.Map(api);
         WallBoardEndpoints.Map(api);
+        PulseEndpoints.Map(api);
         return api;
     }
 }
