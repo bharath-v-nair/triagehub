@@ -100,7 +100,7 @@ test.describe('app shell', () => {
     ).toBeVisible();
   });
 
-  test("a role with several screens gets the rail of its own screens, the one on show marked", async ({
+  test('a role with several screens gets the rail of its own screens, the one on show marked', async ({
     page,
   }) => {
     await new FakeApi(sessionFor('Nurse')).attach(page);
@@ -114,7 +114,7 @@ test.describe('app shell', () => {
     await expect(rail.getByRole('button')).toHaveCount(0);
   });
 
-  test('the live dot and the storage warning say their words on hover and in their names', async ({
+  test('the live dot says its words on hover and in its name; no storage warning with nothing to send', async ({
     page,
   }) => {
     const api = new FakeApi(sessionFor('Nurse'));
@@ -123,7 +123,9 @@ test.describe('app shell', () => {
     await hub.attach(page, api);
     // This browser may evict the device's saved work (hazard H7).
     await page.addInitScript(() => {
-      Object.defineProperty(navigator.storage, 'persisted', { value: () => Promise.resolve(false) });
+      Object.defineProperty(navigator.storage, 'persisted', {
+        value: () => Promise.resolve(false),
+      });
       Object.defineProperty(navigator.storage, 'persist', { value: () => Promise.resolve(false) });
     });
     await signIn(page);
@@ -134,11 +136,9 @@ test.describe('app shell', () => {
     await dot.hover();
     await expect(page.getByRole('tooltip')).toHaveText('Live updates: connected');
 
-    const storage = header.getByTestId('storage-warning');
-    await expect(storage).toHaveAccessibleName(/^Storage not protected/);
-    await expect(storage).toHaveText('');
-    await storage.focus();
-    await expect(page.getByRole('tooltip')).toHaveText(/^Storage not protected/);
+    // Nothing waiting to send: an eviction could lose nothing, so no warning (workflow defect D3; the rule with unsent work is
+    // unit-tested in storageAtRisk).
+    await expect(header.getByTestId('storage-warning')).toHaveCount(0);
 
     // A degraded connection is never hover-only: its words stay on screen.
     api.answers.set('POST /hubs/live/negotiate', () => ({ status: 0 }));

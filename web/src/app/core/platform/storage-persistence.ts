@@ -15,3 +15,16 @@ export async function ensurePersistentStorage(
     return 'not-protected';
   }
 }
+
+/**
+ * The top bar's "storage not protected" warning (hazard H7): only while work is waiting to send (pending or rejected) on a
+ * role that saves on the device, since that is all an eviction could lose. With nothing queued it would read as an error on
+ * every screen of a fresh browser (workflow defect D3); the device-health view still shows the protection state.
+ */
+export function storageAtRisk(s: {
+  storage: StorageProtection | null | undefined;
+  savesOffline: boolean;
+  unsent: number;
+}): boolean {
+  return s.storage === 'not-protected' && s.savesOffline && s.unsent > 0;
+}
