@@ -77,6 +77,16 @@ export function wallApi(items: Record<string, unknown>[] | null = department()):
   const api = new FakeApi(sessionFor('Nurse'));
   api.wallBoard = items;
   api.feedVersion = 40;
+  // A paired wall board: the session call names its kind and no staff member (as the server answers a screen).
+  if (items !== null)
+    api.signedIn = {
+      roles: [],
+      siteId: 's',
+      deviceKind: 'wall_board',
+      idleHideSeconds: 0,
+      demo: false,
+      careAreas: [],
+    } as never;
   return api;
 }
 

@@ -59,5 +59,19 @@ describe('demo info (demo stacks only)', () => {
       expect(await loaded).toBeNull();
       expect(service.info()).toBeNull();
     });
+
+    it('gives up after 3 s, so a server that never answers never holds the sign-in page', async () => {
+      vi.useFakeTimers();
+      try {
+        const { service, http } = setup();
+        const loaded = service.load();
+        const request = http.expectOne('/api/v1/dev/info');
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(await loaded).toBeNull();
+        expect(request.cancelled).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

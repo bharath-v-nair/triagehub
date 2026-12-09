@@ -7,7 +7,8 @@ import { join } from 'node:path';
 const root = new URL('../dist/triagehub-web/browser/', import.meta.url).pathname;
 const files = readdirSync(root, { recursive: true }).filter((f) => /\.(js|html|json|webmanifest)$/.test(f));
 const banned = [
-  ['the demo PIN', /\b4821\b/],
+  // A PIN as code would hold it: a string literal or a "PIN 4821" text. A bare 4821 (a hash, a number) is fine.
+  ['the demo PIN', /["'`]4821["'`]|PIN\W{0,3}4821/i],
   ['the dev password', /dev-only-pass/],
   ['the demo start page', /Open a screen|open-ed\.sh|data-screen=/],
 ];

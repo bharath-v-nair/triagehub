@@ -141,9 +141,10 @@ export function rerouteAfterRefresh(
   fresh: Session | null,
 ): string | null {
   const path = url.split(/[?#]/)[0];
-  // A paired TV has no staff member: the server names its kind, so it opens its own screen (the dev start page pairs it).
+  // A paired TV has no staff member: the server names its kind, so it opens its own screen (the dev start page pairs it),
+  // and a window left on a staff screen (a nurse before it became the TV) moves off it.
   if (!fresh?.staffId && SCREENS.includes(fresh?.deviceKind ?? ''))
-    return path === '/' || path === '/signin' ? homeFor(fresh) : null;
+    return path === '/' || path === '/signin' ? homeFor(fresh) : rerouteFor(url, fresh);
   if (!fresh?.staffId || fresh.staffId === cachedStaffId) return null;
   return path === '/' || path === '/signin' ? homeFor(fresh) : rerouteFor(url, fresh);
 }

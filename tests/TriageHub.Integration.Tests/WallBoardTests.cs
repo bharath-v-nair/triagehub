@@ -142,7 +142,11 @@ public sealed class WallBoardTests(SessionEnvironment env) : IClassFixture<Sessi
         Assert.Equal(HttpStatusCode.Forbidden, (await wall.GetAsync("/api/v1/display/changes?since=0")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await wall.GetAsync("/api/v1/changes?since=0")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await wall.GetAsync("/api/v1/board")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await wall.GetAsync("/api/v1/session")).StatusCode);
+        // The session call tells a paired screen what it is, and names no staff member.
+        var screen = await Browser.JsonAsync(await wall.GetAsync("/api/v1/session"));
+        Assert.Equal("wall_board", screen.GetProperty("deviceKind").GetString());
+        Assert.False(screen.TryGetProperty("staffId", out _));
+        Assert.Equal(0, screen.GetProperty("roles").GetArrayLength());
         var staff = await env.NewStaffAsync("Nurse", SessionEnvironment.Site1);
         Assert.Equal(HttpStatusCode.Forbidden, (await wall.SignInAsync(SessionEnvironment.UserName(staff))).StatusCode);
     }

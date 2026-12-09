@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 import { API_BASE, type Session } from '../api/api';
 
 /**
@@ -42,9 +42,11 @@ export class DemoInfoService {
   readonly info = signal<DemoInfo | null>(null);
   #loaded: Promise<DemoInfo | null> | undefined;
 
-  /** Asks once; no answer (production: 404, or offline) is no demo info. */
+  /** Asks once; no answer (production: 404, offline, or none within 3 s) is no demo info. */
   load(): Promise<DemoInfo | null> {
-    this.#loaded ??= firstValueFrom(this.#http.get<unknown>(`${API_BASE}/dev/info`)).then(
+    this.#loaded ??= firstValueFrom(
+      this.#http.get<unknown>(`${API_BASE}/dev/info`).pipe(timeout(3_000)),
+    ).then(
       (body) => {
         const info = readDemoInfo(body);
         this.info.set(info);

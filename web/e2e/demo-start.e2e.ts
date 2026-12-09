@@ -80,4 +80,18 @@ test.describe('demo start page', () => {
     await expect(page.getByText('Demo PIN: 4821')).toHaveCount(0);
     await expect(page).toHaveURL(/\/triage$/);
   });
+
+  test('a nurse window that becomes the waiting-room TV leaves the nurse screen and shows the TV', async ({ browser }) => {
+    const page = await fresh(browser);
+    await page.goto('/api/v1/dev');
+    await page.getByRole('button', { name: /^Triage nurse/ }).click();
+    await expect(page).toHaveURL(/\/triage$/, { timeout: 20_000 });
+    await page.goto('/api/v1/dev');
+    await page.getByRole('button', { name: /^Waiting-room TV/ }).click();
+    await expect(page).toHaveURL(/\/display$/, { timeout: 20_000 });
+    await expect(page.getByRole('region', { name: 'Yellow waiting', exact: true })).toBeVisible({ timeout: 20_000 });
+    // Reloaded on the old nurse address, the TV still moves to its own screen.
+    await page.goto('/triage');
+    await expect(page).toHaveURL(/\/display$/, { timeout: 20_000 });
+  });
 });

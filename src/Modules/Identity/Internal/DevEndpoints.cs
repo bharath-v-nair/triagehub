@@ -283,10 +283,14 @@ internal static class DevEndpoints
           }
           const SCREEN = { wall_board: '/wall', display: '/display' };
           // One screen: make this browser that kind of device (only when it is another kind or none), sign in, open it.
-          // tryFirst (a scripted window, its own Chrome profile): a device whose shift has ended is still the right kind.
-          async function openScreen(device, role, tryFirst) {
+          // Signed out (a shift ended, a lock): this browser may still be the right kind of device, so try signing in
+          // first and keep it when the server says it is that kind; a new device is made only when it is not.
+          async function openScreen(device, role) {
             const kind = await currentKind();
-            if (role && tryFirst && kind === null && (await post('/api/v1/dev/session', { role })).ok) return go('/');
+            if (role && kind === null) {
+              const first = await post('/api/v1/dev/session', { role });
+              if (first.ok && first.json.deviceKind === device) return go('/');
+            }
             if (kind !== device) {
               const made = await post('/api/v1/dev/device', { kind: device });
               if (!made.ok) return say('Could not set up this browser (' + made.status + ').', true);
@@ -313,7 +317,7 @@ internal static class DevEndpoints
             busy = true; document.body.setAttribute('aria-busy', 'true');
             try { await work(); } catch { say('The app is not answering. Is the stack running?', true); } finally { busy = false; document.body.removeAttribute('aria-busy'); }
           }
-          document.querySelectorAll('button[data-screen]').forEach(b => b.addEventListener('click', () => run(() => openScreen(b.dataset.device, b.dataset.role, false))));
+          document.querySelectorAll('button[data-screen]').forEach(b => b.addEventListener('click', () => run(() => openScreen(b.dataset.device, b.dataset.role))));
           document.querySelectorAll('button[data-kind]').forEach(b => b.addEventListener('click', () => run(() => enrol(b.dataset.kind))));
           document.querySelectorAll('button[data-role]:not([data-screen])').forEach(b => b.addEventListener('click', () => run(() => signIn(b.dataset.role))));
           document.getElementById('copy').addEventListener('click', async () => {
@@ -323,7 +327,7 @@ internal static class DevEndpoints
           });
           // One address per demo window (deploy/demo/open-ed.sh): #device=tablet&role=Nurse, #device=wall_board, #device=display.
           const auto = new URLSearchParams(location.hash.slice(1));
-          if (auto.get('device')) run(() => openScreen(auto.get('device'), auto.get('role') || '', true));
+          if (auto.get('device')) run(() => openScreen(auto.get('device'), auto.get('role') || ''));
         </script>
         </body>
         </html>

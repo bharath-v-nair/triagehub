@@ -196,7 +196,8 @@ export class App {
       if (id) person = id;
       if (s?.staffId) this.lock.start(s.idleHideSeconds ?? 120);
       else this.lock.stop();
-      const owner = s ? s.staffId || 'device' : null;
+      // A wall-board TV starts its own hub once it has read its board, so the shell must not open a second one.
+      const owner = s?.staffId || (s && s.deviceKind !== 'wall_board' ? 'device' : null);
       if (owner && owner !== liveFor) {
         const restart = liveFor !== null;
         liveFor = owner;
