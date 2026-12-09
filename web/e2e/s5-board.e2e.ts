@@ -197,6 +197,33 @@ test.describe('S5 zone board', () => {
     );
   });
 
+  test('a nurse who lowered Red: the row stays Red, pinned with what the nurse chose (ADR 0023)', async ({
+    page,
+  }) => {
+    const api = await doctor(page);
+    api.board = [
+      item('045', 'red', {
+        arrivedAt: ago(4),
+        alert: {
+          triageId: randomUUID(),
+          reasons: ['red_lowered_without_doctor'],
+          confirmedZone: 'green',
+          serverZone: 'red',
+        },
+      }),
+    ];
+    await signIn(page);
+    const needs = page.getByTestId('needs-row');
+    await expect(needs).toHaveCount(1);
+    await expect(needs.first()).toContainText(/Nurse chose\s*Green\s*Rules say\s*Red/);
+    const row = page.getByTestId('board-row').filter({ hasText: '045' });
+    await expect(row.getByTestId('status-chip')).toHaveText(/Nurse chose Green/);
+    await expect(row.getByTestId('status-chip')).toHaveAccessibleDescription(
+      /Only a doctor can lower Red: review the zone\./,
+    );
+    await shot(page, 's5-board-red-lowered');
+  });
+
   test('"no signs of life" is pinned first, counted in All and kept out of the zone groups', async ({
     page,
   }) => {
@@ -549,6 +576,43 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
     await page.goto(`/board/${seen.arrivalId}`);
     await expect(page.getByTestId('pv-head')).toContainText('With Dr Priya V');
     await expect(page.getByRole('button', { name: /^I'm taking this patient/ })).toHaveCount(0);
+  });
+
+  test('a nurse who lowered Red: Red in the header and history, with what the nurse chose (ADR 0023)', async ({
+    page,
+  }) => {
+    const api = await doctor(page);
+    const r = item('076', 'red');
+    api.board = [r];
+    const d = detail(r);
+    const lowered = {
+      ...d.triages[0],
+      confirmedZone: 'green',
+      boardZone: 'red',
+      suggestedZone: 'red',
+      overrideReasonCode: 'wrong_reading',
+      validationFlags: ['red_lowered_without_doctor'],
+    };
+    d.triages = [
+      { ...lowered, triageId: randomUUID(), performedAt: ago(5) },
+      { ...lowered, triageId: randomUUID(), performedAt: ago(30) },
+    ] as never;
+    api.details.set(r.arrivalId, d);
+    await signIn(page);
+
+    await page.getByRole('link', { name: 'Open 076' }).first().click();
+    await expect(page.getByTestId('pv-head')).toContainText(
+      /Nurse chose\s*Green\s*Rules say\s*Red/,
+    );
+    const lowerRed = page.getByTestId('pv-lowered-red');
+    await expect(lowerRed).toHaveText(
+      'Nurse chose Green · reason: wrong reading · kept Red: only a doctor can lower Red',
+    );
+    // Said once: not again as a raw check.
+    await expect(page.getByText('Red lowered without doctor')).toHaveCount(0);
+    await page.getByRole('button', { name: /Earlier triages/ }).click();
+    await expect(page.locator('#pv-earlier')).toContainText('Nurse chose Green · kept Red');
+    await shot(page, 's5-patient-red-lowered');
   });
 
   test('"no signs of life" shows the outlined marker, never a zone', async ({ page }) => {

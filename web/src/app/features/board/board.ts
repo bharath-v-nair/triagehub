@@ -28,6 +28,8 @@ export interface BoardRow {
   alertReasons: string[];
   /** The rules' zone when the alert says it is more urgent than the zone given (ADR 0019 §5); else null. */
   rulesZone: string | null;
+  /** The zone a nurse chose when they lowered Red (ADR 0023); the row stays Red until a doctor reviews it. */
+  nurseZone?: string | null;
   /** waiting, in_treatment, or awaiting_death_confirmation ("no signs of life · doctor now"). */
   status: string;
   noSignsOfLife: boolean;
@@ -42,7 +44,11 @@ export interface BoardRow {
 
 /** What the board needs of a triage alert: a Set of ids (alert, no detail) or the feed's alerts by arrival. */
 export type AlertsIn =
-  ReadonlySet<string> | ReadonlyMap<string, { reasons: string[]; serverZone?: string | null }>;
+  | ReadonlySet<string>
+  | ReadonlyMap<
+      string,
+      { reasons: string[]; serverZone?: string | null; confirmedZone?: string | null }
+    >;
 
 const MIN = 60_000;
 const URGENCY: Record<TimerState, number> = { critical: 0, overdue: 1, due_soon: 2, on_time: 3 };
@@ -64,6 +70,21 @@ export const groupOf = (z: string | null): GroupZone =>
 function worst(a: TimerState, b: unknown): TimerState {
   const s = typeof b === 'string' && b in URGENCY ? (b as TimerState) : 'critical';
   return URGENCY[s] < URGENCY[a] ? s : a;
+}
+
+/**
+ * The zone a nurse chose when they lowered Red (ADR 0023): the board keeps Red until a doctor triages again. Null when
+ * the triage's board zone is the zone it confirmed.
+ */
+export function nurseLoweredRed(t: {
+  confirmedZone?: string | null;
+  boardZone?: string | null;
+  validationFlags?: readonly string[] | null;
+}): string | null {
+  const lowered =
+    t.validationFlags?.includes('red_lowered_without_doctor') ||
+    (!!t.boardZone && t.boardZone !== t.confirmedZone);
+  return lowered ? (t.confirmedZone ?? null) : null;
 }
 
 /** The rules' zone when it is more urgent than the zone given; null otherwise. */
@@ -116,6 +137,9 @@ export function boardRows(
         alert: alerts.has(id),
         alertReasons: info?.reasons ?? [],
         rulesZone: moreUrgentRules(zone, info?.serverZone),
+        nurseZone: info?.reasons.includes('red_lowered_without_doctor')
+          ? (info.confirmedZone ?? null)
+          : null,
         status,
         noSignsOfLife: status === 'awaiting_death_confirmation',
         doctorId,
@@ -258,7 +282,7 @@ export function needs<R extends BoardRow>(rows: R[]): Need<R>[] {
       }
   };
   add('no_signs_of_life', (r) => r.noSignsOfLife);
-  add('rules', (r) => !!r.rulesZone);
+  add('rules', (r) => !!r.rulesZone || !!r.nurseZone);
   add('alert', (r) => r.alert);
   add('red', redNotSeen);
   add('unknown_zone', unknownZone);
@@ -319,6 +343,13 @@ export function rowStatus(r: BoardRow, now: number): StatusItem[] {
       icon: 'arrowUp',
       short: `Rules: ${zoneWord(r.rulesZone)}`,
       full: `Triaged ${zoneWord(r.zone)}; the rules say ${zoneWord(r.rulesZone)}. Review the zone.`,
+    });
+  else if (r.nurseZone)
+    add(0, {
+      tone: 'critical',
+      icon: 'alert',
+      short: `Nurse chose ${zoneWord(r.nurseZone)}`,
+      full: `Nurse chose ${zoneWord(r.nurseZone)}; the rules say Red. Only a doctor can lower Red: review the zone.`,
     });
   else if (r.alert)
     add(1, {

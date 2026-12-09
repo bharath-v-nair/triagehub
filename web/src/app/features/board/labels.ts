@@ -118,6 +118,7 @@ const ALERT_REASONS: Record<string, string> = {
   after_disposition: 'triaged after the disposition',
   stale_rule_version: 'old rule version',
   unknown_rule_version: 'unknown rule version',
+  red_lowered_without_doctor: 'a nurse lowered Red; a doctor must review',
 };
 /** TriageAlert reasons as words; an unknown reason is shown as sent, never dropped. */
 export function alertWords(reasons: string[]): string {

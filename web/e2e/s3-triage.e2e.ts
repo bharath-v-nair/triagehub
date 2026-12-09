@@ -4,6 +4,11 @@ import { type FakeApi, collectConsole, fakeApiFor, outbox, signIn } from './fake
 
 const triages = async (page: Page) => (await outbox(page)).filter((e) => e.kind === 'RecordTriage');
 
+const shot = (page: Page, name: string) =>
+  process.env['SCREENSHOTS']
+    ? page.screenshot({ path: `docs/screenshots/${name}-${test.info().project.name}.png` })
+    : Promise.resolve();
+
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 async function openToken(page: Page, token: string): Promise<void> {
@@ -128,7 +133,7 @@ test.describe('S3 triage', () => {
       ruleVersionId: api.ruleVersion['ruleVersionId'],
       suggestedZone: 'red',
       confirmedZone: 'red',
-      overrideReason: null,
+      overrideReasonCode: null,
       stubToken: '058',
       inputs: {
         spo2: 88,
@@ -150,7 +155,7 @@ test.describe('S3 triage', () => {
     expect(logs.join('\n')).not.toContain('Synthetic Ravi');
   });
 
-  test('an incomplete suggestion needs the nurse to choose a zone and give a reason', async ({
+  test('on an incomplete suggestion, Green is lowering and needs a reason (ADR 0023)', async ({
     page,
   }) => {
     const api = await fakeApiFor(page, 'Nurse');
@@ -167,37 +172,106 @@ test.describe('S3 triage', () => {
 
     await page
       .getByRole('radiogroup', { name: 'Or choose the zone' })
-      .getByRole('radio', { name: 'Yellow', exact: true })
+      .getByRole('radio', { name: 'Green', exact: true })
       .click();
-    await page.getByRole('button', { name: 'Save Yellow with reason' }).click();
+    await page.getByRole('button', { name: 'Save Green with reason' }).click();
     await expect(
       page
         .getByRole('alert')
         .filter({ hasText: 'Not saved' })
-        .getByRole('button', { name: 'Choose the reason for a different zone' }),
+        .getByRole('button', { name: 'Choose why the zone is lower' }),
     ).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Re-measured' })).toBeFocused();
+    await expect(page.getByRole('radio', { name: 'Re-measured: now normal' })).toBeFocused();
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    await page.getByRole('radio', { name: 'Clinical judgement' }).click();
-    await page.getByRole('button', { name: 'Save Yellow with reason' }).click();
-    await expect(page.getByRole('dialog')).toContainText('Yellow');
+    await page.getByRole('radio', { name: 'Wrong reading' }).click();
+    await page.getByRole('button', { name: 'Save Green with reason' }).click();
+    await expect(page.getByRole('dialog')).toContainText('Green');
     await yes(page).click();
 
     const sent = await sentOnce(page, api);
     expect(sent.body).toMatchObject({
       suggestedZone: 'incomplete',
-      confirmedZone: 'yellow',
-      overrideReason: 'Clinical judgement',
+      confirmedZone: 'green',
+      overrideReasonCode: 'wrong_reading',
+      overrideNote: null,
     });
   });
 
-  test('another zone than the suggestion needs a reason, and says when it moves down', async ({
-    page,
-  }) => {
+  test('on an incomplete suggestion, Yellow is one tap with no reason', async ({ page }) => {
     const api = await fakeApiFor(page, 'Nurse');
     await signIn(page);
+    await openToken(page, '067');
+    await identity(page, '30', 'Male');
+    await vitals(page, { 'Temperature (°F)': '98.6' });
+    await page
+      .getByRole('radiogroup', { name: 'Or choose the zone' })
+      .getByRole('radio', { name: 'Yellow', exact: true })
+      .click();
+    await expect(page.getByRole('radiogroup', { name: /Why lower/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save Yellow', exact: true }).click();
+    await yes(page).click();
+
+    const sent = await sentOnce(page, api);
+    expect(sent.body).toMatchObject({ confirmedZone: 'yellow', overrideReasonCode: null });
+  });
+
+  test('a nurse cannot lower Red: Yellow and Green are locked and say why', async ({ page }) => {
+    await fakeApiFor(page, 'Nurse');
+    await signIn(page);
     await openToken(page, '064');
+    await identity(page, '60', 'Male');
+    await page.getByRole('radio', { name: 'Noisy breathing / stridor' }).click();
+    await vitals(page, { 'Temperature (°F)': '98.6' });
+    await expect(page.getByTestId('suggestion')).toContainText('Red');
+
+    await page.getByRole('button', { name: 'Choose another zone' }).click();
+    const zones = page.getByRole('radiogroup', { name: 'Choose the zone' });
+    await expect(zones.getByRole('radio', { name: 'Yellow', exact: true })).toBeDisabled();
+    await expect(zones.getByRole('radio', { name: 'Green', exact: true })).toBeDisabled();
+    await expect(
+      page.getByText('Only a doctor can lower Red. Save Red, then ask the doctor.'),
+    ).toBeVisible();
+    await shot(page, 's3-red-locked');
+    // Still reachable by keyboard, so a screen reader hears why.
+    await expect(
+      zones.getByRole('radio', { name: 'Green', exact: true }),
+    ).toHaveAccessibleDescription('Only a doctor can lower Red. Save Red, then ask the doctor.');
+    await zones.getByRole('radio', { name: 'Green', exact: true }).click({ force: true });
+    await expect(zones.getByRole('radio', { name: 'Green', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+  });
+
+  test("a nurse's lower zone is dropped when the suggestion then turns Red", async ({ page }) => {
+    await fakeApiFor(page, 'Nurse');
+    await signIn(page);
+    await openToken(page, '069');
+    await identity(page, '60', 'Male');
+    await vitals(page, { 'Temperature (°F)': '98.6' });
+    await page
+      .getByRole('radiogroup', { name: 'Or choose the zone' })
+      .getByRole('radio', { name: 'Green', exact: true })
+      .click();
+    await expect(page.getByRole('button', { name: 'Save Green with reason' })).toBeVisible();
+
+    await page.getByRole('radio', { name: 'Noisy breathing / stridor' }).click();
+    await expect(page.getByTestId('suggestion')).toContainText('Red');
+    await expect(page.getByRole('button', { name: 'Save Green with reason' })).toHaveCount(0);
+    await expect(
+      page.getByRole('radio', { name: 'Green', exact: true, checked: true }),
+    ).toHaveCount(0);
+  });
+
+  test('a doctor may lower Red with a reason, and the form says it moves down', async ({
+    page,
+  }) => {
+    const api = await fakeApiFor(page, 'Doctor');
+    await signIn(page);
+    // A doctor's home is the board (ADR 0022); triage is one tap away.
+    await page.getByRole('link', { name: 'Triage' }).click();
+    await openToken(page, '068');
     await identity(page, '60', 'Male');
     await page.getByRole('radio', { name: 'Noisy breathing / stridor' }).click();
     await vitals(page, { 'Temperature (°F)': '98.6' });
@@ -209,7 +283,7 @@ test.describe('S3 triage', () => {
       .getByRole('radio', { name: 'Yellow', exact: true })
       .click();
     await expect(page.getByText('Moving down: under-triage')).toBeVisible();
-    await page.getByRole('radio', { name: 'Known baseline' }).click();
+    await page.getByRole('radio', { name: 'Normal for this patient' }).click();
     await page.getByLabel('Note').fill('Noisy breathing is her usual');
     await page.getByRole('button', { name: 'Save Yellow with reason' }).click();
     await expect(page.getByRole('dialog')).toContainText('Yellow');
@@ -219,7 +293,8 @@ test.describe('S3 triage', () => {
     expect(sent.body).toMatchObject({
       suggestedZone: 'red',
       confirmedZone: 'yellow',
-      overrideReason: 'Known baseline: Noisy breathing is her usual',
+      overrideReasonCode: 'normal_for_patient',
+      overrideNote: 'Noisy breathing is her usual',
     });
   });
 

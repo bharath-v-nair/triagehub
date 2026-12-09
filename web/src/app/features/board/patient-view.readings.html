@@ -71,6 +71,12 @@
                 }
               </span>
             }
+            @if (e.nurseZone) {
+              <span class="tri-rd" data-flag="critical"
+                ><svg thIcon="alert" aria-hidden="true"></svg>Nurse chose
+                {{ zoneWord(e.nurseZone) }} · kept Red</span
+              >
+            }
             @if (e.remark) {
               <span class="tri-rd">Remark: {{ e.remark }}</span>
             }

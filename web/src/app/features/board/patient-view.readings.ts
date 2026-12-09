@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import type { Schemas } from '../../core/api/api';
 import { Icon } from '../../ui/icon';
-import { ZoneChip } from '../../ui/zone-chip';
+import { ZoneChip, zoneWord } from '../../ui/zone-chip';
 import type { Reading, ReadingGroup } from './patient-view.vitals';
 
 /** An earlier triage as one line: its time, zone and readings, flagged ones first. */
@@ -9,6 +9,8 @@ export interface EarlierTriage {
   id: string;
   time: string;
   zone: Schemas['Zone'] | null | undefined;
+  /** The zone a nurse chose when they lowered Red; the triage counts as Red (ADR 0023). */
+  nurseZone?: string | null;
   line: Reading[];
   remark: string | null | undefined;
 }
@@ -31,4 +33,5 @@ export class PatientReadings {
   readonly flagged = input.required<boolean>();
   readonly earlier = input<EarlierTriage[]>([]);
   protected readonly showEarlier = signal(false);
+  protected readonly zoneWord = zoneWord;
 }

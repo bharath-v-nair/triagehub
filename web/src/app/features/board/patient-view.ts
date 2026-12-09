@@ -46,7 +46,8 @@ import { Icon } from '../../ui/icon';
 import { ZoneChip, zoneWord } from '../../ui/zone-chip';
 import { LabelPipe } from '../../core/label.pipe';
 import { label } from '../../core/labels';
-import { initials, moreUrgentRules } from './board';
+import { initials, moreUrgentRules, nurseLoweredRed } from './board';
+import { LOWERING_REASONS } from '../triage/triage-command';
 import { DoctorNames } from './doctor-names';
 import {
   TIMER_TEXT,
@@ -143,6 +144,18 @@ export class PatientView {
   protected readonly timerAttr = timerAttr;
   protected readonly dispositionLabel = dispositionLabel;
   protected readonly zoneWord = zoneWord;
+  protected readonly nurseLoweredRed = nurseLoweredRed;
+  /** What a nurse chose when they lowered Red, the reason in words, and that Red is kept (ADR 0023). */
+  protected loweredText(t: Schemas['Triage']): string {
+    const reason = LOWERING_REASONS.find((r) => r.code === t.overrideReasonCode)?.label;
+    const why = reason ? ` · reason: ${reason.toLowerCase()}` : '';
+    return `Nurse chose ${zoneWord(nurseLoweredRed(t))}${why} · kept Red: only a doctor can lower Red`;
+  }
+
+  /** The triage's checks; a lowered Red has its own line above, so it is not said twice. */
+  protected checks(t: Schemas['Triage']): string[] {
+    return (t.validationFlags ?? []).filter((f) => f !== 'red_lowered_without_doctor');
+  }
   protected readonly initials = initials;
 
   protected readonly triages = computed(() =>
@@ -195,6 +208,8 @@ export class PatientView {
     return {
       zone,
       rulesZone: latest?.moreUrgent ? moreUrgentRules(zone, latest.serverZone) : null,
+      // A nurse lowered Red (ADR 0023): the board zone stays Red, so show what the nurse chose against it.
+      nurseZone: latest ? nurseLoweredRed(latest) : null,
       waitingMin: Number.isNaN(at) ? 0 : Math.max(0, Math.floor((this.now() - at) / 60_000)),
       seen: !!d?.firstDoctorAt || !!d?.responsibleDoctorId || d?.status === 'in_treatment',
       noSignsOfLife: d?.status === 'awaiting_death_confirmation',
@@ -358,7 +373,8 @@ export class PatientView {
       .map((t) => ({
         id: t.triageId ?? '',
         time: this.time(t.performedAt),
-        zone: t.confirmedZone,
+        zone: t.boardZone ?? t.confirmedZone,
+        nurseZone: nurseLoweredRed(t),
         line: this.#earlierLine(t),
         remark: t.remark,
       })),

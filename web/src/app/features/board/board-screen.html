@@ -131,9 +131,9 @@
               @case ('rules') {
                 <span class="mismatch">
                   <span class="mismatch-k">Nurse chose</span>
-                  <th-zone-chip [zone]="r.zone" />
+                  <th-zone-chip [zone]="r.nurseZone ?? r.zone" />
                   <span class="mismatch-k">Rules say</span>
-                  <th-zone-chip [zone]="r.rulesZone" />
+                  <th-zone-chip [zone]="r.rulesZone ?? r.zone" />
                 </span>
               }
               @default {

@@ -75,12 +75,12 @@
           <p class="pv-k">Zone</p>
           @if (wait().noSignsOfLife) {
             <span class="dead-marker"><svg thIcon="cross"></svg>No signs of life · doctor now</span>
-          } @else if (wait().rulesZone) {
+          } @else if (wait().rulesZone || wait().nurseZone) {
             <span class="mismatch">
               <span class="mismatch-k">Nurse chose</span>
-              <th-zone-chip [zone]="d.currentZone" />
+              <th-zone-chip [zone]="wait().nurseZone ?? d.currentZone" />
               <span class="mismatch-k">Rules say</span>
-              <th-zone-chip [zone]="wait().rulesZone" />
+              <th-zone-chip [zone]="wait().rulesZone ?? d.currentZone" />
             </span>
           } @else {
             <th-zone-chip [zone]="d.currentZone" size="lg" />
@@ -236,7 +236,7 @@
             <h2 id="tri-t" class="panel-title">Triage</h2>
             @if (latestTriage(); as t) {
               <p class="sec-meta">
-                <th-zone-chip [zone]="t.confirmedZone" size="sm" />
+                <th-zone-chip [zone]="t.boardZone ?? t.confirmedZone" size="sm" />
                 <time>{{ time(t.performedAt) }}</time>
                 <span>{{ triages().length > 1 ? 'Latest re-triage' : 'Triage' }}</span>
                 @if (triagedBy(t); as who) {
@@ -249,7 +249,11 @@
             }
           </div>
           @if (latestTriage(); as t) {
-            @if (t.moreUrgent) {
+            @if (nurseLoweredRed(t)) {
+              <p class="flag flag-hot pv-hot" data-testid="pv-lowered-red">
+                <svg thIcon="alert"></svg>{{ loweredText(t) }}
+              </p>
+            } @else if (t.moreUrgent) {
               <p class="flag flag-hot pv-hot">
                 <svg thIcon="arrowUp"></svg>Rules say {{ zoneWord(t.serverZone) }}
               </p>
@@ -263,10 +267,8 @@
               <p class="pv-why"><span class="pv-k">Remark</span>{{ t.remark }}</p>
             }
             <th-patient-readings [groups]="readings()" [flagged]="!!flags()" [earlier]="earlier()">
-              @if (t.validationFlags?.length) {
-                <p class="pv-why">
-                  <span class="pv-k">Checks</span>{{ t.validationFlags | thLabel }}
-                </p>
+              @if (checks(t).length) {
+                <p class="pv-why"><span class="pv-k">Checks</span>{{ checks(t) | thLabel }}</p>
               }
             </th-patient-readings>
           } @else {

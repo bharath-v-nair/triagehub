@@ -711,7 +711,7 @@
             <span class="dir"><svg thIcon="arrowUp"></svg>Moving up</span>
           }
         </div>
-        @if (chosenZone(); as z) {
+        @if (chosenZone() && direction() === 'down') {
           <ng-container *ngTemplateOutlet="reasonPick" />
         }
         <div class="actions">
@@ -724,7 +724,7 @@
               class="btn btn-primary btn-lg"
               [disabled]="!ruleVersion() || busy()"
             >
-              Save {{ zoneWord(z) }} with reason
+              Save {{ zoneWord(z) }}{{ direction() === 'down' ? ' with reason' : '' }}
             </button>
           }
         </div>
@@ -817,14 +817,16 @@
       </div>
       @if (chosenZone(); as z) {
         <div class="override">
-          <ng-container *ngTemplateOutlet="reasonPick" />
+          @if (direction() === 'down') {
+            <ng-container *ngTemplateOutlet="reasonPick" />
+          }
           <div class="actions">
             <button
               type="submit"
               class="btn btn-primary btn-lg"
               [disabled]="!ruleVersion() || busy()"
             >
-              Save {{ zoneWord(z) }} with reason
+              Save {{ zoneWord(z) }}{{ direction() === 'down' ? ' with reason' : '' }}
             </button>
           </div>
         </div>
@@ -940,7 +942,12 @@
 <ng-template #zonePick let-label="label" let-hide="hide">
   <div class="zone-pick">
     <p class="label" id="tf-zone-l" [class.sr-only]="hide">{{ label }}</p>
-    <div class="chips" role="radiogroup" [attr.aria-label]="label">
+    <div
+      class="chips"
+      role="radiogroup"
+      [attr.aria-label]="label"
+      [attr.aria-describedby]="locked('green') ? 'tf-red-lock' : null"
+    >
       @for (z of zones; track z.value; let first = $first) {
         <button
           type="button"
@@ -948,42 +955,58 @@
           role="radio"
           [attr.id]="first ? 'tf-zone' : null"
           [attr.aria-checked]="chosenZone() === z.value"
+          [attr.aria-disabled]="locked(z.value) ? 'true' : null"
+          [attr.aria-describedby]="locked(z.value) ? 'tf-red-lock' : null"
           (click)="pickZone(z.value)"
         >
           <th-zone-chip [zone]="z.value" [text]="true" />
+          @if (locked(z.value)) {
+            <svg thIcon="lock" class="lock" aria-hidden="true"></svg>
+          }
         </button>
       }
     </div>
+    @if (locked('green')) {
+      <p class="hint" id="tf-red-lock">
+        Only a doctor can lower Red. Save Red, then ask the doctor.
+      </p>
+    }
   </div>
 </ng-template>
 
 <ng-template #reasonPick>
   <div class="reason-row">
     <div class="field">
-      <p class="label" id="tf-reason-l">Reason (required)</p>
+      <p class="label" id="tf-reason-l">Why lower? (required)</p>
       <div
         class="chips"
         role="radiogroup"
         aria-labelledby="tf-reason-l"
         [attr.aria-invalid]="hasError('reason') ? 'true' : null"
       >
-        @for (r of reasons; track r; let first = $first) {
+        @for (r of reasons; track r.code; let first = $first) {
           <button
             type="button"
             class="chip"
             role="radio"
             [attr.id]="first ? 'tf-reason' : null"
-            [attr.aria-checked]="reason() === r"
-            (click)="reason.set(r)"
+            [attr.aria-checked]="reason() === r.code"
+            (click)="reason.set(r.code)"
           >
-            <svg thIcon="check" class="check"></svg>{{ r }}
+            <svg thIcon="check" class="check"></svg>{{ r.label }}
           </button>
         }
       </div>
     </div>
     <label class="field note">
-      <span class="label">Note{{ reason() === 'Other' ? ' (required for Other)' : '' }}</span>
-      <input class="input" [value]="note()" (input)="note.set(value($event))" />
+      <span class="label">Note{{ noteRequired() ? ' (required)' : '' }}</span>
+      <input
+        id="tf-note"
+        class="input"
+        [value]="note()"
+        [attr.aria-invalid]="hasError('note') ? 'true' : null"
+        (input)="note.set(value($event))"
+      />
     </label>
   </div>
 </ng-template>

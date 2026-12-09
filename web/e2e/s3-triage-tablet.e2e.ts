@@ -180,16 +180,16 @@ test.describe('S3 triage on a tablet', () => {
         'No Red or Yellow rule fired. Green needs a Green list item.',
       );
       await page.getByRole('button', { name: 'Tick a complaint' }).click();
-      await page.getByRole('button', { name: 'Fever', exact: true }).click();
-      await expect(page.getByTestId('suggestion')).toContainText('Green');
+      await page.getByRole('button', { name: 'Drug Overdose', exact: true }).click();
+      await expect(page.getByTestId('suggestion')).toContainText('Yellow');
       await page.getByRole('button', { name: 'Choose another zone' }).click();
       await page
         .getByRole('radiogroup', { name: 'Choose the zone' })
-        .getByRole('radio', { name: 'Yellow' })
+        .getByRole('radio', { name: 'Green' })
         .click();
       await page.getByRole('radio', { name: 'Clinical judgement' }).click();
-      // However full the bar gets, its save button stays on screen.
-      await expect(page.getByRole('button', { name: 'Save Yellow with reason' })).toBeInViewport();
+      // However full the bar gets (lowering shows six reasons and a note), its save button stays on screen.
+      await expect(page.getByRole('button', { name: 'Save Green with reason' })).toBeInViewport();
       const report = await page.evaluate(() => {
         const visible = (el: Element) => {
           const r = el.getBoundingClientRect();
