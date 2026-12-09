@@ -35,6 +35,10 @@ describe('role routing', () => {
     expect(homeFor({ deviceKind: 'display' })).toBe('/display');
   });
 
+  it('sends a paired staff wall board to the wall page', () => {
+    expect(homeFor({ deviceKind: 'wall_board', roles: [] })).toBe('/wall');
+  });
+
   it('sends no session to sign-in, and an unknown role to no-access', () => {
     expect(homeFor(null)).toBe('/signin');
     expect(homeFor(staff(['Janitor']))).toBe('/no-access');
@@ -71,6 +75,12 @@ describe('role routing', () => {
       expect(rerouteAfterRefresh('/signin', null, deo)).toBe('/registration');
       expect(rerouteAfterRefresh('/', null, deo)).toBe('/registration');
       expect(rerouteAfterRefresh('/registration', deo.staffId!, staff(['Nurse']))).toBe('/triage');
+    });
+
+    it('opens a paired TV on its own screen from sign-in or the start, and leaves it there', () => {
+      expect(rerouteAfterRefresh('/signin', null, { deviceKind: 'display', roles: [] })).toBe('/display');
+      expect(rerouteAfterRefresh('/', null, { deviceKind: 'wall_board', roles: [] })).toBe('/wall');
+      expect(rerouteAfterRefresh('/display', null, { deviceKind: 'display', roles: [] })).toBeNull();
     });
 
     it('stays put for the same person, for nobody, and on a screen the new person may use', () => {

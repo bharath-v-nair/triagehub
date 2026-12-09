@@ -309,8 +309,13 @@ export async function fakeApiFor(page: Page, role: string, displayName?: string)
 }
 
 /** Shift sign-in through S1: username and password, Continue, then the PIN (typed, as on a desk keyboard). */
-export async function signIn(page: Page, pin = TEST_PIN, password = TEST_PASSWORD): Promise<void> {
-  await page.goto('/signin');
+export async function signIn(
+  page: Page,
+  pin = TEST_PIN,
+  password = TEST_PASSWORD,
+  path = '/signin',
+): Promise<void> {
+  await page.goto(path);
   await page.getByLabel('Username').fill('test.user');
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Continue' }).click();

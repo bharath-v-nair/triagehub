@@ -344,4 +344,19 @@ public sealed class DevSignInTests(PostgresFixture postgres)
         Assert.Null(browser.Cookie(Browser.DeviceCookie));
         Assert.Equal(0L, await Sql.ScalarAsync<long>(database.Superuser, "select count(*) from identity.device_enrolment where used_at is not null"));
     }
+
+    [Fact]
+    public void The_api_image_and_its_settings_leave_the_demo_switch_off()
+    {
+        // The API image runs as Production unless a demo stack says otherwise (compose.yaml, deploy/hosted/start.sh), so the
+        // start page, /dev/info and the PIN they carry are never mapped in a deployment that sets nothing.
+        var dockerfile = File.ReadAllText(Repository.Path("deploy", "api", "Dockerfile"));
+        Assert.DoesNotContain("ASPNETCORE_ENVIRONMENT", dockerfile);
+        Assert.DoesNotContain("Dev__Enrolment", dockerfile);
+        var built = new[] { $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}" };
+        foreach (var settings in Directory.EnumerateFiles(Repository.Path("src"), "appsettings*.json", SearchOption.AllDirectories).Where(f => !built.Any(f.Contains)))
+        {
+            Assert.DoesNotMatch("\"Enrolment\"\\s*:\\s*true", File.ReadAllText(settings));
+        }
+    }
 }

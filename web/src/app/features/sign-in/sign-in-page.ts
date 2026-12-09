@@ -1,8 +1,10 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE, type Session } from '../../core/api/api';
+import { DemoInfoService, demoStartFor } from '../../core/session/demo-info';
 import { deviceLabel, homeFor } from '../../core/session/roles';
 import { SessionService } from '../../core/session/session.service';
 import { EdPulse, type PulseCounts, pulseCounts } from '../../ui/ed-pulse';
@@ -136,6 +138,8 @@ export class SignInPage {
   readonly #router = inject(Router);
   readonly #http = inject(HttpClient);
   readonly #session = inject(SessionService);
+  readonly #demo = inject(DemoInfoService);
+  readonly #document = inject(DOCUMENT);
   protected readonly pulse = signal<PulseCounts | null>(null);
   protected readonly device = signal('');
   #unavailable = false;
@@ -145,7 +149,15 @@ export class SignInPage {
     // After the first server check, so a TV that opens here first never asks for anything but its own feed.
     let timer: ReturnType<typeof setInterval> | undefined;
     let gone = false;
-    void this.#session.checked.then(() => {
+    void this.#session.checked.then(async () => {
+      if (gone) return;
+      // A demo stack sends a signed-out visitor to its start page (one button per screen); production has no such page.
+      // Asked only when nobody is signed in: a TV that opens here never asks for anything but its own feed.
+      const signedOut = !this.#session.session();
+      const start = signedOut
+        ? demoStartFor(this.#router.url, null, await this.#demo.load())
+        : null;
+      if (start) return this.#document.location.replace(start);
       if (gone) return;
       void this.#readPulse();
       timer = setInterval(() => void this.#readPulse(), PULSE_EVERY_MS);

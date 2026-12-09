@@ -1,0 +1,24 @@
+// The demo start page, the demo PIN and the dev password live on the server, behind the demo switch (Development +
+// Dev:Enrolment; DevEndpoints.cs). The built app serves production too, so it must carry none of them: the lock screen
+// shows a PIN only when a demo stack's GET /api/v1/dev/info names one. Runs after `ng build`.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const root = new URL('../dist/triagehub-web/browser/', import.meta.url).pathname;
+const files = readdirSync(root, { recursive: true }).filter((f) => /\.(js|html|json|webmanifest)$/.test(f));
+const banned = [
+  ['the demo PIN', /\b4821\b/],
+  ['the dev password', /dev-only-pass/],
+  ['the demo start page', /Open a screen|open-ed\.sh|data-screen=/],
+];
+const failures = [];
+for (const file of files) {
+  const text = readFileSync(join(root, file), 'utf8');
+  for (const [what, pattern] of banned) if (pattern.test(text)) failures.push(`${file} contains ${what}`);
+}
+if (!files.length) failures.push(`no built files under ${root}`);
+if (failures.length) {
+  console.error(`Demo check failed:\n- ${failures.join('\n- ')}`);
+  process.exit(1);
+}
+console.log(`Demo check passed: ${files.length} built files carry no demo PIN, dev password or start page.`);

@@ -93,8 +93,12 @@ export const ROUTE_ROLES = {
   ],
 } as const satisfies Record<string, readonly string[]>;
 
+/** Device kinds that are a paired TV (no staff sign-in). */
+const SCREENS = ['display', 'wall_board'];
+
 export function homeFor(session: Session | null): string {
   if (session?.deviceKind === 'display') return '/display';
+  if (session?.deviceKind === 'wall_board') return '/wall';
   if (!session?.staffId) return '/signin';
   const roles = session.roles ?? [];
   return HOME.find((h) => h.roles.some((r) => roles.includes(r)))?.path ?? '/no-access';
@@ -133,8 +137,11 @@ export function rerouteAfterRefresh(
   cachedStaffId: string | null,
   fresh: Session | null,
 ): string | null {
-  if (!fresh?.staffId || fresh.staffId === cachedStaffId) return null;
   const path = url.split(/[?#]/)[0];
+  // A paired TV has no staff member: the server names its kind, so it opens its own screen (the dev start page pairs it).
+  if (!fresh?.staffId && SCREENS.includes(fresh?.deviceKind ?? ''))
+    return path === '/' || path === '/signin' ? homeFor(fresh) : null;
+  if (!fresh?.staffId || fresh.staffId === cachedStaffId) return null;
   return path === '/' || path === '/signin' ? homeFor(fresh) : rerouteFor(url, fresh);
 }
 

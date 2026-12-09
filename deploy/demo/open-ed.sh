@@ -3,17 +3,20 @@
 # window is a separate device to TriageHub (its own device cookie, session, outbox and offline copy).
 #   Desk (DEO, registration desk) | Nurse (tablet)
 #   Doctor (laptop)               | Wall (nurses' station TV)
-# Each window opens the dev sign-in page with its device and role in the address (#device=…&role=…), which sets the
+# --all: six windows in three columns, adding the waiting-room TV and the coordinator's seven-site overview.
+# Each window opens the demo start page with its device and role in the address (#device=…&role=…), which sets the
 # browser up as that device (first run only) and signs in. Synthetic data only. Use: deploy/demo/README.md.
 set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: deploy/demo/open-ed.sh [--hosted | --url URL] [--overview] [--scale N] [--screen WxH] [--reset]
+Usage: deploy/demo/open-ed.sh [--hosted | --url URL] [--all | --overview | --waiting-room] [--scale N] [--screen WxH] [--reset]
   (no option)  the local stack, http://localhost:8080
   --hosted     the hosted demo, https://triagehub-demo.onrender.com
   --url URL    any other address of the app
-  --overview   also open a fifth window: the trial coordinator's seven-site overview (laptop)
+  --all        all six screens side by side, in three columns: the four below, the waiting-room TV and the overview
+  --overview   also open the trial coordinator's seven-site overview (laptop), on top of the middle
+  --waiting-room  also open the waiting-room TV (patients' token screen), on top of the middle
   --scale N    page scale inside each window (default 0.75: more of each screen fits a quarter of the laptop)
   --screen WxH screen size in points (default 1470x956, a MacBook Air 13")
   --reset      close the demo windows' data first, so every window is set up again as a new device
@@ -24,12 +27,16 @@ BASE_URL="http://localhost:8080"
 SCALE="0.75"
 SCREEN="1470x956"
 OVERVIEW=0
+WAITING=0
+ALL=0
 RESET=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --hosted) BASE_URL="https://triagehub-demo.onrender.com" ;;
     --url) BASE_URL="${2:?--url needs an address}"; shift ;;
+    --all) ALL=1 ;;
     --overview) OVERVIEW=1 ;;
+    --waiting-room) WAITING=1 ;;
     --scale) SCALE="${2:?--scale needs a number, e.g. 0.75}"; shift ;;
     --screen) SCREEN="${2:?--screen needs WIDTHxHEIGHT, e.g. 1470x956}"; shift ;;
     --reset) RESET=1 ;;
@@ -68,12 +75,16 @@ if [[ "$RESET" == 1 ]]; then
 fi
 mkdir -p "$PROFILES_DIR"
 
-# A MacBook Air 13" screen is 1470×956 points (--screen for another); the menu bar takes the top 38. Two columns, two rows.
+# A MacBook Air 13" screen is 1470×956 points (--screen for another); the menu bar takes the top 38. Two rows; two
+# columns, or three with --all.
 SCREEN_W="${SCREEN%x*}"
 SCREEN_H="${SCREEN#*x}"
 TOP=38
-HALF_W=$(( SCREEN_W / 2 ))
-HALF_H=$(( (SCREEN_H - TOP) / 2 ))
+COLS=$(( ALL == 1 ? 3 : 2 ))
+COL_W=$(( SCREEN_W / COLS ))
+ROW_H=$(( (SCREEN_H - TOP) / 2 ))
+ROW2=$(( TOP + ROW_H ))
+col() { echo $(( $1 * COL_W )); }
 
 open_window() { # name device role x y w h
   local name="$1" device="$2" role="$3" x="$4" y="$5" w="$6" h="$7"
@@ -88,13 +99,28 @@ open_window() { # name device role x y w h
     --new-window "$BASE_URL/api/v1/dev#$hash"
 }
 
-open_window "Desk"   desk       DEO    0         "$TOP"                "$HALF_W" "$HALF_H"
-open_window "Nurse"  tablet     Nurse  "$HALF_W" "$TOP"                "$HALF_W" "$HALF_H"
-open_window "Doctor" laptop     Doctor 0         $(( TOP + HALF_H ))   "$HALF_W" "$HALF_H"
-open_window "Wall"   wall_board ""     "$HALF_W" $(( TOP + HALF_H ))   "$HALF_W" "$HALF_H"
-if [[ "$OVERVIEW" == 1 ]]; then
-  open_window "Overview" laptop Coordinator $(( HALF_W / 2 )) $(( TOP + HALF_H / 2 )) "$HALF_W" "$HALF_H"
+# Each TV is its own kind of device: the waiting-room display is never paired as the staff wall board.
+OPENED="Desk, Nurse, Doctor, Wall"
+open_window "Desk"   desk       DEO    "$(col 0)" "$TOP"  "$COL_W" "$ROW_H"
+open_window "Nurse"  tablet     Nurse  "$(col 1)" "$TOP"  "$COL_W" "$ROW_H"
+open_window "Doctor" laptop     Doctor "$(col 0)" "$ROW2" "$COL_W" "$ROW_H"
+open_window "Wall"   wall_board ""     "$(col 1)" "$ROW2" "$COL_W" "$ROW_H"
+MID_X=$(( COL_W / 2 ))
+MID_Y=$(( TOP + ROW_H / 2 ))
+if [[ "$ALL" == 1 ]]; then
+  open_window "Waiting room" display ""         "$(col 2)" "$TOP"  "$COL_W" "$ROW_H"
+  open_window "Overview"     laptop Coordinator "$(col 2)" "$ROW2" "$COL_W" "$ROW_H"
+  OPENED="$OPENED, Waiting room, Overview"
+else
+  if [[ "$WAITING" == 1 ]]; then
+    open_window "Waiting room" display "" "$MID_X" "$MID_Y" "$COL_W" "$ROW_H"
+    OPENED="$OPENED, Waiting room"
+  fi
+  if [[ "$OVERVIEW" == 1 ]]; then
+    open_window "Overview" laptop Coordinator $(( MID_X + 40 )) $(( MID_Y + 40 )) "$COL_W" "$ROW_H"
+    OPENED="$OPENED, Overview"
+  fi
 fi
 
-echo "Opened the demo windows for $BASE_URL (Desk, Nurse, Doctor, Wall$([[ "$OVERVIEW" == 1 ]] && echo ", Overview"))."
+echo "Opened the demo windows for $BASE_URL ($OPENED)."
 echo "PIN when a screen locks: 4821. Close them all: quit each window (Cmd+Q in that window)."
