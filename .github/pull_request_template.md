@@ -1,5 +1,5 @@
 ## Plan step
-<!-- e.g. 1.2a Host and skeleton (build plan (not published)) -->
+<!-- e.g. P2 Defects and quality gates -->
 
 ## What and why
 
@@ -7,7 +7,7 @@
 <!-- commands run and results; NFR ids met -->
 
 ## Review conditions closed
-<!-- should-fix ids from build plan (not published) for this step, or "none" -->
+<!-- review findings closed by this change, or "none" -->
 
 ## Checklist
 - [ ] Tests written first and passing
