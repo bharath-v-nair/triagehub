@@ -97,7 +97,8 @@ test.describe('S5 zone board', () => {
     expect(await tokens(rows)).toEqual(['025', '023', '022', '021', '024']);
     const heads = page.getByTestId('group-head');
     await expect(heads).toHaveText([
-      /Not triaged\s*1/,
+      // Not triaged after 25 min: over the 10 min triage target (ADR 0024 §3).
+      /Not triaged\s*1\s*target 10 min\s*1 over target/,
       /Red\s*1\s*target 10 min\s*1 over target/,
       /Yellow\s*1\s*target 30 min/,
       /Green\s*2\s*target 120 min/,
@@ -142,7 +143,8 @@ test.describe('S5 zone board', () => {
     await expect(rows.first()).toContainText('022');
     await expect(needs).toHaveCount(1);
     await expect(page.getByTestId('outside-filter')).toContainText(
-      '2 outside this filter need action',
+      // 023 (Red), 024 (re-triage overdue) and 025 (triage overdue, ADR 0024 §3).
+      '3 outside this filter need action',
     );
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))

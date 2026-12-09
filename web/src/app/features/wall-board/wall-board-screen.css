@@ -280,3 +280,47 @@
     animation: none;
   }
 }
+/* Arrivals open over 24 h (ADR 0024 §1): one line, in the late tone (an action for the nurse in charge), never a tile. */
+.wall-stuck {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 0 18px;
+  color: var(--muted-foreground);
+  font-size: 26px;
+  font-weight: 500;
+}
+.wall-stuck svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+/* An earlier day's token (ADR 0024 §4), muted: the date sits under the number on a tile, tight beside it in the needs strip, so "101" and "101 · 13 Nov" never look alike. */
+.tok-day {
+  margin-left: 4px;
+  font-family: var(--font-sans);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--muted-foreground);
+}
+/* In "Needs doctor now" a dated token keeps a clear gap before the next token. */
+.wall-needs .tok.has-day {
+  display: inline-flex;
+  align-items: baseline;
+  margin-inline-end: 14px;
+}
+.wall-needs .tok-day {
+  margin-left: 6px;
+}
+.wall-item .tok-day {
+  margin-left: 0;
+}
+/* "118 min" stays on one line beside the token. */
+.wall-item .wait-n {
+  white-space: nowrap;
+}
+.wall-item > .st.open-long {
+  color: var(--timer-due-soon-fg);
+}

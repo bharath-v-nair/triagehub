@@ -32,9 +32,13 @@ import {
   needs,
   rowStatus,
   shortDoctor,
+  openLong,
+  splitStuck,
+  tokenText,
   triagedByChip,
   zoneGroups,
 } from './board';
+import { duration } from './duration';
 import { BoardFeed } from './board-feed';
 import { DoctorNames } from './doctor-names';
 import { alertText, needText, sexAge } from './labels';
@@ -98,9 +102,20 @@ export class BoardScreen {
     { id: 'green', label: 'Green' },
   ];
 
-  protected readonly rows = computed(() =>
-    boardRows(this.feed.items(), this.feed.due(), this.feed.alerts(), this.now()),
+  readonly #split = computed(() =>
+    splitStuck(boardRows(this.feed.items(), this.feed.due(), this.feed.alerts(), this.now())),
   );
+  /** The board's rows: arrivals open over 24 h (never a Red) are set aside in their own group at the bottom (ADR 0024 §1). */
+  protected readonly rows = computed(() => this.#split().current);
+  /** "Open over 24 h: check if still here", oldest first. */
+  protected readonly stuckRows = computed(() => this.#split().stuck);
+  /** The set-aside rows the search matches (all of them with no search); a match opens the group (ADR 0024 §1). */
+  protected readonly stuckShown = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    return q ? this.stuckRows().filter((r) => matches(r, q)) : this.stuckRows();
+  });
+  protected readonly openLong = openLong;
+  protected readonly duration = duration;
   protected readonly needs = computed(() => needs(this.rows()));
   /** Each row's status chip items, most urgent first, and the rows that need action now (their chip pulses). */
   protected readonly status = computed(
@@ -129,11 +144,7 @@ export class BoardScreen {
   /** The groups this filter and search show; "no signs of life" is in the band only. */
   protected readonly groups = computed(() => {
     const q = this.query().trim().toLowerCase();
-    const found = q
-      ? this.rows().filter(
-          (r) => r.token.toLowerCase().includes(q) || r.name.toLowerCase().includes(q),
-        )
-      : this.rows();
+    const found = q ? this.rows().filter((r) => matches(r, q)) : this.rows();
     const f = this.filter();
     return zoneGroups(inGroup(found, f)).filter((g) => f === 'all' || g.zone === f);
   });
@@ -275,7 +286,7 @@ export class BoardScreen {
   }
 
   protected moreText(hidden: BoardRow[]): string {
-    const t = hidden.map((r) => r.token);
+    const t = hidden.map(tokenText);
     return `+${t.length} more: ${t.slice(0, 4).join(', ')}${t.length > 4 ? '…' : ''}`;
   }
 
@@ -296,3 +307,6 @@ export class BoardScreen {
     return min < 1 ? 'less than a minute ago' : `${min} min ago`;
   }
 }
+
+const matches = (r: BoardRow, q: string) =>
+  r.token.toLowerCase().includes(q) || r.name.toLowerCase().includes(q);

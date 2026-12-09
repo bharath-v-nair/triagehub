@@ -4,6 +4,7 @@ import type { StatusItem } from '../kit/status-chip';
 import { type TimerState, timerState } from '../triage/retriage';
 import { zoneWord } from '../../ui/zone-chip';
 import { alertText } from './labels';
+import { duration, tokenDay } from './duration';
 
 export type BoardItem = Schemas['BoardItem'];
 export type GroupZone = 'none' | 'red' | 'yellow' | 'green';
@@ -12,6 +13,8 @@ export type ZoneFilter = 'all' | GroupZone;
 export interface BoardRow {
   arrivalId: string;
   token: string;
+  /** The arrival's IST date ("13 Nov") when it is not today: tokens restart every day (ADR 0024 §4); else null. */
+  tokenDay?: string | null;
   name: string;
   ageYears: number | null;
   sex: string;
@@ -60,6 +63,13 @@ export const TARGET_MIN: Record<'red' | 'yellow' | 'green', number> = {
   yellow: 30,
   green: 120,
 };
+/**
+ * Door to triage (ADR 0024 §3): the G.O. sets no target, so the Red doctor-wait target is used (fail safe) until the
+ * trial protocol sets one. Past it an untriaged patient needs action.
+ */
+export const TRIAGE_TARGET_MIN = 10;
+/** Open longer than this since arrival with no disposition: "check: still here?" (ADR 0024 §1). */
+export const STUCK_AFTER_MIN = 24 * 60;
 export const GROUPS: GroupZone[] = ['none', 'red', 'yellow', 'green'];
 
 /** Red, Yellow, Green are their own group; anything else (none, unknown, Black) goes with Not triaged, never Green. */
@@ -122,6 +132,7 @@ export function boardRows(
       return {
         arrivalId: id,
         token: i.token ?? '',
+        tokenDay: tokenDay(i.arrivedAt ?? '', now),
         name: i.displayName ?? '',
         ageYears: i.ageYears ?? null,
         sex: i.sex ?? '',
@@ -162,6 +173,8 @@ export interface Wait {
   over: number;
   /** The rules' zone the wait is measured against, when more urgent than the zone given. */
   against: string | null;
+  /** Not triaged yet: the wait is for triage, against the triage target (ADR 0024 §3), not for a doctor. */
+  triage: boolean;
 }
 type WaitIn = Pick<BoardRow, 'zone' | 'rulesZone' | 'waitingMin' | 'seen' | 'noSignsOfLife'>;
 
@@ -170,11 +183,16 @@ type WaitIn = Pick<BoardRow, 'zone' | 'rulesZone' | 'waitingMin' | 'seen' | 'noS
  * say more urgent than the zone given, against the rules' target; no signs of life is always critical.
  */
 export function waitState(r: WaitIn): Wait {
-  const base = { min: r.waitingMin, target: null, ratio: 0, over: 0, against: null };
+  const base = { min: r.waitingMin, target: null, ratio: 0, over: 0, against: null, triage: false };
   if (r.noSignsOfLife) return { ...base, level: 'critical' };
   if (r.seen) return { ...base, level: 'seen' };
   const zone = r.rulesZone ?? r.zone;
-  const t = zone === 'red' || zone === 'yellow' || zone === 'green' ? TARGET_MIN[zone] : null;
+  const triage = zone === null;
+  const t = triage
+    ? TRIAGE_TARGET_MIN
+    : zone === 'red' || zone === 'yellow' || zone === 'green'
+      ? TARGET_MIN[zone]
+      : null;
   if (!t) return { ...base, level: 'none' };
   const w = r.waitingMin;
   const level: WaitLevel = w > 2 * t ? 'critical' : w > t ? 'over' : w >= 0.75 * t ? 'due' : 'ok';
@@ -185,6 +203,7 @@ export function waitState(r: WaitIn): Wait {
     ratio: Math.min(w / t, 1),
     over: Math.max(0, w - t),
     against: r.rulesZone,
+    triage,
   };
 }
 
@@ -192,7 +211,6 @@ export const late = (r: WaitIn) => ['over', 'critical'].includes(waitState(r).le
 const unknownZone = (r: BoardRow) => r.zone !== null && !KNOWN_ZONES.includes(r.zone);
 const redNotSeen = (r: BoardRow) => (r.zone === 'red' || r.rulesZone === 'red') && !r.seen;
 
-/** Anything someone must act on: never hidden behind "+N more", and counted when a filter leaves it out. */
 /**
  * How urgent a row's need is, for choosing who stays on a screen that cannot hold everyone: 0 critical (no signs of life,
  * critical timer or wait, Red not seen, rules more urgent, unknown zone), 1 late, 2 due soon, 3 quiet. Fail safe: an unknown
@@ -213,6 +231,7 @@ export function urgency(r: BoardRow): 0 | 1 | 2 | 3 {
   return 3;
 }
 
+/** Anything someone must act on: never hidden behind "+N more", and counted when a filter leaves it out. */
 export function hasAlert(r: BoardRow): boolean {
   return (
     r.noSignsOfLife ||
@@ -251,7 +270,7 @@ export function zoneGroups<R extends BoardRow>(rows: R[]): ZoneGroup<R>[] {
       zone,
       rows: inIt,
       late: inIt.filter(late).length,
-      target: zone === 'none' ? null : TARGET_MIN[zone],
+      target: zone === 'none' ? TRIAGE_TARGET_MIN : TARGET_MIN[zone],
     };
   });
 }
@@ -312,7 +331,7 @@ export function retriageNote(
   if (r.timer === 'on_time') return null;
   const what = r.zone ? 're-triage' : 'triage';
   const min = r.dueAt ? Math.round((Date.parse(r.dueAt) - now) / MIN) : null;
-  const ago = min === null || Number.isNaN(min) ? '' : ` ${Math.abs(min)} min`;
+  const ago = min === null || Number.isNaN(min) ? '' : ` ${duration(Math.abs(min))}`;
   if (r.timer === 'due_soon')
     return { state: 'due-soon', text: ago ? `${what} in${ago}` : `${what} due soon` };
   if (r.timer === 'overdue') return { state: 'overdue', text: `${what} overdue${ago}` };
@@ -368,19 +387,33 @@ export function rowStatus(r: BoardRow, now: number): StatusItem[] {
 
   const w = waitState(r);
   const zone = zoneWord(w.against ?? r.zone);
-  const waited = `Waiting ${w.min} min for a doctor`;
-  if (w.level === 'critical' || w.level === 'over')
+  const waited = `Waiting ${duration(w.min)} for a doctor`;
+  if (w.triage && (w.level === 'critical' || w.level === 'over'))
     add(w.level === 'critical' ? 2 : 4, {
       tone: w.level === 'critical' ? 'critical' : 'late',
       icon: 'timer',
-      short: `${w.over} min over`,
-      full: `${w.level === 'critical' ? 'Critical: ' : ''}${waited}, ${w.over} min over the ${zone} target (${w.target} min).`,
+      short: `Triage overdue ${duration(w.over)}`,
+      full: `${w.level === 'critical' ? 'Critical: ' : ''}Not triaged after ${duration(w.min)}; the triage target is ${w.target} min.`,
+    });
+  else if (w.triage && w.level === 'due')
+    add(8, {
+      tone: 'soon',
+      icon: 'timer',
+      short: `Triage in ${duration(w.target! - w.min)}`,
+      full: `Waiting ${duration(w.min)} for triage; the triage target is ${w.target} min.`,
+    });
+  else if (w.level === 'critical' || w.level === 'over')
+    add(w.level === 'critical' ? 2 : 4, {
+      tone: w.level === 'critical' ? 'critical' : 'late',
+      icon: 'timer',
+      short: `${duration(w.over)} over`,
+      full: `${w.level === 'critical' ? 'Critical: ' : ''}${waited}, ${duration(w.over)} over the ${zone} target (${w.target} min).`,
     });
   else if (w.level === 'due')
     add(8, {
       tone: 'soon',
       icon: 'timer',
-      short: `${w.target! - w.min} min to target`,
+      short: `${duration(w.target! - w.min)} to target`,
       full: `${waited}; the ${zone} target is ${w.target} min.`,
     });
 
@@ -390,7 +423,7 @@ export function rowStatus(r: BoardRow, now: number): StatusItem[] {
     // Minutes only when they agree with the state: the server may call it overdue before this clock does.
     const due = r.timer === 'due_soon';
     const n =
-      Number.isNaN(min) || min === 0 || (due ? min < 0 : min > 0) ? '' : `${Math.abs(min)} min`;
+      Number.isNaN(min) || min === 0 || (due ? min < 0 : min > 0) ? '' : duration(Math.abs(min));
     // Fail safe: any state other than due soon or plain overdue (critical, or one this app does not know) is critical.
     const critical = !due && r.timer !== 'overdue';
     // The due minute itself: "due now" while due soon, never "in 0 min"; when the server already says overdue, plain
@@ -466,3 +499,32 @@ export function triagedByChip(r: Pick<BoardRow, 'triagedByName' | 'triagedByRole
   // triagedByLabel always starts "Triaged by …"; the row shows the rest.
   return { short: full.startsWith('Triaged ') ? full.slice('Triaged '.length) : full, full };
 }
+
+// ---------- open over 24 h, and old tokens (ADR 0024) ----------
+
+/** Red on screen: the zone, the rules, or a nurse's lowering of Red (ADR 0023) says Red. */
+const redLike = (r: BoardRow) => r.zone === 'red' || r.rulesZone === 'red' || !!r.nurseZone;
+const openOverDay = (r: BoardRow) =>
+  !!r.arrivedAt && !Number.isNaN(Date.parse(r.arrivedAt)) && r.waitingMin > STUCK_AFTER_MIN;
+
+/**
+ * Open over 24 h with no disposition: "check: still here?", set aside from the zone groups and the TV's tiles (ADR 0024
+ * §1). Fail safe: never a Red or "no signs of life" arrival, and never one whose arrival time is unknown.
+ */
+export const stuck = (r: BoardRow) => openOverDay(r) && !redLike(r) && !r.noSignsOfLife;
+
+/** The label of an arrival open over 24 h that stays on screen (a Red): "open 26 d · check"; else null. */
+export const openLong = (r: BoardRow): string | null =>
+  openOverDay(r) ? `open ${duration(r.waitingMin)} · check` : null;
+
+/** The rows the board shows, in their order, and the ones set aside as open over 24 h, oldest first. */
+export function splitStuck<R extends BoardRow>(rows: R[]): { current: R[]; stuck: R[] } {
+  return {
+    current: rows.filter((r) => !stuck(r)),
+    stuck: rows.filter(stuck).sort((a, b) => b.waitingMin - a.waitingMin),
+  };
+}
+
+/** The token as shown: "101", or "101 · 13 Nov" for an earlier day's token (ADR 0024 §4). */
+export const tokenText = (r: Pick<BoardRow, 'token' | 'tokenDay'>) =>
+  r.tokenDay ? `${r.token} · ${r.tokenDay}` : r.token;

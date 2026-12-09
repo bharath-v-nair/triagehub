@@ -116,7 +116,12 @@
         @let r = n.row;
         @let t = needText(n);
         <li data-testid="needs-row">
-          <span class="tok">{{ r.token }}</span>
+          <span class="tok-w"
+            ><span class="tok">{{ r.token }}</span>
+            @if (r.tokenDay) {
+              <small class="tok-day">{{ r.tokenDay }}</small>
+            }
+          </span>
           <span class="who"
             ><strong>{{ r.name }}</strong>
             <span class="hint">{{ sexAge(r.sex, r.ageYears) }}</span></span
@@ -183,7 +188,7 @@
 
 @if (feed.state() === 'loading' && rows().length === 0) {
   <p class="hint pad" role="status">Loading the board…</p>
-} @else if (rows().length === 0 && feed.state() === 'ok') {
+} @else if (rows().length === 0 && stuckRows().length === 0 && feed.state() === 'ok') {
   <p class="hint pad">No open arrivals.</p>
 } @else if (layout() === 'table') {
   <div class="table-wrap board-grid" tabindex="0" role="region" aria-label="Board">
@@ -231,8 +236,13 @@
                     } @else {
                       <span class="zs-none" aria-hidden="true"></span>
                     }
-                    <span class="tok">{{ r.token }}</span></a
-                  >
+                    <span class="tok-w"
+                      ><span class="tok">{{ r.token }}</span>
+                      @if (r.tokenDay) {
+                        <small class="tok-day">{{ r.tokenDay }}</small>
+                      }
+                    </span>
+                  </a>
                 </td>
                 <td class="pt">
                   <span class="pt-in"
@@ -258,6 +268,9 @@
                   @if (r.seen) {
                     <span class="st-dr">{{ withShort(r) }}</span>
                   }
+                  @if (openLong(r); as o) {
+                    <span class="open-long" data-testid="open-long">{{ o }}</span>
+                  }
                 </td>
                 <td class="cw">
                   @if (r.seen) {
@@ -276,6 +289,9 @@
     @if (shownCount() === 0) {
       <p class="hint pad">
         Nobody here{{ query() ? ' matches "' + query() + '"' : ' in this zone' }}.
+        @if (query() && stuckShown().length > 0) {
+          {{ stuckShown().length }} in "Open over 24 h" below.
+        }
       </p>
     }
   </div>
@@ -307,8 +323,11 @@
               [attr.data-act]="act().has(r.arrivalId) || null"
             >
               <a class="tok" [routerLink]="['/board', r.arrivalId]"
-                ><span class="sr-only">Open </span>{{ r.token }}</a
-              >
+                ><span class="sr-only">Open </span>{{ r.token }}
+                @if (r.tokenDay) {
+                  <small class="tok-day">{{ r.tokenDay }}</small>
+                }
+              </a>
               <span class="nm" [title]="r.name">{{ r.name }}</span>
               @if (r.seen) {
                 <span></span>
@@ -327,6 +346,9 @@
               <span class="l3">
                 @if (st.length > 0) {
                   <th-status-chip [items]="st" [pulse]="act().has(r.arrivalId)" />
+                }
+                @if (openLong(r); as o) {
+                  <span class="open-long" data-testid="open-long">{{ o }}</span>
                 }
                 @if (r.seen) {
                   <span class="with" [title]="withName(r)"
@@ -348,4 +370,39 @@
       </section>
     }
   </div>
+}
+
+@if (stuckRows().length > 0) {
+  <!-- Closed by default: a flood of old arrivals never pushes the zones off a 720 px screen (ADR 0024 §1). -->
+  <h2 class="sr-only" id="stuck-title">Open over 24 h: check if still here</h2>
+  <details
+    class="stuck needs board-grid"
+    data-testid="stuck-group"
+    aria-labelledby="stuck-title"
+    [open]="!!query().trim() && stuckShown().length > 0"
+  >
+    <summary class="stuck-h">
+      <span class="title"><svg thIcon="alert"></svg>Open over 24 h: check if still here</span>
+      <span class="count" data-testid="stuck-count">{{ stuckRows().length }}</span>
+      <span class="hint">Not in the zones above · the nurse in charge checks who has left</span>
+    </summary>
+    <ul>
+      @for (r of stuckShown(); track r.arrivalId) {
+        <li data-testid="stuck-row">
+          <a class="tok" [routerLink]="['/board', r.arrivalId]"
+            ><span class="sr-only">Open </span
+            ><span class="tok-w"
+              ><span class="tok">{{ r.token }}</span>
+              @if (r.tokenDay) {
+                <small class="tok-day">{{ r.tokenDay }}</small>
+              }
+            </span></a
+          >
+          <span class="nm" [title]="r.name">{{ r.name }}</span>
+          <th-zone-chip [zone]="r.zone" size="sm" />
+          <span class="age" data-testid="stuck-age">open {{ duration(r.waitingMin) }}</span>
+        </li>
+      }
+    </ul>
+  </details>
 }

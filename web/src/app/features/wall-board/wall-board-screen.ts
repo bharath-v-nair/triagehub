@@ -24,10 +24,12 @@ import {
   moreNote,
   needGroups,
   rowBudget,
+  stuckLine,
   tileStatus,
   wallLayout,
   wallNeeds,
   wallRows,
+  wallSplit,
 } from './wall-board';
 import { WallBoardFeed } from './wall-board-feed';
 import { WallPairing, spaced } from './wall-pairing';
@@ -89,7 +91,11 @@ export class WallBoardScreen {
   protected readonly now = signal(Date.now());
   protected readonly scale = signal(1);
 
-  protected readonly rows = computed(() => wallRows(this.feed.items(), this.now()));
+  /** Arrivals open over 24 h (not Red) are set aside: one line counts them; every count and tile below is the rest (ADR 0024). */
+  readonly #split = computed(() => wallSplit(wallRows(this.feed.items(), this.now())));
+  protected readonly rows = computed(() => this.#split().current);
+  protected readonly stuck = computed(() => this.#split().stuck);
+  protected readonly stuckLine = stuckLine;
   protected readonly needs = computed(() => wallNeeds(this.rows()));
   protected readonly needGroups = computed(() => needGroups(this.needs()));
   protected readonly layout = computed(() => wallLayout(this.rows().length));

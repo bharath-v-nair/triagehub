@@ -70,12 +70,23 @@
                   <span class="flag flag-hot"><svg thIcon="alert"></svg>Check the zone</span>
                 }
               }
-              @for (t of n.tokens; track t) {
-                <span class="tok">{{ t }}</span>
+              @for (t of n.tokens; track $index) {
+                <span class="tok" [class.has-day]="!!t.day"
+                  >{{ t.token }}
+                  @if (t.day) {
+                    <small class="tok-day">{{ t.day }}</small>
+                  }
+                </span>
               }
             </span>
           }
         </section>
+      }
+
+      @if (stuck() > 0) {
+        <p class="wall-stuck" role="status" data-testid="stuck">
+          <svg thIcon="alert"></svg>{{ stuckLine(stuck()) }}
+        </p>
       }
 
       @for (g of groups(); track g.zone) {
@@ -88,7 +99,8 @@
                 >{{ g.rows.length }}</strong
               ></span
             >
-            @if (g.target) {
+            <!-- Not triaged: no target line on the TV, so its header stays as short as one row of tiles (ADR 0024 §3). -->
+            @if (g.target && g.zone !== 'none') {
               <span class="target">target {{ g.target }} min</span>
             }
             @if (g.late > 0) {
@@ -110,7 +122,12 @@
                   data-testid="tile"
                   [animate.enter]="arrive()"
                 >
-                  <span class="tok">{{ r.token }}</span>
+                  <span class="tok"
+                    >{{ r.token }}
+                    @if (r.tokenDay) {
+                      <small class="tok-day">{{ r.tokenDay }}</small>
+                    }
+                  </span>
                   <span class="meta">
                     @if (!r.seen) {
                       <th-wait [row]="r" [note]="false" />
@@ -130,6 +147,9 @@
                   }
                   @if (st?.with) {
                     <span class="st with">{{ st!.with }}</span>
+                  }
+                  @if (st?.open) {
+                    <span class="st open-long" data-testid="open-long">{{ st!.open }}</span>
                   }
                 </li>
               }
