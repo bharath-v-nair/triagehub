@@ -145,15 +145,17 @@ internal static class DevEndpoints
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="robots" content="noindex">
         <title>Demo start · TriageHub</title>
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600;700&family=IBM+Plex+Sans:wght@400;600&display=swap">
         <style>
-          :root { color-scheme: light dark; --bg: #f5f3ee; --card: #fff; --ink: #1e293b; --muted: #556070; --line: #dcd7cb; --accent: #155e75; --on-accent: #fff; --warn: #8a4b00; --code: #ece8df; }
-          @media (prefers-color-scheme: dark) { :root { --bg: #11161b; --card: #1a2128; --ink: #e6e9ee; --muted: #a2acb9; --line: #2e3740; --accent: #7fb8d6; --on-accent: #0c1a22; --warn: #f0b060; --code: #232c35; } }
+          :root { color-scheme: light dark; --bg: #f5f3ee; --card: #fff; --ink: #1e293b; --muted: #556070; --line: #a8a090; --accent: #155e75; --on-accent: #fff; --warn: #8a4b00; --code: #ece8df; }
+          @media (prefers-color-scheme: dark) { :root { --bg: #11161b; --card: #1a2128; --ink: #e6e9ee; --muted: #a2acb9; --line: #4a5561; --accent: #7fb8d6; --on-accent: #0c1a22; --warn: #f0b060; --code: #232c35; } }
           * { box-sizing: border-box; }
           body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
           main { max-width: 60rem; margin: 0 auto; padding: 20px 16px 48px; }
           .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
           .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.1rem; }
-          .brand svg { width: 28px; height: 28px; color: var(--ink); }
+          .brand svg { width: 28px; height: 28px; }
           .tag { font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
           .tag.warn { color: var(--warn); border-color: currentColor; }
           h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -.01em; margin: 28px 0 4px; }
@@ -168,7 +170,6 @@ internal static class DevEndpoints
           .screen .kind::after { content: " · open →"; color: var(--accent); font-weight: 600; }
           .screen:hover, .screen:focus-visible { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
           :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-          button:disabled { opacity: .55; cursor: wait; }
           .note { margin-top: 28px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 10px; padding: 16px; }
           .note h2 { margin: 0 0 6px; color: var(--ink); font-size: 1.05rem; letter-spacing: 0; text-transform: none; }
           .note p { margin: 0 0 10px; }
@@ -179,11 +180,14 @@ internal static class DevEndpoints
           .small:hover, .small:focus-visible { background: var(--accent); color: var(--on-accent); }
           .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 8px; }
           details { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 12px; }
-          summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+          summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
           details h3 { font-size: 1rem; margin: 16px 0 6px; }
           details p { margin: 0 0 8px; color: var(--muted); }
-          #status { min-height: 1.5em; margin-top: 16px; font-weight: 600; }
+          #status { position: sticky; top: 0; z-index: 1; margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--accent); font-weight: 600; }
+          #status:empty { display: none; }
+          #status.bad { border-color: var(--warn); }
           #status.bad { color: var(--warn); }
+          [aria-busy="true"] { cursor: wait; }
           a { color: var(--accent); }
           .sprite { position: absolute; }
         </style>
@@ -193,35 +197,37 @@ internal static class DevEndpoints
           <symbol id="i-desk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></symbol>
           <symbol id="i-tablet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M11 18.5h2"/></symbol>
           <symbol id="i-laptop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="5" y="5" width="14" height="10" rx="1"/><path d="M2.5 19h19"/></symbol>
+          <symbol id="i-token" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="13" rx="1.5"/><path d="M7 8.5h3M7 12.5h2M13.5 8v5M16.5 8v5"/><path d="M8 21l4-4 4 4"/></symbol>
+          <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
           <symbol id="i-tv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="13" rx="1.5"/><path d="M8 21l4-4 4 4"/></symbol>
         </svg>
         <main>
           <header class="top">
-            <span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M6 17h5l2.5-6 4 11 2.5-5H26" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/></svg>TriageHub <span class="tag">Synthetic</span></span>
+            <span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1e293b"/><path d="M6 17h5l2.5-6 4 11 2.5-5H26" stroke="#7fb8d6" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/></svg>TriageHub <span class="tag">Synthetic</span></span>
             <span class="tag warn">Demo stack only</span>
           </header>
           <h1>Open a screen</h1>
           <p class="lede">One click opens that screen of site S01's emergency department, already signed in. Every patient is made up.</p>
+          <p class="lede"><strong>Each click turns this window into that screen.</strong> To see all screens at once, use the command at the bottom.</p>
+          <div id="status" role="status" aria-live="polite"></div>
 
           <h2>In the emergency department</h2>
           <div class="screens">
-            <button type="button" class="screen" data-screen="desk" data-device="desk" data-role="DEO"><svg aria-hidden="true"><use href="#i-desk"/></svg><span class="what">Registration desk</span><span class="who">The data entry operator registers each arrival and prints the token.</span><span class="kind">Desk computer</span></button>
-            <button type="button" class="screen" data-screen="nurse" data-device="tablet" data-role="Nurse"><svg aria-hidden="true"><use href="#i-tablet"/></svg><span class="what">Triage nurse</span><span class="who">The nurse records vital signs and gets the zone: Red, Yellow or Green.</span><span class="kind">Tablet</span></button>
-            <button type="button" class="screen" data-screen="doctor" data-device="laptop" data-role="Doctor"><svg aria-hidden="true"><use href="#i-laptop"/></svg><span class="what">Doctor</span><span class="who">The ED doctor works through the zone board, most urgent first.</span><span class="kind">Laptop</span></button>
+            <button type="button" class="screen" aria-label="Registration desk (desk computer)" aria-describedby="who-desk" data-screen="desk" data-device="desk" data-role="DEO"><svg aria-hidden="true"><use href="#i-desk"/></svg><span class="what">Registration desk</span><span class="who" id="who-desk">The data entry operator registers each arrival and prints the token.</span><span class="kind">Desk computer</span></button>
+            <button type="button" class="screen" aria-label="Triage nurse (tablet)" aria-describedby="who-nurse" data-screen="nurse" data-device="tablet" data-role="Nurse"><svg aria-hidden="true"><use href="#i-tablet"/></svg><span class="what">Triage nurse</span><span class="who" id="who-nurse">The nurse records vital signs and gets the zone: Red, Yellow or Green.</span><span class="kind">Tablet</span></button>
+            <button type="button" class="screen" aria-label="Doctor (laptop)" aria-describedby="who-doctor" data-screen="doctor" data-device="laptop" data-role="Doctor"><svg aria-hidden="true"><use href="#i-laptop"/></svg><span class="what">Doctor</span><span class="who" id="who-doctor">The ED doctor works through the zone board, most urgent first.</span><span class="kind">Laptop</span></button>
           </div>
 
           <h2>On the walls</h2>
           <div class="screens">
-            <button type="button" class="screen" data-screen="wall" data-device="wall_board" data-role=""><svg aria-hidden="true"><use href="#i-tv"/></svg><span class="what">Staff wall TV</span><span class="who">Nurses and doctors at the station see every zone's queue and waits. No names.</span><span class="kind">TV, no sign-in</span></button>
-            <button type="button" class="screen" data-screen="waiting-room" data-device="display" data-role=""><svg aria-hidden="true"><use href="#i-tv"/></svg><span class="what">Waiting-room TV</span><span class="who">Patients and relatives see which token is called and who is waiting.</span><span class="kind">TV, no sign-in</span></button>
+            <button type="button" class="screen" aria-label="Staff wall TV (tv, no sign-in)" aria-describedby="who-wall" data-screen="wall" data-device="wall_board" data-role=""><svg aria-hidden="true"><use href="#i-tv"/></svg><span class="what">Staff wall TV</span><span class="who" id="who-wall">Nurses and doctors at the station see every zone's queue and waits. No names.</span><span class="kind">TV, no sign-in</span></button>
+            <button type="button" class="screen" aria-label="Waiting-room TV (tv, no sign-in)" aria-describedby="who-waiting-room" data-screen="waiting-room" data-device="display" data-role=""><svg aria-hidden="true"><use href="#i-token"/></svg><span class="what">Waiting-room TV</span><span class="who" id="who-waiting-room">Patients and relatives see which token is called and who is waiting.</span><span class="kind">TV, no sign-in</span></button>
           </div>
 
           <h2>At the trial office</h2>
           <div class="screens">
-            <button type="button" class="screen" data-screen="overview" data-device="laptop" data-role="Coordinator"><svg aria-hidden="true"><use href="#i-laptop"/></svg><span class="what">Seven-site overview</span><span class="who">The trial coordinator compares all seven hospitals.</span><span class="kind">Laptop</span></button>
+            <button type="button" class="screen" aria-label="Seven-site overview (laptop)" aria-describedby="who-overview" data-screen="overview" data-device="laptop" data-role="Coordinator"><svg aria-hidden="true"><use href="#i-grid"/></svg><span class="what">Seven-site overview</span><span class="who" id="who-overview">The trial coordinator compares all seven hospitals.</span><span class="kind">Laptop</span></button>
           </div>
-
-          <div id="status" role="status" aria-live="polite"></div>
 
           <section class="note" aria-labelledby="one-device">
             <h2 id="one-device">One browser window is one device</h2>
@@ -300,10 +306,12 @@ internal static class DevEndpoints
             if (r.ok) return go('/');
             say(r.status === 401 ? 'Do step 1 first: this browser is not set up yet.' : 'Could not sign in (' + r.status + ').', true);
           }
-          const buttons = (disabled) => document.querySelectorAll('button').forEach(b => b.disabled = disabled);
+          // One click at a time; nothing is disabled, so keyboard focus stays on the pressed button.
+          let busy = false;
           async function run(work) {
-            buttons(true);
-            try { await work(); } catch { say('The app is not answering. Is the stack running?', true); } finally { buttons(false); }
+            if (busy) return;
+            busy = true; document.body.setAttribute('aria-busy', 'true');
+            try { await work(); } catch { say('The app is not answering. Is the stack running?', true); } finally { busy = false; document.body.removeAttribute('aria-busy'); }
           }
           document.querySelectorAll('button[data-screen]').forEach(b => b.addEventListener('click', () => run(() => openScreen(b.dataset.device, b.dataset.role, false))));
           document.querySelectorAll('button[data-kind]').forEach(b => b.addEventListener('click', () => run(() => enrol(b.dataset.kind))));
