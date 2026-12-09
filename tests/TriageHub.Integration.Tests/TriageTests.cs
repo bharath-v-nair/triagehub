@@ -8,7 +8,7 @@ namespace TriageHub.Integration.Tests;
 /// <summary>
 /// Step 1.6a: append-only triages, the server's re-evaluation (ADR 0007; review S11), the two times (ADR 0005; review S3),
 /// one-time disposition with a <c>sync_conflict</c> row (ADR 0015 B7), the token-linked stub merge (ADR 0015 B4) and the
-/// re-triage list (N31; review S12). The server never lowers or overwrites the nurse's zone; it raises a board alert.
+/// re-triage list (N31; review S12). The server never lowers the nurse's zone; it raises a board alert. A nurse's lowering of Red is the one case it keeps Red (ADR 0023; ZoneLoweringTests).
 /// Every test makes its own arrivals, staff and devices; tests that roll out rule versions make their own site.
 /// </summary>
 public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionEnvironment>
@@ -269,10 +269,10 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
         var (arrival, _) = await RegisterAsync(desk);
 
         var triage = await Browser.JsonAsync(await PostAsync(nurse, $"/api/v1/arrivals/{arrival}/triages",
-            Triage(env.Clock.Now, "red", "yellow", Inputs(i => i["heartRate"] = 130), overrideReason: "Anxious, settled on rest")));
+            Triage(env.Clock.Now, "yellow", "green", Inputs(i => i["complaints"] = new JsonArray("drug_overdose")), overrideReason: "Anxious, settled on rest")));
 
         Assert.False(triage.GetProperty("mismatch").GetBoolean());
-        Assert.Equal("yellow", await ScalarAsync($"select current_zone from triage.arrival_state where arrival_id = '{arrival}'"));
+        Assert.Equal("green", await ScalarAsync($"select current_zone from triage.arrival_state where arrival_id = '{arrival}'"));
         Assert.Equal(1, await OutboxCountAsync("TriageAlert", arrival, "more_urgent"));
     }
 

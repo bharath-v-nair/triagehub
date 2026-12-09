@@ -91,6 +91,8 @@ internal static class ArrivalDetailEndpoints
         triagedByName,
         suggestedZone = t.SuggestedZone,
         confirmedZone = t.ConfirmedZone,
+        boardZone = ZoneLowering.BoardZone(t),
+        overrideReasonCode = t.OverrideReasonCode,
         arrivalId = t.ArrivalId,
         serverZone = t.ServerZone,
         serverRuleVersionId = t.ServerRuleVersionId,

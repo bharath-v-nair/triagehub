@@ -2773,7 +2773,17 @@ export interface components {
             firedRules?: string[];
             /** @enum {string} */
             confirmedZone: "red" | "yellow" | "green";
-            /** @description Required when confirmedZone differs from suggestedZone or suggestion is incomplete */
+            /**
+             * @description Required when lowering (ADR 0023): confirmedZone less urgent than suggestedZone, incomplete counting as yellow. Raising needs none. Missing or unknown is kept as other and flagged override_reason_missing, never rejected
+             * @enum {string|null}
+             */
+            overrideReasonCode?: "remeasured_normal" | "normal_for_patient" | "wrong_reading" | "doctor_advised" | "clinical_judgement" | "other" | null;
+            /** @description Note for the lowering reason; the form requires it for clinical_judgement and other */
+            overrideNote?: string | null;
+            /**
+             * @deprecated
+             * @description Joined "Label: note" text from apps before ADR 0023; mapped to overrideReasonCode and overrideNote when no code is sent
+             */
             overrideReason?: string | null;
             /** Format: uuid */
             draftAuthorId?: string | null;
@@ -2802,6 +2812,10 @@ export interface components {
             triagedByName?: string | null;
             suggestedZone?: components["schemas"]["SuggestedZone"];
             confirmedZone?: components["schemas"]["Zone"];
+            /** @description The zone boards use: red when a nurse lowered a red suggestion (flag red_lowered_without_doctor, ADR 0023), else confirmedZone */
+            boardZone?: components["schemas"]["Zone"];
+            /** @description The stored lowering reason (ADR 0023); null when the zone was not lowered */
+            overrideReasonCode?: string | null;
             /**
              * Format: uuid
              * @description The desk arrival a stub triage was merged into, else the path id

@@ -67,8 +67,15 @@ The zone the rule set computes from the Triage Format, with the rule that fired.
 The zone the nurse accepts. Equal to the suggested zone unless overridden.
 
 **Override**:
-A confirmed zone that differs from the suggested zone, always with a reason. Over-triage moves up in acuity, under-triage moves down.
+A confirmed zone that differs from the suggested zone. Raising (more urgent) needs no reason; lowering (less urgent) always needs a lowering reason, and only a doctor may lower Red (ADR 0023). An incomplete suggestion counts as Yellow for this.
 _Avoid_: Correction, manual zone
+
+**Lowering reason**:
+Why a triager chose a less urgent zone than the suggested zone, from a fixed list (re-measured, normal for this patient, wrong reading, doctor advised, clinical judgement, other), with a note where the list says so.
+_Avoid_: Downgrade reason, override comment
+
+**Lowering rate**:
+Lowered triages divided by all triages, for a site and period. A study measure, never shown per named person.
 
 **Disposition**:
 How an arrival ends, in Kerala words (ADR 0017): admitted (ward / ICU), discharged, referred to higher centre, LAMA / DAMA, absconded, died in ED, brought dead, sent to OP / fast track. Doctor-signed, once.

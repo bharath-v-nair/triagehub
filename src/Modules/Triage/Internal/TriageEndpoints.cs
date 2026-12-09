@@ -12,7 +12,7 @@ namespace TriageHub.Modules.Triage.Internal;
 
 internal sealed record RecordTriageRequest(
     DateTimeOffset? PerformedAt, Guid? RuleVersionId, JsonElement? Inputs, string? SuggestedZone, string[]? FiredRules, string? ConfirmedZone,
-    string? OverrideReason, Guid? DraftAuthorId, string? StubToken, string? Remark = null);
+    string? OverrideReason, Guid? DraftAuthorId, string? StubToken, string? Remark = null, string? OverrideReasonCode = null, string? OverrideNote = null);
 
 /// <summary>Recording a triage or re-triage (LLD §4.2): append-only, re-evaluated by the server, never rejected for its content.</summary>
 internal static class TriageEndpoints
@@ -82,10 +82,10 @@ internal static class TriageEndpoints
             }
         }
 
-        if ((body.SuggestedZone == "incomplete" || body.ConfirmedZone != body.SuggestedZone) && string.IsNullOrWhiteSpace(body.OverrideReason))
-        {
-            flags.Add("override_reason_missing");
-        }
+        // Lowering needs a reason code; only a Doctor lowers Red (ADR 0023). Raising needs none.
+        var role = TriagerRole(author);
+        var (reasonCode, reasonNote) = ZoneLowering.Decide(
+            body.SuggestedZone!, body.ConfirmedZone!, role, body.OverrideReasonCode, body.OverrideNote, body.OverrideReason, flags);
 
         // A re-triage remark (ADR 0020 §5) is plain text that drives no rule; one over 280 characters is kept whole and flagged.
         var remark = string.IsNullOrWhiteSpace(body.Remark) ? null : body.Remark.Trim();
@@ -112,7 +112,7 @@ internal static class TriageEndpoints
             ClinicalAt = clinicalAt,
             ReceivedAt = now,
             TriagedBy = author.StaffId,
-            TriagedByRole = TriagerRole(author),
+            TriagedByRole = role,
             EditorId = body.DraftAuthorId,
             RuleVersionId = ruleVersionId,
             Inputs = inputsJson,
@@ -121,6 +121,8 @@ internal static class TriageEndpoints
             FiredRules = JsonSerializer.Serialize(body.FiredRules ?? []),
             ConfirmedZone = body.ConfirmedZone!,
             OverrideReason = body.OverrideReason,
+            OverrideReasonCode = reasonCode,
+            OverrideNote = reasonNote,
             ServerZone = verdict.Zone,
             ServerRuleVersionId = verdict.RuleVersionId,
             ServerResult = verdict.ResultJson,
@@ -140,7 +142,7 @@ internal static class TriageEndpoints
 
         var site = author.SiteId;
         await outbox.EnqueueAsync(new OutboxEvent(site, "TriageRecorded", "arrival", targetId.ToString(),
-            new { arrivalId = targetId, triageId = triage.Id, triage.Seq, zone = triage.ConfirmedZone }), cancel);
+            new { arrivalId = targetId, triageId = triage.Id, triage.Seq, zone = ZoneLowering.BoardZone(triage) }), cancel);
         if (arrival is not null)
         {
             await DisplayEndpoints.EnqueueAsync(outbox, db, arrival, cancel);
@@ -160,7 +162,7 @@ internal static class TriageEndpoints
         }
         else if (stubId is { } unmatched)
         {
-            await conflicts.RecordAsync(site, unmatched, "stub_merge", body.StubToken!.Trim(), triage.Id.ToString(), new { triageId = triage.Id, token = body.StubToken.Trim(), zone = triage.ConfirmedZone }, cancel);
+            await conflicts.RecordAsync(site, unmatched, "stub_merge", body.StubToken!.Trim(), triage.Id.ToString(), new { triageId = triage.Id, token = body.StubToken.Trim(), zone = ZoneLowering.BoardZone(triage) }, cancel);
         }
 
         return TypedResults.Created($"/api/v1/arrivals/{targetId}/triages/{triage.Id}", new
@@ -174,6 +176,8 @@ internal static class TriageEndpoints
             triagedByRole = triage.TriagedByRole,
             suggestedZone = triage.SuggestedZone,
             confirmedZone = triage.ConfirmedZone,
+            boardZone = ZoneLowering.BoardZone(triage),
+            overrideReasonCode = triage.OverrideReasonCode,
             serverZone = verdict.Zone,
             serverRuleVersionId = verdict.RuleVersionId,
             mismatch,
@@ -195,11 +199,13 @@ internal static class TriageEndpoints
             return;
         }
 
-        state.CurrentZone = triage.ConfirmedZone;
+        // A Nurse's lowering of Red keeps the board Red (ADR 0023); every other triage sets the confirmed zone.
+        var zone = ZoneLowering.BoardZone(triage);
+        state.CurrentZone = zone;
         state.CurrentZoneAt = triage.ClinicalAt;
         // A more urgent server zone never changes the zone, but brings the next re-triage forward; with no server result, the shortest interval (fail safe).
         var interval = serverZone is null ? minutes.Values.DefaultIfEmpty(15).Min()
-            : minutes.GetValueOrDefault(ServerEvaluation.Rank(serverZone) > ServerEvaluation.Rank(triage.ConfirmedZone) && serverZone != "incomplete" ? serverZone : triage.ConfirmedZone, 15);
+            : minutes.GetValueOrDefault(ServerEvaluation.Rank(serverZone) > ServerEvaluation.Rank(zone) && serverZone != "incomplete" ? serverZone : zone, 15);
         state.NextRetriageDueAt = triage.ClinicalAt.AddMinutes(interval);
         state.LatestTriageId = triage.Id;
         using var document = JsonDocument.Parse(triage.Inputs);
@@ -212,7 +218,7 @@ internal static class TriageEndpoints
         }
     }
 
-    private static readonly string[] AlertFlags = ["stale_rule_version", "unknown_rule_version", "no_rule_version_in_effect", "server_evaluation_failed", "stub_unmatched", "after_disposition"];
+    private static readonly string[] AlertFlags = ["stale_rule_version", "unknown_rule_version", "no_rule_version_in_effect", "server_evaluation_failed", "stub_unmatched", "after_disposition", ZoneLowering.RedLoweredWithoutDoctor];
 
     /// <summary>Server zone Red or Yellow and above the confirmed zone, also after a nurse's override (LLD §4.2).</summary>
     internal static bool MoreUrgent(string? serverZone, string confirmedZone) =>
