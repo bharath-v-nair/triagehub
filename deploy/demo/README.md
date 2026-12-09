@@ -26,18 +26,17 @@ Chrome profile.
    ```bash
    docker compose up -d --wait
    ```
-4. Load the synthetic shift (the last 8 hours at all seven sites: patients on the board, the wall board and the seven-site
-   overview). Do this shortly before the demo: the loaded patients are not re-triaged by anyone afterwards, so after about
-   half an hour more of them show "Re-triage … late".
+4. Start the live synthetic department, in a second Terminal tab (Cmd+T), in the same folder, and leave it running:
    ```bash
-   dotnet run --project tools/Synthetic -- load --profile demo
+   dotnet run --project tools/Synthetic -- live
    ```
-   It prints `Loaded … synthetic arrivals`. Loading again on the same day adds nothing; to start from a clean department, run
+   It first fills in the last 12 hours at all seven sites (patients on the board, the wall board and the seven-site overview),
+   then keeps patients arriving, being re-triaged, seen and leaving in real time, so the department stays a working one: only
+   the odd patient is ever overdue for re-triage. It prints `Live feed: backfilled … now live at all sites`. Ctrl+C stops
+   it; starting it again carries on without writing anything twice. To start from a clean department, run
    `docker compose down -v`, then steps 3 and 4 again.
-5. Optional, to keep the board moving during the talk: in a second Terminal tab (Cmd+T), in the same folder,
-   ```bash
-   dotnet run --project tools/Synthetic -- replay --site 1 --speed 10 --minutes 30
-   ```
+5. (Older one-off load, kept for tests: `load --profile demo` writes the same last 8 hours once, but nobody re-triages those
+   patients afterwards, so after about half an hour more of them show "Re-triage … late". Use `live` for a demo.)
 6. Open the four windows:
    ```bash
    deploy/demo/open-ed.sh

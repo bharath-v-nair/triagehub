@@ -23,7 +23,7 @@ Re-run: start the stack, load the demo data, then `cd web && npx playwright test
   as due now).
 - **Screenshot:** `private/demo-defects/wall-overflow-1920.png` (local only).
 
-### D2. Seeded patients are never re-triaged after the demo load (data realism, not clinical logic)
+### D2. FIXED (P2): Seeded patients are never re-triaged after the demo load (data realism, not clinical logic)
 - **Owner:** `tools/Synthetic`
 - **Severity:** Medium (demo and testing only; synthetic data).
 - **Steps:** load the demo data; wait 30–60 minutes; open the board or the wall board.
@@ -31,14 +31,16 @@ Re-run: start the stack, load the demo data, then `cd web && npx playwright test
 - **Actual:** after the load nobody re-triages the loaded patients, so the share showing "Re-triage … late" grows with time.
   (Not checked: whether `replay` re-triages the loaded patients; it streams new arrivals.)
 - **Workaround:** load shortly before use, or `docker compose down -v` and load again.
+- **Fix (P2):** the local demo now runs `live` (the hosted demo's feed: backfills 12 h, then plays every stay to its end in real time, re-triages included); `DemoRealismTests` holds it to 0.2–2 overdue per site. `deploy/demo/README.md` step 4.
 
-### D3. "Storage not protected" warning on every screen in a fresh browser
+### D3. FIXED (P2): "Storage not protected" warning on every screen in a fresh browser
 - **Owner:** app frame, `web/src/app/core`
 - **Severity:** Low (UX).
 - **Steps:** open any staff screen in a new Chrome profile.
 - **Expected:** a calm, explained notice (it matters only while unsent work is queued).
 - **Actual:** an orange ⚠ in the top bar on every screen, with no unsent work. Accurate (the browser has not granted
   persistent storage), but reads as an error.
+- **Fix (P2):** the warning shows only while work is waiting to send (`storageAtRisk`); the device-health view still shows the protection state.
 
 ## Fixed in PR #66
 - **"Triaged by Nurse Nurse S01" / "Dr Doctor S01"** on the confirm dialog, board and patient page (staff named by role and

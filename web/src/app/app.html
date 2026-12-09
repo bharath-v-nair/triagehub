@@ -27,7 +27,7 @@
       <span class="bar-note">Tour · sample data, read-only</span>
     }
     <div class="bar-end">
-      @if (storage() === 'not-protected' && savesOffline()) {
+      @if (storageWarning()) {
         <th-tip-button
           class="bar-warning"
           testId="storage-warning"
@@ -49,7 +49,9 @@
           clock()
         }}</time>
         @if (shiftEnds(); as ends) {
-          <span class="shift">shift ends <span class="num">{{ ends }}</span></span>
+          <span class="shift"
+            >shift ends <span class="num">{{ ends }}</span></span
+          >
         }
       </span>
       @if (person(); as p) {

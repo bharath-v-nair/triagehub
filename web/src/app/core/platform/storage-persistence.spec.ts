@@ -1,4 +1,4 @@
-import { ensurePersistentStorage } from './storage-persistence';
+import { ensurePersistentStorage, storageAtRisk } from './storage-persistence';
 
 const storage = (persisted: boolean, grant: boolean) => {
   const persist = vi.fn(async () => grant);
@@ -22,5 +22,20 @@ describe('ensurePersistentStorage', () => {
 
   it('reports a browser without the API', async () => {
     expect(await ensurePersistentStorage({} as StorageManager)).toBe('unsupported');
+  });
+});
+
+describe('storageAtRisk (warn only while unsent work could be lost; workflow defect D3)', () => {
+  it('stays quiet with nothing waiting to send, even when the browser may evict storage', () => {
+    expect(storageAtRisk({ storage: 'not-protected', savesOffline: true, unsent: 0 })).toBe(false);
+  });
+
+  it('warns while work is waiting to send and the browser may evict it', () => {
+    expect(storageAtRisk({ storage: 'not-protected', savesOffline: true, unsent: 1 })).toBe(true);
+  });
+
+  it('never warns when storage is protected, or for roles that save nothing on the device', () => {
+    expect(storageAtRisk({ storage: 'protected', savesOffline: true, unsent: 3 })).toBe(false);
+    expect(storageAtRisk({ storage: 'not-protected', savesOffline: false, unsent: 3 })).toBe(false);
   });
 });

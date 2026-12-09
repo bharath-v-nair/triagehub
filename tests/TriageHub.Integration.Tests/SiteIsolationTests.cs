@@ -217,6 +217,27 @@ public class SiteIsolationTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task A_pooled_connection_used_by_one_hospital_cannot_read_that_hospitals_rows_for_the_next()
+    {
+        // One physical connection (pool of 1, same backend process each time): site 1 reads, then site 2 tries site 1's rows.
+        var single = new NpgsqlConnectionStringBuilder(postgres.AppConnectionString) { MaxPoolSize = 1, ApplicationName = "cross-site-reuse" }.ConnectionString;
+        var site1Device = $"{Device} where site_id = '{Seed.Site1}'";
+
+        var pidForSite1 = await Sql.ScalarAsync<int>(single, "select pg_backend_pid()", Sql.SiteScope(Seed.Site1));
+        Assert.Equal(Seed.DevicesPerSite, await Sql.CountAsync(single, site1Device, Sql.SiteScope(Seed.Site1)));
+
+        var pidForSite2 = await Sql.ScalarAsync<int>(single, "select pg_backend_pid()", Sql.SiteScope(Seed.Site2));
+        Assert.Equal(pidForSite1, pidForSite2);
+        Assert.Equal(0L, await Sql.CountAsync(single, site1Device, Sql.SiteScope(Seed.Site2)));
+
+        // A site 1 transaction that fails part-way leaves nothing behind for the next user of the connection either.
+        await Assert.ThrowsAsync<PostgresException>(() =>
+            Sql.ScalarAsync<int>(single, "select 1 / 0", Sql.SiteScope(Seed.Site1)));
+        Assert.Equal(0L, await Sql.CountAsync(single, site1Device, Sql.SiteScope(Seed.Site2)));
+        Assert.Equal(0L, await Sql.CountAsync(single, site1Device));
+    }
+
+    [Fact]
     public async Task App_role_cannot_change_the_site_list()
     {
         var update = await Assert.ThrowsAsync<PostgresException>(() =>

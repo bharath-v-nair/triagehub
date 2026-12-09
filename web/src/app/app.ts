@@ -14,6 +14,7 @@ import { filter, map } from 'rxjs';
 import { LiveConnection } from './core/live/live-connection';
 import { LockService } from './core/lock/lock.service';
 import { DeviceReport } from './core/platform/device-report';
+import { storageAtRisk } from './core/platform/storage-persistence';
 import {
   RAIL,
   ROUTE_ROLES,
@@ -63,6 +64,14 @@ export class App {
   /** Only the roles that save clinical work on the device need to know their storage may be evicted (hazard H7). */
   protected readonly savesOffline = computed(() =>
     (this.session.session()?.roles ?? []).some((r) => ['DEO', 'Nurse', 'Doctor'].includes(r)),
+  );
+  /** Storage that may be evicted matters only while work is waiting to send (D3). */
+  protected readonly storageWarning = computed(() =>
+    storageAtRisk({
+      storage: this.storage(),
+      savesOffline: this.savesOffline(),
+      unsent: this.sync.pending() + this.sync.rejected(),
+    }),
   );
   readonly #router = inject(Router);
   /** The routed screen's title (app.routes.ts), read after each navigation. */
