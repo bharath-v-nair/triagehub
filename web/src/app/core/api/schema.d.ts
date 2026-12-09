@@ -2465,7 +2465,23 @@ export interface components {
                 /** @description Null for a planned period */
                 arrivals: number | null;
                 doorToTriageMinutes: number | null;
+                /** @description Null for a planned period */
+                lowering: components["schemas"]["LoweringFigure"] | null;
             }[];
+        };
+        /** @description ADR 0023 §6: a site-period's triages (by IST day of clinical time, training left out), how many were lowered (a less urgent zone than the rules' suggestion; incomplete counts as Yellow), and the lowered ones by reason. A triage from before ADR 0023 counts under its joined text mapped to a code. Every triage counts, re-triages included (a patient triaged three times adds three); an offline stub triage counts once, as its merged copy once the arrival is registered. Counts only, no staff field. */
+        LoweringFigure: {
+            triages: number;
+            lowered: number;
+            /** @description Every code, 0 when none */
+            reasons: {
+                remeasured_normal: number;
+                normal_for_patient: number;
+                wrong_reading: number;
+                doctor_advised: number;
+                clinical_judgement: number;
+                other: number;
+            };
         };
         /** @enum {string} */
         Zone: "red" | "yellow" | "green" | "black";

@@ -138,6 +138,34 @@ test.describe('S8 seven-site overview', () => {
     expect(await smallText(page.locator('th-overview-screen'))).toEqual([]);
   });
 
+  test('lowered zones: this period and since the switch per site, reasons most used first (ADR 0023)', async ({
+    page,
+  }) => {
+    await open(page);
+    const card = page.getByTestId('lowering');
+    const row = (code: string) => card.getByRole('row').filter({ hasText: code });
+    const s01 = OVERVIEW.sites[0].periods.filter(
+      (p: { mode: string; state: string }) => p.mode === 'triagehub' && p.state !== 'planned',
+    );
+    const now = s01.find((p: { index: number }) => p.index === OVERVIEW.currentPeriod).lowering;
+    const pct = (l: number, t: number) => `${Math.round((l / t) * 100)}%`;
+    const sum = (k: 'lowered' | 'triages') =>
+      s01.reduce((n: number, p: { lowering: Record<string, number> }) => n + p.lowering[k], 0);
+    const cells = row('S01').getByRole('cell');
+    await expect(cells.nth(0)).toHaveText(
+      `${pct(now.lowered, now.triages)}${now.lowered} of ${now.triages.toLocaleString('en-IN')}`,
+    );
+    await expect(cells.nth(1)).toContainText(pct(sum('lowered'), sum('triages')));
+    // The reasons are a list, the most used first.
+    await expect(cells.nth(2).getByRole('listitem').first()).toHaveText(
+      /^\s*Re-measured: now normal \d/,
+    );
+    await expect(row('S05')).toContainText('Not on TriageHub yet');
+    await expect(
+      page.locator('.lower-note').filter({ hasText: 'Only a doctor can lower Red.' }),
+    ).toBeVisible();
+  });
+
   test('no zone colour and no urgency violet anywhere on the screen', async ({ page }) => {
     await open(page);
     await expect(page.locator('table.wedge td.c')).toHaveCount(56);

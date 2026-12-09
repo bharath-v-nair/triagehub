@@ -95,11 +95,11 @@
 }
 
 /* Sites today. */
-.sites {
+:is(.sites, .lower) {
   width: 100%;
   border-collapse: collapse;
 }
-.sites thead th {
+:is(.sites, .lower) thead th {
   padding: 0 10px 8px;
   border-bottom: 1px solid var(--border);
   font-size: var(--density-small);
@@ -108,29 +108,29 @@
   text-align: left;
   vertical-align: bottom;
 }
-.sites th small,
-.sites td small {
+:is(.sites, .lower) th small,
+:is(.sites, .lower) td small {
   display: block;
   font-family: var(--font-sans);
   font-size: var(--density-small);
   font-weight: 400;
   color: var(--muted-foreground);
 }
-.sites tbody th,
-.sites td {
+:is(.sites, .lower) tbody th,
+:is(.sites, .lower) td {
   padding: 10px;
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
 }
-.sites tbody tr:last-child > * {
+:is(.sites, .lower) tbody tr:last-child > * {
   border-bottom: 0;
 }
-.sites .num,
-.sites thead th.num {
+:is(.sites, .lower) .num,
+:is(.sites, .lower) thead th.num {
   text-align: right;
 }
-.sites td.num {
+:is(.sites, .lower) td.num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: 1rem;
@@ -140,7 +140,7 @@
   font-family: var(--font-mono);
   font-weight: 600;
 }
-.sites .name {
+:is(.sites, .lower) .name {
   display: block;
   font-size: var(--density-small);
   font-weight: 400;
@@ -369,7 +369,41 @@
   color: var(--muted-foreground);
 }
 
+/* Lowered zones: the rate is the answer, so it carries the weight; a reason's count stays plain. */
+.lower td.num {
+  font-weight: 600;
+}
+.lower td.num small {
+  font-weight: 400;
+}
+.whys {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.why {
+  display: inline;
+  white-space: nowrap;
+}
+/* The separator sits after a reason, never at the start of a wrapped line. */
+.why:not(:last-child)::after {
+  content: ' · ' / '';
+  white-space: normal;
+}
+.why .n {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Phone: the headline stacks, sites become cards, the wedge keeps only the medians. */
+.lower-note {
+  margin: 12px 0 0;
+  max-width: 72ch;
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+
 @media (max-width: 760px) {
   .page {
     padding: 16px 16px 32px;
@@ -395,6 +429,45 @@
   }
   .sites {
     display: none;
+  }
+  /* Each site a small block: code, the two rates side by side with their labels, the reasons under them. */
+  .lower thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .lower,
+  .lower tbody {
+    display: block;
+  }
+  .lower tr {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr) minmax(0, 1fr);
+    border-top: 1px solid var(--border);
+  }
+  .lower tbody th,
+  .lower td {
+    display: block;
+    border: 0;
+    padding: 8px 6px;
+  }
+  .lower td.num {
+    text-align: left;
+    white-space: normal;
+  }
+  .lower td[data-label]::before {
+    /* The hidden header row already names the column for a screen reader. */
+    content: attr(data-label) / '';
+    display: block;
+    font-family: var(--font-sans);
+    font-size: var(--density-small);
+    color: var(--muted-foreground);
+  }
+  .lower td.reasons,
+  .lower td[colspan] {
+    grid-column: 2 / -1;
   }
   .site-cards {
     display: grid;

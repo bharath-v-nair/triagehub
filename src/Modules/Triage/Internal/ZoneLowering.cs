@@ -1,3 +1,5 @@
+using TriageHub.Modules.Triage.Contracts;
+
 namespace TriageHub.Modules.Triage.Internal;
 
 /// <summary>
@@ -10,11 +12,10 @@ internal static class ZoneLowering
     public const string RedLoweredWithoutDoctor = "red_lowered_without_doctor";
     public const string ReasonMissing = "override_reason_missing";
     public const string NoteMissing = "override_note_missing";
-    public const string Other = "other";
+    public const string Other = LoweringReasons.Other;
 
-    /// <summary>The lowering reasons, one list for the API and the form.</summary>
-    public static readonly string[] ReasonCodes =
-        ["remeasured_normal", "normal_for_patient", "wrong_reading", "doctor_advised", "clinical_judgement", Other];
+    /// <summary>The lowering reasons, one list for the API, the form and the reports.</summary>
+    public static readonly IReadOnlyList<string> ReasonCodes = LoweringReasons.Codes;
 
     /// <summary>Reasons that need a note (ADR 0023 §4); without one the triage is kept and flagged.</summary>
     private static readonly string[] NoteRequired = ["clinical_judgement", Other];
@@ -25,6 +26,7 @@ internal static class ZoneLowering
 
     private static int Rank(string? zone) => ServerEvaluation.Rank(zone == "incomplete" ? "yellow" : zone);
 
+    /// <summary>Also written in SQL in <see cref="LoweringCounts"/>: change both together.</summary>
     public static bool IsLowering(string suggested, string confirmed) => Rank(confirmed) < Rank(suggested);
 
     /// <summary>The zone every board and list uses: Red when a Nurse lowered Red, else the confirmed zone.</summary>
@@ -71,6 +73,13 @@ internal static class ZoneLowering
 
         return reason;
     }
+
+    /// <summary>
+    /// The reason a lowered triage counts under in a report: its code, else an older app's joined text mapped as on receipt
+    /// (ADR 0023 §7), else <c>other</c>.
+    /// </summary>
+    public static string ReasonOf(string? code, string? legacyReason) =>
+        code is not null && ReasonCodes.Contains(code) ? code : FromLegacy(legacyReason)?.Code ?? Other;
 
     private static (string Code, string? Note)? FromLegacy(string? text)
     {

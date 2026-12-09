@@ -20,6 +20,7 @@ public static class TriageModule
             .AddSingleton<IRetriageDueChecker, RetriageDueChecker>()
             .AddScoped<IOpenArrivals, OpenArrivals>()
             .AddScoped<ITriageCounts, TriageCounts>()
+            .AddScoped<ILoweringCounts, LoweringCounts>()
             .AddScoped<IArrivalTimings, ArrivalTimings>();
         if (RetriageDueCheckerService.Enabled(configuration))
         {

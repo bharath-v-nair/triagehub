@@ -18,6 +18,7 @@ import {
   formatMinutes,
   formatPercent,
   headline,
+  loweringRow,
   modeLabel,
   modeLine,
   shortDate,
@@ -74,6 +75,7 @@ export class OverviewScreen {
       modeText: modeLabel(s.mode),
       modeLine: modeLine(s, o.today),
       subtitle: siteSubtitle(s),
+      lowering: loweringRow(s, o.currentPeriod),
       // Only a row's first planned cell names its mode; the dashed fill and the legend carry the rest.
       cells: s.periods.map((p, i) => ({
         ...cell(s, p),

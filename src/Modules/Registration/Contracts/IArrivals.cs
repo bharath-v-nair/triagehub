@@ -29,6 +29,9 @@ public interface IArrivals
     /// </summary>
     Task<IReadOnlyList<ArrivalRef>> ListArrivedBetweenAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
 
+    /// <summary>The ids of training arrivals in the caller's scope that came in from <paramref name="from"/> to before <paramref name="to"/>.</summary>
+    Task<IReadOnlyList<Guid>> ListTrainingIdsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
+
     /// <summary>The other arrivals of this arrival's patient at its site (linked unknown-to-known patients share one patient), any order.</summary>
     Task<IReadOnlyList<ArrivalRef>> ListSamePatientAsync(Guid arrivalId, CancellationToken cancellationToken);
 
