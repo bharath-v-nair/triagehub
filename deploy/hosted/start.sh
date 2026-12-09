@@ -71,8 +71,8 @@ quiet='Logging__LogLevel__Microsoft.AspNetCore=Warning'
 
 env ASPNETCORE_URLS=http://127.0.0.1:5100 DOTNET_GCHeapHardLimit=0x3000000 "$quiet" dotnet ehealth/TriageHub.EhealthStandIn.dll &
 
-# Development + Dev:Enrolment keep the /api/v1/dev sign-in page until the demo launcher and its password gate replace it
-# (plan, session C). Until then the link is not shared.
+# Development + Dev:Enrolment map the demo start page (/api/v1/dev: one button per screen) and the lock screen's demo PIN,
+# behind nginx's demo gate (ADR 0021). Until a gate of its own replaces it, the link is not shared.
 env ASPNETCORE_URLS=http://127.0.0.1:5000 \
   ASPNETCORE_ENVIRONMENT="${HOSTED_ENVIRONMENT:-Development}" \
   Dev__Enrolment="${HOSTED_DEV_ENROLMENT:-true}" \

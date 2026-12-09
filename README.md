@@ -31,17 +31,27 @@ Only the web ports listen on the network (8080 plain, 8443 HTTPS, 8081 the CA ce
 `deploy/demo/open-ed.sh` opens the desk, nurse, doctor and wall board as four separate devices (one Chrome data folder each), already signed in; `web/e2e/demo-flow.e2e.ts` checks the same story end to end. Click by click: [deploy/demo/README.md](deploy/demo/README.md).
 
 ### Sign in on the local stack
-The quickest way is the **Dev sign-in** page, which exists only on this local stack: `http://localhost:8080/api/v1/dev`. It has two rows of buttons. **Step 1** makes this browser a device of site S01 (a registration desk, a tablet/phone or a laptop; once per browser). **Step 2** signs you in as the DEO, Nurse, Doctor or Manager and opens the app. When the screen locks, unlock with the dev PIN **`4821`** (the page shows it). Several staff can sign in on one device in turn (shared device; the lock screen switches between them).
+The quickest way is the **demo start page**. It exists only on a demo stack (this local stack and the hosted demo); production has no such page. Open `http://localhost:8080` while signed out and it opens by itself (its address is `http://localhost:8080/api/v1/dev`). It has one button per screen. One click makes this browser the right device of site S01, signs in the person who uses that screen and opens it:
 
-The real screens still work, for testing them: logins and one-time device codes are in `deploy/db/seed/dev-logins.md` (all passwords `dev-only-pass`).
+| Button | Who uses it | Opens |
+|---|---|---|
+| **Registration desk** | the data entry operator (DEO) at the desk | Registration |
+| **Triage nurse** | the triage nurse, on a tablet | Triage |
+| **Doctor** | the ED doctor, on a laptop | Zone board |
+| **Staff wall TV** | nurses and doctors at the nurses' station (no sign-in) | Staff wall board |
+| **Waiting-room TV** | patients and relatives in the waiting room (no sign-in) | "Now calling" display |
+| **Seven-site overview** | the trial coordinator, at the trial office | Seven-site overview |
+
+**One browser window is one device.** If you open another screen in the same window, it replaces the one before. To see the screens side by side, run `deploy/demo/open-ed.sh --all` in the project folder: it opens six windows, each its own device (details in `deploy/demo/README.md`). When a screen locks, unlock it with the PIN **`4821`**: the lock screen shows it ("Demo PIN: 4821") on a demo stack only. The coordinator's laptop asks for the password `dev-only-pass` instead. Several staff can sign in on one device in turn (shared device; the lock screen switches between them).
+
+The real screens still work, for testing them: the start page's last link, **Use the real sign-in screen instead**, opens `/signin?manual=1`. Logins and one-time device codes are in `deploy/db/seed/dev-logins.md` (all passwords `dev-only-pass`). Other roles (Manager, Admin) are under **Other roles and devices, step by step** at the bottom of the start page.
 
 Laptop (Chrome; Firefox works too, Safari does not keep the HTTPS-only cookies on `http://localhost`):
-1. Click Chrome's address bar, type `localhost:8080/api/v1/dev` and press Enter. The **Dev sign-in** page opens.
-2. Under **Step 1**, click **Laptop** (or **Registration desk** to test the desk). The line under the buttons says "This browser is now a laptop of site S01".
-3. Under **Step 2**, click **Nurse**. The app opens, signed in as the nurse.
-4. To be someone else, type `localhost:8080/api/v1/dev` again and click another role under Step 2 (no need to repeat Step 1).
-5. To be the doctor at the same time, open a second Chrome window as a guest (profile icon, top right → **Guest**) and do steps 1 to 3 there with **Doctor**.
-6. For the **staff wall board** (the nurses' station TV), open another guest window, type `localhost:8080/api/v1/dev` and click **Staff wall board**: that window becomes the TV and opens `/wall`. Do not do this in a window you sign in with: it replaces that window's device. Press F11 for full screen.
+1. Click Chrome's address bar, type `localhost:8080` and press Enter. The start page opens, titled **Open a screen**.
+2. Click **Triage nurse**. The triage screen opens, signed in as the nurse.
+3. To see another screen, go back to `localhost:8080/api/v1/dev` and click its button. It replaces the nurse in this window.
+4. To keep the nurse and add the doctor, open a second Chrome window as a guest (profile icon, top right → **Guest**), type `localhost:8080` and click **Doctor** there. Or run `deploy/demo/open-ed.sh --all` for all six at once.
+5. The two TVs (**Staff wall TV**, **Waiting-room TV**) never sign in. Give each its own guest window. Press F11 for full screen.
 
 Phone (Android, Chrome, same Wi-Fi as the Mac). Plain `http://` to the Mac cannot keep a session (the cookies are HTTPS-only and the PIN lock needs a secure page), so the phone uses `https://<Mac address>:8443`. Below, `192.168.1.4` stands for the address in `.env`.
 1. Trust the stack's certificate, once per phone (it survives `docker compose down -v`; the CA lives in the git-ignored `.dev-https/` folder):
@@ -50,15 +60,15 @@ Phone (Android, Chrome, same Wi-Fi as the Mac). Plain `http://` to the Mac canno
    3. Open **Settings**, search for **CA certificate**, tap it (path: Security & privacy → More security & privacy → Encryption & credentials → Install a certificate → CA certificate), tap **Install anyway**, enter the screen lock, and pick `triagehub-dev-ca.crt` from Downloads. "CA certificate installed" appears.
    4. Close Chrome fully (recent apps → swipe it away) and open it again.
    No time for that? Skip it: in step 2 Chrome says "Your connection is not private"; tap **Advanced** → **Proceed to 192.168.1.4 (unsafe)**. Sign-in works; only the offline copy (service worker) does not.
-2. Type `https://192.168.1.4:8443/api/v1/dev` into Chrome's address bar. The **Dev sign-in** page opens.
-3. Tap **Tablet / phone** under Step 1, then **Nurse** (or any role) under Step 2. The app opens, signed in. The PIN is `4821`.
+2. Type `https://192.168.1.4:8443` into Chrome's address bar. The start page opens, titled **Open a screen**.
+3. Tap **Triage nurse** (or any screen). The app opens, signed in. The PIN is `4821`.
 4. If the page does not load at all, allow incoming connections for Docker on the Mac: System Settings → Network → Firewall → Options.
 
-If a button says "Do step 1 first", this browser is not set up yet (or the database was reset with `docker compose down -v`): click a Step 1 button, then try again.
+If a button says "Could not set up this browser" or "Could not sign in", check the stack is running (`docker compose ps`), then reload the start page and click again. After `docker compose down -v` every browser is set up again on the next click.
 
 Try a visit (registration is the DEO's screen, triage the nurse's, the board the doctor's):
 1. On one device, sign in as the DEO and register a patient (e.g. **Unknown patient**, age 40, Male, phone and address "Not known", **Register**). Note the token, e.g. `001`.
-2. As the nurse (another device, or the **Nurse** button on the Dev sign-in page of this one), type the token in **Slip token** → **Open**, fill the observations, pick a zone and reason, **Save triage** → **Yes, this patient**.
+2. As the nurse (another device, or the **Triage nurse** button on the start page of this one), type the token in **Slip token** → **Open**, fill the observations, pick a zone and reason, **Save triage** → **Yes, this patient**.
 3. As the doctor, open `/board`.
 After switching user on one device the app may stay on the previous person's screen: reload the page on the new person's screen (`/registration`, `/triage` or `/board`), tap your name and enter your PIN.
 

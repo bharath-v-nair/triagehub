@@ -2,15 +2,27 @@
 
 A real emergency department has separate devices: the registration desk, the nurse's tablet, the doctor's workstation and
 the TV at the nurses' station. TriageHub knows each device by its browser, so two windows of the same Chrome profile are
-the same device, and the demo breaks (this is what went wrong on 10 Nov). `open-ed.sh` opens four Chrome windows that each
-have their own Chrome data folder, so each one is its own device, already signed in:
+the same device, and the demo breaks (this is what went wrong on 10 Nov). **One browser window is one device.**
 
-| Window (place on screen) | Device | Signed in as | Opens |
-|---|---|---|---|
-| **Desk** (top left) | registration desk | DEO | Registration |
-| **Nurse** (top right) | tablet | Nurse | Triage |
-| **Doctor** (bottom left) | workstation | Doctor | Zone board |
-| **Wall** (bottom right) | staff wall board (TV) | nobody (a screen) | Wall board |
+There are two ways in:
+
+- **One screen at a time: the demo start page.** Open `http://localhost:8080` while signed out (or
+  `http://localhost:8080/api/v1/dev`). It shows one button per screen; one click opens that screen, already signed in.
+  Another button in the same window replaces the screen before. Good for showing one screen on a projector.
+- **All screens side by side: `open-ed.sh`.** It opens Chrome windows that each have their own Chrome data folder, so each
+  one is its own device, already signed in. `open-ed.sh --all` opens all six, in three columns:
+
+| Window (place on screen with `--all`) | Device | Signed in as | Opens | Who uses it |
+|---|---|---|---|---|
+| **Desk** (top left) | registration desk | DEO | Registration | the data entry operator registers arrivals |
+| **Nurse** (top middle) | tablet | Nurse | Triage | the triage nurse picks the zone |
+| **Doctor** (bottom left) | laptop | Doctor | Zone board | the ED doctor, most urgent first |
+| **Wall** (bottom middle) | staff wall TV | nobody (a screen) | Staff wall board | nurses and doctors at the station |
+| **Waiting room** (top right) | waiting-room TV | nobody (a screen) | "Now calling" display | patients and relatives |
+| **Overview** (bottom right) | laptop | Coordinator | Seven-site overview | the trial coordinator |
+
+Without `--all` it opens the first four in two columns (bigger windows); `--waiting-room` and `--overview` add one each, on
+top of the middle. The two TVs are separate kinds of device: the waiting-room TV is never paired as the staff wall TV.
 
 Everything is synthetic. The data folders are in `~/Library/Application Support/TriageHub demo/` and never touch your own
 Chrome profile.
@@ -37,14 +49,15 @@ Chrome profile.
    `docker compose down -v`, then steps 3 and 4 again.
 5. (Older one-off load, kept for tests: `load --profile demo` writes the same last 8 hours once, but nobody re-triages those
    patients afterwards, so after about half an hour more of them show "Re-triage … late". Use `live` for a demo.)
-6. Open the four windows:
+6. Open all six windows:
    ```bash
-   deploy/demo/open-ed.sh
+   deploy/demo/open-ed.sh --all
    ```
-   Each window shows "Dev sign-in" for a moment, then its screen. The first time, Chrome may show a welcome page in a window:
-   close that tab.
+   Each window shows the start page ("Open a screen") for a moment, then its screen. The first time, Chrome may show a
+   welcome page in a window: close that tab.
 
-If a screen locks (the padlock screen), tap the name and type the PIN **4821**.
+If a screen locks (the padlock screen), tap the name and type the PIN **4821**. The lock screen shows it as "Demo PIN: 4821"
+(on a demo stack only). The coordinator's window asks for the password `dev-only-pass` instead.
 
 ## During the demo
 
@@ -52,24 +65,37 @@ If a screen locks (the padlock screen), tap the name and type the PIN **4821**.
 - To show one screen bigger, press **Cmd+Plus** in that window (Cmd+0 resets the size).
 - The order that tells the story: Desk registers → Nurse triages (pick the patient from "Waiting") → Doctor re-triages or
   opens the patient from the board → Doctor records the disposition → the patient leaves the board and the Wall.
-- The seven-site overview (the trial coordinator's screen): run `deploy/demo/open-ed.sh --overview` to open a fifth window.
+- The seven-site overview (the trial coordinator's screen) is the bottom-right window with `--all`.
+- A screen closed by mistake: open `http://localhost:8080/api/v1/dev` in that window and click its button again.
 
 ## Options
 
 ```bash
-deploy/demo/open-ed.sh --hosted        # the hosted demo, https://triagehub-demo.onrender.com
-deploy/demo/open-ed.sh --overview      # also the coordinator's seven-site overview window
+deploy/demo/open-ed.sh --all           # all six screens in three columns
+deploy/demo/open-ed.sh                 # the four ED screens only, in two columns (bigger)
+deploy/demo/open-ed.sh --waiting-room  # the four, plus the waiting-room TV on top
+deploy/demo/open-ed.sh --overview      # the four, plus the coordinator's seven-site overview on top
+deploy/demo/open-ed.sh --hosted --all  # the hosted demo, https://triagehub-demo.onrender.com
 deploy/demo/open-ed.sh --scale 1       # normal text size (the default 0.75 fits more in each quarter of the screen)
-deploy/demo/open-ed.sh --reset         # forget the four devices and set them up again
+deploy/demo/open-ed.sh --reset         # forget the demo devices and set them up again
 deploy/demo/open-ed.sh --help
 ```
 
 - **Hosted:** the hosted app may take up to a minute to wake up; the script waits and says so if it is still asleep. If the
   hosted demo asks for a user name and password (the demo gate), type them in each window once.
-- **Run it once.** Running it again opens a second set of windows (the same four devices). To start over, quit the windows
+- **Run it once.** Running it again opens a second set of windows (the same devices). To start over, quit the windows
   (Cmd+Q in each) and run it again, or use `--reset`.
 - **"Storage not protected" (⚠ in the top bar):** Chrome has not promised to keep this window's saved work. It does not
   matter for the demo; it is the app being honest that an unsent triage could be lost if the browser cleared its storage.
+
+## Check the start page automatically
+
+Each button of the start page is checked against the running stack: it lands on its screen, signed in; the waiting-room TV
+reads the display and not the wall board; the lock screen shows the demo PIN (`web/e2e/demo-start.e2e.ts`, about a minute):
+
+```bash
+cd web && npx playwright test -c playwright.demo.config.ts demo-start
+```
 
 ## Check the whole flow automatically
 
@@ -78,7 +104,7 @@ it on the tablet, re-triages it as the doctor, checks the board ("by …", "With
 wall board and the overview. With the stack running and the demo data loaded:
 
 ```bash
-cd web && npx playwright test -c playwright.demo.config.ts
+cd web && npx playwright test -c playwright.demo.config.ts demo-flow
 ```
 
 `1 passed` means the demo works on this stack. Screenshots of every step land in `web/test-results/demo-flow/`. Against
