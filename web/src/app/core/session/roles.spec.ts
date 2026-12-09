@@ -77,6 +77,11 @@ describe('role routing', () => {
       expect(rerouteAfterRefresh('/registration', deo.staffId!, staff(['Nurse']))).toBe('/triage');
     });
 
+    it('moves a person signed in where a TV was paired off the TV screens', () => {
+      expect(rerouteAfterRefresh('/wall', null, staff(['Nurse']))).toBe('/triage');
+      expect(rerouteAfterRefresh('/display', null, staff(['Doctor']))).toBe('/board');
+    });
+
     it('opens a paired TV on its own screen from sign-in or the start, and leaves it there', () => {
       expect(rerouteAfterRefresh('/signin', null, { deviceKind: 'display', roles: [] })).toBe('/display');
       expect(rerouteAfterRefresh('/', null, { deviceKind: 'wall_board', roles: [] })).toBe('/wall');

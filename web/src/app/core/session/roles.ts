@@ -117,11 +117,14 @@ export function rerouteFor(url: string, session: Session | null): string | null 
   const roles: readonly string[] | undefined = (ROUTE_ROLES as Record<string, readonly string[]>)[
     first
   ];
+  // The two TV screens belong to their paired device only: a person signed in where a TV was paired goes home.
   const allowed = roles
     ? hasAnyRole(session, roles)
     : first === 'display'
       ? session?.deviceKind === 'display'
-      : first !== 'no-access';
+      : first === 'wall'
+        ? session?.deviceKind === 'wall_board'
+        : first !== 'no-access';
   const home = homeFor(session);
   return allowed || home === `/${first}` ? null : home;
 }

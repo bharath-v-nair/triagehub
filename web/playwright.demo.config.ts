@@ -8,7 +8,7 @@ import { defineConfig } from '@playwright/test';
 // DEMO_VIDEO=<file.webm> also records the four devices tiled 2×2 into one video (a backup of the live demo).
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: /demo-(flow|start)\.e2e\.ts$/,
+  testMatch: /[\\/]demo-(flow|start)\.e2e\.ts$/,
   reporter: 'line',
   workers: 1,
   retries: 0,
