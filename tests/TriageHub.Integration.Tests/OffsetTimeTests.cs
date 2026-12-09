@@ -34,7 +34,7 @@ public sealed class OffsetTimeTests(SessionEnvironment env) : IClassFixture<Sess
         var registered = await desk.SendAsync(HttpMethod.Post, "/api/v1/arrivals",
             RegistrationTests.Register(arrivalId, more: new { arrivedAt = "2027-03-03T11:15:00+05:30" }), activity: true);
         var triaged = await TriageTests.PostAsync(nurse, $"/api/v1/arrivals/{arrivalId}/triages",
-            TriageTests.Triage(new DateTimeOffset(2027, 3, 3, 11, 20, 0, Ist)));
+            TriageTests.Triage(new DateTimeOffset(2027, 3, 3, 11, 20, 0, Ist)), deviceTime: clock.Now.ToOffset(Ist));
 
         Assert.Equal(HttpStatusCode.Created, registered.StatusCode);
         var returned = (await Browser.JsonAsync(registered)).GetProperty("arrivedAt").GetDateTimeOffset();
@@ -42,6 +42,10 @@ public sealed class OffsetTimeTests(SessionEnvironment env) : IClassFixture<Sess
         Assert.Equal(TimeSpan.Zero, returned.Offset);
         Assert.Equal(arrivedAt.ToUnixTimeSeconds().ToString(), await EpochAsync($"select arrived_at from registration.arrival where id = '{arrivalId}'"));
         Assert.Equal(HttpStatusCode.Created, triaged.StatusCode);
+        var flags = (await Browser.JsonAsync(triaged)).GetProperty("validationFlags").EnumerateArray().Select(f => f.GetString()).ToList();
+        Assert.DoesNotContain("clock_skew", flags);
+        Assert.DoesNotContain("device_time_missing", flags);
+        Assert.DoesNotContain("performed_at_in_future", flags);
         Assert.Equal(new DateTimeOffset(2027, 3, 3, 5, 50, 0, TimeSpan.Zero).ToUnixTimeSeconds().ToString(),
             await EpochAsync($"select performed_at from triage.triage where arrival_id = '{arrivalId}'"));
     }
