@@ -44,12 +44,6 @@
         </p>
       }
 
-      @if (stuck() > 0) {
-        <p class="wall-stuck" role="status" data-testid="stuck">
-          <svg thIcon="alert"></svg>{{ stuckLine(stuck()) }}
-        </p>
-      }
-
       @if (needs().length > 0) {
         <section class="wall-needs" aria-labelledby="wn-h" data-testid="wall-needs">
           <h2 id="wn-h"><svg thIcon="alert"></svg>Needs doctor now</h2>
@@ -77,7 +71,7 @@
                 }
               }
               @for (t of n.tokens; track $index) {
-                <span class="tok"
+                <span class="tok" [class.has-day]="!!t.day"
                   >{{ t.token }}
                   @if (t.day) {
                     <small class="tok-day">{{ t.day }}</small>
@@ -87,6 +81,12 @@
             </span>
           }
         </section>
+      }
+
+      @if (stuck() > 0) {
+        <p class="wall-stuck" role="status" data-testid="stuck">
+          <svg thIcon="alert"></svg>{{ stuckLine(stuck()) }}
+        </p>
       }
 
       @for (g of groups(); track g.zone) {

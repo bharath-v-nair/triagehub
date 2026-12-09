@@ -527,6 +527,12 @@ describe('open over 24 h: "check: still here?" (ADR 0024 §1)', () => {
     );
   });
 
+  it('fail safe: an arrival time that is not a date is never set aside, whatever the server wait says', () => {
+    expect(stuck(row({ zone: 'green', arrivedAt: 'not a date', waitingMinutes: 3 * DAY }))).toBe(
+      false,
+    );
+  });
+
   it('openLong labels a Red kept on screen: "open 26 d · check"', () => {
     expect(openLong(row({ zone: 'red', arrivedAt: at(-26 * DAY - 30) }))).toBe('open 26 d · check');
     expect(openLong(row({ zone: 'red', arrivedAt: at(-60) }))).toBeNull();
@@ -616,6 +622,8 @@ describe('long durations on the board (ADR 0024 §2)', () => {
     expect(shorts).toContain('Re-triage 26 d late');
     expect(shorts).toContain('26 d over');
     expect(retriageNote(r, T)?.text).toBe('critical · re-triage overdue 26 d');
+    // The chips' spoken text (their accessible description) reads days too, never "37899 min".
+    for (const c of rowStatus(r, T)) expect(c.full).not.toMatch(/\d{4,}\s*min/);
   });
 
   it('the token of an earlier IST day carries its date', () => {

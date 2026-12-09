@@ -407,7 +407,7 @@ export function rowStatus(r: BoardRow, now: number): StatusItem[] {
       tone: w.level === 'critical' ? 'critical' : 'late',
       icon: 'timer',
       short: `${duration(w.over)} over`,
-      full: `${w.level === 'critical' ? 'Critical: ' : ''}${waited}, ${w.over} min over the ${zone} target (${w.target} min).`,
+      full: `${w.level === 'critical' ? 'Critical: ' : ''}${waited}, ${duration(w.over)} over the ${zone} target (${w.target} min).`,
     });
   else if (w.level === 'due')
     add(8, {
@@ -504,7 +504,8 @@ export function triagedByChip(r: Pick<BoardRow, 'triagedByName' | 'triagedByRole
 
 /** Red on screen: the zone, the rules, or a nurse's lowering of Red (ADR 0023) says Red. */
 const redLike = (r: BoardRow) => r.zone === 'red' || r.rulesZone === 'red' || !!r.nurseZone;
-const openOverDay = (r: BoardRow) => !!r.arrivedAt && r.waitingMin > STUCK_AFTER_MIN;
+const openOverDay = (r: BoardRow) =>
+  !!r.arrivedAt && !Number.isNaN(Date.parse(r.arrivedAt)) && r.waitingMin > STUCK_AFTER_MIN;
 
 /**
  * Open over 24 h with no disposition: "check: still here?", set aside from the zone groups and the TV's tiles (ADR 0024

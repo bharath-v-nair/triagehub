@@ -109,6 +109,11 @@ export class BoardScreen {
   protected readonly rows = computed(() => this.#split().current);
   /** "Open over 24 h: check if still here", oldest first. */
   protected readonly stuckRows = computed(() => this.#split().stuck);
+  /** The set-aside rows the search matches (all of them with no search); a match opens the group (ADR 0024 §1). */
+  protected readonly stuckShown = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    return q ? this.stuckRows().filter((r) => matches(r, q)) : this.stuckRows();
+  });
   protected readonly openLong = openLong;
   protected readonly duration = duration;
   protected readonly needs = computed(() => needs(this.rows()));
@@ -139,11 +144,7 @@ export class BoardScreen {
   /** The groups this filter and search show; "no signs of life" is in the band only. */
   protected readonly groups = computed(() => {
     const q = this.query().trim().toLowerCase();
-    const found = q
-      ? this.rows().filter(
-          (r) => r.token.toLowerCase().includes(q) || r.name.toLowerCase().includes(q),
-        )
-      : this.rows();
+    const found = q ? this.rows().filter((r) => matches(r, q)) : this.rows();
     const f = this.filter();
     return zoneGroups(inGroup(found, f)).filter((g) => f === 'all' || g.zone === f);
   });
@@ -306,3 +307,6 @@ export class BoardScreen {
     return min < 1 ? 'less than a minute ago' : `${min} min ago`;
   }
 }
+
+const matches = (r: BoardRow, q: string) =>
+  r.token.toLowerCase().includes(q) || r.name.toLowerCase().includes(q);

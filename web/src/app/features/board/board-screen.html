@@ -289,6 +289,9 @@
     @if (shownCount() === 0) {
       <p class="hint pad">
         Nobody here{{ query() ? ' matches "' + query() + '"' : ' in this zone' }}.
+        @if (query() && stuckShown().length > 0) {
+          {{ stuckShown().length }} in "Open over 24 h" below.
+        }
       </p>
     }
   </div>
@@ -371,14 +374,20 @@
 
 @if (stuckRows().length > 0) {
   <!-- Closed by default: a flood of old arrivals never pushes the zones off a 720 px screen (ADR 0024 §1). -->
-  <details class="stuck needs board-grid" data-testid="stuck-group">
+  <h2 class="sr-only" id="stuck-title">Open over 24 h: check if still here</h2>
+  <details
+    class="stuck needs board-grid"
+    data-testid="stuck-group"
+    aria-labelledby="stuck-title"
+    [open]="!!query().trim() && stuckShown().length > 0"
+  >
     <summary class="stuck-h">
-      <h2><svg thIcon="alert"></svg>Open over 24 h: check if still here</h2>
+      <span class="title"><svg thIcon="alert"></svg>Open over 24 h: check if still here</span>
       <span class="count" data-testid="stuck-count">{{ stuckRows().length }}</span>
       <span class="hint">Not in the zones above · the nurse in charge checks who has left</span>
     </summary>
     <ul>
-      @for (r of stuckRows(); track r.arrivalId) {
+      @for (r of stuckShown(); track r.arrivalId) {
         <li data-testid="stuck-row">
           <a class="tok" [routerLink]="['/board', r.arrivalId]"
             ><span class="sr-only">Open </span

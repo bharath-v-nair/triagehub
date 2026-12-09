@@ -606,9 +606,11 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.tok-day,
+.tok-day {
+  color: var(--muted-foreground);
+}
 .open-long,
-.stuck :is(h2, .age) {
+.stuck :is(.title, .age) {
   color: var(--late-fg);
 }
 .stuck {
@@ -623,11 +625,10 @@
   gap: 4px 10px;
   padding: 6px 14px;
 }
-.stuck h2 {
+.stuck .title {
   display: flex;
   gap: 8px;
-  margin: 0;
-  font-size: 1em;
+  font-weight: 700;
 }
 .stuck svg {
   width: 1.1em;

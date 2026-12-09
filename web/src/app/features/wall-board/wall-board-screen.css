@@ -286,27 +286,33 @@
   align-items: center;
   gap: 14px;
   margin: 0;
-  padding: 8px 18px;
-  border: 2px solid var(--timer-due-soon-edge);
-  border-radius: var(--radius-lg);
-  background: var(--timer-due-soon-tint);
-  color: var(--timer-due-soon-fg);
-  font-size: 28px;
-  font-weight: 700;
+  padding: 0 18px;
+  color: var(--muted-foreground);
+  font-size: 26px;
+  font-weight: 500;
 }
 .wall-stuck svg {
   width: 1em;
   height: 1em;
   flex: none;
 }
-/* An earlier day's token (ADR 0024 §4): the date sits under the number, so "101" and "101 · 13 Nov" never look alike. */
+/* An earlier day's token (ADR 0024 §4), muted: the date sits under the number on a tile, tight beside it in the needs strip, so "101" and "101 · 13 Nov" never look alike. */
 .tok-day {
-  margin-left: 6px;
+  margin-left: 4px;
   font-family: var(--font-sans);
   font-size: 22px;
   font-weight: 700;
   line-height: 1.1;
-  color: var(--timer-due-soon-fg);
+  color: var(--muted-foreground);
+}
+/* In "Needs doctor now" a dated token keeps a clear gap before the next token. */
+.wall-needs .tok.has-day {
+  display: inline-flex;
+  align-items: baseline;
+  margin-inline-end: 14px;
+}
+.wall-needs .tok-day {
+  margin-left: 6px;
 }
 .wall-item .tok-day {
   margin-left: 0;

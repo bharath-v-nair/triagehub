@@ -66,6 +66,10 @@ test.describe('S5 board: open over 24 h, long waits, untriaged waits, old tokens
 
     const rows = page.getByTestId('board-row');
     await expect(rows).toHaveCount(5);
+    // A real heading (screen readers list it), not text inside the disclosure's button.
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Open over 24 h: check if still here' }),
+    ).toHaveCount(1);
     const stuck = page.getByTestId('stuck-group');
     await expect(stuck).toContainText('Open over 24 h: check if still here');
     await expect(page.getByTestId('stuck-count')).toHaveText('3');
@@ -96,6 +100,15 @@ test.describe('S5 board: open over 24 h, long waits, untriaged waits, old tokens
     await expect(page.getByTestId('needs-row').first()).toContainText(
       new RegExp(`101\\s*${istDate(26 * DAY + 32)}`),
     );
+    // Search finds a set-aside arrival too: the group opens on the match and says so (a nurse closing one who left).
+    await stuck.locator('summary').click();
+    await expect(page.getByTestId('stuck-row').first()).toBeHidden();
+    await page.getByLabel('Find token or name').fill('090');
+    await expect(page.getByTestId('stuck-row')).toHaveCount(1);
+    await expect(page.getByTestId('stuck-row')).toBeVisible();
+    await expect(page.getByText('1 in "Open over 24 h" below')).toBeVisible();
+    await page.getByLabel('Find token or name').fill('');
+
     // Long waits in hours, never thousands of minutes.
     await expect(rows.filter({ hasText: '042' })).toContainText('2 h 50');
     expect(await page.locator('body').innerText()).not.toMatch(/\d{4,}\s*min/);

@@ -122,7 +122,8 @@ export function wallSplit(rows: WallRow[]): { current: WallRow[]; stuck: number 
 }
 
 /** The wall's one line for the arrivals set aside: who acts and what to do. */
-export const stuckLine = (n: number) => `${n} open over 24 h · nurse in charge: check who has left`;
+export const stuckLine = (n: number) =>
+  `${n} more open over 24 h, not counted · nurse in charge: check who has left`;
 
 export type WallDensity = 'normal' | 'compact' | 'dense';
 

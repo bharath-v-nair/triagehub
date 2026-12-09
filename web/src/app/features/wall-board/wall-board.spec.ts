@@ -373,8 +373,12 @@ describe('the wall with arrivals open over 24 h (ADR 0024)', () => {
     const w = wallSplit(rows);
     expect(w.current.map((r) => r.token)).toEqual(['103', '104']);
     expect(w.stuck).toBe(2);
-    expect(stuckLine(w.stuck)).toBe('2 open over 24 h · nurse in charge: check who has left');
-    expect(stuckLine(1)).toBe('1 open over 24 h · nurse in charge: check who has left');
+    expect(stuckLine(w.stuck)).toBe(
+      '2 more open over 24 h, not counted · nurse in charge: check who has left',
+    );
+    expect(stuckLine(1)).toBe(
+      '1 more open over 24 h, not counted · nurse in charge: check who has left',
+    );
     expect(wallNeeds(w.current).flatMap((n) => n.row.token)).toEqual(['103']);
   });
 

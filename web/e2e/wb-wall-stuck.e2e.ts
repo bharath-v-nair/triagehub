@@ -58,7 +58,7 @@ for (const [w, h] of [
       await openWall(page, wallApi(items));
 
       await expect(page.getByTestId('stuck')).toHaveText(
-        '41 open over 24 h · nurse in charge: check who has left',
+        '41 more open over 24 h, not counted · nurse in charge: check who has left',
       );
       await expect(page.getByTestId('census')).toHaveText(`${items.length - 41} in department`);
       await expect(page.getByTestId('overfull')).toHaveCount(0);
