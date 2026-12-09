@@ -8,6 +8,8 @@ import {
   wallLayout,
   wallNeeds,
   wallRows,
+  stuckLine,
+  wallSplit,
 } from './wall-board';
 import { rowStatus } from '../board/board';
 
@@ -175,6 +177,7 @@ describe('tileStatus (the doctor board chip items, never calmer than the board)'
     expect(one({ zone: 'yellow', withDoctor: 'Dr Anil K', stage: 'seen' })).toEqual({
       parts: [],
       with: 'With Dr Anil K',
+      open: null,
     });
     expect(one({ zone: 'yellow', stage: 'seen' })?.with).toBe('With doctor');
     expect(one({ zone: 'green', arrivedAt: at(-5) })).toBeNull();
@@ -338,5 +341,83 @@ describe('rowBudget (fill the screen before anything goes behind "+N more")', ()
   it('then cuts rows that hold action tiles, down to one row per group, so the wall never runs off the screen (D1)', () => {
     expect(rowBudget([g('red', 1), g('yellow', 2, 2), g('green', 6, 6)], 4)).toEqual([1, 1, 2]);
     expect(rowBudget([g('red', 1), g('yellow', 2, 2), g('green', 6, 6)], 2)).toEqual([1, 1, 1]);
+  });
+});
+
+describe('the wall with arrivals open over 24 h (ADR 0024)', () => {
+  const DAY = 24 * 60;
+
+  it('sets aside non-Red arrivals open over 24 h: off the tiles, the count and "Needs doctor now", one line instead', () => {
+    const rows = wallRows(
+      [
+        item({ token: '101', zone: 'yellow', arrivedAt: at(-26 * DAY) }),
+        item({
+          token: '102',
+          zone: 'green',
+          alert: true,
+          rulesZone: 'yellow',
+          arrivedAt: at(-3 * DAY),
+        }),
+        item({ token: '103', zone: 'red', arrivedAt: at(-26 * DAY) }),
+        item({ token: '104', zone: 'green', arrivedAt: at(-20) }),
+      ],
+      T,
+    );
+    const w = wallSplit(rows);
+    expect(w.current.map((r) => r.token)).toEqual(['103', '104']);
+    expect(w.stuck).toBe(2);
+    expect(stuckLine(w.stuck)).toBe('2 open over 24 h · nurse in charge: check who has left');
+    expect(stuckLine(1)).toBe('1 open over 24 h · nurse in charge: check who has left');
+    expect(wallNeeds(w.current).flatMap((n) => n.row.token)).toEqual(['103']);
+  });
+
+  it('a Red open over 24 h stays a tile, labelled "open 26 d · check"', () => {
+    const [red] = wallRows([item({ zone: 'red', arrivedAt: at(-26 * DAY - 5) })], T);
+    expect(tileStatus(red!, T)?.open).toBe('open 26 d · check');
+    const [fresh] = wallRows([item({ zone: 'red', arrivedAt: at(-5) })], T);
+    expect(tileStatus(fresh!, T)?.open ?? null).toBeNull();
+  });
+
+  it('an earlier day\'s token shows its date in "Needs doctor now" too', () => {
+    const rows = wallRows(
+      [item({ token: '101', zone: 'red', arrivedAt: '2026-11-08T10:00:00Z' })],
+      T,
+    );
+    expect(needGroups(wallNeeds(rows))[0]!.tokens).toEqual(['101 · 8 Nov']);
+  });
+
+  it("a tile's late wait and re-triage read in days, never 37899 min", () => {
+    const [r] = wallRows(
+      [
+        item({
+          zone: 'red',
+          arrivedAt: at(-37931),
+          timerState: 'overdue',
+          nextRetriageDueAt: at(-37899),
+        }),
+      ],
+      T,
+    );
+    const shorts = tileStatus(r!, T)!.parts.map((p) => p.short);
+    expect(shorts.join(' ')).not.toMatch(/\d{4,}/);
+    expect(shorts).toContain('26 d over');
+  });
+
+  it('an untriaged patient over 10 min is a violet "Triage overdue" tile, never behind "+N more"', () => {
+    const rows = wallRows(
+      [
+        item({ token: '118', zone: null, stage: 'registered', arrivedAt: at(-118) }),
+        ...Array.from({ length: 6 }, () =>
+          item({ zone: null, stage: 'registered', arrivedAt: at(-2) }),
+        ),
+      ],
+      T,
+    );
+    const late = rows.find((r) => r.token === '118')!;
+    expect(tileStatus(late, T)!.parts[0]).toMatchObject({
+      tone: 'critical',
+      short: 'Triage overdue 108 min',
+    });
+    expect(fitWall(rows, 3).shown).toContain(late);
   });
 });

@@ -116,7 +116,7 @@
         @let r = n.row;
         @let t = needText(n);
         <li data-testid="needs-row">
-          <span class="tok">{{ r.token }}</span>
+          <span class="tok">{{ tokenText(r) }}</span>
           <span class="who"
             ><strong>{{ r.name }}</strong>
             <span class="hint">{{ sexAge(r.sex, r.ageYears) }}</span></span
@@ -183,7 +183,7 @@
 
 @if (feed.state() === 'loading' && rows().length === 0) {
   <p class="hint pad" role="status">Loading the board…</p>
-} @else if (rows().length === 0 && feed.state() === 'ok') {
+} @else if (rows().length === 0 && stuckRows().length === 0 && feed.state() === 'ok') {
   <p class="hint pad">No open arrivals.</p>
 } @else if (layout() === 'table') {
   <div class="table-wrap board-grid" tabindex="0" role="region" aria-label="Board">
@@ -231,8 +231,11 @@
                     } @else {
                       <span class="zs-none" aria-hidden="true"></span>
                     }
-                    <span class="tok">{{ r.token }}</span></a
-                  >
+                    <span class="tok">{{ r.token }}</span>
+                    @if (r.tokenDay) {
+                      <span class="tok-day">{{ r.tokenDay }}</span>
+                    }
+                  </a>
                 </td>
                 <td class="pt">
                   <span class="pt-in"
@@ -307,7 +310,7 @@
               [attr.data-act]="act().has(r.arrivalId) || null"
             >
               <a class="tok" [routerLink]="['/board', r.arrivalId]"
-                ><span class="sr-only">Open </span>{{ r.token }}</a
+                ><span class="sr-only">Open </span>{{ tokenText(r) }}</a
               >
               <span class="nm" [title]="r.name">{{ r.name }}</span>
               @if (r.seen) {
@@ -348,4 +351,26 @@
       </section>
     }
   </div>
+}
+
+@if (stuckRows().length > 0) {
+  <section class="stuck needs board-grid" aria-labelledby="stuck-t" data-testid="stuck-group">
+    <div class="stuck-h">
+      <h2 id="stuck-t"><svg thIcon="alert"></svg>Open over 24 h: check if still here</h2>
+      <span class="count" data-testid="stuck-count">{{ stuckRows().length }}</span>
+      <span class="hint">Not in the zones above · the nurse in charge checks who has left</span>
+    </div>
+    <ul>
+      @for (r of stuckRows(); track r.arrivalId) {
+        <li data-testid="stuck-row">
+          <a class="tok" [routerLink]="['/board', r.arrivalId]"
+            ><span class="sr-only">Open </span>{{ tokenText(r) }}</a
+          >
+          <span class="nm" [title]="r.name">{{ r.name }}</span>
+          <th-zone-chip [zone]="r.zone" size="sm" />
+          <span class="age" data-testid="stuck-age">open {{ duration(r.waitingMin) }}</span>
+        </li>
+      }
+    </ul>
+  </section>
 }

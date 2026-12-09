@@ -8,7 +8,10 @@ import {
   fitColumn,
   hasAlert,
   needs,
+  openLong,
   rowStatus,
+  splitStuck,
+  tokenText,
   urgency,
 } from '../board/board';
 
@@ -61,6 +64,8 @@ export function wallRows(items: WallBoardItem[], now: number): WallRow[] {
 export interface TileStatus {
   parts: Pick<StatusItem, 'tone' | 'icon' | 'short'>[];
   with: string | null;
+  /** A Red kept on the wall though open over 24 h: "open 26 d · check" (ADR 0024 §1); else null. */
+  open: string | null;
 }
 
 /** Two pills fit a tile read at 3–5 m; a third need is on the doctor's board and in "Needs doctor now". */
@@ -76,7 +81,8 @@ export function tileStatus(r: WallRow, now: number): TileStatus | null {
     .slice(0, TILE_PARTS)
     .map(({ tone, icon, short }) => ({ tone, icon, short }));
   const withWho = r.withDoctor ? `With ${r.withDoctor}` : r.seen ? 'With doctor' : null;
-  return parts.length || withWho ? { parts, with: withWho } : null;
+  const open = openLong(r);
+  return parts.length || withWho || open ? { parts, with: withWho, open } : null;
 }
 
 /** "Needs doctor now" on the TV: the board's own list (no signs of life, rules more urgent, Red not seen, unknown zone). */
@@ -99,11 +105,23 @@ export function needGroups(list: Need<WallRow>[]): NeedGroup[] {
   for (const { row, kind } of list) {
     const rulesZone = kind === 'rules' ? (row.rulesZone ?? null) : null;
     const g = out.find((o) => o.kind === kind && o.rulesZone === rulesZone);
-    if (g) g.tokens.push(row.token);
-    else out.push({ kind, rulesZone, tokens: [row.token] });
+    if (g) g.tokens.push(tokenText(row));
+    else out.push({ kind, rulesZone, tokens: [tokenText(row)] });
   }
   return out;
 }
+
+/**
+ * The wall's rows and how many are set aside as open over 24 h (ADR 0024 §1): those are no tile, not in "in department",
+ * "too many to fit" or "Needs doctor now"; one line counts them. A Red or "no signs of life" arrival is never set aside.
+ */
+export function wallSplit(rows: WallRow[]): { current: WallRow[]; stuck: number } {
+  const { current, stuck } = splitStuck(rows);
+  return { current, stuck: stuck.length };
+}
+
+/** The wall's one line for the arrivals set aside: who acts and what to do. */
+export const stuckLine = (n: number) => `${n} open over 24 h · nurse in charge: check who has left`;
 
 export type WallDensity = 'normal' | 'compact' | 'dense';
 

@@ -23,3 +23,16 @@ describe('waitNote (every timer state has words, ADR 0019 §4)', () => {
     expect(waitNote(row(null, 9, { noSignsOfLife: true }))).toBe('since arrival');
   });
 });
+
+describe('waitNote: untriaged and long waits (ADR 0024)', () => {
+  it('an untriaged wait is against the 10 min triage target, never "for a doctor"', () => {
+    expect(waitNote(row(null, 5))).toBe('');
+    expect(waitNote(row(null, 8))).toBe('2 min to triage target');
+    expect(waitNote(row(null, 118))).toBe('triage overdue 108 min');
+  });
+
+  it('a very late wait reads in hours or days', () => {
+    expect(waitNote(row('green', 270))).toBe('critical · 2 h 30 over target');
+    expect(waitNote(row('yellow', 37931))).toBe('critical · 26 d over target');
+  });
+});

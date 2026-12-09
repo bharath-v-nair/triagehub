@@ -44,6 +44,12 @@
         </p>
       }
 
+      @if (stuck() > 0) {
+        <p class="wall-stuck" role="status" data-testid="stuck">
+          <svg thIcon="alert"></svg>{{ stuckLine(stuck()) }}
+        </p>
+      }
+
       @if (needs().length > 0) {
         <section class="wall-needs" aria-labelledby="wn-h" data-testid="wall-needs">
           <h2 id="wn-h"><svg thIcon="alert"></svg>Needs doctor now</h2>
@@ -110,7 +116,12 @@
                   data-testid="tile"
                   [animate.enter]="arrive()"
                 >
-                  <span class="tok">{{ r.token }}</span>
+                  <span class="tok"
+                    >{{ r.token }}
+                    @if (r.tokenDay) {
+                      <small class="tok-day">{{ r.tokenDay }}</small>
+                    }
+                  </span>
                   <span class="meta">
                     @if (!r.seen) {
                       <th-wait [row]="r" [note]="false" />
@@ -130,6 +141,9 @@
                   }
                   @if (st?.with) {
                     <span class="st with">{{ st!.with }}</span>
+                  }
+                  @if (st?.open) {
+                    <span class="st open-long" data-testid="open-long">{{ st!.open }}</span>
                   }
                 </li>
               }

@@ -14,6 +14,12 @@ import {
   waitState,
   triagedByChip,
   zoneGroups,
+  STUCK_AFTER_MIN,
+  TRIAGE_TARGET_MIN,
+  openLong,
+  splitStuck,
+  stuck,
+  tokenText,
 } from './board';
 
 const T = Date.parse('2026-10-29T10:00:00Z');
@@ -154,8 +160,8 @@ describe('waitState (wait for a doctor against the zone target, ADR 0019 §2)', 
     ).toMatchObject({ level: 'over', target: 10, over: 3, against: 'red' });
   });
 
-  it('has no target before triage or for an unknown zone, and is critical for no signs of life', () => {
-    expect(wait({ zone: NONE }).level).toBe('none');
+  it('has no target for an unknown zone, the triage target before triage (ADR 0024 §3), and is critical for no signs of life', () => {
+    expect(wait({ zone: NONE })).toMatchObject({ target: 10, triage: true });
     expect(wait({ zone: 'purple' as BoardItem['zone'] }).level).toBe('none');
     expect(wait({ zone: NONE, status: 'awaiting_death_confirmation' }).level).toBe('critical');
   });
@@ -413,7 +419,7 @@ describe('rowStatus (one chip per row, most urgent first)', () => {
     const alerts = new Map([[a.arrivalId!, { reasons: ['offline_conflict'] }]]);
     const [r] = boardRows([a], [], alerts, T);
     const st = rowStatus(r, T);
-    expect(st[0]).toMatchObject({ tone: 'critical', short: '180 min over' });
+    expect(st[0]).toMatchObject({ tone: 'critical', short: '3 h 00 over' });
     expect(st.map((s) => s.short)).toContain('Check triage');
   });
 
@@ -487,5 +493,141 @@ describe('who triaged, for the row chip (ADR 0022)', () => {
 
   it('names nobody before the first triage', () => {
     expect(triagedByChip({ triagedByName: null, triagedByRole: null })).toBeNull();
+  });
+});
+
+describe('open over 24 h: "check: still here?" (ADR 0024 §1)', () => {
+  const DAY = 24 * 60;
+  const row = (o: Partial<BoardItem>) => boardRows([item(o)], [], new Set(), T)[0]!;
+
+  it('one named constant: 24 h', () => {
+    expect(STUCK_AFTER_MIN).toBe(DAY);
+  });
+
+  it('an arrival open more than 24 h is set aside; at 24 h or less it is not', () => {
+    expect(stuck(row({ zone: 'yellow', arrivedAt: at(-DAY - 1) }))).toBe(true);
+    expect(stuck(row({ zone: 'yellow', arrivedAt: at(-DAY) }))).toBe(false);
+    expect(stuck(row({ zone: NONE, stage: 'registered', arrivedAt: at(-26 * DAY) }))).toBe(true);
+  });
+
+  it('fail safe: never a Red, rules-say-Red, or no-signs-of-life arrival, nor one with no arrival time', () => {
+    expect(stuck(row({ zone: 'red', arrivedAt: at(-26 * DAY) }))).toBe(false);
+    const rules = boardRows(
+      [item({ arrivalId: 'r1', zone: 'green', arrivedAt: at(-26 * DAY) })],
+      [],
+      new Map([['r1', { reasons: ['rules_more_urgent'], serverZone: 'red' }]]),
+      T,
+    )[0]!;
+    expect(stuck(rules)).toBe(false);
+    expect(
+      stuck(row({ zone: NONE, status: 'awaiting_death_confirmation', arrivedAt: at(-2 * DAY) })),
+    ).toBe(false);
+    expect(stuck(row({ zone: 'green', arrivedAt: undefined, waitingMinutes: 3 * DAY }))).toBe(
+      false,
+    );
+  });
+
+  it('openLong labels a Red kept on screen: "open 26 d · check"', () => {
+    expect(openLong(row({ zone: 'red', arrivedAt: at(-26 * DAY - 30) }))).toBe('open 26 d · check');
+    expect(openLong(row({ zone: 'red', arrivedAt: at(-60) }))).toBeNull();
+  });
+
+  it("splitStuck keeps the board's rows in order and lists the set-aside oldest first", () => {
+    const rows = boardRows(
+      [
+        item({ token: '201', arrivedAt: at(-30) }),
+        item({ token: '202', arrivedAt: at(-2 * DAY) }),
+        item({ token: '203', zone: 'red', arrivedAt: at(-3 * DAY) }),
+        item({ token: '204', arrivedAt: at(-5 * DAY) }),
+      ],
+      [],
+      new Set(),
+      T,
+    );
+    const { current, stuck: aside } = splitStuck(rows);
+    expect(current.map((r) => r.token)).toEqual(['201', '203']);
+    expect(aside.map((r) => r.token)).toEqual(['204', '202']);
+  });
+});
+
+describe('untriaged wait: triage overdue after 10 min (ADR 0024 §3)', () => {
+  const row = (min: number) =>
+    boardRows(
+      [item({ zone: NONE, stage: 'registered', arrivedAt: at(-min) })],
+      [],
+      new Set(),
+      T,
+    )[0]!;
+
+  it('one named constant: 10 min (the Red target)', () => {
+    expect(TRIAGE_TARGET_MIN).toBe(10);
+  });
+
+  it('quiet up to 10 min, late after it, critical past twice it; needs action, so never hidden', () => {
+    expect(waitState(row(7)).level).toBe('ok');
+    expect(waitState(row(9)).level).toBe('due');
+    expect(hasAlert(row(10))).toBe(false);
+    expect(waitState(row(11)).level).toBe('over');
+    expect(hasAlert(row(11))).toBe(true);
+    expect(waitState(row(118)).level).toBe('critical');
+    expect(fitColumn([row(118), row(1), row(2)], 1).shown.map((r) => r.waitingMin)).toEqual([118]);
+  });
+
+  it('the chip says "Triage overdue N min" (minutes past the target), violet, never "for a doctor"', () => {
+    const [s] = rowStatus(row(118), T);
+    expect(s).toMatchObject({ tone: 'critical', short: 'Triage overdue 108 min' });
+    expect(s!.full).toContain('Not triaged');
+    expect(s!.full).not.toContain('doctor');
+    expect(rowStatus(row(15), T)[0]).toMatchObject({ tone: 'late', short: 'Triage overdue 5 min' });
+  });
+
+  it('a nurse acts, not a doctor: not in "Needs doctor now"', () => {
+    expect(needs([row(118)])).toEqual([]);
+  });
+
+  it('the Not triaged group carries the 10 min target and counts who is over it', () => {
+    const g = zoneGroups([row(118), row(3)]).find((x) => x.zone === 'none')!;
+    expect(g.target).toBe(10);
+    expect(g.late).toBe(1);
+  });
+
+  it('a triaged Black arrival has no triage wait', () => {
+    const b = boardRows([item({ zone: 'black', arrivedAt: at(-60) })], [], new Set(), T)[0]!;
+    expect(waitState(b).level).toBe('none');
+  });
+});
+
+describe('long durations on the board (ADR 0024 §2)', () => {
+  it('a re-triage 26 days late reads "Re-triage 26 d late"; a wait over target in days', () => {
+    const r = boardRows(
+      [
+        item({
+          zone: 'yellow',
+          arrivedAt: at(-37931),
+          timerState: 'overdue',
+          nextRetriageDueAt: at(-37899),
+        }),
+      ],
+      [],
+      new Set(),
+      T,
+    )[0]!;
+    const shorts = rowStatus(r, T).map((s) => s.short);
+    expect(shorts).toContain('Re-triage 26 d late');
+    expect(shorts).toContain('26 d over');
+    expect(retriageNote(r, T)?.text).toBe('critical · re-triage overdue 26 d');
+  });
+
+  it('the token of an earlier IST day carries its date', () => {
+    const [old, today] = boardRows(
+      [item({ arrivedAt: '2026-10-27T10:00:00Z' }), item({ arrivedAt: at(-5) })],
+      [],
+      new Set(),
+      T,
+    );
+    expect(old!.tokenDay).toBe('27 Oct');
+    expect(tokenText(old!)).toBe(`${old!.token} · 27 Oct`);
+    expect(today!.tokenDay).toBeNull();
+    expect(tokenText(today!)).toBe(today!.token);
   });
 });

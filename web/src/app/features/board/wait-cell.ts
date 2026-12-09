@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { zoneWord } from '../../ui/zone-chip';
 import { type BoardRow, waitState } from './board';
+import { duration, durationParts } from './duration';
 
 type WaitIn = Pick<BoardRow, 'zone' | 'rulesZone' | 'waitingMin' | 'seen' | 'noSignsOfLife'>;
 
@@ -8,10 +9,14 @@ type WaitIn = Pick<BoardRow, 'zone' | 'rulesZone' | 'waitingMin' | 'seen' | 'noS
 export function waitNote(r: WaitIn): string {
   if (r.noSignsOfLife) return 'since arrival';
   const w = waitState(r);
+  if (w.triage) {
+    if (w.level === 'critical' || w.level === 'over') return `triage overdue ${duration(w.over)}`;
+    return w.level === 'due' && w.target ? `${duration(w.target - w.min)} to triage target` : '';
+  }
   const against = w.against ? ` ${zoneWord(w.against)}` : '';
-  if (w.level === 'critical') return `critical · ${w.over} min over${against} target`;
-  if (w.level === 'over') return `${w.over} min over${against} target`;
-  if (w.level === 'due' && w.target) return `${w.target - w.min} min to${against} target`;
+  if (w.level === 'critical') return `critical · ${duration(w.over)} over${against} target`;
+  if (w.level === 'over') return `${duration(w.over)} over${against} target`;
+  if (w.level === 'due' && w.target) return `${duration(w.target - w.min)} to${against} target`;
   return '';
 }
 
@@ -29,7 +34,13 @@ export function waitNote(r: WaitIn): string {
       @if (w.level === 'seen') {
         <span class="wait-note">Seen</span>
       } @else {
-        <span class="wait-n">{{ w.min }}<small>min</small></span>
+        @let d = parts();
+        <span class="wait-n"
+          >{{ d.n }}
+          @if (d.unit) {
+            <small>{{ d.unit }}</small>
+          }
+        </span>
         @if (bar() && w.target) {
           <span class="wait-bar" aria-hidden="true"><i [style.width.%]="w.ratio * 100"></i></span>
         }
@@ -65,4 +76,6 @@ export class WaitCell {
   readonly note = input(true);
   protected readonly wait = computed(() => waitState(this.row()));
   protected readonly text = computed(() => waitNote(this.row()));
+  /** "42 min", "2 h 05", "26 d" (ADR 0024 §2). */
+  protected readonly parts = computed(() => durationParts(this.wait().min));
 }
