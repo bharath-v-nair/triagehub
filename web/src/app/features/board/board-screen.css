@@ -607,6 +607,7 @@
   white-space: nowrap;
 }
 .bt .tk .tok-day,
+.open-long,
 .stuck :is(h2, .age) {
   color: var(--late-fg);
 }
@@ -650,6 +651,7 @@
   font-size: 1.125rem;
   color: inherit;
 }
+.open-long,
 .stuck .age {
   font-weight: 700;
 }

@@ -261,6 +261,9 @@
                   @if (r.seen) {
                     <span class="st-dr">{{ withShort(r) }}</span>
                   }
+                  @if (openLong(r); as o) {
+                    <span class="open-long" data-testid="open-long">{{ o }}</span>
+                  }
                 </td>
                 <td class="cw">
                   @if (r.seen) {
@@ -330,6 +333,9 @@
               <span class="l3">
                 @if (st.length > 0) {
                   <th-status-chip [items]="st" [pulse]="act().has(r.arrivalId)" />
+                }
+                @if (openLong(r); as o) {
+                  <span class="open-long" data-testid="open-long">{{ o }}</span>
                 }
                 @if (r.seen) {
                   <span class="with" [title]="withName(r)"
