@@ -341,7 +341,15 @@ export function rowStatus(r: BoardRow, now: number): StatusItem[] {
     const n = Number.isNaN(min) || (due ? min < 0 : min > 0) ? '' : `${Math.abs(min)} min`;
     // Fail safe: any state other than due soon or plain overdue (critical, or one this app does not know) is critical.
     const critical = !due && r.timer !== 'overdue';
-    if (due)
+    // The due minute itself reads "due now", never "0 min late" or "in 0 min" (workflow defect D1).
+    if (min === 0)
+      add(due ? 7 : critical ? 3 : 5, {
+        tone: due ? 'soon' : critical ? 'critical' : 'late',
+        icon: due ? 'clock' : 'alert',
+        short: `${what} due now`,
+        full: `${critical ? 'Critical: ' : ''}${critical ? what.toLowerCase() : what} due now.`,
+      });
+    else if (due)
       add(7, {
         tone: 'soon',
         icon: 'clock',

@@ -352,6 +352,15 @@ describe('rowStatus (one chip per row, most urgent first)', () => {
     expect(rowStatus(soon, T)).toMatchObject([{ tone: 'soon', short: 'Triage in 4 min' }]);
   });
 
+  it('says "due now" at the due minute, never "0 min late" or "in 0 min" (workflow defect D1)', () => {
+    const now = row({ zone: 'yellow', arrivedAt: at(-5), nextRetriageDueAt: at(0) });
+    expect(rowStatus(now, T)).toMatchObject([
+      { tone: 'late', short: 'Re-triage due now', full: 'Re-triage due now.' },
+    ]);
+    const first = row({ zone: NONE, arrivedAt: at(-1), nextRetriageDueAt: at(0.2) });
+    expect(rowStatus(first, T).map((s) => s.short)).toEqual(['Triage due now']);
+  });
+
   it('says a Red patient is not seen when the wait has not run out yet, and pulses it', () => {
     const r = row({ zone: 'red', arrivedAt: at(-3) });
     const st = rowStatus(r, T);

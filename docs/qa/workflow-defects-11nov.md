@@ -10,7 +10,7 @@ Re-run: start the stack, load the demo data, then `cd web && npx playwright test
 
 ## Open (clinical safety first)
 
-### D1. Wall board hides patients at a normal load, and its warning contradicts its own tiles (clinical safety)
+### D1. FIXED (P2): Wall board hides patients at a normal load, and its warning contradicts its own tiles (clinical safety)
 - **Owner:** `web/src/app/features/wall-board`
 - **Severity:** High. The staff wall board is how the nurses' station sees who needs action; a cut-off row or an unclear
   "not shown" message can hide a patient from the people who should act.

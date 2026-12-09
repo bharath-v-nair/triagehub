@@ -55,6 +55,12 @@
   background: transparent;
   border: 2px dashed var(--border);
 }
+/* Hidden tiles that need action (D1): the "+N more" tile takes the late tone, so it never reads as calm. */
+.wall-item.more[data-action] {
+  background: var(--timer-due-soon-tint);
+  border-color: var(--timer-due-soon-edge);
+  color: var(--timer-due-soon-fg);
+}
 .wall-none {
   margin: 0;
   align-self: center;

@@ -21,6 +21,7 @@ import { WaitCell } from '../board/wait-cell';
 import { isStale } from '../display/display';
 import {
   fitWall,
+  moreNote,
   needGroups,
   rowBudget,
   tileStatus,
@@ -113,6 +114,10 @@ export class WallBoardScreen {
   protected readonly overfull = computed(
     () => this.#fit().rows.reduce((a, b) => a + b, 0) > this.#budget(),
   );
+  /** Patients who need action but sit behind a "+N more" tile because even their tiles do not fit (D1): the wall says so. */
+  protected readonly hiddenAction = computed(() =>
+    this.groups().reduce((n, g) => n + g.more.action, 0),
+  );
   protected readonly groups = computed(() => {
     const { cols } = this.layout();
     const { all, rows } = this.#fit();
@@ -120,7 +125,7 @@ export class WallBoardScreen {
       // Red is never capped: every Red patient stays on the wall.
       const fit =
         g.zone === 'red' ? { shown: g.rows, hidden: [] } : fitWall(g.rows, rows[i]! * cols);
-      return { ...g, label: GROUP_LABEL[g.zone], ...fit };
+      return { ...g, label: GROUP_LABEL[g.zone], ...fit, more: moreNote(fit.hidden) };
     });
   });
   /** Changes when the screen's shape may: then the budget is measured again from "everything shown". */
@@ -167,8 +172,11 @@ export class WallBoardScreen {
    */
   protected readonly arrive = signal('');
   #arriveSoon: ReturnType<typeof setTimeout> | undefined;
-  /** One grow pass after the department changes shape, so freed room fills again without first drawing every tile. */
-  #regrow = false;
+  /**
+   * One grow pass per department shape, spent only when a row of the tallest tiles fits: freed room (after a cut, a late web
+   * font, a shorter "Needs doctor now") fills again without first drawing every tile, and cut → grow can never loop.
+   */
+  #grows = 0;
   protected readonly tileStatus = tileStatus;
 
   constructor() {
@@ -178,7 +186,7 @@ export class WallBoardScreen {
     // rows measured above the legend, so it settles (one grow, then cuts only) and never flashes an overflowing frame.
     effect(() => {
       this.#shape();
-      this.#regrow = true;
+      this.#grows = 1;
     });
     afterRenderEffect(() => {
       const groups = this.groups();
@@ -190,11 +198,14 @@ export class WallBoardScreen {
       // would animate every tile of the first board.
       if (!this.#arriveSoon)
         this.#arriveSoon = setTimeout(() => this.arrive.set('wall-arrive'), 500);
-      const regrow = this.#regrow;
-      this.#regrow = false;
       const over = wall.scrollHeight - wall.clientHeight;
       const gap = parseFloat(getComputedStyle(tile.parentElement!).rowGap) || 0;
-      const rowH = tile.offsetHeight + gap;
+      // The tallest tile on screen (tiles with two status pills are about twice a quiet one): a quiet first tile under-counts
+      // the overflow and cut the wall to no rows at all (D1). Erring tall cuts a row too many at worst; the grow pass refills it.
+      const tallest = Math.max(
+        ...[...wall.querySelectorAll<HTMLElement>('.wall-item')].map((e) => e.offsetHeight),
+      );
+      const rowH = tallest + gap;
       const shown = groups.reduce(
         (n, g) => n + Math.ceil((g.shown.length + (g.hidden.length ? 1 : 0)) / cols),
         0,
@@ -214,7 +225,8 @@ export class WallBoardScreen {
             (parseFloat(getComputedStyle(wall).rowGap) || 0)
           : 0;
       const hidden = groups.some((g) => g.hidden.length > 0);
-      if (regrow && hidden && free >= rowH) {
+      if (this.#grows > 0 && hidden && free >= rowH) {
+        this.#grows--;
         untracked(() => this.#budget.set(shown + Math.floor(free / rowH)));
       }
     });
