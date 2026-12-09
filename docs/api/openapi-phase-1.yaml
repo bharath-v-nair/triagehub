@@ -1279,13 +1279,41 @@ components:
           type: array
           items:
             type: object
-            required: [index, mode, state, arrivals, doorToTriageMinutes]
+            required: [index, mode, state, arrivals, doorToTriageMinutes, lowering]
             properties:
               index: { type: integer }
               mode: { type: string, enum: [control, transition, triagehub, training] }
               state: { type: string, enum: [past, current, planned] }
               arrivals: { type: integer, nullable: true, description: Null for a planned period }
               doorToTriageMinutes: { type: integer, nullable: true }
+              lowering:
+                type: object
+                allOf: [{ $ref: '#/components/schemas/LoweringFigure' }]
+                nullable: true
+                description: Null for a planned period
+    LoweringFigure:
+      type: object
+      description: >-
+        ADR 0023 §6: a site-period's triages (by IST day of clinical time, training left out), how many were lowered (a less
+        urgent zone than the rules' suggestion; incomplete counts as Yellow), and the lowered ones by reason. A triage from
+        before ADR 0023 counts under its joined text mapped to a code. Every triage counts, re-triages included (a patient
+        triaged three times adds three); an offline stub triage counts once, as its merged copy once the arrival is
+        registered. Counts only, no staff field.
+      required: [triages, lowered, reasons]
+      properties:
+        triages: { type: integer }
+        lowered: { type: integer }
+        reasons:
+          type: object
+          description: Every code, 0 when none
+          required: [remeasured_normal, normal_for_patient, wrong_reading, doctor_advised, clinical_judgement, other]
+          properties:
+            remeasured_normal: { type: integer }
+            normal_for_patient: { type: integer }
+            wrong_reading: { type: integer }
+            doctor_advised: { type: integer }
+            clinical_judgement: { type: integer }
+            other: { type: integer }
     Zone:
       type: string
       enum: [red, yellow, green, black]

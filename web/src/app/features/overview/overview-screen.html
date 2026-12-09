@@ -129,6 +129,65 @@
       </ul>
     </section>
 
+    <section class="card" aria-labelledby="ov-lower">
+      <header class="card-head">
+        <h3 id="ov-lower">Lowered zones</h3>
+        <p class="legend">
+          Triages where staff chose a less urgent zone than the rules suggested, with a reason
+        </p>
+      </header>
+      <table class="lower" data-testid="lowering">
+        <thead>
+          <tr>
+            <th scope="col">Site</th>
+            <th scope="col" class="num">This period<small>% of triages</small></th>
+            <th scope="col" class="num">Since the switch<small>% of triages</small></th>
+            <th scope="col">Reasons<small>since the switch, most used first</small></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of rows(); track s.siteId) {
+            <tr>
+              <th scope="row">
+                <span class="code">{{ s.code }}</span>
+              </th>
+              @if (s.lowering.onTriageHub) {
+                @for (f of [s.lowering.thisPeriod, s.lowering.sinceSwitch]; track $index) {
+                  <td class="num" [attr.data-label]="$index ? 'Since the switch' : 'This period'">
+                    @if (f) {
+                      {{ f.rate }}<small>{{ f.detail }}</small>
+                    } @else {
+                      <small>Not on TriageHub this period</small>
+                    }
+                  </td>
+                }
+                <td class="reasons">
+                  @if (s.lowering.reasons.length) {
+                    <ul class="whys">
+                      @for (r of s.lowering.reasons; track r.code) {
+                        <li class="why">
+                          {{ r.label }} <span class="n">{{ formatCount(r.count) }}</span>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <small>None lowered</small>
+                  }
+                </td>
+              } @else {
+                <td colspan="3"><small>Not on TriageHub yet</small></td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="lower-note">
+        A high rate can mean patients wait in a less urgent zone than they need; a rate near zero
+        can mean nobody questions the rules and the Red area fills up. Read the rate with the
+        reasons. Only a doctor can lower Red.
+      </p>
+    </section>
+
     <section class="card" aria-labelledby="ov-wedge">
       <header class="card-head">
         <h3 id="ov-wedge">Stepped wedge</h3>

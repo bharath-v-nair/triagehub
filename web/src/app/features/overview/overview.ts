@@ -1,4 +1,5 @@
 import type { Schemas } from '../../core/api/api';
+import { LOWERING_REASONS } from '../triage/triage-command';
 
 export type Overview = Schemas['Overview'];
 export type SiteOverview = Schemas['SiteOverview'];
@@ -139,4 +140,70 @@ export function crudeComparison(sites: Pick<SiteOverview, 'periods'>[]): {
     return { minutes: median(values), periods: values.length };
   };
   return { control: byMode('control'), triagehub: byMode('triagehub') };
+}
+
+type Lowering = NonNullable<Period['lowering']>;
+
+export interface LoweringFigure {
+  /** "8%", or a dash when there is no triage to count. */
+  rate: string;
+  detail: string;
+}
+
+export interface LoweringRow {
+  /** False until the site has a past or current TriageHub period: no figure to show. */
+  onTriageHub: boolean;
+  /** The current period, when the site is on TriageHub in it. */
+  thisPeriod: LoweringFigure | null;
+  /** Every past and current TriageHub period together. */
+  sinceSwitch: LoweringFigure | null;
+  /** The reasons used since the switch, most used first; none when nothing was lowered. */
+  reasons: { code: string; label: string; count: number }[];
+}
+
+/** Whole percent, but "<1%" when some were lowered: 1 in 300 is a signal (hazard H16), not "0%". */
+function loweringPercent(lowered: number, triages: number): string {
+  return lowered > 0 && lowered / triages < 0.005 ? '<1%' : formatPercent(lowered, triages);
+}
+
+function loweringFigure(l: Pick<Lowering, 'triages' | 'lowered'>): LoweringFigure {
+  return l.triages > 0
+    ? {
+        rate: loweringPercent(l.lowered, l.triages),
+        detail: `${formatCount(l.lowered)} of ${formatCount(l.triages)}`,
+      }
+    : { rate: '—', detail: 'no triages yet' };
+}
+
+/**
+ * A site's lowering rate (ADR 0023 §6): lowered triages ÷ all triages, in TriageHub periods only (a control period's
+ * triages were not made in TriageHub), for the current period and since the switch, with the reasons most used first.
+ */
+export function loweringRow(
+  site: Pick<SiteOverview, 'periods'>,
+  currentPeriod: number | null,
+): LoweringRow {
+  const used = site.periods.filter(
+    (p): p is Period & { lowering: Lowering } =>
+      p.mode === 'triagehub' && p.state !== 'planned' && !!p.lowering,
+  );
+  if (!used.length) return { onTriageHub: false, thisPeriod: null, sinceSwitch: null, reasons: [] };
+  const current = used.find((p) => p.index === currentPeriod);
+  const total = {
+    triages: used.reduce((n, p) => n + p.lowering.triages, 0),
+    lowered: used.reduce((n, p) => n + p.lowering.lowered, 0),
+  };
+  const reasons = LOWERING_REASONS.map((r) => ({
+    code: r.code,
+    label: r.label,
+    count: used.reduce((n, p) => n + (p.lowering.reasons[r.code] ?? 0), 0),
+  }))
+    .filter((r) => r.count > 0)
+    .sort((a, b) => b.count - a.count);
+  return {
+    onTriageHub: true,
+    thisPeriod: current ? loweringFigure(current.lowering) : null,
+    sinceSwitch: loweringFigure(total),
+    reasons,
+  };
 }

@@ -72,56 +72,119 @@
           "mode": "control",
           "state": "past",
           "arrivals": 8411,
-          "doorToTriageMinutes": 20
+          "doorToTriageMinutes": 20,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 1,
           "mode": "triagehub",
           "state": "past",
           "arrivals": 8247,
-          "doorToTriageMinutes": 9
+          "doorToTriageMinutes": 9,
+          "lowering": {
+            "triages": 11546,
+            "lowered": 651,
+            "reasons": {
+              "remeasured_normal": 216,
+              "normal_for_patient": 132,
+              "wrong_reading": 96,
+              "doctor_advised": 88,
+              "clinical_judgement": 77,
+              "other": 42
+            }
+          }
         },
         {
           "index": 2,
           "mode": "triagehub",
           "state": "past",
           "arrivals": 8399,
-          "doorToTriageMinutes": 9
+          "doorToTriageMinutes": 9,
+          "lowering": {
+            "triages": 11759,
+            "lowered": 659,
+            "reasons": {
+              "remeasured_normal": 229,
+              "normal_for_patient": 161,
+              "wrong_reading": 85,
+              "doctor_advised": 82,
+              "clinical_judgement": 67,
+              "other": 35
+            }
+          }
         },
         {
           "index": 3,
           "mode": "triagehub",
           "state": "past",
           "arrivals": 8269,
-          "doorToTriageMinutes": 8
+          "doorToTriageMinutes": 8,
+          "lowering": {
+            "triages": 11577,
+            "lowered": 589,
+            "reasons": {
+              "remeasured_normal": 200,
+              "normal_for_patient": 138,
+              "wrong_reading": 97,
+              "doctor_advised": 58,
+              "clinical_judgement": 61,
+              "other": 35
+            }
+          }
         },
         {
           "index": 4,
           "mode": "triagehub",
           "state": "current",
           "arrivals": 3471,
-          "doorToTriageMinutes": 9
+          "doorToTriageMinutes": 9,
+          "lowering": {
+            "triages": 4859,
+            "lowered": 239,
+            "reasons": {
+              "remeasured_normal": 100,
+              "normal_for_patient": 39,
+              "wrong_reading": 37,
+              "doctor_advised": 23,
+              "clinical_judgement": 25,
+              "other": 15
+            }
+          }
         },
         {
           "index": 5,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 6,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 7,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         }
       ]
     },
@@ -152,56 +215,119 @@
           "mode": "control",
           "state": "past",
           "arrivals": 5820,
-          "doorToTriageMinutes": 24
+          "doorToTriageMinutes": 24,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 1,
           "mode": "control",
           "state": "past",
           "arrivals": 5585,
-          "doorToTriageMinutes": 22
+          "doorToTriageMinutes": 22,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 2,
           "mode": "triagehub",
           "state": "past",
           "arrivals": 5665,
-          "doorToTriageMinutes": 10
+          "doorToTriageMinutes": 10,
+          "lowering": {
+            "triages": 7931,
+            "lowered": 532,
+            "reasons": {
+              "remeasured_normal": 177,
+              "normal_for_patient": 119,
+              "wrong_reading": 69,
+              "doctor_advised": 66,
+              "clinical_judgement": 61,
+              "other": 40
+            }
+          }
         },
         {
           "index": 3,
           "mode": "triagehub",
           "state": "past",
           "arrivals": 5938,
-          "doorToTriageMinutes": 10
+          "doorToTriageMinutes": 10,
+          "lowering": {
+            "triages": 8313,
+            "lowered": 640,
+            "reasons": {
+              "remeasured_normal": 215,
+              "normal_for_patient": 144,
+              "wrong_reading": 75,
+              "doctor_advised": 78,
+              "clinical_judgement": 90,
+              "other": 38
+            }
+          }
         },
         {
           "index": 4,
           "mode": "triagehub",
           "state": "current",
           "arrivals": 2408,
-          "doorToTriageMinutes": 12
+          "doorToTriageMinutes": 12,
+          "lowering": {
+            "triages": 3371,
+            "lowered": 270,
+            "reasons": {
+              "remeasured_normal": 91,
+              "normal_for_patient": 61,
+              "wrong_reading": 37,
+              "doctor_advised": 35,
+              "clinical_judgement": 26,
+              "other": 20
+            }
+          }
         },
         {
           "index": 5,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 6,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 7,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         }
       ]
     },
@@ -232,56 +358,119 @@
           "mode": "control",
           "state": "past",
           "arrivals": 4749,
-          "doorToTriageMinutes": 19
+          "doorToTriageMinutes": 19,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 1,
           "mode": "control",
           "state": "past",
           "arrivals": 4961,
-          "doorToTriageMinutes": 21
+          "doorToTriageMinutes": 21,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 2,
           "mode": "control",
           "state": "past",
           "arrivals": 4783,
-          "doorToTriageMinutes": 19
+          "doorToTriageMinutes": 19,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 3,
           "mode": "triagehub",
           "state": "past",
           "arrivals": 4877,
-          "doorToTriageMinutes": 9
+          "doorToTriageMinutes": 9,
+          "lowering": {
+            "triages": 6828,
+            "lowered": 248,
+            "reasons": {
+              "remeasured_normal": 77,
+              "normal_for_patient": 67,
+              "wrong_reading": 32,
+              "doctor_advised": 18,
+              "clinical_judgement": 36,
+              "other": 18
+            }
+          }
         },
         {
           "index": 4,
           "mode": "triagehub",
           "state": "current",
           "arrivals": 2101,
-          "doorToTriageMinutes": 8
+          "doorToTriageMinutes": 8,
+          "lowering": {
+            "triages": 2941,
+            "lowered": 132,
+            "reasons": {
+              "remeasured_normal": 43,
+              "normal_for_patient": 28,
+              "wrong_reading": 20,
+              "doctor_advised": 15,
+              "clinical_judgement": 20,
+              "other": 6
+            }
+          }
         },
         {
           "index": 5,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 6,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 7,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         }
       ]
     },
@@ -312,56 +501,119 @@
           "mode": "control",
           "state": "past",
           "arrivals": 4057,
-          "doorToTriageMinutes": 23
+          "doorToTriageMinutes": 23,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 1,
           "mode": "control",
           "state": "past",
           "arrivals": 4078,
-          "doorToTriageMinutes": 22
+          "doorToTriageMinutes": 22,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 2,
           "mode": "control",
           "state": "past",
           "arrivals": 4205,
-          "doorToTriageMinutes": 22
+          "doorToTriageMinutes": 22,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 3,
           "mode": "control",
           "state": "past",
           "arrivals": 4086,
-          "doorToTriageMinutes": 27
+          "doorToTriageMinutes": 27,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 4,
           "mode": "triagehub",
           "state": "current",
           "arrivals": 1770,
-          "doorToTriageMinutes": 12
+          "doorToTriageMinutes": 12,
+          "lowering": {
+            "triages": 2478,
+            "lowered": 241,
+            "reasons": {
+              "remeasured_normal": 79,
+              "normal_for_patient": 65,
+              "wrong_reading": 40,
+              "doctor_advised": 21,
+              "clinical_judgement": 24,
+              "other": 12
+            }
+          }
         },
         {
           "index": 5,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 6,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 7,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         }
       ]
     },
@@ -392,56 +644,119 @@
           "mode": "control",
           "state": "past",
           "arrivals": 3879,
-          "doorToTriageMinutes": 23
+          "doorToTriageMinutes": 23,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 1,
           "mode": "control",
           "state": "past",
           "arrivals": 3882,
-          "doorToTriageMinutes": 21
+          "doorToTriageMinutes": 21,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 2,
           "mode": "control",
           "state": "past",
           "arrivals": 3900,
-          "doorToTriageMinutes": 23
+          "doorToTriageMinutes": 23,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 3,
           "mode": "control",
           "state": "past",
           "arrivals": 3807,
-          "doorToTriageMinutes": 24
+          "doorToTriageMinutes": 24,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 4,
           "mode": "control",
           "state": "current",
           "arrivals": 1626,
-          "doorToTriageMinutes": 23
+          "doorToTriageMinutes": 23,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 5,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 6,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 7,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         }
       ]
     },
@@ -472,56 +787,119 @@
           "mode": "control",
           "state": "past",
           "arrivals": 3621,
-          "doorToTriageMinutes": 22
+          "doorToTriageMinutes": 22,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 1,
           "mode": "control",
           "state": "past",
           "arrivals": 3469,
-          "doorToTriageMinutes": 24
+          "doorToTriageMinutes": 24,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 2,
           "mode": "control",
           "state": "past",
           "arrivals": 3484,
-          "doorToTriageMinutes": 25
+          "doorToTriageMinutes": 25,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 3,
           "mode": "control",
           "state": "past",
           "arrivals": 3541,
-          "doorToTriageMinutes": 24
+          "doorToTriageMinutes": 24,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 4,
           "mode": "control",
           "state": "current",
           "arrivals": 1489,
-          "doorToTriageMinutes": 25
+          "doorToTriageMinutes": 25,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 5,
           "mode": "control",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 6,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 7,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         }
       ]
     },
@@ -552,56 +930,119 @@
           "mode": "control",
           "state": "past",
           "arrivals": 3402,
-          "doorToTriageMinutes": 20
+          "doorToTriageMinutes": 20,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 1,
           "mode": "control",
           "state": "past",
           "arrivals": 3548,
-          "doorToTriageMinutes": 21
+          "doorToTriageMinutes": 21,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 2,
           "mode": "control",
           "state": "past",
           "arrivals": 3514,
-          "doorToTriageMinutes": 22
+          "doorToTriageMinutes": 22,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 3,
           "mode": "control",
           "state": "past",
           "arrivals": 3457,
-          "doorToTriageMinutes": 23
+          "doorToTriageMinutes": 23,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 4,
           "mode": "control",
           "state": "current",
           "arrivals": 1442,
-          "doorToTriageMinutes": 25
+          "doorToTriageMinutes": 25,
+          "lowering": {
+            "triages": 0,
+            "lowered": 0,
+            "reasons": {
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
+              "wrong_reading": 0,
+              "doctor_advised": 0,
+              "clinical_judgement": 0,
+              "other": 0
+            }
+          }
         },
         {
           "index": 5,
           "mode": "control",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 6,
           "mode": "control",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         },
         {
           "index": 7,
           "mode": "triagehub",
           "state": "planned",
           "arrivals": null,
-          "doorToTriageMinutes": null
+          "doorToTriageMinutes": null,
+          "lowering": null
         }
       ]
     }

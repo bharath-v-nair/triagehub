@@ -15,7 +15,8 @@ namespace TriageHub.Modules.Trial.Internal;
 /// today's arrivals and median waits read live, the last 7 closed days from the daily rollups, and one cell per
 /// stepped-wedge period. Aggregates only: no arrival, patient or staff field. Central trial roles only (ADR 0006); the
 /// central scope reads every site and the read is audited. A closed day is always read from its rollup and today from the
-/// rows, so no arrival counts twice.
+/// rows, so no arrival counts twice. The lowering rate (ADR 0023 §6) is read live from the triages for every period: there
+/// is no rollup of it.
 /// </summary>
 internal static class OverviewEndpoints
 {
@@ -26,8 +27,8 @@ internal static class OverviewEndpoints
 
     public static void Map(IEndpointRouteBuilder api) => api.MapGet("/overview/sites", SitesAsync);
 
-    private static async Task<IResult> SitesAsync(RequestSession session, TrialDbContext db, IArrivals arrivals, IArrivalTimings timings, AuditWriter audit,
-        TimeProvider time, CancellationToken cancel)
+    private static async Task<IResult> SitesAsync(RequestSession session, TrialDbContext db, IArrivals arrivals, IArrivalTimings timings,
+        ILoweringCounts lowerings, AuditWriter audit, TimeProvider time, CancellationToken cancel)
     {
         if (!session.IsCentral || !session.Roles.Any(Readers.Contains))
         {
@@ -53,11 +54,17 @@ internal static class OverviewEndpoints
             .Select(g => new { index = g.Key, startsOn = g.Min(p => p.PlannedStartsOn), endsOn = g.Max(p => p.PlannedEndsOn) }).ToList();
         var current = columns.FirstOrDefault(c => c.startsOn <= today && today <= c.endsOn)?.index;
 
+        // Training arrivals are left out; one registered up to two days before the first period may be triaged inside it.
+        var training = await arrivals.ListTrainingIdsAsync(new DateTimeOffset(firstDay.AddDays(-2).ToDateTime(TimeOnly.MinValue), Ist).ToUniversalTime(),
+            start.AddDays(1).ToUniversalTime(), cancel);
+        var lowering = await lowerings.ByDayAsync(firstDay, today, training, cancel);
+
         var result = sites.Select(site =>
         {
             var sitePeriods = periods.Where(p => p.SiteId == site.Id).OrderBy(p => p.PeriodIndex).ToList();
             var siteRollups = rollups.Where(d => d.SiteId == site.Id).ToList();
             var siteWaits = waits.Where(w => w.SiteId == site.Id).ToList();
+            var siteLowering = lowering.Where(d => d.SiteId == site.Id).ToList();
             var todayTriage = Histogram(siteWaits.Select(w => w.Triage));
             var week = siteRollups.Where(d => d.Day >= today.AddDays(-7)).ToList();
             return new
@@ -98,6 +105,8 @@ internal static class OverviewEndpoints
                         arrivals = state == "planned" ? (int?)null : inPeriod.Sum(d => d.Arrivals) + (withToday ? siteWaits.Count : 0),
                         doorToTriageMinutes = state == "planned" ? null
                             : MinuteHistogram.Median(inPeriod.Select(d => d.DoorToTriageMinutes).Append(withToday ? todayTriage : [])),
+                        lowering = state == "planned" ? null
+                            : Lowering(siteLowering.Where(d => d.Day >= p.PlannedStartsOn && d.Day <= p.PlannedEndsOn).ToList()),
                     };
                 }),
             };
@@ -106,6 +115,14 @@ internal static class OverviewEndpoints
         await audit.WriteAsync([new AuditEntry("record.view", "trial.overview", null, null, null, new JsonObject { ["sites"] = result.Count })], cancel);
         return TypedResults.Ok(new { asOf = now, today, currentPeriod = current, periods = columns, sites = result });
     }
+
+    /// <summary>A period's triages, the lowered ones, and the lowered ones by reason (every code, 0 when none).</summary>
+    private static object Lowering(List<LoweringDay> days) => new
+    {
+        triages = days.Sum(d => d.Triages),
+        lowered = days.Sum(d => d.Lowered),
+        reasons = LoweringReasons.Codes.ToDictionary(c => c, c => days.Sum(d => d.Reasons.GetValueOrDefault(c))),
+    };
 
     /// <summary>The waits that exist, by minute bucket; an arrival not yet triaged or seen adds nothing.</summary>
     private static int[] Histogram(IEnumerable<int?> buckets)

@@ -4,6 +4,7 @@ import {
   formatMinutes,
   formatPercent,
   headline,
+  loweringRow,
   modeLine,
   shortDate,
   siteSubtitle,
@@ -95,7 +96,14 @@ describe('S8 overview view model', () => {
   it('labels each wedge cell in words, and a planned period has no numbers', () => {
     const done = cell(
       { code: 'S01' },
-      { index: 0, mode: 'control', state: 'past', arrivals: 7812, doorToTriageMinutes: 24 },
+      {
+        index: 0,
+        mode: 'control',
+        state: 'past',
+        arrivals: 7812,
+        doorToTriageMinutes: 24,
+        lowering: null,
+      },
     );
     expect(done).toMatchObject({ median: '24 min', minutes: '24', count: '7,812' });
     expect(done.label).toBe(
@@ -104,7 +112,14 @@ describe('S8 overview view model', () => {
 
     const planned = cell(
       { code: 'S07' },
-      { index: 7, mode: 'triagehub', state: 'planned', arrivals: null, doorToTriageMinutes: null },
+      {
+        index: 7,
+        mode: 'triagehub',
+        state: 'planned',
+        arrivals: null,
+        doorToTriageMinutes: null,
+        lowering: null,
+      },
     );
     expect(planned).toMatchObject({ median: '', count: '' });
     expect(planned.label).toBe('S07, period 8: TriageHub, planned');
@@ -114,7 +129,14 @@ describe('S8 overview view model', () => {
     expect(
       cell(
         { code: 'S01' },
-        { index: 1, mode: 'triagehub', state: 'past', arrivals: 123456, doorToTriageMinutes: 11 },
+        {
+          index: 1,
+          mode: 'triagehub',
+          state: 'past',
+          arrivals: 123456,
+          doorToTriageMinutes: 11,
+          lowering: null,
+        },
       ).count,
     ).toBe('1,23,456');
   });
@@ -125,7 +147,7 @@ describe('S8 overview view model', () => {
       mode: SiteOverview['periods'][number]['mode'],
       state: 'past' | 'current' | 'planned',
       doorToTriageMinutes: number | null,
-    ) => ({ index, mode, state, arrivals: 100, doorToTriageMinutes });
+    ) => ({ index, mode, state, arrivals: 100, doorToTriageMinutes, lowering: null });
     const a = {
       ...site('S01', 'triagehub', null),
       periods: [
@@ -161,6 +183,91 @@ describe('S8 overview view model', () => {
     expect(crudeComparison([site('S03', 'control', null)])).toEqual({
       control: { minutes: null, periods: 0 },
       triagehub: { minutes: null, periods: 0 },
+    });
+  });
+
+  describe('lowering a zone (ADR 0023 §6)', () => {
+    const none = {
+      remeasured_normal: 0,
+      normal_for_patient: 0,
+      wrong_reading: 0,
+      doctor_advised: 0,
+      clinical_judgement: 0,
+      other: 0,
+    };
+    type P = SiteOverview['periods'][number];
+    const period = (
+      index: number,
+      mode: P['mode'],
+      state: P['state'],
+      triages: number,
+      reasons: Partial<typeof none> = {},
+    ): P => {
+      const r = { ...none, ...reasons };
+      const lowered = Object.values(r).reduce((a, b) => a + b, 0);
+      return {
+        index,
+        mode,
+        state,
+        arrivals: state === 'planned' ? null : triages,
+        doorToTriageMinutes: null,
+        lowering: state === 'planned' ? null : { triages, lowered, reasons: r },
+      };
+    };
+    const withPeriods = (periods: P[]) => ({ ...site('S01', 'triagehub', '2026-08-01'), periods });
+
+    it('gives this period and the whole time on TriageHub, with the reasons most used first', () => {
+      const row = loweringRow(
+        withPeriods([
+          period(0, 'control', 'past', 90, { other: 9 }),
+          period(1, 'triagehub', 'past', 100, { wrong_reading: 2, remeasured_normal: 4 }),
+          period(2, 'triagehub', 'current', 50, { wrong_reading: 3, clinical_judgement: 1 }),
+          period(3, 'triagehub', 'planned', 0),
+        ]),
+        2,
+      );
+      expect(row.onTriageHub).toBe(true);
+      expect(row.thisPeriod).toEqual({ rate: '8%', detail: '4 of 50' });
+      expect(row.sinceSwitch).toEqual({ rate: '7%', detail: '10 of 150' });
+      // Control periods are not part of it: their triages were not made in TriageHub.
+      expect(row.reasons).toEqual([
+        { code: 'wrong_reading', label: 'Wrong reading', count: 5 },
+        { code: 'remeasured_normal', label: 'Re-measured: now normal', count: 4 },
+        { code: 'clinical_judgement', label: 'Clinical judgement', count: 1 },
+      ]);
+    });
+
+    it('says so when a period has no triage yet, never 0%', () => {
+      const row = loweringRow(withPeriods([period(0, 'triagehub', 'current', 0)]), 0);
+      expect(row.thisPeriod).toEqual({ rate: '—', detail: 'no triages yet' });
+      expect(row.reasons).toEqual([]);
+    });
+
+    it('shows a small rate as "<1%", never 0%, and groups thousands', () => {
+      const row = loweringRow(
+        withPeriods([period(0, 'triagehub', 'current', 300, { wrong_reading: 1 })]),
+        0,
+      );
+      expect(row.thisPeriod).toEqual({ rate: '<1%', detail: '1 of 300' });
+      const big = loweringRow(
+        withPeriods([period(0, 'triagehub', 'current', 40000, { other: 1500 })]),
+        0,
+      );
+      expect(big.thisPeriod).toEqual({ rate: '4%', detail: '1,500 of 40,000' });
+    });
+
+    it('has no figure for a site not yet on TriageHub, or not on it this period', () => {
+      const control = loweringRow(withPeriods([period(0, 'control', 'current', 40)]), 0);
+      expect(control.onTriageHub).toBe(false);
+      const back = loweringRow(
+        withPeriods([
+          period(0, 'triagehub', 'past', 20, { other: 1 }),
+          period(1, 'training', 'current', 5),
+        ]),
+        1,
+      );
+      expect(back.thisPeriod).toBeNull();
+      expect(back.sinceSwitch).toEqual({ rate: '5%', detail: '1 of 20' });
     });
   });
 });

@@ -547,6 +547,11 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("SiteId", "ClinicalAt");
+
+                    b.HasIndex("SiteId", "StubArrivalId")
+                        .HasFilter("stub_arrival_id is not null");
+
                     b.HasIndex("SiteId", "ArrivalId", "Seq")
                         .IsUnique();
 

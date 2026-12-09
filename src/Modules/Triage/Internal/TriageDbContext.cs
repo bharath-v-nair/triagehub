@@ -301,6 +301,9 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
             triage.Property(t => t.Id).ValueGeneratedNever();
             // Per site: a stub id that is another site's arrival id must not collide with (or reveal) that site's triages.
             triage.HasIndex(t => new { t.SiteId, t.ArrivalId, t.Seq }).IsUnique();
+            // The overview's lowering rate reads every triage by site and clinical time (ADR 0023 §6); a merged stub is found by its stub id.
+            triage.HasIndex(t => new { t.SiteId, t.ClinicalAt });
+            triage.HasIndex(t => new { t.SiteId, t.StubArrivalId }).HasFilter("stub_arrival_id is not null");
             triage.Property(t => t.Inputs).HasColumnType("jsonb").IsIdentifying();
             triage.Property(t => t.FiredRules).HasColumnType("jsonb");
             triage.Property(t => t.ServerResult).HasColumnType("jsonb");
