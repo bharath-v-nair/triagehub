@@ -7,7 +7,8 @@ info:
     Design: docs/lld/phase-1.md. All data in demos is synthetic.
     Rules for every write: Idempotency-Key (client UUIDv7), X-XSRF-TOKEN, author staffId + signature in the body envelope,
     X-User-Activity: 1 only on user-initiated calls; errors are RFC 9457 problem details;
-    site scope comes from the session, never from the request. SignalR hub: /api/v1/hubs/live. ADR 0015 governs;
+    site scope comes from the session, never from the request. Times (date-time) in a request body may carry any offset
+    (e.g. +05:30); the server reads it as the same instant in UTC and stores it so. SignalR hub: /api/v1/hubs/live. ADR 0015 governs;
     ADR 0017 adds the doctor's workspace, MLC, Kerala disposition kinds and the eHealth visit summary.
 servers:
   - url: /api/v1
