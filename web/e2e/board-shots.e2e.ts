@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { type Page, expect, test } from '@playwright/test';
 import { FakeApi, sessionFor, signIn } from './fake-api';
+import { ago, inMin, startClock } from './clock';
+
+// One fixed noon IST, never the real clock (e2e/clock.ts).
+test.beforeEach(({ page }) => startClock(page));
 
 /**
  * Review screenshots of a busy board (design review before merge): all three zones, long names and complaints, critical
@@ -13,9 +17,6 @@ test.skip(
   'review screenshots: SCREENSHOTS=1, desk project only',
 );
 
-const MIN = 60_000;
-const ago = (m: number) => new Date(Date.now() - m * MIN).toISOString();
-const inMin = (m: number) => new Date(Date.now() + m * MIN).toISOString();
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `docs/screenshots/board-${name}.png` });
 

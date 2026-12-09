@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import { FakeApi, FakeHub, collectConsole, outbox, sessionFor, signIn } from './fake-api';
+import { ago, inMin, startClock } from './clock';
 
-const MIN = 60_000;
+// One fixed noon IST, never the real clock (e2e/clock.ts).
+test.beforeEach(({ page }) => startClock(page));
+
 /** Committed with the PR when run with SCREENSHOTS=1 (plan step 1.9). */
 const shot = (page: Page, name: string) =>
   process.env['SCREENSHOTS']
     ? page.screenshot({ path: `docs/screenshots/${name}-${test.info().project.name}.png` })
     : Promise.resolve();
 
-const ago = (min: number) => new Date(Date.now() - min * MIN).toISOString();
 const tokens = (rows: Locator) =>
   rows.evaluateAll((els) => els.map((e) => e.querySelector('.tok')?.textContent?.trim() ?? ''));
 
@@ -22,7 +24,7 @@ function item(token: string, zone: string | null, o: Record<string, unknown> = {
     sex: 'female',
     mainComplaint: 'Fever',
     zone,
-    arrivedAt: new Date(Date.now() - 25 * MIN).toISOString(),
+    arrivedAt: ago(25),
     waitingMinutes: 25,
     timerState: 'on_time',
     stage: zone ? 'triaged' : 'registered',
@@ -39,7 +41,7 @@ function detail(i: ReturnType<typeof item>) {
     arrivedAt: i.arrivedAt,
     status: 'waiting',
     currentZone: i.zone,
-    nextRetriageDueAt: new Date(Date.now() + 20 * MIN).toISOString(),
+    nextRetriageDueAt: inMin(20),
     version: 1,
     patient: { name: i.displayName, sex: 'female', ageYears: 40, uhid: null },
     firstDoctorAt: null,
@@ -47,7 +49,7 @@ function detail(i: ReturnType<typeof item>) {
     triages: [
       {
         triageId: randomUUID(),
-        performedAt: new Date(Date.now() - 20 * MIN).toISOString(),
+        performedAt: ago(20),
         confirmedZone: i.zone,
         suggestedZone: i.zone,
         moreUrgent: false,
@@ -397,12 +399,12 @@ test.describe('S5 zone board', () => {
 
     await page.getByRole('link', { name: 'Open 041' }).click();
     await page.getByRole('radio', { name: 'Discharged', exact: true }).click();
-    const started = Date.now();
+    const started = performance.now();
     await page.getByRole('button', { name: 'Record: Discharged' }).click();
     await expect(other.getByTestId('board-row').filter({ hasText: '041' })).toHaveCount(0, {
       timeout: 2_000,
     });
-    expect(Date.now() - started).toBeLessThanOrEqual(2_000);
+    expect(performance.now() - started).toBeLessThanOrEqual(2_000);
     await other.context().close();
   });
 });
@@ -420,7 +422,7 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
         entryId,
         what: 'Paracetamol',
         doseRoute: '1 g PO',
-        givenAt: new Date(Date.now() - 5 * MIN).toISOString(),
+        givenAt: ago(5),
         givenBy: randomUUID(),
         amendedBy: [],
       },

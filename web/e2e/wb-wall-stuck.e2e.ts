@@ -1,5 +1,9 @@
 import { type Page, expect, test } from '@playwright/test';
-import { ago, department, openWall, wall, wallApi } from './wall-board-data';
+import { department, openWall, wall, wallApi } from './wall-board-data';
+import { ago, istDate, startClock } from './clock';
+
+// One fixed noon IST, never the real clock (e2e/clock.ts).
+test.beforeEach(({ page }) => startClock(page));
 
 /**
  * ADR 0024 on the staff wall board: arrivals open over 24 h, very long waits, untriaged waits and an earlier day's token never
@@ -12,12 +16,6 @@ const tileOf = (page: Page, token: string) =>
   page.getByTestId('tile').filter({
     has: page.locator('.tok', { hasText: new RegExp(`^\\s*${token.replace(/ /g, '\\s*')}\\s*$`) }),
   });
-const istDate = (min: number) =>
-  new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    day: 'numeric',
-    month: 'short',
-  }).format(Date.now() - min * 60_000);
 const fits = (page: Page) =>
   page.evaluate(
     () =>

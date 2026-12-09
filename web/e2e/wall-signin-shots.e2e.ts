@@ -1,6 +1,10 @@
 import { type Page, test } from '@playwright/test';
 import { TEST_PASSWORD, fakeApiFor } from './fake-api';
-import { ago, department, inMin, openWall, wall, wallApi } from './wall-board-data';
+import { department, openWall, wall, wallApi } from './wall-board-data';
+import { ago, inMin, startClock } from './clock';
+
+// One fixed noon IST, never the real clock (e2e/clock.ts).
+test.beforeEach(({ page }) => startClock(page));
 
 /**
  * Review screenshots of the staff wall board (1080p TV) and sign-in (S1) for design review before merge. Runs only with
