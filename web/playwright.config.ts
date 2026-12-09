@@ -6,8 +6,8 @@ import { defineConfig } from '@playwright/test';
 const WORKSTATION = /[\\/](s[56]|wb)-[^\\/]*\.e2e\.ts$/;
 const DISPLAY = /[\\/](s6|wb)-[^\\/]*\.e2e\.ts$/;
 // Layout integrity sets its own widths (1280, 1440, 1920), so it runs once.
-// The demo flow runs against a real stack with its own config (playwright.demo.config.ts), not the fake API.
-const DEMO = /[\\/]demo-flow\.e2e\.ts$/;
+// The demo flow and the demo start page run against a real stack with its own config (playwright.demo.config.ts), not the fake API.
+const DEMO = /[\\/]demo-(flow|start)\.e2e\.ts$/;
 const LAYOUT = /[\\/]layout\.e2e\.ts$/;
 // E2E_PORT: a second checkout (another worktree) may already serve 4300; reuseExistingServer would then test its app.
 const PORT = Number(process.env['E2E_PORT'] ?? 4300);

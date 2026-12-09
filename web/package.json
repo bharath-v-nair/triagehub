@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve --host 0.0.0.0",
-    "build": "ng build && node scripts/check-csp.mjs",
+    "build": "ng build && node scripts/check-csp.mjs && node scripts/check-no-demo.mjs",
     "test": "ng test",
     "lint": "eslint .",
     "api:generate": "npx --yes openapi-typescript@7.13.0 ../docs/api/openapi-phase-1.yaml -o src/app/core/api/schema.d.ts",

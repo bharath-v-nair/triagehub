@@ -21,17 +21,20 @@ internal sealed record DevSignInRequest(string? Role);
 /// (ADR 0009's rule for the demo switcher; <c>DevSignInTests</c> fails the build otherwise).
 /// <list type="bullet">
 /// <item><c>GET /dev/enrol?code=…</c> redeems a seeded one-time code (<c>deploy/db/seed/dev-logins.sql</c>), then opens the app.</item>
-/// <item><c>GET /dev</c> is the quick sign-in page: one click enrols this browser as a desk, tablet or laptop of site S01, one
-/// more signs in a site role with the fixed dev PIN, so the real sign-in screens stay as they are and can still be tested. "Staff wall
-/// board" pairs this browser as a wall board of S01 at once (no admin code) and opens it.</item>
+/// <item><c>GET /dev</c> is the demo start page: one button per screen makes this browser the right device of site S01 (only
+/// when it is not one already), signs in that screen's role with the fixed dev PIN and opens it; the two TVs (staff wall board,
+/// waiting-room display) are paired at once, each as its own kind. Below, the step-by-step buttons for the other roles. The
+/// real sign-in screens stay as they are and can still be tested (<c>/signin?manual=1</c>).</item>
+/// <item><c>GET /dev/info</c> tells the app the start page (a signed-out visitor lands there) and the PIN its lock screen shows.</item>
 /// </list>
 /// </summary>
 internal static class DevEndpoints
 {
     public const string DevPin = "4821";
+    private const string StartPage = "/api/v1/dev";
 
     private static readonly Guid DevSite = Guid.Parse("01930000-0000-7000-8000-000000000001");
-    private static readonly string[] Kinds = ["desk", "tablet", "laptop", DeviceKinds.WallBoard];
+    private static readonly string[] Kinds = ["desk", "tablet", "laptop", DeviceKinds.WallBoard, DeviceKinds.Display];
 
     private static readonly Dictionary<string, string> UserNames = new()
     {
@@ -52,6 +55,7 @@ internal static class DevEndpoints
         // The code travels in the query string, which the web server's access log leaves out (deploy/web/nginx.conf).
         api.MapGet("/dev/enrol", EnrolAsync).WithoutSession().LimitByIp();
         api.MapGet("/dev", () => TypedResults.Content(Page, "text/html; charset=utf-8")).WithoutSession();
+        api.MapGet("/dev/info", () => TypedResults.Ok(new { pin = DevPin, startPage = StartPage })).WithoutSession();
         api.MapPost("/dev/device", EnrolDeviceAsync).WithoutSession().LimitByIp().AllowWithoutIdempotencyKey();
         api.MapPost("/dev/session", SignInAsync).DeviceOnly().LimitByIp().AllowWithoutIdempotencyKey();
     }
@@ -81,7 +85,7 @@ internal static class DevEndpoints
     {
         if (body.Kind is null || !Kinds.Contains(body.Kind))
         {
-            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "Pick desk, tablet, laptop or wall_board");
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "Pick desk, tablet, laptop, wall_board or display");
         }
 
         var now = time.GetUtcNow();
@@ -140,73 +144,127 @@ internal static class DevEndpoints
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="robots" content="noindex">
-        <title>Dev sign-in</title>
+        <title>Demo start · TriageHub</title>
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600;700&family=IBM+Plex+Sans:wght@400;600&display=swap">
         <style>
-          :root { color-scheme: light dark; --bg: #f6f5f1; --card: #fff; --ink: #1c1b18; --muted: #5d5a52; --line: #d9d5ca; --accent: #0b5d4b; --warn: #8a4b00; }
-          @media (prefers-color-scheme: dark) { :root { --bg: #151513; --card: #1f1e1b; --ink: #eceae4; --muted: #a8a49a; --line: #3a3833; --accent: #5cc3a6; --warn: #f0b060; } }
+          :root { color-scheme: light dark; --bg: #f5f3ee; --card: #fff; --ink: #1e293b; --muted: #556070; --line: #a8a090; --accent: #155e75; --on-accent: #fff; --warn: #8a4b00; --code: #ece8df; }
+          @media (prefers-color-scheme: dark) { :root { --bg: #11161b; --card: #1a2128; --ink: #e6e9ee; --muted: #a2acb9; --line: #4a5561; --accent: #7fb8d6; --on-accent: #0c1a22; --warn: #f0b060; --code: #232c35; } }
           * { box-sizing: border-box; }
-          body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-          main { max-width: 34rem; margin: 0 auto; padding: 24px 16px 48px; }
-          h1 { font-size: 1.4rem; margin: 0 0 4px; }
-          .tag { display: inline-block; font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--warn); border: 1px solid currentColor; border-radius: 4px; padding: 1px 6px; }
-          section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-top: 16px; }
-          h2 { font-size: 1rem; margin: 0 0 10px; }
-          p { margin: 0 0 10px; color: var(--muted); }
-          .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 8px; }
-          button { font: inherit; font-weight: 600; min-height: 48px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
-          button:hover, button:focus-visible { background: var(--accent); color: var(--card); }
-          button:disabled { opacity: .5; cursor: wait; }
-          .pin { font: 700 1.6rem/1 ui-monospace, Menlo, monospace; letter-spacing: .2em; color: var(--ink); }
-          #status { min-height: 1.5em; margin-top: 16px; font-weight: 600; }
+          body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+          main { max-width: 60rem; margin: 0 auto; padding: 20px 16px 48px; }
+          .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+          .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.1rem; }
+          .brand svg { width: 28px; height: 28px; }
+          .tag { font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+          .tag.warn { color: var(--warn); border-color: currentColor; }
+          h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -.01em; margin: 28px 0 4px; }
+          .lede { margin: 0 0 8px; color: var(--muted); max-width: 40rem; }
+          h2 { font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 24px 0 8px; }
+          .screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 12px; }
+          .screen { display: grid; grid-template-columns: 40px 1fr; gap: 2px 12px; align-items: start; text-align: left; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-height: 112px; cursor: pointer; }
+          .screen svg { grid-row: span 3; width: 40px; height: 40px; color: var(--accent); }
+          .screen .what { font-weight: 600; font-size: 1.1rem; }
+          .screen .who { color: var(--muted); font-size: .94rem; }
+          .screen .kind { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+          .screen .kind::after { content: " · open →"; color: var(--accent); font-weight: 600; }
+          .screen:hover, .screen:focus-visible { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+          :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+          .note { margin-top: 28px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 10px; padding: 16px; }
+          .note h2 { margin: 0 0 6px; color: var(--ink); font-size: 1.05rem; letter-spacing: 0; text-transform: none; }
+          .note p { margin: 0 0 10px; }
+          .cmd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+          code { font: 600 .95rem/1.4 "IBM Plex Mono", ui-monospace, Menlo, monospace; background: var(--code); border-radius: 6px; padding: 8px 10px; overflow-wrap: anywhere; }
+          .pin { font: 700 1.15rem "IBM Plex Mono", ui-monospace, Menlo, monospace; letter-spacing: .12em; }
+          .small { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+          .small:hover, .small:focus-visible { background: var(--accent); color: var(--on-accent); }
+          .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 8px; }
+          details { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 12px; }
+          summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
+          details h3 { font-size: 1rem; margin: 16px 0 6px; }
+          details p { margin: 0 0 8px; color: var(--muted); }
+          #status { position: sticky; top: 0; z-index: 1; margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--accent); font-weight: 600; }
+          #status:empty { display: none; }
+          #status.bad { border-color: var(--warn); }
           #status.bad { color: var(--warn); }
+          [aria-busy="true"] { cursor: wait; }
           a { color: var(--accent); }
+          .sprite { position: absolute; }
         </style>
         </head>
         <body>
+        <svg class="sprite" width="0" height="0" aria-hidden="true">
+          <symbol id="i-desk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></symbol>
+          <symbol id="i-tablet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M11 18.5h2"/></symbol>
+          <symbol id="i-laptop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="5" y="5" width="14" height="10" rx="1"/><path d="M2.5 19h19"/></symbol>
+          <symbol id="i-token" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="13" rx="1.5"/><path d="M7 8.5h3M7 12.5h2M13.5 8v5M16.5 8v5"/><path d="M8 21l4-4 4 4"/></symbol>
+          <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+          <symbol id="i-tv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="13" rx="1.5"/><path d="M8 21l4-4 4 4"/></symbol>
+        </svg>
         <main>
-          <span class="tag">Local development only</span>
-          <h1>Dev sign-in</h1>
-          <p>Shortcuts for testing on this computer or phone. The real sign-in screens still work as usual.</p>
+          <header class="top">
+            <span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1e293b"/><path d="M6 17h5l2.5-6 4 11 2.5-5H26" stroke="#7fb8d6" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/></svg>TriageHub <span class="tag">Synthetic</span></span>
+            <span class="tag warn">Demo stack only</span>
+          </header>
+          <h1>Open a screen</h1>
+          <p class="lede">One click opens that screen of site S01's emergency department, already signed in. Every patient is made up.</p>
+          <p class="lede"><strong>Each click turns this window into that screen.</strong> To see all screens at once, use the command at the bottom.</p>
+          <div id="status" role="status" aria-live="polite"></div>
 
-          <section>
-            <h2>Step 1: use this browser as…</h2>
+          <h2>In the emergency department</h2>
+          <div class="screens">
+            <button type="button" class="screen" aria-label="Registration desk (desk computer)" aria-describedby="who-desk" data-screen="desk" data-device="desk" data-role="DEO"><svg aria-hidden="true"><use href="#i-desk"/></svg><span class="what">Registration desk</span><span class="who" id="who-desk">The data entry operator registers each arrival and prints the token.</span><span class="kind">Desk computer</span></button>
+            <button type="button" class="screen" aria-label="Triage nurse (tablet)" aria-describedby="who-nurse" data-screen="nurse" data-device="tablet" data-role="Nurse"><svg aria-hidden="true"><use href="#i-tablet"/></svg><span class="what">Triage nurse</span><span class="who" id="who-nurse">The nurse records vital signs and gets the zone: Red, Yellow or Green.</span><span class="kind">Tablet</span></button>
+            <button type="button" class="screen" aria-label="Doctor (laptop)" aria-describedby="who-doctor" data-screen="doctor" data-device="laptop" data-role="Doctor"><svg aria-hidden="true"><use href="#i-laptop"/></svg><span class="what">Doctor</span><span class="who" id="who-doctor">The ED doctor works through the zone board, most urgent first.</span><span class="kind">Laptop</span></button>
+          </div>
+
+          <h2>On the walls</h2>
+          <div class="screens">
+            <button type="button" class="screen" aria-label="Staff wall TV (tv, no sign-in)" aria-describedby="who-wall" data-screen="wall" data-device="wall_board" data-role=""><svg aria-hidden="true"><use href="#i-tv"/></svg><span class="what">Staff wall TV</span><span class="who" id="who-wall">Nurses and doctors at the station see every zone's queue and waits. No names.</span><span class="kind">TV, no sign-in</span></button>
+            <button type="button" class="screen" aria-label="Waiting-room TV (tv, no sign-in)" aria-describedby="who-waiting-room" data-screen="waiting-room" data-device="display" data-role=""><svg aria-hidden="true"><use href="#i-token"/></svg><span class="what">Waiting-room TV</span><span class="who" id="who-waiting-room">Patients and relatives see which token is called and who is waiting.</span><span class="kind">TV, no sign-in</span></button>
+          </div>
+
+          <h2>At the trial office</h2>
+          <div class="screens">
+            <button type="button" class="screen" aria-label="Seven-site overview (laptop)" aria-describedby="who-overview" data-screen="overview" data-device="laptop" data-role="Coordinator"><svg aria-hidden="true"><use href="#i-grid"/></svg><span class="what">Seven-site overview</span><span class="who" id="who-overview">The trial coordinator compares all seven hospitals.</span><span class="kind">Laptop</span></button>
+          </div>
+
+          <section class="note" aria-labelledby="one-device">
+            <h2 id="one-device">One browser window is one device</h2>
+            <p>Opening another screen in this window replaces the one before. To see every screen side by side, each in its own window, run this in the project folder on the Mac:</p>
+            <div class="cmd"><code id="cmd">deploy/demo/open-ed.sh --all</code><button type="button" class="small" id="copy">Copy</button></div>
+            <p>When a screen locks, unlock it with the PIN <span class="pin">{{DevPin}}</span>. The coordinator's laptop asks for the password <strong>dev-only-pass</strong> instead.</p>
+          </section>
+
+          <details>
+            <summary>Other roles and devices, step by step</summary>
+            <h3>Step 1: use this browser as…</h3>
             <p>Do this once per browser (again after the database is reset).</p>
             <div class="grid">
-              <button type="button" data-kind="desk">Registration desk</button>
-              <button type="button" data-kind="tablet">Tablet / phone</button>
-              <button type="button" data-kind="laptop">Laptop</button>
+              <button type="button" class="small" data-kind="desk">Registration desk</button>
+              <button type="button" class="small" data-kind="tablet">Tablet / phone</button>
+              <button type="button" class="small" data-kind="laptop">Laptop</button>
+              <button type="button" class="small" data-kind="wall_board">Staff wall TV</button>
+              <button type="button" class="small" data-kind="display">Waiting-room TV</button>
             </div>
-          </section>
-
-          <section>
-            <h2>Or: a screen with no sign-in</h2>
-            <p>Pairs this browser as the nurses' station TV of site S01 and opens it. Use a separate browser or a private window: it replaces this browser's device.</p>
+            <h3>Step 2: sign in as…</h3>
+            <p>Not for the two TVs: they never sign in.</p>
             <div class="grid">
-              <button type="button" data-kind="wall_board">Staff wall board</button>
+              <button type="button" class="small" data-role="DEO">DEO (desk)</button>
+              <button type="button" class="small" data-role="Nurse">Nurse</button>
+              <button type="button" class="small" data-role="Doctor">Doctor</button>
+              <button type="button" class="small" data-role="HospitalManager">Manager</button>
+              <button type="button" class="small" data-role="Admin">Admin (live ops)</button>
+              <button type="button" class="small" data-role="Coordinator">Coordinator</button>
             </div>
-          </section>
-
-          <section>
-            <h2>Step 2: sign in as…</h2>
-            <p>Opens the app signed in. When the screen locks, unlock with the dev PIN:</p>
-            <p class="pin">{{DevPin}}</p>
-            <div class="grid">
-              <button type="button" data-role="DEO">DEO (desk)</button>
-              <button type="button" data-role="Nurse">Nurse</button>
-              <button type="button" data-role="Doctor">Doctor</button>
-              <button type="button" data-role="HospitalManager">Manager</button>
-              <button type="button" data-role="Admin">Admin (live ops)</button>
-              <button type="button" data-role="Coordinator">Coordinator (trial overview)</button>
-            </div>
-            <p>Admin and Coordinator are central roles: use a <strong>Laptop</strong> browser; its lock screen asks for the password <strong>dev-only-pass</strong>.</p>
-          </section>
-
-          <div id="status" role="status" aria-live="polite"></div>
-          <p><a href="/">Open the app without signing in</a></p>
+            <p>Admin and Coordinator are central roles: use a Laptop browser; the lock screen asks for the password <strong>dev-only-pass</strong>.</p>
+          </details>
+          <p><a href="/signin?manual=1">Use the real sign-in screen instead</a> (user name, password and PIN).</p>
         </main>
         <script>
           const status = document.getElementById('status');
           const say = (text, bad) => { status.textContent = text; status.className = bad ? 'bad' : ''; };
+          const go = (path) => { say('Opening…'); location.assign(path); };
           const xsrf = () => (document.cookie.match(/(?:^|; )__Host-th_xsrf=([^;]*)/) || [])[1];
           async function post(path, body) {
             if (!xsrf()) await fetch('/api/v1/session', { credentials: 'same-origin' });
@@ -218,53 +276,58 @@ internal static class DevEndpoints
             const json = await response.json().catch(() => ({}));
             return { ok: response.ok, status: response.status, json };
           }
-          const buttons = (disabled) => document.querySelectorAll('button').forEach(b => b.disabled = disabled);
+          // The kind of device this browser is now: a signed-in device or a paired TV says so; anything else is null.
+          async function currentKind() {
+            const r = await fetch('/api/v1/session', { credentials: 'same-origin' });
+            return r.ok ? (await r.json()).deviceKind : null;
+          }
+          const SCREEN = { wall_board: '/wall', display: '/display' };
+          // One screen: make this browser that kind of device (only when it is another kind or none), sign in, open it.
+          // Signed out (a shift ended, a lock): this browser may still be the right kind of device, so try signing in
+          // first and keep it when the server says it is that kind; a new device is made only when it is not.
+          async function openScreen(device, role) {
+            const kind = await currentKind();
+            if (role && kind === null) {
+              const first = await post('/api/v1/dev/session', { role });
+              if (first.ok && first.json.deviceKind === device) return go('/');
+            }
+            if (kind !== device) {
+              const made = await post('/api/v1/dev/device', { kind: device });
+              if (!made.ok) return say('Could not set up this browser (' + made.status + ').', true);
+            }
+            if (!role) return go(SCREEN[device]);
+            const signedIn = await post('/api/v1/dev/session', { role });
+            if (signedIn.ok) return go('/');
+            say('Could not sign in (' + signedIn.status + ').', true);
+          }
           async function enrol(kind) {
             const r = await post('/api/v1/dev/device', { kind });
-            if (r.ok && r.json.kind === 'wall_board') { say('Paired as the staff wall board. Opening it…'); location.assign('/wall'); return null; }
+            if (r.ok && SCREEN[r.json.kind]) return go(SCREEN[r.json.kind]);
             say(r.ok ? 'This browser is now a ' + r.json.kind + ' of site S01. Now pick who signs in.' : 'Could not set up this browser (' + r.status + ').', !r.ok);
-            return r.ok;
           }
           async function signIn(role) {
             const r = await post('/api/v1/dev/session', { role });
-            if (r.ok) { say('Signed in. Opening the app…'); location.assign('/'); return true; }
+            if (r.ok) return go('/');
             say(r.status === 401 ? 'Do step 1 first: this browser is not set up yet.' : 'Could not sign in (' + r.status + ').', true);
-            return false;
           }
-          document.querySelectorAll('button').forEach(button => button.addEventListener('click', async () => {
-            buttons(true);
-            try {
-              if (button.dataset.kind) await enrol(button.dataset.kind);
-              else await signIn(button.dataset.role);
-            } catch {
-              say('The app is not answering. Is the stack running?', true);
-            } finally {
-              buttons(false);
-            }
-          }));
-          // One address per demo window (deploy/demo/open-ed.sh): #device=tablet&role=Nurse signs in, setting the browser up
-          // first only when it is not a device yet; #device=wall_board pairs the TV. Same calls as the buttons.
-          (async () => {
-            const auto = new URLSearchParams(location.hash.slice(1));
-            const kind = auto.get('device'), role = auto.get('role');
-            if (!kind) return;
-            buttons(true);
-            try {
-              if (!role) {
-                // A wall board already paired keeps its pairing: opening it again does not make another device.
-                if (kind === 'wall_board' && (await fetch('/api/v1/wall-board', { credentials: 'same-origin' })).ok) { location.assign('/wall'); return; }
-                await enrol(kind);
-                return;
-              }
-              const first = await post('/api/v1/dev/session', { role });
-              if (first.ok) { say('Signed in. Opening the app…'); location.assign('/'); return; }
-              if (await enrol(kind)) await signIn(role);
-            } catch {
-              say('The app is not answering. Is the stack running?', true);
-            } finally {
-              buttons(false);
-            }
-          })();
+          // One click at a time; nothing is disabled, so keyboard focus stays on the pressed button.
+          let busy = false;
+          async function run(work) {
+            if (busy) return;
+            busy = true; document.body.setAttribute('aria-busy', 'true');
+            try { await work(); } catch { say('The app is not answering. Is the stack running?', true); } finally { busy = false; document.body.removeAttribute('aria-busy'); }
+          }
+          document.querySelectorAll('button[data-screen]').forEach(b => b.addEventListener('click', () => run(() => openScreen(b.dataset.device, b.dataset.role))));
+          document.querySelectorAll('button[data-kind]').forEach(b => b.addEventListener('click', () => run(() => enrol(b.dataset.kind))));
+          document.querySelectorAll('button[data-role]:not([data-screen])').forEach(b => b.addEventListener('click', () => run(() => signIn(b.dataset.role))));
+          document.getElementById('copy').addEventListener('click', async () => {
+            const text = document.getElementById('cmd').textContent;
+            try { await navigator.clipboard.writeText(text); say('Copied. Paste it into Terminal in the project folder.'); }
+            catch { getSelection().selectAllChildren(document.getElementById('cmd')); say('Selected: press Cmd+C to copy.'); }
+          });
+          // One address per demo window (deploy/demo/open-ed.sh): #device=tablet&role=Nurse, #device=wall_board, #device=display.
+          const auto = new URLSearchParams(location.hash.slice(1));
+          if (auto.get('device')) run(() => openScreen(auto.get('device'), auto.get('role') || ''));
         </script>
         </body>
         </html>

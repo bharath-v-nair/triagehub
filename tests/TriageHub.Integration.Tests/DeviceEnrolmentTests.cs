@@ -136,7 +136,9 @@ public sealed class DeviceEnrolmentTests(SessionEnvironment env) : IClassFixture
         Assert.Equal("display", (await Browser.JsonAsync(collected)).GetProperty("kind").GetString());
         Assert.NotNull(display.Cookie(Browser.DeviceCookie));
         Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await display.GetAsync("/api/v1/session")).StatusCode);
+        var screen = await Browser.JsonAsync(await display.GetAsync("/api/v1/session"));
+        Assert.Equal("display", screen.GetProperty("deviceKind").GetString());
+        Assert.False(screen.TryGetProperty("staffId", out _));
         Assert.Equal(HttpStatusCode.Forbidden, (await display.SignInAsync("s01.nurse")).StatusCode);
     }
 

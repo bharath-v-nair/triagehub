@@ -93,8 +93,12 @@ export const ROUTE_ROLES = {
   ],
 } as const satisfies Record<string, readonly string[]>;
 
+/** Device kinds that are a paired TV (no staff sign-in). */
+const SCREENS = ['display', 'wall_board'];
+
 export function homeFor(session: Session | null): string {
   if (session?.deviceKind === 'display') return '/display';
+  if (session?.deviceKind === 'wall_board') return '/wall';
   if (!session?.staffId) return '/signin';
   const roles = session.roles ?? [];
   return HOME.find((h) => h.roles.some((r) => roles.includes(r)))?.path ?? '/no-access';
@@ -113,11 +117,14 @@ export function rerouteFor(url: string, session: Session | null): string | null 
   const roles: readonly string[] | undefined = (ROUTE_ROLES as Record<string, readonly string[]>)[
     first
   ];
+  // The two TV screens belong to their paired device only: a person signed in where a TV was paired goes home.
   const allowed = roles
     ? hasAnyRole(session, roles)
     : first === 'display'
       ? session?.deviceKind === 'display'
-      : first !== 'no-access';
+      : first === 'wall'
+        ? session?.deviceKind === 'wall_board'
+        : first !== 'no-access';
   const home = homeFor(session);
   return allowed || home === `/${first}` ? null : home;
 }
@@ -133,8 +140,12 @@ export function rerouteAfterRefresh(
   cachedStaffId: string | null,
   fresh: Session | null,
 ): string | null {
-  if (!fresh?.staffId || fresh.staffId === cachedStaffId) return null;
   const path = url.split(/[?#]/)[0];
+  // A paired TV has no staff member: the server names its kind, so it opens its own screen (the dev start page pairs it),
+  // and a window left on a staff screen (a nurse before it became the TV) moves off it.
+  if (!fresh?.staffId && SCREENS.includes(fresh?.deviceKind ?? ''))
+    return path === '/' || path === '/signin' ? homeFor(fresh) : rerouteFor(url, fresh);
+  if (!fresh?.staffId || fresh.staffId === cachedStaffId) return null;
   return path === '/' || path === '/signin' ? homeFor(fresh) : rerouteFor(url, fresh);
 }
 

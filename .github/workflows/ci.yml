@@ -161,6 +161,19 @@ jobs:
           path: zap/
           if-no-files-found: ignore
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Demo start page, one click per screen (Playwright against the stack)
+        # After the seed check: each test makes its own device. Also proves the waiting-room TV pairs as a display.
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test -c playwright.demo.config.ts demo-start
+
       - name: Logs on failure
         if: failure()
         run: docker compose logs --no-color --tail 100

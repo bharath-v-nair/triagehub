@@ -49,6 +49,8 @@ test.describe('Staff wall board (ADR 0019 §10)', () => {
         (p) => !/^(GET \/session|GET \/wall-board|POST \/hubs\/live\/negotiate)$/.test(p),
       ),
     ).toEqual([]);
+    // One hub connection: the screen opens it, the app shell does not open a second one for a TV.
+    expect(paths.filter((p) => p === 'POST /hubs/live/negotiate')).toHaveLength(1);
   });
 
   test('a hub nudge reads the board again: a new token is up within 2 s', async ({ page }) => {
@@ -120,7 +122,7 @@ test.describe('Staff wall board (ADR 0019 §10)', () => {
     expect(api.sent('POST', '/display/pairing')).toEqual([]);
   });
 
-  test('a signed-in staff browser that opens /wall is never paired and never shows a code', async ({
+  test('a signed-in staff browser that opens /wall is sent to its own screen, never paired and never shows a code', async ({
     page,
   }) => {
     const api = wallApi(null);
@@ -128,6 +130,7 @@ test.describe('Staff wall board (ADR 0019 §10)', () => {
     api.answers.set('GET /wall-board', () => ({ status: 403, body: { code: 'wall_board_only' } }));
     await openWall(page, api);
 
+    await expect(page).not.toHaveURL(/\/wall/);
     await page.waitForTimeout(3_500); // one pairing poll period
     await expect(page.getByTestId('pairing-code')).toHaveCount(0);
     expect(api.sent('POST', '/display/pairing')).toEqual([]);

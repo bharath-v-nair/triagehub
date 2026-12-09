@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { LockService, type ResumeResult } from '../../core/lock/lock.service';
 import { initials, roleLabel } from '../../core/session/roles';
+import { DemoInfoService } from '../../core/session/demo-info';
 import { type RosterEntry, SessionService } from '../../core/session/session.service';
 import { PinPad } from '../../ui/pin-pad';
 import { SignInForm } from './sign-in-form';
@@ -54,6 +55,9 @@ import { SignInForm } from './sign-in-form';
               <h3 class="text-xl mt-8" [id]="'pin-title'">
                 {{ result() === 'blocked' ? 'PIN blocked' : 'Enter your PIN' }}
               </h3>
+              @if (demoPin(); as pin) {
+                <p class="demo-pin mt-2">Demo PIN: <strong>{{ pin }}</strong></p>
+              }
             </div>
             <form (submit)="resume($event, who)" novalidate>
               <th-pin-pad
@@ -156,6 +160,9 @@ import { SignInForm } from './sign-in-form';
             </div>
             @if (roster().length) {
               <h3 class="mt-8 mb-3 font-semibold">Tap your name to resume</h3>
+              @if (demoPin(); as pin) {
+                <p class="demo-pin mb-3">Demo PIN: <strong>{{ pin }}</strong></p>
+              }
               <ul
                 class="grid gap-3"
                 [class.grid-cols-3]="roster().length > 2"
@@ -201,6 +208,14 @@ import { SignInForm } from './sign-in-form';
       display: block;
       height: 100%;
     }
+    .demo-pin {
+      color: var(--muted-foreground);
+    }
+    .demo-pin strong {
+      font-family: var(--font-mono);
+      letter-spacing: 0.12em;
+      color: var(--foreground);
+    }
     .avatar {
       display: inline-flex;
       align-items: center;
@@ -215,6 +230,9 @@ import { SignInForm } from './sign-in-form';
 export class LockScreen {
   readonly #lock = inject(LockService);
   readonly #session = inject(SessionService);
+  readonly #demo = inject(DemoInfoService);
+  /** Demo stacks only (GET /dev/info); production has no such route, so nothing shows. */
+  protected readonly demoPin = computed(() => this.#demo.info()?.pin ?? null);
   protected readonly roster = signal<RosterEntry[]>([]);
   protected readonly chosen = signal<RosterEntry | null>(null);
   protected readonly pin = signal('');
@@ -225,6 +243,7 @@ export class LockScreen {
 
   constructor() {
     void this.#session.roster().then((r) => this.roster.set(r));
+    void this.#demo.load();
   }
 
   protected role(r: RosterEntry): string {

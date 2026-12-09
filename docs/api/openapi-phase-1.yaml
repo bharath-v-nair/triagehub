@@ -34,7 +34,7 @@ paths:
       summary: 'Who am I (after a reload); also sets the XSRF cookie on the first call'
       responses:
         '200':
-          description: The signed-in staff member on this device
+          description: 'The signed-in staff member on this device. On a paired screen (`display`, `wall_board`), which has no staff session: the device alone (no `staffId`, no roles, `idleHideSeconds` 0), so the app opens that screen'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Session' }
@@ -1323,8 +1323,9 @@ components:
       description: Never black (ADR 0007)
     Session:
       type: object
+      description: 'A staff session. On a paired screen (deviceKind display or wall_board) with no staff session, only roles ([]), siteId, deviceKind, idleHideSeconds (0), demo and careAreas ([]) are present: no staffId, displayName, shiftExpiresAt or temperatureUnit.'
       properties:
-        staffId: { type: string, format: uuid }
+        staffId: { type: string, format: uuid, description: Absent on a paired screen }
         displayName: { type: string }
         roles: { type: array, items: { type: string } }
         siteId: { type: string, format: uuid, description: The device's site; site names and codes come with the Trial contracts }

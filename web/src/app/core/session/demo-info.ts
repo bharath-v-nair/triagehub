@@ -1,0 +1,59 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { firstValueFrom, timeout } from 'rxjs';
+import { API_BASE, type Session } from '../api/api';
+
+/**
+ * What a demo stack tells the app (GET /api/v1/dev/info, mapped only on the local and hosted demo stacks): the demo start
+ * page a signed-out visitor lands on, and the PIN the lock screen shows. In production the route does not exist, so the
+ * app has neither; the PIN itself is never in the app's code.
+ */
+export interface DemoInfo {
+  pin: string;
+  startPage: string;
+}
+
+/** Only a 4-digit PIN and a start page on this app's own dev path: an answer can never send the visitor to another site. */
+export function readDemoInfo(body: unknown): DemoInfo | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const { pin, startPage } = body as Record<string, unknown>;
+  return typeof pin === 'string' &&
+    /^\d{4}$/.test(pin) &&
+    typeof startPage === 'string' &&
+    /^\/api\/v1\/dev(\/|$)/.test(startPage)
+    ? { pin, startPage }
+    : null;
+}
+
+/**
+ * Where a signed-out visitor goes instead of the sign-in screen on a demo stack: the start page, unless they asked for the
+ * real sign-in (`/signin?manual=1`, linked from the start page). Anyone signed in, or a paired TV, stays.
+ */
+export function demoStartFor(url: string, session: Session | null, info: DemoInfo | null): string | null {
+  if (!info || session) return null;
+  const [path, query = ''] = url.split('#')[0].split('?');
+  if (path !== '/' && path !== '/signin') return null;
+  return new URLSearchParams(query).has('manual') ? null : info.startPage;
+}
+
+@Injectable({ providedIn: 'root' })
+export class DemoInfoService {
+  readonly #http = inject(HttpClient);
+  readonly info = signal<DemoInfo | null>(null);
+  #loaded: Promise<DemoInfo | null> | undefined;
+
+  /** Asks once; no answer (production: 404, offline, or none within 3 s) is no demo info. */
+  load(): Promise<DemoInfo | null> {
+    this.#loaded ??= firstValueFrom(
+      this.#http.get<unknown>(`${API_BASE}/dev/info`).pipe(timeout(3_000)),
+    ).then(
+      (body) => {
+        const info = readDemoInfo(body);
+        this.info.set(info);
+        return info;
+      },
+      () => null,
+    );
+    return this.#loaded;
+  }
+}
