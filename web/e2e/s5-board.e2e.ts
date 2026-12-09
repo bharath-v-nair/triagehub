@@ -388,6 +388,7 @@ test.describe('S5 zone board', () => {
     };
     await doctor(page, api, hub);
     const other = await (await browser.newContext({ viewport: page.viewportSize() })).newPage();
+    await startClock(other);
     await doctor(other, api, hub);
     await signIn(page);
     // Both browsers share the fake server's session, so the second opens the app already signed in: the start-up
