@@ -43,6 +43,9 @@ import {
   listHeading,
   pregnancyAsked,
   sectionsMissing,
+  LOWERING_REASONS,
+  type LoweringReasonCode,
+  isLowering,
 } from './triage-command';
 
 /** The arrival being triaged; identity is the desk's (B3) or what this tablet knows, never earlier vitals. */
@@ -97,7 +100,6 @@ const ZONES: { value: ConfirmedZone; label: string }[] = [
   { value: 'green', label: 'Green' },
 ];
 const RANK: Record<string, number> = { red: 0, yellow: 1, green: 2 };
-const REASONS = ['Re-measured', 'Known baseline', 'Clinical judgement', 'Other'];
 const SEXES: { value: Sex; label: string }[] = [
   { value: 'male', label: 'Male' },
   { value: 'female', label: 'Female' },
@@ -141,13 +143,17 @@ const FIELD_ID: Record<string, string> = {
   temperature: 'tf-temperature',
   zone: 'tf-zone',
   reason: 'tf-reason',
+  note: 'tf-note',
+  lowerRed: 'tf-zone',
 };
 const ERROR_TEXT: Record<TriageError, string> = {
   age: 'Enter the age',
   sex: 'Choose the sex',
   temperature: 'Enter the temperature',
   zone: 'Choose the zone',
-  reason: 'Choose the reason for a different zone',
+  reason: 'Choose why the zone is lower',
+  note: 'Add a note for this reason',
+  lowerRed: 'Only a doctor can lower Red',
 };
 /** Rule variables that are not a reading on the form, and the field a reading variable sits in. */
 const GUARDS = new Set(['ageMonths', 'sex', 'pregnancy', 'temperatureUnit']);
@@ -223,7 +229,7 @@ export class TriageForm {
 
   protected readonly sexes = SEXES;
   protected readonly zones = ZONES;
-  protected readonly reasons = REASONS;
+  protected readonly reasons = LOWERING_REASONS;
   protected readonly range = TEMP_RANGE;
   protected readonly zoneWord = zoneWord;
   protected readonly cervicalSpineAnswers = CERVICAL_SPINE_ANSWERS;
@@ -232,7 +238,7 @@ export class TriageForm {
   protected readonly chosenZone = signal<ConfirmedZone | null>(null);
   /** "Choose another zone" opens the override panel in the decision bar. */
   protected readonly overriding = signal(false);
-  protected readonly reason = signal('');
+  protected readonly reason = signal<LoweringReasonCode | null>(null);
   protected readonly note = signal('');
   protected readonly search = signal('');
   protected readonly errors = signal<TriageError[]>([]);
@@ -386,13 +392,18 @@ export class TriageForm {
         );
         this.chosenZone.set(null);
         this.overriding.set(false);
-        this.reason.set('');
+        this.reason.set(null);
         this.note.set('');
         this.search.set('');
         this.errors.set([]);
         this.pending.set(null);
         this.saveError.set(null);
       });
+    });
+    // A Nurse's lower zone chosen before the suggestion turned Red is dropped: Red is kept (ADR 0023).
+    effect(() => {
+      const z = this.chosenZone();
+      if (z && this.locked(z)) this.chosenZone.set(null);
     });
     // The unit-slip question comes into view with its answers as soon as it appears.
     effect(() => {
@@ -553,15 +564,28 @@ export class TriageForm {
     return s ? SEX_LABEL[s] : '';
   }
 
-  /** "Moving down: under-triage" (lower urgency than the rules) or "Moving up". */
+  /** "Moving down: under-triage" needs a reason; "Moving up" is one tap. Incomplete counts as Yellow (ADR 0023). */
   protected direction(): 'down' | 'up' | null {
     const s = this.evaluation().suggestion;
     const z = this.chosenZone();
-    if (!z || s === 'incomplete' || z === s) return null;
-    return RANK[z] > RANK[s] ? 'down' : 'up';
+    if (!z || z === s) return null;
+    return isLowering(s, z) ? 'down' : 'up';
+  }
+
+  /** The triager holds the Doctor role (ADR 0022): only a doctor may lower Red (ADR 0023). */
+  protected readonly doctor = computed(() => !!this.#session.session()?.roles?.includes('Doctor'));
+
+  /** A Nurse sees Yellow and Green locked when the suggestion is Red. */
+  protected locked(z: ConfirmedZone): boolean {
+    return this.evaluation().suggestion === 'red' && z !== 'red' && !this.doctor();
+  }
+
+  protected noteRequired(): boolean {
+    return !!this.reasons.find((r) => r.code === this.reason())?.noteRequired;
   }
 
   protected pickZone(z: ConfirmedZone): void {
+    if (this.locked(z)) return;
     const s = this.evaluation().suggestion;
     this.chosenZone.set(z === s ? null : z);
     this.errors.update((e) => e.filter((x) => x !== 'zone'));
@@ -570,7 +594,7 @@ export class TriageForm {
   protected keepSuggestion(): void {
     this.chosenZone.set(null);
     this.overriding.set(false);
-    this.reason.set('');
+    this.reason.set(null);
     this.note.set('');
     this.errors.set([]);
   }
@@ -603,16 +627,17 @@ export class TriageForm {
   protected review(): void {
     const version = this.ruleVersion();
     if (!version || this.busy()) return;
-    const reason =
-      this.reason() === 'Other'
-        ? this.note().trim()
-        : [this.reason(), this.note().trim()].filter(Boolean).join(': ');
     const p = this.patient();
     const f = this.form();
     const { errors, body } = buildTriage(
       f,
       this.evaluation(),
-      { zone: this.chosenZone(), reason },
+      {
+        zone: this.chosenZone(),
+        reasonCode: this.reason(),
+        note: this.note(),
+        doctor: this.doctor(),
+      },
       {
         ruleVersionId: String(version['ruleVersionId']),
         performedAt: new Date().toISOString(),

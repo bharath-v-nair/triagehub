@@ -198,6 +198,19 @@
 .chip {
   min-height: 48px;
 }
+.chip[aria-disabled='true'] {
+  border-style: dashed;
+  background: var(--muted);
+  cursor: not-allowed;
+}
+.chip[aria-disabled='true'] th-zone-chip {
+  opacity: 0.6;
+}
+.chip .lock {
+  width: 1em;
+  height: 1em;
+  color: var(--muted-foreground);
+}
 .chip[data-missing='true'] {
   border: 2px dashed var(--alert-warning-fill);
 }

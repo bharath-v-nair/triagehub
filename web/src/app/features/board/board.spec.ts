@@ -6,6 +6,7 @@ import {
   hasAlert,
   inGroup,
   needs,
+  nurseLoweredRed,
   actNow,
   retriageNote,
   rowStatus,
@@ -209,6 +210,44 @@ describe('zoneGroups (one table grouped by zone; the columns view uses the same)
     );
     expect(gs.find((g) => g.zone === 'red')).toMatchObject({ late: 1, target: 10 });
     expect(gs.flatMap((g) => g.rows)).toHaveLength(2);
+  });
+});
+
+describe('a nurse lowered Red (ADR 0023)', () => {
+  it("reads the nurse's zone from the flag or from a board zone that differs, else null", () => {
+    const flag = ['red_lowered_without_doctor'];
+    expect(nurseLoweredRed({ confirmedZone: 'green', validationFlags: flag })).toBe('green');
+    expect(nurseLoweredRed({ confirmedZone: 'yellow', boardZone: 'red' })).toBe('yellow');
+    expect(
+      nurseLoweredRed({ confirmedZone: 'red', boardZone: 'red', validationFlags: [] }),
+    ).toBeNull();
+    expect(nurseLoweredRed({ confirmedZone: 'green' })).toBeNull();
+  });
+
+  const lowered = () => {
+    const a = item({ zone: 'red', arrivedAt: at(-2) });
+    const alerts = new Map([
+      [
+        a.arrivalId!,
+        { reasons: ['red_lowered_without_doctor'], confirmedZone: 'green', serverZone: 'red' },
+      ],
+    ]);
+    return boardRows([a], [], alerts, T)[0];
+  };
+
+  it("keeps the row Red, remembers the nurse's zone, and pins it for a doctor", () => {
+    const r = lowered();
+    expect([r.zone, r.nurseZone, r.rulesZone]).toEqual(['red', 'green', null]);
+    expect(needs([r]).map((n) => n.kind)).toEqual(['rules']);
+  });
+
+  it('says what the nurse chose and that only a doctor lowers Red', () => {
+    const st = rowStatus(lowered(), T);
+    expect(st[0].short).toBe('Nurse chose Green');
+    expect(st[0].full).toBe(
+      'Nurse chose Green; the rules say Red. Only a doctor can lower Red: review the zone.',
+    );
+    expect(st[0].tone).toBe('critical');
   });
 });
 

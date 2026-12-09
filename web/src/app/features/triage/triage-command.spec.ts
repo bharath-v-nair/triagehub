@@ -7,6 +7,7 @@ import {
   buildTriage,
   complaintGroups,
   confirmedZone,
+  isLowering,
   isUndecided,
   listHeading,
   pregnancyAsked,
@@ -153,7 +154,7 @@ describe('buildTriage (RecordTriage command)', () => {
     const r = buildTriage(
       form(),
       result('red', ['spo2_less_than_90_percent']),
-      { zone: null, reason: '' },
+      { zone: null, reasonCode: null },
       ids,
     );
     expect(r.errors).toEqual([]);
@@ -163,53 +164,101 @@ describe('buildTriage (RecordTriage command)', () => {
       suggestedZone: 'red',
       firedRules: ['spo2_less_than_90_percent'],
       confirmedZone: 'red',
-      overrideReason: null,
+      overrideReasonCode: null,
     });
   });
 
-  it('needs a zone and a reason when the suggestion is incomplete', () => {
+  it('needs a zone when the suggestion is incomplete', () => {
     expect(
-      buildTriage(form(), result('incomplete'), { zone: null, reason: '' }, ids).errors,
-    ).toEqual(['zone', 'reason']);
-    const ok = buildTriage(
+      buildTriage(form(), result('incomplete'), { zone: null, reasonCode: null }, ids).errors,
+    ).toEqual(['zone']);
+  });
+
+  it('counts incomplete as Yellow: Red or Yellow is raising and needs no reason (ADR 0023)', () => {
+    for (const zone of ['red', 'yellow'] as const) {
+      const r = buildTriage(form(), result('incomplete'), { zone, reasonCode: null }, ids);
+      expect(r.errors).toEqual([]);
+      expect(r.body).toMatchObject({
+        suggestedZone: 'incomplete',
+        confirmedZone: zone,
+        overrideReasonCode: null,
+      });
+    }
+  });
+
+  it('counts incomplete as Yellow: Green is lowering and needs a reason', () => {
+    expect(
+      buildTriage(form(), result('incomplete'), { zone: 'green', reasonCode: null }, ids).errors,
+    ).toEqual(['reason']);
+  });
+
+  it('raising needs no reason and sends none', () => {
+    const r = buildTriage(
       form(),
-      result('incomplete'),
-      { zone: 'yellow', reason: 'Clinical judgement' },
+      result('green'),
+      { zone: 'red', reasonCode: null, note: 'x' },
       ids,
     );
-    expect(ok.body).toMatchObject({
-      suggestedZone: 'incomplete',
-      confirmedZone: 'yellow',
-      overrideReason: 'Clinical judgement',
+    expect(r.errors).toEqual([]);
+    expect(r.body).toMatchObject({
+      confirmedZone: 'red',
+      overrideReasonCode: null,
+      overrideNote: null,
+    });
+    expect(r.body).not.toHaveProperty('overrideReason');
+  });
+
+  it('lowering needs a reason code and sends the code and the note', () => {
+    expect(
+      buildTriage(form(), result('yellow'), { zone: 'green', reasonCode: null }, ids).errors,
+    ).toEqual(['reason']);
+    const r = buildTriage(
+      form(),
+      result('yellow'),
+      { zone: 'green', reasonCode: 'remeasured_normal', note: '  96% on re-check ' },
+      ids,
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.body).toMatchObject({
+      confirmedZone: 'green',
+      overrideReasonCode: 'remeasured_normal',
+      overrideNote: '96% on re-check',
     });
   });
 
-  it('needs a reason for any override, up or down', () => {
-    expect(
-      buildTriage(form(), result('green'), { zone: 'yellow', reason: ' ' }, ids).errors,
-    ).toEqual(['reason']);
-    expect(buildTriage(form(), result('red'), { zone: 'green', reason: '' }, ids).errors).toEqual([
-      'reason',
-    ]);
+  it('clinical judgement and other need a note', () => {
+    for (const reasonCode of ['clinical_judgement', 'other'] as const) {
+      expect(
+        buildTriage(form(), result('yellow'), { zone: 'green', reasonCode, note: ' ' }, ids).errors,
+      ).toEqual(['note']);
+    }
+  });
+
+  it('only a doctor may lower Red', () => {
+    const decision = { zone: 'yellow', reasonCode: 'wrong_reading' } as const;
+    expect(buildTriage(form(), result('red'), decision, ids).errors).toEqual(['lowerRed']);
+    expect(buildTriage(form(), result('red'), { ...decision, doctor: true }, ids).errors).toEqual(
+      [],
+    );
   });
 
   it('needs a temperature, or "could not measure" only for a Red suggestion', () => {
     expect(
-      buildTriage(form({ temperature: '' }), result('green'), { zone: null, reason: '' }, ids)
+      buildTriage(form({ temperature: '' }), result('green'), { zone: null, reasonCode: null }, ids)
         .errors,
     ).toEqual(['temperature']);
     expect(
       buildTriage(
         form({ temperature: '', temperatureNotMeasured: true }),
         result('green'),
-        { zone: null, reason: '' },
+        { zone: null, reasonCode: null },
         ids,
       ).errors,
     ).toEqual(['temperature']);
     const red = buildTriage(
       form({ temperature: '', temperatureNotMeasured: true }),
       result('red'),
-      { zone: null, reason: '' },
+      { zone: null, reasonCode: null },
       ids,
     );
     expect(red.errors).toEqual([]);
@@ -221,7 +270,7 @@ describe('buildTriage (RecordTriage command)', () => {
       buildTriage(
         form({ temperature, temperatureUnit }),
         result('green'),
-        { zone: null, reason: '' },
+        { zone: null, reasonCode: null },
         ids,
       ).errors;
     expect(errors('37.4', 'F')).toEqual(['temperature']);
@@ -234,15 +283,23 @@ describe('buildTriage (RecordTriage command)', () => {
 
   it('needs age and sex: the confirm-patient step shows them and the rules read them', () => {
     expect(
-      buildTriage(form({ age: '', sex: null }), result('red'), { zone: null, reason: '' }, ids)
-        .errors,
+      buildTriage(
+        form({ age: '', sex: null }),
+        result('red'),
+        { zone: null, reasonCode: null },
+        ids,
+      ).errors,
     ).toEqual(['age', 'sex']);
   });
 
   it('carries the slip token for a token-linked stub', () => {
     expect(
-      buildTriage(form(), result('red'), { zone: null, reason: '' }, { ...ids, stubToken: 'T2-07' })
-        .body,
+      buildTriage(
+        form(),
+        result('red'),
+        { zone: null, reasonCode: null },
+        { ...ids, stubToken: 'T2-07' },
+      ).body,
     ).toMatchObject({
       stubToken: 'T2-07',
     });
@@ -318,5 +375,16 @@ describe('isUndecided (incomplete with nothing left to enter)', () => {
   it('never applies to a suggested zone', () => {
     for (const z of ['red', 'yellow', 'green'] as const)
       expect(isUndecided(result(z), [])).toBe(false);
+  });
+});
+
+describe('isLowering (ADR 0023)', () => {
+  it('is a less urgent zone than the suggestion, incomplete counting as Yellow', () => {
+    expect(isLowering('red', 'yellow')).toBe(true);
+    expect(isLowering('yellow', 'green')).toBe(true);
+    expect(isLowering('incomplete', 'green')).toBe(true);
+    expect(isLowering('incomplete', 'yellow')).toBe(false);
+    expect(isLowering('green', 'red')).toBe(false);
+    expect(isLowering('yellow', 'yellow')).toBe(false);
   });
 });

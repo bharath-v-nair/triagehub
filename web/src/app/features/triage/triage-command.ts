@@ -6,7 +6,7 @@ import { label as codeLabel } from '../../core/labels';
 export type Sex = 'male' | 'female' | 'other' | 'unknown';
 export type ConfirmedZone = Schemas['RecordTriage']['confirmedZone'];
 export type RecordTriage = Schemas['RecordTriage'];
-export type TriageError = 'age' | 'sex' | 'temperature' | 'zone' | 'reason';
+export type TriageError = 'age' | 'sex' | 'temperature' | 'zone' | 'reason' | 'note' | 'lowerRed';
 
 /** Numeric fields as typed; blank = not measured. */
 export const VITALS = [
@@ -160,9 +160,36 @@ export function confirmedZone(e: Evaluation, chosen: ConfirmedZone | null): Conf
   return chosen ?? (e.suggestion === 'incomplete' ? null : e.suggestion);
 }
 
+export type LoweringReasonCode = NonNullable<RecordTriage['overrideReasonCode']>;
+
+/** The lowering reasons (ADR 0023 §4), the same list as the server's. */
+export const LOWERING_REASONS: {
+  code: LoweringReasonCode;
+  label: string;
+  noteRequired: boolean;
+}[] = [
+  { code: 'remeasured_normal', label: 'Re-measured: now normal', noteRequired: false },
+  { code: 'normal_for_patient', label: 'Normal for this patient', noteRequired: false },
+  { code: 'wrong_reading', label: 'Wrong reading', noteRequired: false },
+  { code: 'doctor_advised', label: 'Doctor reviewed and advised', noteRequired: false },
+  { code: 'clinical_judgement', label: 'Clinical judgement', noteRequired: true },
+  { code: 'other', label: 'Other', noteRequired: true },
+];
+
+const URGENCY: Record<string, number> = { green: 0, yellow: 1, incomplete: 1, red: 2 };
+
+/** A less urgent zone than the suggestion; "incomplete" counts as Yellow (ADR 0023 §3). */
+export function isLowering(suggestion: string, zone: ConfirmedZone): boolean {
+  return URGENCY[zone] < URGENCY[suggestion];
+}
+
 export interface Decision {
   zone: ConfirmedZone | null;
-  reason: string;
+  /** Needed only when lowering (ADR 0023). */
+  reasonCode: LoweringReasonCode | null;
+  note?: string;
+  /** The triager holds the Doctor role: only a doctor may lower Red. */
+  doctor?: boolean;
 }
 
 export function buildTriage(
@@ -179,8 +206,12 @@ export function buildTriage(
   if (noTemp) errors.push('temperature');
   const zone = confirmedZone(e, d.zone);
   if (!zone) errors.push('zone');
-  const override = e.suggestion === 'incomplete' || (zone !== null && zone !== e.suggestion);
-  if (override && d.reason.trim() === '') errors.push('reason');
+  const lowering = zone !== null && isLowering(e.suggestion, zone);
+  const note = d.note?.trim() || null;
+  if (lowering && e.suggestion === 'red' && !d.doctor) errors.push('lowerRed');
+  else if (lowering && !d.reasonCode) errors.push('reason');
+  else if (lowering && !note && LOWERING_REASONS.find((r) => r.code === d.reasonCode)?.noteRequired)
+    errors.push('note');
   if (errors.length > 0) return { errors, body: null };
 
   return {
@@ -192,7 +223,8 @@ export function buildTriage(
       suggestedZone: e.suggestion,
       firedRules: [...e.firedRules],
       confirmedZone: zone!,
-      overrideReason: override ? d.reason.trim() : null,
+      overrideReasonCode: lowering ? d.reasonCode : null,
+      overrideNote: lowering ? note : null,
       stubToken: ids.stubToken ?? null,
     },
   };
