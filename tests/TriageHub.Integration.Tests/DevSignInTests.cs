@@ -240,9 +240,86 @@ public sealed class DevSignInTests(PostgresFixture postgres)
         var browser = NewBrowser(api, clock);
         await browser.PostAsync("/api/v1/dev/device", new { kind = "tablet" });
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/device", new { kind = "display" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/device", new { kind = "workstation" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/session", new { role = "Analyst" })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsync("/api/v1/dev/session", new { role = "Nurse" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_start_page_has_one_button_per_screen_says_one_window_is_one_device_and_names_the_command_that_opens_them_all()
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+
+        var html = await (await NewBrowser(api, clock).GetAsync("/api/v1/dev")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        foreach (var (screen, device, role) in new[]
+        {
+            ("desk", "desk", "DEO"), ("nurse", "tablet", "Nurse"), ("doctor", "laptop", "Doctor"),
+            ("wall", "wall_board", ""), ("waiting-room", "display", ""), ("overview", "laptop", "Coordinator"),
+        })
+        {
+            Assert.Matches($"data-screen=\"{screen}\"[^>]*data-device=\"{device}\"[^>]*data-role=\"{role}\"", html);
+        }
+
+        Assert.Contains("One browser window is one device", html);
+        Assert.Contains("deploy/demo/open-ed.sh --all", html);
+        Assert.Contains("/signin?manual=1", html);
+    }
+
+    [Fact]
+    public async Task The_demo_info_names_the_start_page_and_the_pin_for_any_browser()
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+
+        var response = await NewBrowser(api, clock).GetAsync("/api/v1/dev/info");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var info = await Browser.JsonAsync(response);
+        Assert.Equal(DevPin, info.GetProperty("pin").GetString());
+        Assert.Equal("/api/v1/dev", info.GetProperty("startPage").GetString());
+    }
+
+    [Fact]
+    public async Task One_click_pairs_the_browser_as_the_waiting_room_display_never_as_the_wall_board()
+    {
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+        var tv = NewBrowser(api, clock);
+
+        var enrolled = await tv.PostAsync("/api/v1/dev/device", new { kind = "display" });
+
+        Assert.Equal(HttpStatusCode.Created, enrolled.StatusCode);
+        Assert.Equal("display", (await Browser.JsonAsync(enrolled)).GetProperty("kind").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await tv.GetAsync("/api/v1/display")).StatusCode);
+        Assert.NotEqual(HttpStatusCode.OK, (await tv.GetAsync("/api/v1/wall-board")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await tv.PostAsync("/api/v1/dev/session", new { role = "Nurse" })).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("display")]
+    [InlineData("wall_board")]
+    public async Task A_paired_screen_learns_its_own_kind_from_the_session_call_with_no_staff_member(string kind)
+    {
+        // The app routes a TV by the session call (S6 opens /display only for a display): a screen has no staff session, so
+        // the call answers with the device alone; a staff device with no session is still refused.
+        var (database, clock) = await DevDatabaseAsync();
+        await using var api = Api(database, clock, On);
+        var tv = NewBrowser(api, clock);
+        await tv.PostAsync("/api/v1/dev/device", new { kind });
+        var tablet = NewBrowser(api, clock);
+        await tablet.PostAsync("/api/v1/dev/device", new { kind = "tablet" });
+
+        var response = await tv.GetAsync("/api/v1/session");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var session = await Browser.JsonAsync(response);
+        Assert.Equal(kind, session.GetProperty("deviceKind").GetString());
+        Assert.False(session.TryGetProperty("staffId", out _));
+        Assert.Equal(0, session.GetProperty("roles").GetArrayLength());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await tablet.GetAsync("/api/v1/session")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await NewBrowser(api, clock).GetAsync("/api/v1/session")).StatusCode);
     }
 
     [Theory]
@@ -261,6 +338,7 @@ public sealed class DevSignInTests(PostgresFixture postgres)
         Assert.DoesNotContain(routes, route => Regex.IsMatch(route, "/dev(/|$)", RegexOptions.IgnoreCase));
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync("/api/v1/dev")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync("/api/v1/dev/info")).StatusCode);
         Assert.NotEqual(HttpStatusCode.Created, (await browser.PostAsync("/api/v1/dev/device", new { kind = "laptop" })).StatusCode);
         Assert.Null(browser.Cookie(Browser.DeviceCookie));
         Assert.Null(browser.Cookie(Browser.DeviceCookie));

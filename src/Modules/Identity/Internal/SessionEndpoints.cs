@@ -21,6 +21,9 @@ internal sealed record SessionDto(
     Guid StaffId, string DisplayName, string[] Roles, Guid SiteId, string DeviceKind, int IdleHideSeconds, DateTimeOffset ShiftExpiresAt, bool Demo,
     string[] CareAreas, string TemperatureUnit);
 
+/// <summary>The session call's answer on a paired screen: no staff member, no roles, never idle-locked.</summary>
+internal sealed record ScreenSessionDto(string[] Roles, Guid SiteId, string DeviceKind, int IdleHideSeconds, bool Demo, string[] CareAreas);
+
 /// <summary>
 /// Shift sign-in, resume, lock and sign-out (ADR 0009, ADR 0015 B5). Sign-in and resume need only the registered device;
 /// every other call needs the session the sign-in made. These writes are not device outbox commands, so they need no
@@ -39,7 +42,7 @@ internal static partial class SessionEndpoints
 
     public static void Map(IEndpointRouteBuilder api)
     {
-        api.MapGet("/session", Current);
+        api.MapGet("/session", Current).AllowDisplay();
         api.MapPost("/session", SignInAsync).DeviceOnly().LimitByIp().AllowWithoutIdempotencyKey();
         api.MapPost("/session/resume", ResumeAsync).DeviceOnly().LimitByIp().AllowWithoutIdempotencyKey();
         api.MapPost("/session/lock", LockAsync).AllowWithoutIdempotencyKey();
@@ -51,7 +54,13 @@ internal static partial class SessionEndpoints
         rules.IdleHideSeconds(session.DeviceKind!), session.ShiftExpiresAt, rules.DemoMode, [.. session.DeviceCareAreas],
         rules.TemperatureUnit(session.SiteId!.Value));
 
-    private static Ok<SessionDto> Current(RequestSession session, SessionRules rules) => TypedResults.Ok(ToDto(session, rules));
+    /// <summary>
+    /// The signed-in staff member; a paired screen (waiting-room display, staff wall board) has no staff session, so it gets its
+    /// device alone: the app routes a TV by its kind. A staff device with no session is still refused (the middleware).
+    /// </summary>
+    private static IResult Current(RequestSession session, SessionRules rules) => session.IsSignedIn
+        ? TypedResults.Ok(ToDto(session, rules))
+        : TypedResults.Ok(new ScreenSessionDto([], session.SiteId!.Value, session.DeviceKind!, 0, rules.DemoMode, []));
 
     private static async Task<IResult> SignInAsync(
         SignInRequest body, CurrentDevice currentDevice, RequestTransaction tx, RequestActor actor, SystemWork work, SessionRules rules,

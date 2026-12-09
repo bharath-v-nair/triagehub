@@ -34,7 +34,7 @@ paths:
       summary: 'Who am I (after a reload); also sets the XSRF cookie on the first call'
       responses:
         '200':
-          description: The signed-in staff member on this device
+          description: 'The signed-in staff member on this device. On a paired screen (`display`, `wall_board`), which has no staff session: the device alone (no `staffId`, no roles, `idleHideSeconds` 0), so the app opens that screen'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Session' }
