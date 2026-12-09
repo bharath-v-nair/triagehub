@@ -70,7 +70,8 @@ export class App {
     storageAtRisk({
       storage: this.storage(),
       savesOffline: this.savesOffline(),
-      unsent: this.sync.pending() + this.sync.rejected(),
+      // Conflicts are still only on this device too (review of D3).
+      unsent: this.sync.pending() + this.sync.rejected() + this.sync.conflicts(),
     }),
   );
   readonly #router = inject(Router);

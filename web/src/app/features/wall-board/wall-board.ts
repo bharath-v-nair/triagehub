@@ -9,6 +9,7 @@ import {
   hasAlert,
   needs,
   rowStatus,
+  urgency,
 } from '../board/board';
 
 export type WallBoardItem = Schemas['WallBoardItem'];
@@ -119,8 +120,12 @@ export function fitWall<R extends BoardRow>(rows: R[], cap: number): { shown: R[
   const fit = fitColumn(rows, cap - 1);
   if (fit.shown.length <= cap - 1) return fit;
   // Action tiles alone overflow (D1): a TV cannot scroll, so a tile past the bottom edge would be hidden with nothing saying
-  // so. The least urgent (last in the board's order) go behind "+N more", which counts them (moreNote) and the wall says so.
-  const keep = new Set(fit.shown.slice(0, Math.max(0, cap - 1)));
+  // so. The most urgent stay (critical, then late, then due soon; the board's order breaks ties) and the rest go behind
+  // "+N more", which counts them (moreNote) and the wall says so. The shown tiles keep the board's order.
+  const byUrgency = fit.shown
+    .map((r, i) => ({ r, i, u: urgency(r) }))
+    .sort((a, b) => a.u - b.u || a.i - b.i);
+  const keep = new Set(byUrgency.slice(0, Math.max(0, cap - 1)).map((x) => x.r));
   return { shown: rows.filter((r) => keep.has(r)), hidden: rows.filter((r) => !keep.has(r)) };
 }
 
@@ -128,7 +133,9 @@ export function fitWall<R extends BoardRow>(rows: R[], cap: number): { shown: R[
 export function moreNote<R extends BoardRow>(hidden: R[]): { text: string; action: number } {
   const action = hidden.filter(hasAlert).length;
   if (action === 0) return { text: 'more · none late', action };
-  return { text: `more · ${action} ${action === 1 ? 'needs' : 'need'} action`, action };
+  const critical = hidden.filter((r) => urgency(r) === 0).length;
+  const text = `more · ${action} ${action === 1 ? 'needs' : 'need'} action`;
+  return { text: critical ? `${text} · ${critical} critical` : text, action };
 }
 
 /**
