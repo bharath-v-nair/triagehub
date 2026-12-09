@@ -90,6 +90,10 @@ Left against medical advice / discharged against medical advice, after being see
 **Absconded**:
 Left the ED without telling staff. A doctor records it as the disposition.
 
+**Open over 24 h**:
+An arrival open more than 24 h since arrival with no disposition: "check: still here?" (ADR 0024). The boards set it aside (one line on the staff wall board, its own group at the bottom of the zone board), except a Red or "no signs of life" arrival, which stays in its zone labelled "open N d · check".
+_Avoid_: Stale patient, ghost, zombie
+
 **Brought dead**:
 Dead on arrival. The DEO may flag "brought dead – awaiting doctor" (no zone); only a doctor's disposition makes it Black. Kept separate from died in ED. On screens, before a doctor's disposition, it reads **"No signs of life · doctor now"** (ADR 0019 §12; the registration desk's F4); "dead" appears only after the disposition.
 

@@ -69,10 +69,13 @@ test.describe('S5 board: open over 24 h, long waits, untriaged waits, old tokens
     const stuck = page.getByTestId('stuck-group');
     await expect(stuck).toContainText('Open over 24 h: check if still here');
     await expect(page.getByTestId('stuck-count')).toHaveText('3');
+    // Closed by default, so a flood never pushes the zones off screen; one click lists each with its age.
+    await expect(page.getByTestId('stuck-row').first()).toBeHidden();
+    await stuck.getByText('Open over 24 h: check if still here').click();
     await expect(page.getByTestId('stuck-row')).toHaveText([
-      new RegExp(`090 · ${istDate(26 * DAY + 40)}.*open 26 d`),
-      new RegExp(`091 · ${istDate(3 * DAY)}.*open 3 d`),
-      new RegExp(`092 · ${istDate(DAY + 30)}.*open 1 d`),
+      new RegExp(`090\\s*${istDate(26 * DAY + 40)}.*open 26 d`),
+      new RegExp(`091\\s*${istDate(3 * DAY)}.*open 3 d`),
+      new RegExp(`092\\s*${istDate(DAY + 30)}.*open 1 d`),
     ]);
     // The group is below the zones, and nobody in it is in "Needs doctor now" or the "All" count.
     const below = await page.evaluate(() => {
@@ -91,7 +94,7 @@ test.describe('S5 board: open over 24 h, long waits, untriaged waits, old tokens
     await expect(red.getByTestId('open-long')).toHaveText('open 26 d · check');
     await expect(red.getByTestId('status-chip')).toContainText('26 d over');
     await expect(page.getByTestId('needs-row').first()).toContainText(
-      `101 · ${istDate(26 * DAY + 32)}`,
+      new RegExp(`101\\s*${istDate(26 * DAY + 32)}`),
     );
     // Long waits in hours, never thousands of minutes.
     await expect(rows.filter({ hasText: '042' })).toContainText('2 h 50');

@@ -11,7 +11,6 @@ import {
   openLong,
   rowStatus,
   splitStuck,
-  tokenText,
   urgency,
 } from '../board/board';
 
@@ -92,7 +91,8 @@ export const wallNeeds = (rows: WallRow[]): Need<WallRow>[] => needs(rows);
 export interface NeedGroup {
   kind: Need['kind'];
   rulesZone: string | null;
-  tokens: string[];
+  /** Each token with its IST date when not today ("13 Nov", ADR 0024 §4), drawn smaller so it never reads as a token. */
+  tokens: { token: string; day: string | null }[];
 }
 
 /**
@@ -105,8 +105,9 @@ export function needGroups(list: Need<WallRow>[]): NeedGroup[] {
   for (const { row, kind } of list) {
     const rulesZone = kind === 'rules' ? (row.rulesZone ?? null) : null;
     const g = out.find((o) => o.kind === kind && o.rulesZone === rulesZone);
-    if (g) g.tokens.push(tokenText(row));
-    else out.push({ kind, rulesZone, tokens: [tokenText(row)] });
+    const t = { token: row.token, day: row.tokenDay ?? null };
+    if (g) g.tokens.push(t);
+    else out.push({ kind, rulesZone, tokens: [t] });
   }
   return out;
 }

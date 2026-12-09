@@ -36,11 +36,8 @@ export function waitNote(r: WaitIn): string {
       } @else {
         @let d = parts();
         <span class="wait-n"
-          >{{ d.n }}
-          @if (d.unit) {
-            <small>{{ d.unit }}</small>
-          }
-        </span>
+          >{{ d.n }}<small>{{ d.unit }}</small></span
+        >
         @if (bar() && w.target) {
           <span class="wait-bar" aria-hidden="true"><i [style.width.%]="w.ratio * 100"></i></span>
         }

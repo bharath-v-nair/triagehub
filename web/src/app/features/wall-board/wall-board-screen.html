@@ -76,8 +76,13 @@
                   <span class="flag flag-hot"><svg thIcon="alert"></svg>Check the zone</span>
                 }
               }
-              @for (t of n.tokens; track t) {
-                <span class="tok">{{ t }}</span>
+              @for (t of n.tokens; track $index) {
+                <span class="tok"
+                  >{{ t.token }}
+                  @if (t.day) {
+                    <small class="tok-day">{{ t.day }}</small>
+                  }
+                </span>
               }
             </span>
           }
@@ -94,7 +99,8 @@
                 >{{ g.rows.length }}</strong
               ></span
             >
-            @if (g.target) {
+            <!-- Not triaged: no target line on the TV, so its header stays as short as one row of tiles (ADR 0024 §3). -->
+            @if (g.target && g.zone !== 'none') {
               <span class="target">target {{ g.target }} min</span>
             }
             @if (g.late > 0) {

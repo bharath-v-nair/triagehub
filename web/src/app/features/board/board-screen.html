@@ -116,7 +116,12 @@
         @let r = n.row;
         @let t = needText(n);
         <li data-testid="needs-row">
-          <span class="tok">{{ tokenText(r) }}</span>
+          <span class="tok-w"
+            ><span class="tok">{{ r.token }}</span>
+            @if (r.tokenDay) {
+              <small class="tok-day">{{ r.tokenDay }}</small>
+            }
+          </span>
           <span class="who"
             ><strong>{{ r.name }}</strong>
             <span class="hint">{{ sexAge(r.sex, r.ageYears) }}</span></span
@@ -231,10 +236,12 @@
                     } @else {
                       <span class="zs-none" aria-hidden="true"></span>
                     }
-                    <span class="tok">{{ r.token }}</span>
-                    @if (r.tokenDay) {
-                      <span class="tok-day">{{ r.tokenDay }}</span>
-                    }
+                    <span class="tok-w"
+                      ><span class="tok">{{ r.token }}</span>
+                      @if (r.tokenDay) {
+                        <small class="tok-day">{{ r.tokenDay }}</small>
+                      }
+                    </span>
                   </a>
                 </td>
                 <td class="pt">
@@ -313,8 +320,11 @@
               [attr.data-act]="act().has(r.arrivalId) || null"
             >
               <a class="tok" [routerLink]="['/board', r.arrivalId]"
-                ><span class="sr-only">Open </span>{{ tokenText(r) }}</a
-              >
+                ><span class="sr-only">Open </span>{{ r.token }}
+                @if (r.tokenDay) {
+                  <small class="tok-day">{{ r.tokenDay }}</small>
+                }
+              </a>
               <span class="nm" [title]="r.name">{{ r.name }}</span>
               @if (r.seen) {
                 <span></span>
@@ -360,17 +370,24 @@
 }
 
 @if (stuckRows().length > 0) {
-  <section class="stuck needs board-grid" aria-labelledby="stuck-t" data-testid="stuck-group">
-    <div class="stuck-h">
-      <h2 id="stuck-t"><svg thIcon="alert"></svg>Open over 24 h: check if still here</h2>
+  <!-- Closed by default: a flood of old arrivals never pushes the zones off a 720 px screen (ADR 0024 §1). -->
+  <details class="stuck needs board-grid" data-testid="stuck-group">
+    <summary class="stuck-h">
+      <h2><svg thIcon="alert"></svg>Open over 24 h: check if still here</h2>
       <span class="count" data-testid="stuck-count">{{ stuckRows().length }}</span>
       <span class="hint">Not in the zones above · the nurse in charge checks who has left</span>
-    </div>
+    </summary>
     <ul>
       @for (r of stuckRows(); track r.arrivalId) {
         <li data-testid="stuck-row">
           <a class="tok" [routerLink]="['/board', r.arrivalId]"
-            ><span class="sr-only">Open </span>{{ tokenText(r) }}</a
+            ><span class="sr-only">Open </span
+            ><span class="tok-w"
+              ><span class="tok">{{ r.token }}</span>
+              @if (r.tokenDay) {
+                <small class="tok-day">{{ r.tokenDay }}</small>
+              }
+            </span></a
           >
           <span class="nm" [title]="r.name">{{ r.name }}</span>
           <th-zone-chip [zone]="r.zone" size="sm" />
@@ -378,5 +395,5 @@
         </li>
       }
     </ul>
-  </section>
+  </details>
 }

@@ -600,13 +600,13 @@
   }
 }
 /* An earlier day's token, and the open-over-24-h group with its ages (ADR 0024): late tone, never a zone colour. */
-.bt .tk .tok-day,
+.tok-day,
 .stuck-h :is(.count, .hint) {
   font-size: var(--density-small);
   font-weight: 600;
   white-space: nowrap;
 }
-.bt .tk .tok-day,
+.tok-day,
 .open-long,
 .stuck :is(h2, .age) {
   color: var(--late-fg);
@@ -616,6 +616,7 @@
   border-left: 4px solid var(--timer-due-soon-edge);
 }
 .stuck-h {
+  cursor: pointer;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -632,6 +633,8 @@
   width: 1.1em;
 }
 .stuck ul {
+  max-height: 40vh;
+  overflow-y: auto;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -654,4 +657,14 @@
 .open-long,
 .stuck .age {
   font-weight: 700;
+}
+/* The date under the token, and "open 26 d · check" on its own line: neither is clipped in a narrow column. */
+.tok-w {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.open-long {
+  display: block;
+  white-space: nowrap;
 }

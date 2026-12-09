@@ -217,9 +217,16 @@ describe('needGroups (one marker per kind, every token beside it)', () => {
       T,
     );
     expect(needGroups(wallNeeds(rows))).toEqual([
-      { kind: 'rules', rulesZone: 'red', tokens: ['058'] },
-      { kind: 'rules', rulesZone: 'yellow', tokens: ['070'] },
-      { kind: 'red', rulesZone: null, tokens: ['052', '061'] },
+      { kind: 'rules', rulesZone: 'red', tokens: [{ token: '058', day: null }] },
+      { kind: 'rules', rulesZone: 'yellow', tokens: [{ token: '070', day: null }] },
+      {
+        kind: 'red',
+        rulesZone: null,
+        tokens: [
+          { token: '052', day: null },
+          { token: '061', day: null },
+        ],
+      },
     ]);
   });
 });
@@ -383,7 +390,7 @@ describe('the wall with arrivals open over 24 h (ADR 0024)', () => {
       [item({ token: '101', zone: 'red', arrivedAt: '2026-11-08T10:00:00Z' })],
       T,
     );
-    expect(needGroups(wallNeeds(rows))[0]!.tokens).toEqual(['101 · 8 Nov']);
+    expect(needGroups(wallNeeds(rows))[0]!.tokens).toEqual([{ token: '101', day: '8 Nov' }]);
   });
 
   it("a tile's late wait and re-triage read in days, never 37899 min", () => {

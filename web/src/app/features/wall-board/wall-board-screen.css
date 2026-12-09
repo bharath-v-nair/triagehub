@@ -300,15 +300,20 @@
   flex: none;
 }
 /* An earlier day's token (ADR 0024 §4): the date sits under the number, so "101" and "101 · 13 Nov" never look alike. */
-.wall-item .tok {
-  display: flex;
-  flex-direction: column;
-}
-.wall-item .tok-day {
+.tok-day {
+  margin-left: 6px;
+  font-family: var(--font-sans);
   font-size: 22px;
   font-weight: 700;
   line-height: 1.1;
   color: var(--timer-due-soon-fg);
+}
+.wall-item .tok-day {
+  margin-left: 0;
+}
+/* "118 min" stays on one line beside the token. */
+.wall-item .wait-n {
+  white-space: nowrap;
 }
 .wall-item > .st.open-long {
   color: var(--timer-due-soon-fg);

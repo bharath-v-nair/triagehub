@@ -109,7 +109,6 @@ export class BoardScreen {
   protected readonly rows = computed(() => this.#split().current);
   /** "Open over 24 h: check if still here", oldest first. */
   protected readonly stuckRows = computed(() => this.#split().stuck);
-  protected readonly tokenText = tokenText;
   protected readonly openLong = openLong;
   protected readonly duration = duration;
   protected readonly needs = computed(() => needs(this.rows()));
