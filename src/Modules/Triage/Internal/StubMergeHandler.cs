@@ -99,7 +99,7 @@ internal sealed class StubMergeHandler(TriageDbContext db, IArrivals arrivals, I
             }
 
             await outbox.EnqueueAsync(new OutboxEvent(arrival.SiteId, "StubMerged", "arrival", arrival.Id.ToString(),
-                new { arrivalId = arrival.Id, stubArrivalId = stub.ArrivalId, triageId = merged.Id, zone = merged.ConfirmedZone }), cancellationToken);
+                new { arrivalId = arrival.Id, stubArrivalId = stub.ArrivalId, triageId = merged.Id, zone = ZoneLowering.BoardZone(merged) }), cancellationToken);
             await DisplayEndpoints.EnqueueAsync(outbox, db, arrival, cancellationToken);
         }
     }

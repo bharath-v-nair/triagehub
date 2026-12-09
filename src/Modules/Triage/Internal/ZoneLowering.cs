@@ -9,11 +9,15 @@ internal static class ZoneLowering
 {
     public const string RedLoweredWithoutDoctor = "red_lowered_without_doctor";
     public const string ReasonMissing = "override_reason_missing";
+    public const string NoteMissing = "override_note_missing";
     public const string Other = "other";
 
     /// <summary>The lowering reasons, one list for the API and the form.</summary>
     public static readonly string[] ReasonCodes =
         ["remeasured_normal", "normal_for_patient", "wrong_reading", "doctor_advised", "clinical_judgement", Other];
+
+    /// <summary>Reasons that need a note (ADR 0023 §4); without one the triage is kept and flagged.</summary>
+    private static readonly string[] NoteRequired = ["clinical_judgement", Other];
 
     /// <summary>The form's reason labels before ADR 0023, sent joined as "Label: note"; "Other" sent the note alone.</summary>
     private static readonly (string Label, string Code)[] Legacy =
@@ -45,18 +49,27 @@ internal static class ZoneLowering
         }
 
         var cleanNote = Clean(note);
+        (string Code, string? Note) reason;
         if (code is not null && ReasonCodes.Contains(code))
         {
-            return (code, cleanNote);
+            reason = (code, cleanNote);
         }
-
-        if (code is null && FromLegacy(legacyReason) is { } mapped)
+        else if (code is null && FromLegacy(legacyReason) is { } mapped)
         {
-            return mapped;
+            reason = (mapped.Code, mapped.Note ?? cleanNote);
+        }
+        else
+        {
+            flags.Add(ReasonMissing);
+            return (Other, cleanNote ?? Clean(legacyReason));
         }
 
-        flags.Add(ReasonMissing);
-        return (Other, cleanNote ?? Clean(legacyReason));
+        if (NoteRequired.Contains(reason.Code) && reason.Note is null)
+        {
+            flags.Add(NoteMissing);
+        }
+
+        return reason;
     }
 
     private static (string Code, string? Note)? FromLegacy(string? text)

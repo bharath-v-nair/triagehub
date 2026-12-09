@@ -162,7 +162,7 @@ internal static class TriageEndpoints
         }
         else if (stubId is { } unmatched)
         {
-            await conflicts.RecordAsync(site, unmatched, "stub_merge", body.StubToken!.Trim(), triage.Id.ToString(), new { triageId = triage.Id, token = body.StubToken.Trim(), zone = triage.ConfirmedZone }, cancel);
+            await conflicts.RecordAsync(site, unmatched, "stub_merge", body.StubToken!.Trim(), triage.Id.ToString(), new { triageId = triage.Id, token = body.StubToken.Trim(), zone = ZoneLowering.BoardZone(triage) }, cancel);
         }
 
         return TypedResults.Created($"/api/v1/arrivals/{targetId}/triages/{triage.Id}", new

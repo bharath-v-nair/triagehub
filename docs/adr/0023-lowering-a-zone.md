@@ -21,7 +21,7 @@ The trial also wants the lowering rate as a study measure (how often staff disag
 3. **An incomplete suggestion counts as Yellow** for this rule: choosing Red or Yellow is raising (one tap); choosing Green is lowering (reason needed, counted in the lowering rate).
 4. **Lowering reasons** (fixed codes, one list shared by the API and the form):
    `remeasured_normal` (re-measured: the reading is now normal) · `normal_for_patient` (normal for this patient, e.g. long-term low oxygen) · `wrong_reading` (device fault or measuring error) · `doctor_advised` (doctor reviewed and advised) · `clinical_judgement` (note required) · `other` (note required).
-   Stored as `override_reason_code` + `override_note`. A Doctor who lowers gives a reason from the same list.
+   Stored as `override_reason_code` + `override_note`; a missing note where one is required is kept and flagged `override_note_missing`. A Doctor who lowers gives a reason from the same list.
 5. **Fail safe on the server.** A Nurse's lowering of a Red zone that still arrives (an old app version, an offline device) is **stored as entered**, never rejected, so no clinical data is lost. The zone that drives every board and list stays **Red**, the triage gets the flag `red_lowered_without_doctor`, and the board pins it in "Needs doctor now" with the ADR 0019 §5 mismatch label ("Nurse chose ● Green · Rules say ▲ Red"). A missing or unknown reason code is stored as `other` with the flag `override_reason_missing`; it never changes the zone.
 6. **Measurement.** The seven-site overview shows, per site and period, the lowering rate (lowered triages ÷ all triages) and its split by reason. Per-triager rates are an API query for the ClinicalArchitect role only, with each triager shown as a stable per-site code ("Nurse 07"), never a name. No screen ranks named staff.
 7. **History is kept.** Triages are append-only, so existing rows are **not** updated. They keep their joined `override_reason` text, which is now read-only history. One mapping serves both an older app that still sends joined text and reports over old rows: `Re-measured` → `remeasured_normal`, `Known baseline` → `normal_for_patient`, `Clinical judgement` → `clinical_judgement` (text after "Label:" becomes the note); any other text becomes `other` with the text as the note.
@@ -29,7 +29,7 @@ The trial also wants the lowering rate as a study measure (how often staff disag
 
 ## Consequences
 - PR A (server): reason codes and migration, the Red-lowering rule and flag, the zone used by the board. Tests first: a Nurse lowering Red keeps the board zone Red; a Doctor lowering Red changes it; raising needs no reason; incomplete → Green needs a reason; an older app's joined text maps to each code.
-- PR B: lowering-rate queries, form changes (one-tap raise, reason codes, no lower zone than Red for a Nurse) and the per-site panel on the seven-site overview.
+- PR B: lowering-rate queries, form changes (one-tap raise, reason codes, no lower zone than Red for a Nurse), the board label for `red_lowered_without_doctor` ("Nurse chose ● Green · Rules say ▲ Red", from the alert's confirmed zone), a marker on a lowered Red in the patient view's triage history, and the per-site panel on the seven-site overview.
 - Hazard log: new row H31 (Red patient lowered without a doctor); H16 (over-triage flood) gets the per-site lowering rate as its monitor.
 - A Nurse who disagrees with a Red suggestion saves Red and asks the doctor, who re-triages. In a busy ED this adds one step for the most urgent group only.
 
