@@ -228,8 +228,14 @@ test.describe('Staff wall board (ADR 0019 §10)', () => {
     await expect(group(page, 'Green').getByTestId('more')).toContainText(/\+\d+/);
     await page.waitForTimeout(1_000);
 
+    // No in-between frame shows more tiles than the board settles on: a full redraw would draw all 54 first. The settled
+    // count may exceed `before` by a row or more when room freed earlier (a late web font shrinks a panel) is filled on this
+    // update; that is a fill, not a flicker.
     const most = await page.evaluate(() => (window as unknown as { maxTiles: number }).maxTiles);
-    expect(most).toBeLessThanOrEqual(before + 1);
+    const settled = await page.getByTestId('tile').count();
+    expect(settled).toBeGreaterThanOrEqual(before);
+    expect(settled).toBeLessThan(many.length);
+    expect(most).toBeLessThanOrEqual(settled);
   });
 
   test('reduced motion: a new tile appears with no slide or ring, and the burn-in shift does not glide', async ({
