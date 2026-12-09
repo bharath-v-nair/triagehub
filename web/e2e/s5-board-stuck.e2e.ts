@@ -1,20 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { type Page, expect, test } from '@playwright/test';
 import { FakeApi, sessionFor, signIn } from './fake-api';
+import { ago, istDate, startClock } from './clock';
+
+// One fixed noon IST, never the real clock (e2e/clock.ts).
+test.beforeEach(({ page }) => startClock(page));
 
 /**
  * ADR 0024 on the workstation board (S5): arrivals open over 24 h get their own group at the bottom, waits read in hours or
  * days, an untriaged wait past 10 min needs action, and an earlier day's token shows its date.
  */
-const MIN = 60_000;
 const DAY = 24 * 60;
-const ago = (min: number) => new Date(Date.now() - min * MIN).toISOString();
-const istDate = (min: number) =>
-  new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    day: 'numeric',
-    month: 'short',
-  }).format(Date.now() - min * MIN);
 
 function item(token: string, zone: string | null, o: Record<string, unknown> = {}) {
   return {

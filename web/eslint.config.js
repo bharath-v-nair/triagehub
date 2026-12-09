@@ -33,6 +33,33 @@ module.exports = defineConfig([
     rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
   },
   {
+    // Board and wall tests count arrivals back from one fixed noon (e2e/clock.ts), never the real clock: a token from an
+    // earlier IST day shows its date (ADR 0024 §4), so real-clock fixtures broke when CI ran just after midnight IST.
+    files: [
+      'e2e/wall-board-data.ts',
+      'e2e/wb-*.e2e.ts',
+      'e2e/s5-*.e2e.ts',
+      'e2e/roles.e2e.ts',
+      'e2e/layout.e2e.ts',
+      'e2e/board-shots.e2e.ts',
+      'e2e/frame-shots.e2e.ts',
+      'e2e/wall-signin-shots.e2e.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[object.name='Date'][property.name='now']",
+          message: 'Use NOW, ago() or inMin() from e2e/clock.ts, and startClock(page).',
+        },
+        {
+          selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+          message: 'Use NOW, ago() or inMin() from e2e/clock.ts, and startClock(page).',
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
   },

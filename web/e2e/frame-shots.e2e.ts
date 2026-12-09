@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { type Page, test } from '@playwright/test';
 import { FakeApi, FakeHub, type FakeSession, sessionFor, signIn } from './fake-api';
 import { openWall, wallApi } from './wall-board-data';
+import { ago, startClock } from './clock';
+
+// One fixed noon IST, never the real clock (e2e/clock.ts).
+test.beforeEach(({ page }) => startClock(page));
 
 /**
  * Review screenshots of the app frame for every role (design review before merge): the registration desk, the nurse's
@@ -23,7 +27,6 @@ const SIZES = [
 const DIR = process.env['SHOTS_DIR'] ?? 'docs/screenshots';
 const shot = (page: Page, name: string) => page.screenshot({ path: `${DIR}/frame-${name}.png` });
 
-const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 const row = (token: string, zone: string | null, name: string, waited: number) => ({
   arrivalId: randomUUID(),
   token,

@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { type Page, expect, test } from '@playwright/test';
 import { FakeApi, sessionFor, signIn } from './fake-api';
+import { ago, startClock } from './clock';
+
+// One fixed noon IST, never the real clock (e2e/clock.ts).
+test.beforeEach(({ page }) => startClock(page));
 
 /**
  * "Triaged by" on the board (ADR 0022: nurses and doctors both triage): quiet words after the complaint with the author
@@ -15,7 +19,7 @@ function item(token: string, zone: string | null, o: Record<string, unknown> = {
     sex: 'female',
     mainComplaint: 'Fever',
     zone,
-    arrivedAt: new Date(Date.now() - 12 * 60_000).toISOString(),
+    arrivedAt: ago(12),
     waitingMinutes: 12,
     timerState: 'on_time',
     stage: zone ? 'triaged' : 'registered',
@@ -38,8 +42,7 @@ async function board(page: Page) {
   await expect(page.getByTestId('board-row')).toHaveCount(4);
 }
 
-const row = (page: Page, token: string) =>
-  page.getByTestId('board-row').filter({ hasText: token });
+const row = (page: Page, token: string) => page.getByTestId('board-row').filter({ hasText: token });
 
 test.describe('S5 board: who triaged', () => {
   test('each triaged row names who triaged and their role; an untriaged row names nobody', async ({

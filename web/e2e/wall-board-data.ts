@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 import { FakeApi, FakeHub, sessionFor } from './fake-api';
+import { ago, inMin, startClock } from './clock';
 
 /** Staff wall board test data (ADR 0019 §10): the display-safe projection only, never a name, complaint or id. */
-export const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
-export const inMin = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+export { ago, inMin } from './clock';
 let n = 100;
 /** One item of the display-safe projection (GET /wall-board): never a name, complaint or id. */
 export const wall = (o: Record<string, unknown> = {}) => ({
@@ -81,6 +81,7 @@ export function wallApi(items: Record<string, unknown>[] | null = department()):
 }
 
 export async function openWall(page: Page, api: FakeApi, hub = new FakeHub()) {
+  await startClock(page);
   await api.attach(page);
   await hub.attach(page, api);
   await page.goto('/wall');

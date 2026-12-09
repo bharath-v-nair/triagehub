@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { type Page, expect, test } from '@playwright/test';
 import { FakeApi, sessionFor, signIn } from './fake-api';
+import { ago, inMin, startClock } from './clock';
+
+// One fixed noon IST, never the real clock (e2e/clock.ts).
+test.beforeEach(({ page }) => startClock(page));
 
 /** Picks why the phone or address is blank (the chips shown under a blank field). */
 const blankBecause = (page: Page, field: 'phone' | 'address', reason: string) =>
@@ -17,7 +21,6 @@ const WIDTHS = [
   { width: 1440, height: 900 },
   { width: 1920, height: 1080 },
 ];
-const MIN = 60_000;
 
 interface Problem {
   kind: string;
@@ -121,7 +124,7 @@ function boardItem(token: string, zone: string | null) {
     sex: 'female',
     mainComplaint: 'Fever',
     zone,
-    arrivedAt: new Date(Date.now() - 25 * MIN).toISOString(),
+    arrivedAt: ago(25),
     waitingMinutes: 25,
     timerState: 'on_time',
     stage: zone ? 'triaged' : 'registered',
@@ -213,7 +216,7 @@ test.describe('layout integrity', () => {
       arrivedAt: green.arrivedAt,
       status: 'waiting',
       currentZone: 'green',
-      nextRetriageDueAt: new Date(Date.now() + 20 * MIN).toISOString(),
+      nextRetriageDueAt: inMin(20),
       version: 1,
       patient: { name: green.displayName, sex: 'female', ageYears: 40, uhid: null },
       firstDoctorAt: null,

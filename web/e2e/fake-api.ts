@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Page, Request, Route, WebSocketRoute } from '@playwright/test';
+import { NOW } from './clock';
 
 /** Test-only sign-in values; nothing real. */
 export const TEST_PASSWORD = 'test-only-password';
@@ -34,7 +35,8 @@ export function sessionFor(role: string, displayName = `Test ${role}`): FakeSess
     // A doctor's board runs on a workstation (compact density); nurses triage on tablets.
     deviceKind: role === 'DEO' ? 'desk' : role === 'Doctor' ? 'workstation' : 'tablet',
     idleHideSeconds: 300,
-    shiftExpiresAt: new Date(Date.now() + 12 * 3600_000).toISOString(),
+    // 12 h past the later of the real clock and the board tests' fixed noon (e2e/clock.ts): never expired on either.
+    shiftExpiresAt: new Date(Math.max(Date.now(), NOW) + 12 * 3600_000).toISOString(),
     temperatureUnit: 'F',
   };
 }

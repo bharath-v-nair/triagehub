@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { type Page, expect, test } from '@playwright/test';
 import { FakeApi, outbox, sessionFor, signIn } from './fake-api';
+import { ago, inMin, startClock } from './clock';
+
+// One fixed noon IST, never the real clock (e2e/clock.ts).
+test.beforeEach(({ page }) => startClock(page));
 
 /**
  * ADR 0022 (step R1, roles): roles decide permissions, the device decides nothing. Nurses and doctors both triage and both
  * use the board and the patient page; each lands on their own home and reaches the other screen from the rail.
  */
-
-const MIN = 60_000;
 
 function boardItem(token: string, patch: Record<string, unknown> = {}) {
   return {
@@ -18,7 +20,7 @@ function boardItem(token: string, patch: Record<string, unknown> = {}) {
     sex: 'male',
     mainComplaint: null,
     zone: null,
-    arrivedAt: new Date(Date.now() - 6 * MIN).toISOString(),
+    arrivedAt: ago(6),
     waitingMinutes: 6,
     timerState: 'on_time',
     stage: 'registered',
@@ -75,7 +77,7 @@ test.describe('Roles decide permissions (ADR 0022)', () => {
         ...patient,
         zone: 'red',
         stage: 'triaged',
-        nextRetriageDueAt: new Date(Date.now() + 5 * MIN).toISOString(),
+        nextRetriageDueAt: inMin(5),
         triagedByName: 'Anil K',
         triagedByRole: 'Doctor',
       },
@@ -103,7 +105,7 @@ test.describe('Roles decide permissions (ADR 0022)', () => {
       arrivedAt: patient.arrivedAt,
       status: 'waiting',
       currentZone: 'yellow',
-      nextRetriageDueAt: new Date(Date.now() + 20 * MIN).toISOString(),
+      nextRetriageDueAt: inMin(20),
       version: 1,
       patient: { name: patient.displayName, sex: 'male', ageYears: 50, uhid: null },
       firstDoctorAt: null,

@@ -1,5 +1,9 @@
 import { type Page, expect, test } from '@playwright/test';
-import { ago, department, openWall, wall, wallApi } from './wall-board-data';
+import { department, openWall, wall, wallApi } from './wall-board-data';
+import { ago, startClock } from './clock';
+
+// One fixed noon IST, never the real clock (e2e/clock.ts).
+test.beforeEach(({ page }) => startClock(page));
 
 const group = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const tile = (page: Page, token: string) =>
