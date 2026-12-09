@@ -169,6 +169,26 @@ const unknownZone = (r: BoardRow) => r.zone !== null && !KNOWN_ZONES.includes(r.
 const redNotSeen = (r: BoardRow) => (r.zone === 'red' || r.rulesZone === 'red') && !r.seen;
 
 /** Anything someone must act on: never hidden behind "+N more", and counted when a filter leaves it out. */
+/**
+ * How urgent a row's need is, for choosing who stays on a screen that cannot hold everyone: 0 critical (no signs of life,
+ * critical timer or wait, Red not seen, rules more urgent, unknown zone), 1 late, 2 due soon, 3 quiet. Fail safe: an unknown
+ * timer state is already "critical" (boardRows).
+ */
+export function urgency(r: BoardRow): 0 | 1 | 2 | 3 {
+  if (
+    r.noSignsOfLife ||
+    r.alert ||
+    redNotSeen(r) ||
+    unknownZone(r) ||
+    r.timer === 'critical' ||
+    waitState(r).level === 'critical'
+  )
+    return 0;
+  if (r.timer === 'overdue' || late(r)) return 1;
+  if (r.timer !== 'on_time') return 2;
+  return 3;
+}
+
 export function hasAlert(r: BoardRow): boolean {
   return (
     r.noSignsOfLife ||
@@ -338,17 +358,14 @@ export function rowStatus(r: BoardRow, now: number): StatusItem[] {
     const min = r.dueAt ? Math.round((Date.parse(r.dueAt) - now) / MIN) : NaN;
     // Minutes only when they agree with the state: the server may call it overdue before this clock does.
     const due = r.timer === 'due_soon';
-    const n = Number.isNaN(min) || (due ? min < 0 : min > 0) ? '' : `${Math.abs(min)} min`;
+    const n =
+      Number.isNaN(min) || min === 0 || (due ? min < 0 : min > 0) ? '' : `${Math.abs(min)} min`;
     // Fail safe: any state other than due soon or plain overdue (critical, or one this app does not know) is critical.
     const critical = !due && r.timer !== 'overdue';
-    // The due minute itself reads "due now", never "0 min late" or "in 0 min" (workflow defect D1).
-    if (min === 0)
-      add(due ? 7 : critical ? 3 : 5, {
-        tone: due ? 'soon' : critical ? 'critical' : 'late',
-        icon: due ? 'clock' : 'alert',
-        short: `${what} due now`,
-        full: `${critical ? 'Critical: ' : ''}${critical ? what.toLowerCase() : what} due now.`,
-      });
+    // The due minute itself: "due now" while due soon, never "in 0 min"; when the server already says overdue, plain
+    // "overdue", never "0 min late" nor the softer "due now" (workflow defect D1).
+    if (due && min === 0)
+      add(7, { tone: 'soon', icon: 'clock', short: `${what} due now`, full: `${what} due now.` });
     else if (due)
       add(7, {
         tone: 'soon',

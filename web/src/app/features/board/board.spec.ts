@@ -353,9 +353,10 @@ describe('rowStatus (one chip per row, most urgent first)', () => {
   });
 
   it('says "due now" at the due minute, never "0 min late" or "in 0 min" (workflow defect D1)', () => {
+    // Overdue on the server at the due minute: "overdue", never the softer "due now" (review of D1).
     const now = row({ zone: 'yellow', arrivedAt: at(-5), nextRetriageDueAt: at(0) });
     expect(rowStatus(now, T)).toMatchObject([
-      { tone: 'late', short: 'Re-triage due now', full: 'Re-triage due now.' },
+      { tone: 'late', short: 'Re-triage overdue', full: 'Re-triage overdue.' },
     ]);
     const first = row({ zone: NONE, arrivedAt: at(-1), nextRetriageDueAt: at(0.2) });
     expect(rowStatus(first, T).map((s) => s.short)).toEqual(['Triage due now']);

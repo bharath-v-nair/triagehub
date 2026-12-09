@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Weekly, so a new advisory against a dependency (npm audit, NuGet) or the base images shows up before the next change.
+  schedule:
+    - cron: '30 2 * * 1' # Monday 08:00 IST
 
 # gitleaks lists the pull request's commits, which needs pull-requests: read.
 permissions:
@@ -107,9 +110,9 @@ jobs:
 
   compose:
     # Builds the images, runs the migration bundles and the seed, and checks that the local stack starts
-    # (steps 1.2a and 1.2b, N34). Runs beside "checks".
+    # (steps 1.2a and 1.2b, N34), then a passive security scan. Runs beside "checks".
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -140,6 +143,23 @@ jobs:
           test "$(app 'select count(*) from identity.device')" = 0
           # One -c string runs as one transaction, so SET LOCAL holds for the count (the last line printed).
           test "$(sys "select set_config('app.scope', 'system', true); select count(*) from identity.device" | tail -1)" = 28
+
+      - name: Security scan (OWASP ZAP baseline, passive, N7)
+        # Spiders the running stack and reports passive findings (headers, cookies, CSP, information leaks). The report is
+        # kept as an artifact; rules listed as FAIL in .zap/rules.tsv fail the job.
+        run: |
+          mkdir -p zap && cp .zap/rules.tsv zap/ && chmod -R 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:2.17.0 zap-baseline.py -t http://localhost:8080 -c rules.tsv -I \
+            -r zap-report.html -J zap-report.json -m 2
+
+      - name: Keep the ZAP report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-baseline
+          path: zap/
+          if-no-files-found: ignore
 
       - name: Logs on failure
         if: failure()

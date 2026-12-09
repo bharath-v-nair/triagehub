@@ -1,0 +1,6 @@
+# ZAP baseline rule levels (tab-separated: id, level, name). Default is WARN (reported in the artifact, does not fail).
+# Raised to FAIL: response headers this app must always send. Cookie rules stay WARN: the scan does not sign in, so it
+# sees no session cookies (they are covered by the integration tests: __Host-, Secure, HttpOnly, SameSite).
+10020	FAIL	Missing anti-clickjacking header
+10021	FAIL	X-Content-Type-Options header missing
+10038	FAIL	Content Security Policy header not set

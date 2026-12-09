@@ -233,6 +233,7 @@ public class SiteIsolationTests(PostgresFixture postgres)
         // A site 1 transaction that fails part-way leaves nothing behind for the next user of the connection either.
         await Assert.ThrowsAsync<PostgresException>(() =>
             Sql.ScalarAsync<int>(single, "select 1 / 0", Sql.SiteScope(Seed.Site1)));
+        Assert.Equal(pidForSite1, await Sql.ScalarAsync<int>(single, "select pg_backend_pid()"));
         Assert.Equal(0L, await Sql.CountAsync(single, site1Device, Sql.SiteScope(Seed.Site2)));
         Assert.Equal(0L, await Sql.CountAsync(single, site1Device));
     }

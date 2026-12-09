@@ -261,6 +261,47 @@ describe('wallLayout and fitWall (a TV cannot scroll; nobody who needs action is
   });
 });
 
+describe('fitWall keeps the most urgent when action tiles alone overflow (review of D1)', () => {
+  it('a critical tile that sorts last on the board stays on the wall; softer tiles go behind "+N more"', () => {
+    const soft = Array.from({ length: 6 }, () =>
+      item({
+        zone: 'green',
+        arrivedAt: at(-100),
+        nextRetriageDueAt: at(3),
+        timerState: 'due_soon',
+      }),
+    );
+    const critical = item({
+      zone: 'green',
+      arrivedAt: at(-2),
+      nextRetriageDueAt: at(-90),
+      timerState: 'critical',
+      stage: 'seen',
+    });
+    const rows = wallRows([...soft, critical], T);
+    expect(rows.at(-1)!.token).toBe(critical.token);
+    const { shown, hidden } = fitWall(rows, 4);
+    expect(shown.map((r) => r.token)).toContain(critical.token);
+    expect(shown).toHaveLength(3);
+    expect(hidden).toHaveLength(4);
+    // Shown tiles keep the board's own order.
+    expect(shown.map((r) => r.token)).toEqual(
+      rows.filter((r) => shown.includes(r)).map((r) => r.token),
+    );
+  });
+
+  it('"+N more" says how many hidden are critical', () => {
+    const rows = wallRows(
+      [
+        item({ arrivedAt: at(-90), nextRetriageDueAt: at(-30), timerState: 'critical' }),
+        item({ arrivedAt: at(-90), nextRetriageDueAt: at(-2) }),
+      ],
+      T,
+    );
+    expect(moreNote(rows).text).toBe('more · 2 need action · 1 critical');
+  });
+});
+
 describe('moreNote (the "+N more" tile says exactly how many of the hidden need action)', () => {
   it('says "none late" only when every hidden tile is quiet', () => {
     const quiet = wallRows([item({ arrivedAt: at(-5) })], T);
@@ -271,8 +312,8 @@ describe('moreNote (the "+N more" tile says exactly how many of the hidden need 
     const rows = wallRows(
       [
         item({ arrivedAt: at(-5) }),
-        item({ arrivedAt: at(-90), nextRetriageDueAt: at(-30) }),
-        item({ arrivedAt: at(-90), nextRetriageDueAt: at(-20) }),
+        item({ arrivedAt: at(-90), nextRetriageDueAt: at(-3) }),
+        item({ arrivedAt: at(-90), nextRetriageDueAt: at(-2) }),
       ],
       T,
     );
