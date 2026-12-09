@@ -1,5 +1,5 @@
 # Synthetic test values, not secrets (TOTP secret is the RFC 4226 example "JBSWY3DPEHPK3PXP").
-97a3f69f457d8c9c9f2a089b6c343802a81ef7ec:tests/TriageHub.Integration.Tests/SessionEnvironment.cs:generic-api-key:19
-97a3f69f457d8c9c9f2a089b6c343802a81ef7ec:tests/TriageHub.Integration.Tests/SessionTests.cs:generic-api-key:435
+80979e039c9039cc2339accac18076338f4800de:tests/TriageHub.Integration.Tests/SessionEnvironment.cs:generic-api-key:19
+80979e039c9039cc2339accac18076338f4800de:tests/TriageHub.Integration.Tests/SessionTests.cs:generic-api-key:437
 # Local-stack test login (deploy/db/seed/dev-logins.sql): the PasswordHasher hash of the documented fake password "dev-only-pass".
-edffedd6acf2c396165679ef75e36029fd10d191:deploy/db/seed/dev-logins.sql:generic-api-key:9
+f789a882f70b6e05aa6aacb0a84f63543e707592:deploy/db/seed/dev-logins.sql:generic-api-key:9
