@@ -72,6 +72,8 @@ internal sealed class StubMergeHandler(TriageDbContext db, IArrivals arrivals, I
                 FiredRules = stub.FiredRules,
                 ConfirmedZone = stub.ConfirmedZone,
                 OverrideReason = stub.OverrideReason,
+                OverrideReasonCode = stub.OverrideReasonCode,
+                OverrideNote = stub.OverrideNote,
                 ServerZone = stub.ServerZone,
                 ServerRuleVersionId = stub.ServerRuleVersionId,
                 ServerResult = stub.ServerResult,

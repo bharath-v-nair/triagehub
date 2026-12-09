@@ -1473,7 +1473,13 @@ components:
         confirmedZone:
           type: string
           enum: [red, yellow, green]
-        overrideReason: { type: string, nullable: true, description: Required when confirmedZone differs from suggestedZone or suggestion is incomplete }
+        overrideReasonCode:
+          type: string
+          nullable: true
+          enum: [remeasured_normal, normal_for_patient, wrong_reading, doctor_advised, clinical_judgement, other]
+          description: 'Required when lowering (ADR 0023): confirmedZone less urgent than suggestedZone, incomplete counting as yellow. Raising needs none. Missing or unknown is kept as other and flagged override_reason_missing, never rejected'
+        overrideNote: { type: string, nullable: true, description: 'Note for the lowering reason; the form requires it for clinical_judgement and other' }
+        overrideReason: { type: string, nullable: true, deprecated: true, description: 'Joined "Label: note" text from apps before ADR 0023; mapped to overrideReasonCode and overrideNote when no code is sent' }
         draftAuthorId: { type: string, format: uuid, nullable: true }
         stubToken: { type: string, nullable: true, description: 'Token-linked stub (ADR 0015 B4): the slip token when the path id is the tablet''s own stub id' }
         remark: { type: string, nullable: true, description: 'Optional short note on a re-triage (ADR 0020 §5), up to 280 characters; plain text that drives no rule. Longer is kept whole and flagged remark_too_long (never rejected for content)' }
@@ -1488,6 +1494,8 @@ components:
         triagedByName: { type: string, nullable: true, description: 'Their display name, for "Triaged by Dr X / Nurse Y"; in the arrival detail only (GET /arrivals/{arrivalId}), null when the site cannot name them' }
         suggestedZone: { $ref: '#/components/schemas/SuggestedZone' }
         confirmedZone: { $ref: '#/components/schemas/Zone' }
+        boardZone: { $ref: '#/components/schemas/Zone', description: 'The zone boards use: red when a nurse lowered a red suggestion (flag red_lowered_without_doctor, ADR 0023), else confirmedZone' }
+        overrideReasonCode: { type: string, nullable: true, description: 'The stored lowering reason (ADR 0023); null when the zone was not lowered' }
         arrivalId: { type: string, format: uuid, description: 'The desk arrival a stub triage was merged into, else the path id' }
         clinicalAt: { type: string, format: date-time, description: performedAt corrected for clock skew (review S3) }
         serverZone: { $ref: '#/components/schemas/SuggestedZone', nullable: true, description: 'The more urgent of the device version and the version in effect at clinicalAt; never changes confirmedZone' }

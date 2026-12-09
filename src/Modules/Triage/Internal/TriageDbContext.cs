@@ -44,7 +44,13 @@ internal sealed class TriageRecord
 
     public required string ConfirmedZone { get; init; }
 
+    /// <summary>The joined reason text sent before ADR 0023 (and still by an older app); read-only history.</summary>
     public string? OverrideReason { get; init; }
+
+    /// <summary>Why the zone was lowered (ADR 0023): one of <see cref="ZoneLowering.ReasonCodes"/>; null when not lowered.</summary>
+    public string? OverrideReasonCode { get; init; }
+
+    public string? OverrideNote { get; init; }
 
     /// <summary>The most urgent result of the server's evaluations; null when none could run.</summary>
     public string? ServerZone { get; init; }
@@ -289,6 +295,8 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
                 table.HasCheckConstraint("ck_triage_confirmed_zone", "confirmed_zone in ('red', 'yellow', 'green')");
                 table.HasCheckConstraint("ck_triage_server_zone", "server_zone in ('red', 'yellow', 'green', 'incomplete')");
                 table.HasCheckConstraint("ck_triage_triaged_by_role", "triaged_by_role in ('Nurse', 'Doctor')");
+                table.HasCheckConstraint("ck_triage_override_reason_code",
+                    "override_reason_code in ('remeasured_normal', 'normal_for_patient', 'wrong_reading', 'doctor_advised', 'clinical_judgement', 'other')");
             });
             triage.Property(t => t.Id).ValueGeneratedNever();
             // Per site: a stub id that is another site's arrival id must not collide with (or reveal) that site's triages.
@@ -297,6 +305,7 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
             triage.Property(t => t.FiredRules).HasColumnType("jsonb");
             triage.Property(t => t.ServerResult).HasColumnType("jsonb");
             triage.Property(t => t.OverrideReason).IsIdentifying();
+            triage.Property(t => t.OverrideNote).IsIdentifying();
             triage.Property(t => t.Remark).IsIdentifying();
         });
         modelBuilder.Entity<ArrivalState>(state =>

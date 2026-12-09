@@ -466,10 +466,19 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("offline");
 
+                    b.Property<string>("OverrideNote")
+                        .HasColumnType("text")
+                        .HasColumnName("override_note")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
                     b.Property<string>("OverrideReason")
                         .HasColumnType("text")
                         .HasColumnName("override_reason")
                         .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<string>("OverrideReasonCode")
+                        .HasColumnType("text")
+                        .HasColumnName("override_reason_code");
 
                     b.Property<DateTimeOffset>("PerformedAt")
                         .HasColumnType("timestamp with time zone")
@@ -544,6 +553,8 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                     b.ToTable("triage", "triage", t =>
                         {
                             t.HasCheckConstraint("ck_triage_confirmed_zone", "confirmed_zone in ('red', 'yellow', 'green')");
+
+                            t.HasCheckConstraint("ck_triage_override_reason_code", "override_reason_code in ('remeasured_normal', 'normal_for_patient', 'wrong_reading', 'doctor_advised', 'clinical_judgement', 'other')");
 
                             t.HasCheckConstraint("ck_triage_server_zone", "server_zone in ('red', 'yellow', 'green', 'incomplete')");
 
