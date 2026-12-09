@@ -239,16 +239,12 @@
                     ><span class="nm" [title]="r.name">{{ r.name }}</span
                     ><span class="l2">{{ line2(r) }}</span>
                     @if (triagedBy(r); as t) {
-                      <th-tip-button
-                        class="tb"
-                        variant="chip"
-                        testId="triaged-by"
-                        [label]="t.full"
+                      <th-tip-button class="tb" variant="chip" testId="triaged-by" [label]="t.full"
                         ><svg class="tb-i" thIcon="activity" aria-hidden="true"></svg
                         ><span class="tb-t">{{ t.short }}</span></th-tip-button
                       >
-                    }</span
-                  >
+                    }
+                  </span>
                 </td>
                 <td>
                   @if (!r.seen) {
@@ -326,8 +322,8 @@
                     ><svg class="tb-i" thIcon="activity" aria-hidden="true"></svg
                     ><span class="tb-t">{{ t.short }}</span></th-tip-button
                   >
-                }</span
-              >
+                }
+              </span>
               <span class="l3">
                 @if (st.length > 0) {
                   <th-status-chip [items]="st" [pulse]="act().has(r.arrivalId)" />

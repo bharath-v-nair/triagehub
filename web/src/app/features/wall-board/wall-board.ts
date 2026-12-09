@@ -6,6 +6,7 @@ import {
   type Need,
   boardRows,
   fitColumn,
+  hasAlert,
   needs,
   rowStatus,
 } from '../board/board';
@@ -114,7 +115,20 @@ export function wallLayout(total: number): { cols: number; density: WallDensity 
 
 /** Quiet tiles past the cap go behind "+N more" (the board's own rule); a tile that needs action is never hidden. */
 export function fitWall<R extends BoardRow>(rows: R[], cap: number): { shown: R[]; hidden: R[] } {
-  return rows.length <= cap ? { shown: rows, hidden: [] } : fitColumn(rows, cap - 1);
+  if (rows.length <= cap) return { shown: rows, hidden: [] };
+  const fit = fitColumn(rows, cap - 1);
+  if (fit.shown.length <= cap - 1) return fit;
+  // Action tiles alone overflow (D1): a TV cannot scroll, so a tile past the bottom edge would be hidden with nothing saying
+  // so. The least urgent (last in the board's order) go behind "+N more", which counts them (moreNote) and the wall says so.
+  const keep = new Set(fit.shown.slice(0, Math.max(0, cap - 1)));
+  return { shown: rows.filter((r) => keep.has(r)), hidden: rows.filter((r) => !keep.has(r)) };
+}
+
+/** The "+N more" tile's words: "none late" only when every hidden tile is quiet, else how many need action. */
+export function moreNote<R extends BoardRow>(hidden: R[]): { text: string; action: number } {
+  const action = hidden.filter(hasAlert).length;
+  if (action === 0) return { text: 'more · none late', action };
+  return { text: `more · ${action} ${action === 1 ? 'needs' : 'need'} action`, action };
 }
 
 /**
@@ -129,13 +143,19 @@ export function rowBudget(
   const floor = groups.map((g) =>
     g.zone === 'red' ? g.rows : Math.max(1, Math.min(g.keep, g.rows)),
   );
-  for (let used = out.reduce((a, b) => a + b, 0); used > budget; used--) {
-    let pick = -1;
-    out.forEach((r, i) => {
-      if (r > floor[i]! && (pick < 0 || r > out[pick]!)) pick = i;
-    });
-    if (pick < 0) break;
-    out[pick]!--;
-  }
+  const cut = (min: number[]) => {
+    for (let used = out.reduce((a, b) => a + b, 0); used > budget; used--) {
+      let pick = -1;
+      out.forEach((r, i) => {
+        if (r > min[i]! && (pick < 0 || r > out[pick]!)) pick = i;
+      });
+      if (pick < 0) break;
+      out[pick]!--;
+    }
+  };
+  cut(floor);
+  // Still over (D1): rows that hold action tiles come off too, down to one row per group (its "+N more" tile counts them).
+  // Red keeps every row.
+  cut(groups.map((g) => (g.zone === 'red' ? g.rows : 1)));
   return out;
 }

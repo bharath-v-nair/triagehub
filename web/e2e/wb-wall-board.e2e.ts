@@ -164,6 +164,36 @@ test.describe('Staff wall board (ADR 0019 §10)', () => {
     await expect(page.getByTestId('overfull')).toContainText('some who need action are not shown');
   });
 
+  test('action tiles alone overflow: the wall still fits, the legend shows, and "+N more" says how many need action (D1)', async ({
+    page,
+  }) => {
+    const late = (i: number) =>
+      wall({
+        zone: 'green',
+        arrivedAt: ago(200 + i),
+        timerState: 'overdue',
+        nextRetriageDueAt: ago(30 + i),
+      });
+    await openWall(
+      page,
+      wallApi([...department(), ...Array.from({ length: 60 }, (_, i) => late(i))]),
+    );
+
+    const more = group(page, 'Green').getByTestId('more');
+    await expect(more).toContainText(/more · \d+ need action/);
+    await expect(page.getByTestId('overfull')).toContainText(/\d+ need action behind "\+ more"/);
+    const fits = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        document.documentElement.scrollHeight <= innerHeight,
+    );
+    expect(fits).toBe(true);
+    const bottom = await page
+      .locator('.wall-legend')
+      .evaluate((e) => e.getBoundingClientRect().bottom);
+    expect(bottom).toBeLessThanOrEqual(await page.evaluate(() => innerHeight));
+  });
+
   test('a full department that fits shows no "too many" warning', async ({ page }) => {
     await openWall(page, wallApi(department()));
     await expect(group(page, 'Red').getByTestId('tile').first()).toBeVisible();

@@ -1,6 +1,7 @@
 import {
   type WallBoardItem,
   fitWall,
+  moreNote,
   needGroups,
   rowBudget,
   tileStatus,
@@ -245,6 +246,39 @@ describe('wallLayout and fitWall (a TV cannot scroll; nobody who needs action is
     const rows = wallRows([item(), item()], T);
     expect(fitWall(rows, 21).hidden).toEqual([]);
   });
+
+  it('when action tiles alone overflow, the least urgent go behind "+N more" too, so nothing falls off the screen (D1)', () => {
+    const rows = wallRows(
+      Array.from({ length: 30 }, (_, i) =>
+        item({ zone: 'green', arrivedAt: at(-200 - i), nextRetriageDueAt: at(-60 - i) }),
+      ),
+      T,
+    );
+    const { shown, hidden } = fitWall(rows, 10);
+    expect(shown).toHaveLength(9);
+    expect(hidden).toHaveLength(21);
+    expect(shown).toEqual(rows.slice(0, 9));
+  });
+});
+
+describe('moreNote (the "+N more" tile says exactly how many of the hidden need action)', () => {
+  it('says "none late" only when every hidden tile is quiet', () => {
+    const quiet = wallRows([item({ arrivedAt: at(-5) })], T);
+    expect(moreNote(quiet)).toEqual({ text: 'more · none late', action: 0 });
+  });
+
+  it('counts the hidden tiles that need action', () => {
+    const rows = wallRows(
+      [
+        item({ arrivedAt: at(-5) }),
+        item({ arrivedAt: at(-90), nextRetriageDueAt: at(-30) }),
+        item({ arrivedAt: at(-90), nextRetriageDueAt: at(-20) }),
+      ],
+      T,
+    );
+    expect(moreNote(rows)).toEqual({ text: 'more · 2 need action', action: 2 });
+    expect(moreNote(rows.slice(1, 2))).toEqual({ text: 'more · 1 needs action', action: 1 });
+  });
 });
 
 describe('rowBudget (fill the screen before anything goes behind "+N more")', () => {
@@ -258,5 +292,10 @@ describe('rowBudget (fill the screen before anything goes behind "+N more")', ()
     expect(rowBudget([g('red', 3), g('yellow', 3), g('green', 6)], 9)).toEqual([3, 3, 3]);
     expect(rowBudget([g('red', 3), g('yellow', 4), g('green', 4, 3)], 8)).toEqual([3, 2, 3]);
     expect(rowBudget([g('red', 3), g('green', 2)], 1)).toEqual([3, 1]);
+  });
+
+  it('then cuts rows that hold action tiles, down to one row per group, so the wall never runs off the screen (D1)', () => {
+    expect(rowBudget([g('red', 1), g('yellow', 2, 2), g('green', 6, 6)], 4)).toEqual([1, 1, 2]);
+    expect(rowBudget([g('red', 1), g('yellow', 2, 2), g('green', 6, 6)], 2)).toEqual([1, 1, 1]);
   });
 });

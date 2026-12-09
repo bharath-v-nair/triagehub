@@ -36,6 +36,12 @@
           <svg thIcon="alert"></svg>Too many to fit · some who need action are not shown · use the
           board on a workstation
         </p>
+      } @else if (hiddenAction() > 0) {
+        <p class="wall-stale" role="alert" data-testid="overfull">
+          <svg thIcon="alert"></svg>Too many to fit · {{ hiddenAction() }}
+          {{ hiddenAction() === 1 ? 'needs' : 'need' }} action behind "+ more" · use the board on a
+          workstation
+        </p>
       }
 
       @if (needs().length > 0) {
@@ -128,9 +134,15 @@
                 </li>
               }
               @if (g.hidden.length > 0) {
-                <li class="wall-item more" data-testid="more">
+                <li
+                  class="wall-item more"
+                  data-testid="more"
+                  [attr.data-action]="g.more.action > 0 ? '' : null"
+                >
                   <span class="tok">+{{ g.hidden.length }}</span>
-                  <span class="meta"><span class="more-t">more · none late</span></span>
+                  <span class="meta"
+                    ><span class="more-t">{{ g.more.text }}</span></span
+                  >
                 </li>
               }
             </ol>
