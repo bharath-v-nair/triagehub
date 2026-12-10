@@ -10,10 +10,13 @@ public sealed record TriageAlertRef(Guid TriageId, string[] Reasons, string Conf
 /// timer runs from (as <c>GET /board/retriage</c>, failing safe), null while the timer does not run (before the first triage).
 /// <see cref="TriagedBy"/> and <see cref="TriagedByRole"/> are the latest triage's author and role (ADR 0022 §2), null before it.
 /// <see cref="Decision"/> is the doctor's disposition of a patient who has not left the ED yet (ADR 0025), else null.
+/// <see cref="Calls"/> is the unanswered calls since the patient was last known to be here, <see cref="LastCalledAt"/> the latest
+/// counted call, and <see cref="PresumedLeft"/> asks for a hall check (ADR 0026); none of them changes the zone or the timer.
 /// </summary>
 public sealed record OpenArrival(Guid ArrivalId, string? Zone, string Stage, string Status, DateTimeOffset? NextRetriageDueAt,
     string TimerState, string? MainComplaint, TriageAlertRef? Alert, DateTimeOffset? FirstDoctorAt = null, Guid? ResponsibleDoctorId = null,
-    DateTimeOffset? RetriageDueAt = null, Guid? TriagedBy = null, string? TriagedByRole = null, DecisionRef? Decision = null);
+    DateTimeOffset? RetriageDueAt = null, Guid? TriagedBy = null, string? TriagedByRole = null, DecisionRef? Decision = null,
+    int Calls = 0, DateTimeOffset? LastCalledAt = null, bool PresumedLeft = false);
 
 /// <summary>A disposition (the doctor's decision) and when it was made: the start of the boarding clock for an admission (ADR 0025 §6).</summary>
 public sealed record DecisionRef(string Kind, DateTimeOffset At);

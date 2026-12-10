@@ -607,10 +607,81 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/RecordLeftEd' }
       responses:
-        '201': { description: Closed }
+        '201':
+          description: Closed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [arrivalId, at, kind, status]
+                properties:
+                  arrivalId: { type: string, format: uuid }
+                  at: { type: string, format: date-time }
+                  kind: { type: string, enum: [lwbs] }
+                  status: { type: string, enum: [closed] }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { description: 'decision_required or left_ed_exists', $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/calls:
+    post:
+      tags: [Board]
+      summary: Call a waiting patient, or record that they are still here (nurse or doctor)
+      description: 'ADR 0026: each counted call adds one unanswered call; a call within 2 minutes of the last counted one is kept but not counted. After 3 the patient is presumed left (a prompt for a hall check; zone and timer unchanged). still_here, a triage, a doctor contact or a doctor''s note sets the count back to 0 and records when the patient was last known here; a call made at or before that time (synced late) is never counted. A back-dated call with no X-Device-Time counts at the time it is received. still_here is refused only once the patient has left (left_ed_exists). A call is refused with 409 not_triaged (call for triage instead), not_callable (Red or no signs of life), doctor_seen, decision_exists or left_ed_exists.'
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordCall' }
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'not_triaged, not_callable, doctor_seen, decision_exists or left_ed_exists', $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/lwbs:
+    post:
+      tags: [Board]
+      summary: Confirm the patient left without being seen, which closes the arrival with no disposition (nurse or doctor)
+      description: 'ADR 0026: after a hall check, when the patient has 3 unanswered calls or has been open over 24 h. Writes a Left ED row of kind lwbs, never earlier than the arrival or the last counted call (flag before_last_call). The body is the RecordLeftEd shape (performedAt only). 409 calls_required otherwise; not_callable, doctor_seen, decision_exists, left_ed_exists as for calls.'
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordLeftEd' }
+      responses:
+        '201':
+          description: Closed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [arrivalId, at, kind, status]
+                properties:
+                  arrivalId: { type: string, format: uuid }
+                  at: { type: string, format: date-time }
+                  kind: { type: string, enum: [lwbs] }
+                  status: { type: string, enum: [closed] }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'calls_required, not_callable, doctor_seen, decision_exists or left_ed_exists', $ref: '#/components/responses/Problem' }
 
   /arrivals/{arrivalId}/previous-visits:
     get:
@@ -1527,6 +1598,16 @@ components:
             disposition: { $ref: '#/components/schemas/DispositionKind', nullable: true }
             decidedAt: { type: string, format: date-time, nullable: true, description: 'When the disposition was made; starts the boarding clock for an admission (ADR 0025)' }
             leftEdAt: { type: string, format: date-time, nullable: true, description: 'When the patient left the ED; null while still in the ED (ADR 0025)' }
+            leftEdKind: { type: string, enum: [after_decision, lwbs], nullable: true, description: 'lwbs: left without being seen, no disposition (ADR 0026)' }
+            calls:
+              type: object
+              required: [unanswered, presumedLeft, callable]
+              description: 'Calls and the hall-check prompt (ADR 0026)'
+              properties:
+                unanswered: { type: integer }
+                lastCalledAt: { type: string, format: date-time, nullable: true }
+                presumedLeft: { type: boolean }
+                callable: { type: boolean, description: 'Call and LWBS are allowed: not Red, not no signs of life, not doctor-seen, not decided, not left' }
             ehealthLink: { type: string, format: uri, nullable: true, description: '"Open in eHealth" by UHID; null while UHID pending' }
     TriageInputs:
       type: object
@@ -1622,6 +1703,22 @@ components:
       type: object
       properties:
         performedAt: { type: string, format: date-time, nullable: true, description: Device time; defaults to receipt }
+    RecordCall:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [called, still_here] }
+        performedAt: { type: string, format: date-time, nullable: true, description: Device time; defaults to receipt }
+    CallResult:
+      type: object
+      required: [arrivalId, action, counted, calls, presumedLeft]
+      properties:
+        arrivalId: { type: string, format: uuid }
+        action: { type: string, enum: [called, still_here] }
+        counted: { type: boolean, description: 'false for a call within 2 minutes of the last counted one' }
+        calls: { type: integer, description: Unanswered calls since the patient was last known to be here }
+        presumedLeft: { type: boolean, description: '3 or more unanswered calls: check the hall, then confirm or still here' }
+        lastCalledAt: { type: string, format: date-time, nullable: true }
     PreviousVisit:
       type: object
       description: One earlier closed arrival of the same patient at this site (ADR 0017)
@@ -1783,6 +1880,10 @@ components:
         stage: { type: string, enum: [registered, triaged, seen, decided, closed] }
         status: { type: string, enum: [waiting, in_treatment, awaiting_death_confirmation, decided], description: 'awaiting_death_confirmation: flagged "no signs of life · doctor now" at the desk (ADR 0015 B10, ADR 0019 §12); decided: a disposition, not yet left the ED (ADR 0025)' }
         version: { type: integer }
+        calls: { type: integer, description: 'Unanswered calls since the patient was last known to be here (ADR 0026)' }
+        lastCalledAt: { type: string, format: date-time, nullable: true, description: The latest counted call }
+        presumedLeft: { type: boolean, description: '3 or more unanswered calls: the board asks for a hall check; the row keeps its zone and timer until a nurse confirms (ADR 0026)' }
+        firstDoctorAt: { type: string, format: date-time, nullable: true, description: 'First doctor contact (the earliest doctor record); set means seen, even with no doctor named yet' }
         decision:
           description: 'The disposition of a patient still in the ED (ADR 0025 §7); null before the decision'
           type: object
@@ -1822,7 +1923,7 @@ components:
         version: { type: integer, format: int64 }
         entity: { type: string, enum: [arrival] }
         entityId: { type: string, format: uuid }
-        type: { type: string, enum: [ArrivalRegistered, TriageRecorded, TriageAlert, StubMerged, ArrivalSeen, DispositionRecorded, LeftEd, ArrivalPatientLinked, RetriageDue] }
+        type: { type: string, enum: [ArrivalRegistered, TriageRecorded, TriageAlert, StubMerged, ArrivalSeen, DispositionRecorded, LeftEd, PatientCalled, ArrivalPatientLinked, RetriageDue] }
         data:
           type: object
           nullable: true
@@ -1835,6 +1936,7 @@ components:
             - $ref: '#/components/schemas/ArrivalSeenChange'
             - $ref: '#/components/schemas/DispositionRecordedChange'
             - $ref: '#/components/schemas/LeftEdChange'
+            - $ref: '#/components/schemas/PatientCalledChange'
             - $ref: '#/components/schemas/ArrivalPatientLinkedChange'
             - $ref: '#/components/schemas/RetriageDueChange'
     ArrivalRegisteredChange:
@@ -1858,6 +1960,10 @@ components:
     LeftEdChange:
       type: object
       properties: { arrivalId: { type: string, format: uuid } }
+    PatientCalledChange:
+      type: object
+      description: 'A call or still here (ADR 0026)'
+      properties: { arrivalId: { type: string, format: uuid }, calls: { type: integer }, presumedLeft: { type: boolean } }
     ArrivalPatientLinkedChange:
       type: object
       properties: { arrivalId: { type: string, format: uuid }, patientId: { type: string, format: uuid } }

@@ -218,7 +218,15 @@ export class FakeApi {
     if (
       arrival &&
       method === 'POST' &&
-      ['/assessments', '/treatments', '/mlc', '/disposition'].includes(arrival[2] ?? '')
+      [
+        '/assessments',
+        '/treatments',
+        '/mlc',
+        '/disposition',
+        '/left-ed',
+        '/calls',
+        '/lwbs',
+      ].includes(arrival[2] ?? '')
     )
       return { status: 201, body: { ...(body as object), id: randomUUID() } };
     const triage = /^\/arrivals\/([^/]+)\/triages$/.exec(path);

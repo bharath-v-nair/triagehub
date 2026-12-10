@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LiveConnection } from '../../core/live/live-connection';
+import { BoardMarkLeft } from './board-mark-left';
 import { SessionService } from '../../core/session/session.service';
 import { LiveDb } from '../../core/store/live-db';
 import { Icon, type IconName } from '../../ui/icon';
@@ -68,7 +69,16 @@ const SHAPE: Record<string, IconName> = { red: 'triangle', yellow: 'circle', gre
 @Component({
   selector: 'th-board-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Icon, ZoneChip, WaitCell, StatusChip, PopoverButton, TipButton],
+  imports: [
+    RouterLink,
+    Icon,
+    ZoneChip,
+    WaitCell,
+    StatusChip,
+    PopoverButton,
+    TipButton,
+    BoardMarkLeft,
+  ],
   templateUrl: './board-screen.html',
   styleUrl: './board-screen.css',
 })

@@ -59,6 +59,7 @@ import {
 import { WaitCell } from './wait-cell';
 import { PatientDisposition } from './patient-view.disposition';
 import { PatientLeftEd } from './patient-view.left-ed';
+import { PatientCall } from './patient-view.call';
 import { decisionOf } from './board';
 import { type EarlierTriage, PatientReadings } from './patient-view.readings';
 
@@ -103,6 +104,7 @@ const blankTreatment = (): TreatmentDraft => ({ what: '', doseRoute: '', time: '
     PatientReadings,
     PatientDisposition,
     PatientLeftEd,
+    PatientCall,
   ],
   templateUrl: './patient-view.html',
   styleUrl: './patient-view.css',
@@ -296,6 +298,28 @@ export class PatientView {
   );
   /** Set while Left ED is being queued: a second click before the outbox reports it must not queue another. */
   readonly #leftEdSending = signal(false);
+  /** Calls queued here that the server does not have yet (ADR 0026). */
+  protected readonly callsPending = computed(
+    () =>
+      this.outbox().filter(
+        (e) =>
+          e.kind === 'RecordCall' &&
+          e.status === 'pending' &&
+          (e.body as { action?: string } | undefined)?.action === 'called',
+      ).length,
+  );
+  /** Left without being seen confirmed here: pending or stored (a refusal leaves the prompt). */
+  protected readonly lwbsQueued = computed(
+    () =>
+      this.outbox().find(
+        (e) => e.kind === 'RecordLwbs' && (e.status === 'pending' || e.status === 'synced'),
+      ) ?? null,
+  );
+  readonly #lwbsSending = signal(false);
+  /** Closed as left without being seen (ADR 0026): no decision, so no Left ED panel. */
+  protected readonly lwbs = computed(
+    () => this.detail()?.leftEdKind === 'lwbs' || !!this.lwbsQueued() || this.#lwbsSending(),
+  );
   /**
    * The patient has left the ED (ADR 0025): the server says closed or gives a Left ED time, or this workstation queued
    * it. Absconded is decision and Left ED at once. Only then does the record become read-only.
@@ -306,6 +330,7 @@ export class PatientView {
       !!this.detail()?.leftEdAt ||
       !!this.leftEdQueued() ||
       this.#leftEdSending() ||
+      this.lwbs() ||
       this.#decisionKind() === 'absconded',
   );
   readonly #decisionKind = computed(
@@ -343,6 +368,8 @@ export class PatientView {
               this.#dispositionSending.set(false);
             if (rows.some((r) => r.kind === 'RecordLeftEd' && r.status === 'pending'))
               this.#leftEdSending.set(false);
+            if (rows.some((r) => r.kind === 'RecordLwbs' && r.status === 'pending'))
+              this.#lwbsSending.set(false);
             const now = new Set(rows.filter((r) => r.status === 'pending').map((r) => r.id));
             // A command just reached the server: show the server's copy.
             if ([...pendingIds].some((p) => !now.has(p))) void this.load();
@@ -381,6 +408,7 @@ export class PatientView {
     this.mlcErrors.set([]);
     this.#dispositionSending.set(false);
     this.#leftEdSending.set(false);
+    this.#lwbsSending.set(false);
     this.seenOpen.set(false);
     this.seenDoctor.set(null);
     this.seenTime.set('');
@@ -662,6 +690,39 @@ export class PatientView {
       this.#leftEdSending.set(false);
   }
 
+  /** A call, or "still here" after a hall check (ADR 0026): the server counts it. */
+  /** To the Calls panel, with focus on its heading: from the top line, and after an action removes the focused button. */
+  protected toCalls(): void {
+    const h = document.getElementById('call-t');
+    h?.scrollIntoView({ block: 'start' });
+    h?.focus({ preventScroll: true });
+  }
+
+  protected recordCall(action: 'called' | 'still_here'): void {
+    if (this.closed()) return;
+    void this.#send(
+      'RecordCall',
+      '/arrivals/{arrivalId}/calls',
+      {},
+      {
+        action,
+        performedAt: new Date().toISOString(),
+      },
+    );
+    // "Still here" removes the focused button: keep the place on the Calls heading.
+    if (action === 'still_here') this.toCalls();
+  }
+
+  /** The call panel confirms it itself (naming the token); this only queues it, once (ADR 0026). */
+  protected async recordLwbs(): Promise<void> {
+    if (this.closed()) return;
+    this.#lwbsSending.set(true);
+    const body = { performedAt: new Date().toISOString() };
+    this.toCalls();
+    if (!(await this.#send('RecordLwbs', '/arrivals/{arrivalId}/lwbs', {}, body)))
+      this.#lwbsSending.set(false);
+  }
+
   // Display helpers ------------------------------------------------------------------------------------------------
 
   protected time(iso: string | null | undefined): string {
@@ -719,6 +780,8 @@ export class PatientView {
       RecordMlcEvent: 'MLC',
       RecordDisposition: 'Disposition',
       RecordLeftEd: 'Left ED',
+      RecordCall: 'Call',
+      RecordLwbs: 'Left without being seen',
     };
     return what[e.kind] ?? e.kind;
   }

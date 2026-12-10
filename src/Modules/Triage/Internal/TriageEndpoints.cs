@@ -28,6 +28,7 @@ internal static class TriageEndpoints
     {
         api.MapPost("/arrivals/{arrivalId:guid}/triages", RecordAsync);
         DispositionEndpoints.Map(api);
+        LwbsEndpoints.Map(api);
         DoctorEndpoints.Map(api);
         ArrivalDetailEndpoints.Map(api);
     }
@@ -210,6 +211,8 @@ internal static class TriageEndpoints
             : minutes.GetValueOrDefault(ServerEvaluation.Rank(serverZone) > ServerEvaluation.Rank(zone) && serverZone != "incomplete" ? serverZone : zone, 15);
         state.NextRetriageDueAt = triage.ClinicalAt.AddMinutes(interval);
         state.LatestTriageId = triage.Id;
+        // A triage means the patient is here: unanswered calls no longer count (ADR 0026 §4).
+        LwbsEndpoints.Present(state, triage.PerformedAt);
         using var document = JsonDocument.Parse(triage.Inputs);
         var inputs = document.RootElement;
         state.IsPregnant = inputs.TryGetProperty("pregnancy", out var pregnancy) && pregnancy.ValueKind == JsonValueKind.String && pregnancy.GetString() == "pregnant";
