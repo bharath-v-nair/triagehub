@@ -82,7 +82,7 @@ export class PatientDisposition {
   protected submit(): void {
     const kind = this.chosen();
     if (!kind || this.busy() || this.sent() || this.closed()) return;
-    // A death sets Black and closes the arrival: never recorded without its confirm step.
+    // A death sets Black and stops the timer (ADR 0025 §5): never recorded without its confirm step.
     if (DISPOSITIONS.find((d) => d.kind === kind)?.death && !this.confirmDeath()) {
       this.confirmDeath.set(true);
       return;

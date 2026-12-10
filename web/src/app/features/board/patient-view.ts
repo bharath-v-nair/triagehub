@@ -58,6 +58,8 @@ import {
 } from './labels';
 import { WaitCell } from './wait-cell';
 import { PatientDisposition } from './patient-view.disposition';
+import { PatientLeftEd } from './patient-view.left-ed';
+import { decisionOf } from './board';
 import { type EarlierTriage, PatientReadings } from './patient-view.readings';
 
 type Detail = Schemas['ArrivalDetail'];
@@ -92,7 +94,16 @@ const blankTreatment = (): TreatmentDraft => ({ what: '', doseRoute: '', time: '
 @Component({
   selector: 'th-patient-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, LabelPipe, Icon, ZoneChip, WaitCell, PatientReadings, PatientDisposition],
+  imports: [
+    RouterLink,
+    LabelPipe,
+    Icon,
+    ZoneChip,
+    WaitCell,
+    PatientReadings,
+    PatientDisposition,
+    PatientLeftEd,
+  ],
   templateUrl: './patient-view.html',
   styleUrl: './patient-view.css',
 })
@@ -110,6 +121,10 @@ export class PatientView {
    */
   protected readonly isDoctor = computed(
     () => this.#session.session()?.roles?.includes('Doctor') ?? false,
+  );
+  /** Left ED is recorded by a nurse or a doctor (ADR 0025); the server enforces the same rule. */
+  protected readonly canRecordLeftEd = computed(() =>
+    (this.#session.session()?.roles ?? []).some((r) => r === 'Nurse' || r === 'Doctor'),
   );
   readonly #doctors = inject(DoctorNames);
 
@@ -211,7 +226,11 @@ export class PatientView {
       // A nurse lowered Red (ADR 0023): the board zone stays Red, so show what the nurse chose against it.
       nurseZone: latest ? nurseLoweredRed(latest) : null,
       waitingMin: Number.isNaN(at) ? 0 : Math.max(0, Math.floor((this.now() - at) / 60_000)),
-      seen: !!d?.firstDoctorAt || !!d?.responsibleDoctorId || d?.status === 'in_treatment',
+      seen:
+        !!d?.firstDoctorAt ||
+        !!d?.responsibleDoctorId ||
+        d?.status === 'in_treatment' ||
+        d?.status === 'decided',
       noSignsOfLife: d?.status === 'awaiting_death_confirmation',
     };
   });
@@ -256,13 +275,55 @@ export class PatientView {
   });
   /** Set while a disposition is being queued: a second click before the outbox reports it must not queue another. */
   readonly #dispositionSending = signal(false);
-  protected readonly closed = computed(
+  /**
+   * The doctor's decision is recorded, queued or being queued (ADR 0025): no second disposition, no "taking" the patient.
+   * Care goes on (a boarder waits for a bed): treatment, assessment and MLC stay open until Left ED.
+   */
+  protected readonly decided = computed(
     () =>
       !!this.detail()?.disposition ||
+      this.detail()?.status === 'decided' ||
       this.detail()?.status === 'closed' ||
       !!this.dispositionQueued() ||
       this.#dispositionSending(),
   );
+  protected readonly leftEdQueued = computed(
+    // Pending or stored only: a conflict (no decision on the server yet) leaves the button, and the patient on the boards.
+    () =>
+      this.outbox().find(
+        (e) => e.kind === 'RecordLeftEd' && (e.status === 'pending' || e.status === 'synced'),
+      ) ?? null,
+  );
+  /** Set while Left ED is being queued: a second click before the outbox reports it must not queue another. */
+  readonly #leftEdSending = signal(false);
+  /**
+   * The patient has left the ED (ADR 0025): the server says closed or gives a Left ED time, or this workstation queued
+   * it. Absconded is decision and Left ED at once. Only then does the record become read-only.
+   */
+  protected readonly closed = computed(
+    () =>
+      this.detail()?.status === 'closed' ||
+      !!this.detail()?.leftEdAt ||
+      !!this.leftEdQueued() ||
+      this.#leftEdSending() ||
+      this.#decisionKind() === 'absconded',
+  );
+  readonly #decisionKind = computed(
+    () =>
+      this.detail()?.disposition ??
+      (this.dispositionQueued()?.body as { kind?: string } | undefined)?.kind ??
+      null,
+  );
+  /** The decision as the Left ED panel shows it: the server's, else the one queued here (time unknown until sent). */
+  protected readonly decision = computed(() => {
+    const kind = this.#decisionKind();
+    if (!kind && !this.decided()) return null;
+    const at =
+      this.detail()?.decidedAt ??
+      (this.dispositionQueued()?.body as { performedAt?: string } | undefined)?.performedAt ??
+      '';
+    return decisionOf(kind ?? '', at);
+  });
 
   constructor() {
     const destroy = inject(DestroyRef);
@@ -280,6 +341,8 @@ export class PatientView {
             this.outbox.set(rows);
             if (rows.some((r) => r.kind === 'RecordDisposition'))
               this.#dispositionSending.set(false);
+            if (rows.some((r) => r.kind === 'RecordLeftEd' && r.status === 'pending'))
+              this.#leftEdSending.set(false);
             const now = new Set(rows.filter((r) => r.status === 'pending').map((r) => r.id));
             // A command just reached the server: show the server's copy.
             if ([...pendingIds].some((p) => !now.has(p))) void this.load();
@@ -317,6 +380,7 @@ export class PatientView {
     this.mlcNote.set('');
     this.mlcErrors.set([]);
     this.#dispositionSending.set(false);
+    this.#leftEdSending.set(false);
     this.seenOpen.set(false);
     this.seenDoctor.set(null);
     this.seenTime.set('');
@@ -581,12 +645,21 @@ export class PatientView {
 
   /** The view's disposition component confirms a death itself; this only queues it, once. */
   protected async recordDisposition(kind: DispositionKind): Promise<void> {
-    if (this.closed()) return;
+    if (this.decided()) return;
     this.#dispositionSending.set(true);
     const body = { kind, note: null, performedAt: new Date().toISOString() };
     // Not queued: the doctor may try again. Queued: closed until the outbox reports the row, which then keeps it closed.
     if (!(await this.#send('RecordDisposition', '/arrivals/{arrivalId}/disposition', {}, body)))
       this.#dispositionSending.set(false);
+  }
+
+  /** The Left ED panel confirms it itself; this only queues it, once (ADR 0025). */
+  protected async recordLeftEd(): Promise<void> {
+    if (this.closed() || !this.decided()) return;
+    this.#leftEdSending.set(true);
+    const body = { performedAt: new Date().toISOString() };
+    if (!(await this.#send('RecordLeftEd', '/arrivals/{arrivalId}/left-ed', {}, body)))
+      this.#leftEdSending.set(false);
   }
 
   // Display helpers ------------------------------------------------------------------------------------------------
@@ -645,6 +718,7 @@ export class PatientView {
       AmendTreatment: 'Treatment amendment',
       RecordMlcEvent: 'MLC',
       RecordDisposition: 'Disposition',
+      RecordLeftEd: 'Left ED',
     };
     return what[e.kind] ?? e.kind;
   }
