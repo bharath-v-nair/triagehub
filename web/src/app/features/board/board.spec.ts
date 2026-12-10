@@ -839,7 +839,7 @@ describe('a recorded death: "Deceased · body in the ED" (ADR 0027 §8)', () => 
       'Reported by Dr Anil K · confirm in the death register',
     );
     expect(deceasedLine(rows([died({ decision: { kind: 'died_in_ed', at: at(-1) } })])[0]!)).toBe(
-      'Reported by a doctor · confirm in the death register',
+      'Doctor not named · confirm in the death register',
     );
   });
 });

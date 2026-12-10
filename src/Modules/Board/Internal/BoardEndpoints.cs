@@ -138,9 +138,10 @@ internal static class BoardEndpoints
         return TypedResults.Ok(new { feedVersion, items });
     }
 
-    /// <summary>0 = not triaged or unknown: most urgent, never least (CONTRIBUTING.md fail safe).</summary>
     /// <summary>A body still in the ED: Black from a doctor's death decision (ADR 0015 B10, ADR 0027 §8). Black alone is not enough.</summary>
     internal static bool DeathDecision(OpenArrival s) => s.Zone == "black" && s.Decision?.Kind is "died_in_ed" or "brought_dead";
+
+    /// <summary>0 = not triaged or unknown: most urgent, never least (CONTRIBUTING.md fail safe).</summary>
 
     private static int Rank(string? zone) => zone is not null && ZoneRank.TryGetValue(zone, out var rank) ? rank : 0;
 }

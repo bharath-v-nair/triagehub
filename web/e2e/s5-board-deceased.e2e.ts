@@ -66,8 +66,8 @@ test('a recorded death sits in "Deceased · body in the ED" at the bottom, not i
   ).toBeVisible();
   await expect(page.getByTestId('deceased-count')).toHaveText('2');
   await expect(page.getByTestId('deceased-row')).toHaveText([
-    /054.*Died in ED · 25 min ago.*Reported by Dr Anil K · confirm in the death register.*MLC/,
-    /055.*Brought dead · 10 min ago.*Reported by a doctor · confirm in the death register/,
+    /054.*MLC.*Died in ED · 25 min ago.*Reported by Dr Anil K · confirm in the death register/,
+    /055.*Brought dead · 10 min ago.*Doctor not named · confirm in the death register/,
   ]);
   // Below the zones; no timer and no alert: neither body is in "Needs doctor now"; the desk flag still is.
   const below = await page.evaluate(
@@ -90,6 +90,12 @@ test('a recorded death sits in "Deceased · body in the ED" at the bottom, not i
   await expect(rows.filter({ hasText: '052' }).getByTestId('mlc')).toHaveText(
     'Medico-legal case (confirmed): MLC',
   );
+  // A search lists only the bodies it matches, never other tokens under its result.
+  await page.getByLabel('Find token or name').fill('051');
+  await expect(page.getByTestId('deceased-group')).toHaveCount(0);
+  await page.getByLabel('Find token or name').fill('055');
+  await expect(page.getByTestId('deceased-row')).toHaveCount(1);
+  await page.getByLabel('Find token or name').fill('');
   if (process.env['SCREENSHOTS'])
     await page.screenshot({
       path: `docs/screenshots/s5-board-deceased-${test.info().project.name}.png`,

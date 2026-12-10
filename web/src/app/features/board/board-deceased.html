@@ -16,10 +16,11 @@
             }
           </span></a
         >
-        <span class="nm" [title]="r.name">{{ r.name }}</span>
+        <span class="nm-w"
+          ><span class="nm" [title]="r.name">{{ r.name }}</span> <th-mlc-badge [mlc]="r.mlc"
+        /></span>
         <span class="what">{{ text(r) }}</span>
         <span class="by">{{ line(r) }}</span>
-        <th-mlc-badge [mlc]="r.mlc" />
       </li>
     }
   </ul>

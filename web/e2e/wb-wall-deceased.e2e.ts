@@ -57,6 +57,12 @@ for (const [w, h] of [
     await expect(note.locator('svg')).toHaveCount(1);
     const border = await note.evaluate((el) => getComputedStyle(el).borderTopStyle);
     expect(border).not.toBe('none');
+    // A wrapped note keeps its words inside the outline: the radius stays under half a line.
+    const radius = await note.evaluate((el) =>
+      parseFloat(getComputedStyle(el).borderTopLeftRadius),
+    );
+    const fontSize = await note.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(radius).toBeLessThanOrEqual(fontSize * 0.6);
 
     if (process.env['SCREENSHOTS'] && w === 1920)
       await page.screenshot({

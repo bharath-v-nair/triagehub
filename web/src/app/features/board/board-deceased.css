@@ -29,7 +29,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: max-content minmax(9rem, max-content) max-content 1fr max-content;
+  grid-template-columns: max-content minmax(9rem, max-content) max-content 1fr;
 }
 .dead li {
   grid-column: 1 / -1;

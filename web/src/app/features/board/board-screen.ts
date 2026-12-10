@@ -130,6 +130,11 @@ export class BoardScreen {
   });
   /** "Deceased · body in the ED" (ADR 0027 §8): its own group at the bottom, no timer, no alerts, until Left ED. */
   protected readonly deceasedRows = computed(() => this.#split().deceased);
+  /** The dead the search matches (all of them with no search), so a search never lists other tokens under its result. */
+  protected readonly deceasedShown = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    return q ? this.deceasedRows().filter((r) => matches(r, q)) : this.deceasedRows();
+  });
   protected readonly openLong = openLong;
   protected readonly duration = duration;
   protected readonly needs = computed(() => needs(this.rows()));

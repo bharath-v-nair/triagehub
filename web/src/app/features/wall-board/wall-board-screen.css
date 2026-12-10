@@ -214,6 +214,9 @@
   color: var(--muted-foreground);
 }
 .pill[data-tone='note'] {
+  /* A long note ("Waiting for bed 2 h 10") can wrap on a narrow tile: a flex item is a block, so a capsule's 999px radius
+     would cut into the second line. A small radius keeps the outline clear of the words at any height. */
+  border-radius: 0.5em;
   border-color: var(--foreground);
   color: var(--foreground);
   font-weight: 600;

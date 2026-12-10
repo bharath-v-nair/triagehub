@@ -381,8 +381,8 @@
   </div>
 }
 
-@if (deceasedRows().length > 0) {
-  <th-board-deceased [rows]="deceasedRows()" [now]="now()" />
+@if (deceasedShown().length > 0) {
+  <th-board-deceased [rows]="deceasedShown()" [now]="now()" />
 }
 
 @if (stuckRows().length > 0) {

@@ -660,7 +660,7 @@ export function splitStuck<R extends BoardRow>(
 
 /** A death row's line (ADR 0027 §6): the app records and reminds; the paper death register is the legal record. */
 export const deceasedLine = (r: Pick<BoardRow, 'decision'>) =>
-  `Reported by ${r.decision?.by ?? 'a doctor'} · confirm in the death register`;
+  `${r.decision?.by ? `Reported by ${r.decision.by}` : 'Doctor not named'} · confirm in the death register`;
 
 /** The MLC badge on a row (ADR 0027 §5); null when never raised or cleared. */
 export function mlcBadge(r: Pick<BoardRow, 'mlc'>): { short: string; full: string } | null {
