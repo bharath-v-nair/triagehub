@@ -114,6 +114,31 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /session/confirm-pin:
+    post:
+      tags: [Session]
+      summary: Re-enter the signed-in person's own PIN before a death decision (step-up, ADR 0027 §2)
+      description: 'A right PIN leaves a one-use confirmation on this session for 2 minutes; a death disposition takes it. Wrong PINs count with resume failures (5 block the PIN until a password sign-in). The PIN is never part of a queued command.'
+      parameters: [{ $ref: '#/components/parameters/Xsrf' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pin]
+              properties:
+                pin: { type: string, pattern: '^[0-9]{4}$' }
+      responses:
+        '204': { description: Confirmed (audited session.pin_confirmed) }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'Wrong PIN, or no PIN session on this device (code pin_rejected; audited session.pin_failed)', $ref: '#/components/responses/Problem' }
+        '423':
+          description: "5 wrong PINs; a password sign-in is needed (code pin_blocked)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /session/lock:
     post:
       tags: [Session]
@@ -588,6 +613,7 @@ paths:
             schema: { $ref: '#/components/schemas/RecordDisposition' }
       responses:
         '201': { description: 'Decided (closed for absconded)' }
+        '403': { description: 'Not a doctor; or a death decision (died_in_ed, brought_dead) without a fresh PIN confirmation from POST /session/confirm-pin (code pin_required, nothing written; ADR 0027 §2)', $ref: '#/components/responses/Problem' }
         '409': { description: 'A disposition already exists; this one is kept as a sync_conflict row (ADR 0015 B7)', $ref: '#/components/responses/Problem' }
   /arrivals/{arrivalId}/left-ed:
     post:
@@ -1040,12 +1066,13 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [waiting, red, yellow, green, longest]
+                required: [waiting, red, yellow, green, deceased, longest]
                 properties:
                   waiting: { type: integer, minimum: 0, description: Open arrivals not yet triaged }
                   red: { type: integer, minimum: 0 }
                   yellow: { type: integer, minimum: 0 }
                   green: { type: integer, minimum: 0 }
+                  deceased: { type: integer, minimum: 0, description: 'A body still in the ED (Black from a doctor''s death decision, not yet Left ED); in none of the other counts (ADR 0027 §8)' }
                   longest:
                     type: object
                     additionalProperties: false
@@ -1892,6 +1919,8 @@ components:
           properties:
             kind: { $ref: '#/components/schemas/DispositionKind' }
             at: { type: string, format: date-time }
+            doctorName: { type: string, nullable: true, description: 'The deciding doctor, for "Reported by Dr X · confirm in the death register" (ADR 0027 §6); null when the site cannot name them' }
+        mlc: { type: string, enum: [possible, confirmed], nullable: true, description: 'The MLC badge (ADR 0027 §5): MLC? (possible) or MLC (confirmed); null when never raised or cleared' }
         alert:
           description: 'The latest triage''s TriageAlert, so a board opened after the alert still shows it (ADR 0018); null when it raised none'
           type: object

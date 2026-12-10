@@ -17,6 +17,8 @@ internal sealed record SignInRequest(string? UserName, string? Password, string?
 
 internal sealed record ResumeRequest(Guid StaffId, string? Pin, string? Password);
 
+internal sealed record ConfirmPinRequest(string? Pin);
+
 internal sealed record SessionDto(
     Guid StaffId, string DisplayName, string[] Roles, Guid SiteId, string DeviceKind, int IdleHideSeconds, DateTimeOffset ShiftExpiresAt, bool Demo,
     string[] CareAreas, string TemperatureUnit);
@@ -46,6 +48,7 @@ internal static partial class SessionEndpoints
         api.MapPost("/session", SignInAsync).DeviceOnly().LimitByIp().AllowWithoutIdempotencyKey();
         api.MapPost("/session/resume", ResumeAsync).DeviceOnly().LimitByIp().AllowWithoutIdempotencyKey();
         api.MapPost("/session/lock", LockAsync).AllowWithoutIdempotencyKey();
+        api.MapPost("/session/confirm-pin", ConfirmPinAsync).LimitByIp().AllowWithoutIdempotencyKey();
         api.MapDelete("/session", SignOutAsync).AllowWithoutIdempotencyKey();
     }
 
@@ -231,6 +234,57 @@ internal static partial class SessionEndpoints
         Cookies.Set(http, SessionRules.SessionCookie, token, httpOnly: true, maxAge: null);
         return TypedResults.Ok(new SessionDto(staff.Id, staff.DisplayName, [.. roles.Select(r => r.Role).Distinct()], device.SiteId, device.Kind, rules.IdleHideSeconds(device.Kind), session.ExpiresAt, rules.DemoMode,
             CareAreas.Effective(device.CareAreas), rules.TemperatureUnit(device.SiteId)));
+    }
+
+    /// <summary>
+    /// The step-up (ADR 0027 §2): the signed-in person re-enters their own shift PIN before a decision that cannot be undone. A right
+    /// PIN leaves a one-use confirmation on this session (<see cref="IPinConfirmations"/>); a wrong one counts with the resume
+    /// failures, so five wrong PINs, here or at resume, block the PIN until a password sign-in. 403, not 401, so the app does not lock.
+    /// </summary>
+    private static async Task<IResult> ConfirmPinAsync(
+        ConfirmPinRequest body, RequestSession current, SystemWork work, SessionRules rules, TimeProvider time, IdentityDbContext db, AuditWriter audit,
+        CancellationToken cancel)
+    {
+        if (body.Pin is null || !FourDigits().IsMatch(body.Pin))
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "Send your 4-digit PIN");
+        }
+
+        var now = time.GetUtcNow();
+        var session = current.SessionId is { } id && !current.IsCentral
+            ? await db.DeviceSessions.FromSql($"select * from identity.device_session where id = {id} and ended_at is null for update").SingleOrDefaultAsync(cancel)
+            : null;
+        if (session is null)
+        {
+            return Problems.Result(StatusCodes.Status403Forbidden, "pin_rejected", "Only staff signed in with a PIN on this device confirm it");
+        }
+
+        if (session.PinBlockedAt is not null)
+        {
+            return Problems.Result(StatusCodes.Status423Locked, "pin_blocked", "Too many wrong PINs: sign in with your password");
+        }
+
+        var staff = await work.RunAsync((_, t) => Lookups.FindStaffByIdAsync(t, session.StaffId, now, cancel), null, cancel);
+        // As resume: a demo session has no PIN; outside demo mode a session without one cannot confirm.
+        var accepted = session.PinHash is null
+            ? rules.DemoMode
+            : staff is not null && Hasher.VerifyHashedPassword(staff.UserName, session.PinHash, body.Pin) != PasswordVerificationResult.Failed;
+        if (!accepted)
+        {
+            session.PinFailures++;
+            session.PinBlockedAt = session.PinFailures >= SessionRules.PinAttempts ? now : null;
+            session.PinConfirmedAt = null;
+            await db.SaveChangesAsync(cancel);
+            await audit.WriteAsync([new AuditEntry("session.pin_failed", "identity.device_session", session.Id.ToString(), session.SiteId, null, null)], cancel);
+            return session.PinBlockedAt is null
+                ? Problems.Result(StatusCodes.Status403Forbidden, "pin_rejected", "PIN not accepted")
+                : Problems.Result(StatusCodes.Status423Locked, "pin_blocked", "Too many wrong PINs: sign in with your password");
+        }
+
+        (session.PinFailures, session.PinConfirmedAt) = (0, now);
+        await db.SaveChangesAsync(cancel);
+        await audit.WriteAsync([new AuditEntry("session.pin_confirmed", "identity.device_session", session.Id.ToString(), session.SiteId, null, null)], cancel);
+        return TypedResults.NoContent();
     }
 
     private static async Task<NoContent> LockAsync(RequestSession session, AuditWriter audit, CancellationToken cancel)

@@ -149,6 +149,9 @@ export class FakeApi {
         ? { status: 200, body: this.account }
         : problem(401, 'wrong_pin');
     if (method === 'POST' && path === '/session/lock') return { status: 204 };
+    // The step-up before a death (ADR 0027 §2): the signed-in person's own PIN again.
+    if (method === 'POST' && path === '/session/confirm-pin')
+      return body.pin === TEST_PIN ? { status: 204 } : problem(403, 'pin_rejected');
     if (method === 'GET' && path === '/patients/search')
       return {
         status: 200,

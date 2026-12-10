@@ -485,7 +485,7 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
 
         Assert.Equal(HttpStatusCode.Forbidden, (await PostAsync(nurse, $"/api/v1/arrivals/{arrival}/disposition", new { kind = "died_in_ed" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(doctor, $"/api/v1/arrivals/{arrival}/disposition", new { kind = "died" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Created, (await PostAsync(doctor, $"/api/v1/arrivals/{arrival}/disposition", new { kind = "died_in_ed" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await DeathAndMlcTests.DeathAsync(doctor, arrival)).StatusCode);
 
         Assert.Equal("black|decided", await ScalarAsync($"select current_zone || '|' || status from triage.arrival_state where arrival_id = '{arrival}'"));
         Assert.Equal("0", await ScalarAsync($"select count(*) from platform.sync_conflict where arrival_id = '{arrival}'"));
@@ -514,7 +514,7 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
         var nurse = await SignedInAsync("Nurse", SessionEnvironment.Site1);
         var doctor = await SignedInAsync("Doctor", SessionEnvironment.Site1, kind: "desk");
         var (arrival, _) = await RegisterAsync(desk);
-        await PostAsync(doctor, $"/api/v1/arrivals/{arrival}/disposition", new { kind = "brought_dead" });
+        await DeathAndMlcTests.DeathAsync(doctor, arrival, "brought_dead");
 
         var triage = await Browser.JsonAsync(await PostAsync(nurse, $"/api/v1/arrivals/{arrival}/triages", Triage(env.Clock.Now)));
 

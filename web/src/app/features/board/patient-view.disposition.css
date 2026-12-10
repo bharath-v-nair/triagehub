@@ -100,6 +100,30 @@
   font-weight: 700;
   font-size: 1.125rem;
 }
+.death-pin {
+  max-width: 20rem;
+}
+.pin-problem p {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 0;
+  font-weight: 600;
+}
+.pin-problem svg,
+.paper svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+/* ADR 0027 §6: the app records and reminds; the paper registers stay the legal record. */
+.paper {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
 .disp-done {
   margin: 0;
 }

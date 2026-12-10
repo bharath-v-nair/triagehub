@@ -11,7 +11,7 @@ namespace TriageHub.Integration.Tests;
 /// </summary>
 public sealed class PulseTests(SessionEnvironment env) : IClassFixture<SessionEnvironment>
 {
-    private static readonly string[] Fields = ["waiting", "red", "yellow", "green", "longest"];
+    private static readonly string[] Fields = ["waiting", "red", "yellow", "green", "deceased", "longest"];
     private static readonly string[] Groups = ["waiting", "red", "yellow", "green"];
 
     private async Task<Browser> SignedInAsync(string role, Guid site, string kind = "desk")

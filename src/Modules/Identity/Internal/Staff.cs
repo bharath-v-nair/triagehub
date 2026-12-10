@@ -103,6 +103,9 @@ internal sealed class DeviceSession
 
     public DateTimeOffset? PinBlockedAt { get; set; }
 
+    /// <summary>When the PIN was last re-entered for a step-up (ADR 0027 §2); one use, cleared when a death decision takes it.</summary>
+    public DateTimeOffset? PinConfirmedAt { get; set; }
+
     /// <summary>Public key (JWK) of the per-shift signing key, used to check offline commands on sync.</summary>
     public string? OfflinePublicKey { get; init; }
 
