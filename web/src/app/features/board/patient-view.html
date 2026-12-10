@@ -112,7 +112,7 @@
               <span class="av" aria-hidden="true">{{ initials(withName()) || 'Dr' }}</span
               ><span class="sr-only">With </span>{{ withName() }}
             </p>
-          } @else if (closed() || seenQueued()) {
+          } @else if (decided() || seenQueued()) {
             <p class="pv-none">{{ seenQueued() ? 'Doctor seen · not sent yet' : 'Nobody' }}</p>
           } @else if (isDoctor()) {
             <button
@@ -212,6 +212,10 @@
           @if (p.status === 'conflict' && p.kind === 'RecordDisposition') {
             <div class="alert-title">A disposition was already recorded</div>
             Yours was kept as a conflict for review; the first disposition stands.
+          } @else if (p.status === 'conflict' && p.kind === 'RecordLeftEd') {
+            <div class="alert-title">Left ED was not recorded</div>
+            The server had no decision yet, or Left ED was already recorded. The patient stays on
+            the boards until it is.
           } @else {
             {{ pendingLabel(p) }} was not accepted by the server. It is kept on this workstation;
             tell the site admin.
@@ -666,13 +670,25 @@
             <th-patient-disposition
               [recorded]="d.disposition"
               [queued]="queuedDisposition()"
-              [closed]="closed()"
+              [closed]="decided()"
               [isDoctor]="isDoctor()"
               [noSignsOfLife]="wait().noSignsOfLife"
               [token]="d.token ?? ''"
               [busy]="busy()"
               (record)="recordDisposition($event)"
             />
+            @if (decision(); as dec) {
+              <th-patient-left-ed
+                [decision]="dec"
+                [leftEdAt]="d.leftEdAt"
+                [queued]="leftEdQueued() ? { pending: leftEdQueued()!.status === 'pending' } : null"
+                [canRecord]="canRecordLeftEd()"
+                [token]="d.token ?? ''"
+                [busy]="busy()"
+                [now]="now()"
+                (record)="recordLeftEd()"
+              />
+            }
           }
         </section>
 

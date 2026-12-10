@@ -464,6 +464,62 @@ describe('rowStatus (one chip per row, most urgent first)', () => {
     const r = row({ zone: 'red', arrivedAt: at(-40), responsibleDoctorId: 'd-1' });
     expect(rowStatus(r, T)).toEqual([]);
   });
+
+  describe('decided, not yet left the ED (ADR 0025 §7)', () => {
+    it('an admitted patient says "Waiting for bed" with the boarding clock, quietly', () => {
+      const r = row({
+        zone: 'yellow',
+        arrivedAt: at(-300),
+        status: 'decided',
+        stage: 'decided',
+        decision: { kind: 'admitted_ward', at: at(-130) },
+      });
+      expect(r.seen).toBe(true);
+      expect(r.decision).toEqual({ admitted: true, word: 'Admitted · ward', at: at(-130) });
+      expect(rowStatus(r, T)).toMatchObject([
+        { tone: 'note', icon: 'bed', short: 'Waiting for bed 2 h 10' },
+      ]);
+      expect(rowStatus(r, T)[0]!.full).toContain('Admitted · ward 2 h 10 ago');
+      expect(actNow(r, rowStatus(r, T))).toBe(false);
+    });
+
+    it('any other decision says the decision and "not left"', () => {
+      const r = row({
+        status: 'decided',
+        stage: 'decided',
+        decision: { kind: 'discharged', at: at(-25) },
+      });
+      expect(rowStatus(r, T)).toMatchObject([
+        { tone: 'note', short: 'Discharged · not left 25 min' },
+      ]);
+    });
+
+    it('fail safe: a decision this app does not know, or with no time, still shows (never hidden)', () => {
+      const unknown = row({
+        status: 'decided',
+        decision: { kind: 'transferred_by_air' as unknown as 'discharged', at: at(-5) },
+      });
+      expect(rowStatus(unknown, T)).toMatchObject([{ short: 'Decided · not left 5 min' }]);
+      const noTime = row({ status: 'decided', decision: { kind: 'discharged', at: '' } });
+      expect(rowStatus(noTime, T)).toMatchObject([{ short: 'Discharged · not left' }]);
+      const noDecision = row({ status: 'decided' });
+      expect(rowStatus(noDecision, T)).toMatchObject([
+        { tone: 'note', short: 'Decided · not left' },
+      ]);
+    });
+
+    it('fail safe: the re-triage timer still leads, the quiet chip comes after', () => {
+      const r = row({
+        zone: 'red',
+        status: 'decided',
+        timerState: 'critical',
+        decision: { kind: 'admitted_icu', at: at(-10) },
+      });
+      const st = rowStatus(r, T);
+      expect(st[0]).toMatchObject({ tone: 'critical' });
+      expect(st.at(-1)).toMatchObject({ tone: 'note', short: 'Waiting for bed 10 min' });
+    });
+  });
 });
 
 describe('shortDoctor (the "With" name where space is short)', () => {
@@ -528,6 +584,19 @@ describe('open over 24 h: "check: still here?" (ADR 0024 §1)', () => {
     expect(stuck(row({ zone: 'green', arrivedAt: undefined, waitingMinutes: 3 * DAY }))).toBe(
       false,
     );
+  });
+
+  it('a decided patient (waiting for a bed, or not yet gone) is never set aside: the decision is known', () => {
+    expect(
+      stuck(
+        row({
+          zone: 'yellow',
+          status: 'decided',
+          arrivedAt: at(-2 * DAY),
+          decision: { kind: 'admitted_ward', at: at(-DAY - 60) },
+        }),
+      ),
+    ).toBe(false);
   });
 
   it('fail safe: an arrival time that is not a date is never set aside, whatever the server wait says', () => {

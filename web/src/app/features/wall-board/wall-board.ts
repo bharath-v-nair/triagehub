@@ -39,6 +39,10 @@ export function wallRows(items: WallBoardItem[], now: number): WallRow[] {
     stage: i.stage as BoardItem['stage'],
     status: i.status as BoardItem['status'],
     responsibleDoctorId: i.withDoctor ? key : null,
+    // The TV has only "admitted" or "other" (ADR 0025 §7): "admitted" waits for a bed; "other" has no words, so "Decided".
+    decision: i.decision
+      ? { kind: i.decision as NonNullable<BoardItem['decision']>['kind'], at: i.decidedAt ?? '' }
+      : null,
   }));
   // Every alert counts (a reason-free flag), so the TV's "Needs doctor now" and "+N more" match the board's.
   const rules = new Map(
