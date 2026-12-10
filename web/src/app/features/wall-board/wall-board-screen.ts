@@ -25,6 +25,7 @@ import {
   needGroups,
   rowBudget,
   stuckLine,
+  deceasedWallLine,
   tileStatus,
   wallLayout,
   wallNeeds,
@@ -95,6 +96,8 @@ export class WallBoardScreen {
   readonly #split = computed(() => wallSplit(wallRows(this.feed.items(), this.now())));
   protected readonly rows = computed(() => this.#split().current);
   protected readonly stuck = computed(() => this.#split().stuck);
+  protected readonly deceased = computed(() => this.#split().deceased);
+  protected readonly deceasedWallLine = deceasedWallLine;
   protected readonly stuckLine = stuckLine;
   protected readonly needs = computed(() => wallNeeds(this.rows()));
   protected readonly needGroups = computed(() => needGroups(this.needs()));

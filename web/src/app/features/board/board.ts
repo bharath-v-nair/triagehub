@@ -56,7 +56,11 @@ export interface BoardRow {
     word: string | null;
     short: string | null;
     at: string;
+    /** The deciding doctor's name, for "Reported by Dr X" (ADR 0027 §6); null when the site cannot name them. */
+    by?: string | null;
   } | null;
+  /** The MLC badge (ADR 0027 §5): possible ("MLC?") or confirmed ("MLC"); null when never raised or cleared. */
+  mlc?: 'possible' | 'confirmed' | null;
   /** Unanswered calls since the patient was last known to be here (ADR 0026); 0 when never called. */
   calls?: number;
   /** 3 unanswered calls: a nurse checks the hall, then confirms left or still here. The zone and timer stay as they are. */
@@ -181,7 +185,10 @@ export function boardRows(
           status === 'decided',
         triagedByName: i.triagedByName ?? null,
         triagedByRole: i.triagedByRole ?? null,
-        decision: i.decision ? decisionOf(i.decision.kind ?? '', i.decision.at ?? '') : null,
+        decision: i.decision
+          ? withBy(decisionOf(i.decision.kind ?? '', i.decision.at ?? ''), i.decision.doctorName)
+          : null,
+        mlc: i.mlc ?? null,
         calls: i.calls ?? 0,
         presumedLeft: !!i.presumedLeft,
       };
@@ -208,6 +215,9 @@ export const decisionOf = (kind: string, at: string): NonNullable<BoardRow['deci
     at,
   };
 };
+
+const withBy = (d: NonNullable<BoardRow['decision']>, by: string | null | undefined) =>
+  by ? { ...d, by } : d;
 
 /** Decided, not yet left the ED (ADR 0025 §7): the status says so, or a decision is known. */
 export const isDecided = (r: Pick<BoardRow, 'status' | 'decision'>) =>
@@ -623,12 +633,40 @@ export const canMarkLeft = (r: BoardRow) => stuck(r) && !r.seen;
 export const openLong = (r: BoardRow): string | null =>
   openOverDay(r) && !isDecided(r) ? `open ${duration(r.waitingMin)} · check` : null;
 
-/** The rows the board shows, in their order, and the ones set aside as open over 24 h, oldest first. */
-export function splitStuck<R extends BoardRow>(rows: R[]): { current: R[]; stuck: R[] } {
+/**
+ * A body still in the ED (ADR 0027 §8): Black after a doctor's decision, not yet Left ED. Only a doctor's death decision
+ * sets Black (ADR 0015 B10), so Black and decided is a recorded death; the TV, which gets no decision kind, reads it the same
+ * way. Fail safe: the desk's "no signs of life" flag, or Black with no decision, never moves a row.
+ */
+export const deceased = (r: Pick<BoardRow, 'zone' | 'status' | 'decision'>) =>
+  r.zone === 'black' && isDecided(r);
+
+/**
+ * The rows the board shows, in their order; the ones set aside as open over 24 h, oldest first; and the dead, in their own
+ * group at the bottom with no timer and no alerts until Left ED (ADR 0027 §8), earliest death first.
+ */
+export function splitStuck<R extends BoardRow>(
+  rows: R[],
+): { current: R[]; stuck: R[]; deceased: R[] } {
+  const living = rows.filter((r) => !deceased(r));
   return {
-    current: rows.filter((r) => !stuck(r)),
-    stuck: rows.filter(stuck).sort((a, b) => b.waitingMin - a.waitingMin),
+    current: living.filter((r) => !stuck(r)),
+    stuck: living.filter(stuck).sort((a, b) => b.waitingMin - a.waitingMin),
+    deceased: rows
+      .filter(deceased)
+      .sort((a, b) => (a.decision?.at ?? '').localeCompare(b.decision?.at ?? '')),
   };
+}
+
+/** A death row's line (ADR 0027 §6): the app records and reminds; the paper death register is the legal record. */
+export const deceasedLine = (r: Pick<BoardRow, 'decision'>) =>
+  `${r.decision?.by ? `Reported by ${r.decision.by}` : 'Doctor not named'} · confirm in the death register`;
+
+/** The MLC badge on a row (ADR 0027 §5); null when never raised or cleared. */
+export function mlcBadge(r: Pick<BoardRow, 'mlc'>): { short: string; full: string } | null {
+  if (r.mlc === 'possible') return { short: 'MLC?', full: 'Possible medico-legal case' };
+  if (r.mlc === 'confirmed') return { short: 'MLC', full: 'Medico-legal case (confirmed)' };
+  return null;
 }
 
 /** The token as shown: "101", or "101 · 13 Nov" for an earlier day's token (ADR 0024 §4). */

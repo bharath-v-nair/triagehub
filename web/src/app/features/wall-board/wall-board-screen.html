@@ -89,6 +89,12 @@
         </p>
       }
 
+      @if (deceased() > 0) {
+        <p class="wall-dead" role="status" data-testid="deceased">
+          <svg thIcon="cross"></svg>{{ deceasedWallLine(deceased()) }}
+        </p>
+      }
+
       @for (g of groups(); track g.zone) {
         <section class="wall-grp" [attr.aria-label]="g.label" [attr.data-zone]="g.zone">
           <div class="wall-grp-h">
@@ -139,6 +145,9 @@
                         <span class="pill" [attr.data-tone]="p.tone">
                           @if (p.icon === 'arrowUp') {
                             <svg thIcon="arrowUp"></svg>
+                          } @else if (p.tone === 'note' && p.icon) {
+                            <!-- A quiet note keeps its icon and outline: never told apart by colour or weight alone. -->
+                            <svg [thIcon]="p.icon"></svg>
                           }
                           {{ p.short }}</span
                         >

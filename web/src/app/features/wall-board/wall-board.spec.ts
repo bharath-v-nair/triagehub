@@ -9,6 +9,7 @@ import {
   wallNeeds,
   wallRows,
   stuckLine,
+  deceasedWallLine,
   wallSplit,
 } from './wall-board';
 import { rowStatus } from '../board/board';
@@ -446,5 +447,39 @@ describe('the wall with arrivals open over 24 h (ADR 0024)', () => {
       short: 'Triage overdue 108 min',
     });
     expect(fitWall(rows, 3).shown).toContain(late);
+  });
+});
+
+describe('a recorded death on the wall (ADR 0027 §8)', () => {
+  it('is no tile and not "in department": one line counts the bodies still in the ED', () => {
+    const rows = wallRows(
+      [
+        item({ token: '401', zone: 'red' }),
+        item({
+          token: '402',
+          zone: 'black',
+          status: 'decided',
+          stage: 'decided',
+          decision: 'other',
+          decidedAt: at(-5),
+        }),
+      ],
+      T,
+    );
+    const w = wallSplit(rows);
+    expect(w.current.map((r) => r.token)).toEqual(['401']);
+    expect(w.deceased).toBe(1);
+    expect(deceasedWallLine(1)).toBe('1 deceased · body in the ED · not counted above');
+    expect(deceasedWallLine(2)).toBe('2 deceased · bodies in the ED · not counted above');
+  });
+
+  it('fail safe: the desk flag "no signs of life" stays in "Needs doctor now", never in the count', () => {
+    const rows = wallRows(
+      [item({ zone: null, status: 'awaiting_death_confirmation', stage: 'registered' })],
+      T,
+    );
+    const w = wallSplit(rows);
+    expect(w.deceased).toBe(0);
+    expect(wallNeeds(w.current).map((n) => n.kind)).toEqual(['no_signs_of_life']);
   });
 });

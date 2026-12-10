@@ -615,61 +615,64 @@
               }
             </ol>
           }
-          @if (!closed()) {
-            @if (isDoctor() && (d.flags?.mlc === 'possible' || d.flags?.mlc === 'confirmed')) {
-              <div>
-                <label class="label" for="mlc-note">Reason to clear</label>
-                <input
-                  class="input"
-                  id="mlc-note"
-                  [value]="mlcNote()"
-                  [attr.aria-invalid]="mlcErrors().includes('note')"
-                  (input)="mlcNote.set(value($event))"
-                />
-                @if (mlcErrors().includes('note')) {
-                  <p class="field-error">Say why the MLC is cleared.</p>
-                }
-              </div>
+          <!-- MLC any time (ADR 0027 §5): before triage, after a decision, after Left ED (police intimation often comes late). -->
+          @if (isDoctor() && (d.flags?.mlc === 'possible' || d.flags?.mlc === 'confirmed')) {
+            <div>
+              <label class="label" for="mlc-note">Reason to clear</label>
+              <input
+                class="input"
+                id="mlc-note"
+                [value]="mlcNote()"
+                [attr.aria-invalid]="mlcErrors().includes('note')"
+                (input)="mlcNote.set(value($event))"
+              />
+              @if (mlcErrors().includes('note')) {
+                <p class="field-error">Say why the MLC is cleared.</p>
+              }
+            </div>
+          }
+          <div class="actions">
+            @if ((d.flags?.mlc ?? 'none') === 'none' || d.flags?.mlc === 'cleared') {
+              <button
+                type="button"
+                class="btn btn-outline"
+                [disabled]="busy()"
+                (click)="mlc('raised')"
+              >
+                Raise possible MLC
+              </button>
             }
-            <div class="actions">
-              @if ((d.flags?.mlc ?? 'none') === 'none' || d.flags?.mlc === 'cleared') {
+            @if (isDoctor()) {
+              @if (d.flags?.mlc === 'possible') {
                 <button
                   type="button"
                   class="btn btn-outline"
                   [disabled]="busy()"
-                  (click)="mlc('raised')"
+                  (click)="mlc('confirmed')"
                 >
-                  Raise possible MLC
+                  Confirm MLC
                 </button>
               }
-              @if (isDoctor()) {
-                @if (d.flags?.mlc === 'possible') {
-                  <button
-                    type="button"
-                    class="btn btn-outline"
-                    [disabled]="busy()"
-                    (click)="mlc('confirmed')"
-                  >
-                    Confirm MLC
-                  </button>
-                }
-                @if (d.flags?.mlc === 'possible' || d.flags?.mlc === 'confirmed') {
-                  <button
-                    type="button"
-                    class="btn btn-ghost"
-                    [disabled]="busy()"
-                    (click)="mlc('cleared')"
-                  >
-                    Clear MLC
-                  </button>
-                }
-              } @else if (d.flags?.mlc === 'possible' || d.flags?.mlc === 'confirmed') {
-                <p class="pv-doc-only">
-                  <svg thIcon="stethoscope"></svg>Doctor confirms or clears this
-                </p>
+              @if (d.flags?.mlc === 'possible' || d.flags?.mlc === 'confirmed') {
+                <button
+                  type="button"
+                  class="btn btn-ghost"
+                  [disabled]="busy()"
+                  (click)="mlc('cleared')"
+                >
+                  Clear MLC
+                </button>
               }
-            </div>
-          }
+            } @else if (d.flags?.mlc === 'possible' || d.flags?.mlc === 'confirmed') {
+              <p class="pv-doc-only">
+                <svg thIcon="stethoscope"></svg>Doctor confirms or clears this
+              </p>
+            }
+          </div>
+          <p class="pv-paper">
+            <svg thIcon="paper"></svg>The paper register is the legal record. This app records and
+            reminds.
+          </p>
         </section>
 
         <!-- Calls and left without being seen (ADR 0026): only while a nurse may still call this patient, or once closed so. -->

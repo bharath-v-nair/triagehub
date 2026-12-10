@@ -39,7 +39,9 @@ import {
   triagedByChip,
   zoneGroups,
 } from './board';
+import { BoardDeceased } from './board-deceased';
 import { duration } from './duration';
+import { MlcBadge } from './mlc-badge';
 import { BoardFeed } from './board-feed';
 import { DoctorNames } from './doctor-names';
 import { alertText, needText, sexAge } from './labels';
@@ -78,6 +80,8 @@ const SHAPE: Record<string, IconName> = { red: 'triangle', yellow: 'circle', gre
     PopoverButton,
     TipButton,
     BoardMarkLeft,
+    BoardDeceased,
+    MlcBadge,
   ],
   templateUrl: './board-screen.html',
   styleUrl: './board-screen.css',
@@ -123,6 +127,13 @@ export class BoardScreen {
   protected readonly stuckShown = computed(() => {
     const q = this.query().trim().toLowerCase();
     return q ? this.stuckRows().filter((r) => matches(r, q)) : this.stuckRows();
+  });
+  /** "Deceased · body in the ED" (ADR 0027 §8): its own group at the bottom, no timer, no alerts, until Left ED. */
+  protected readonly deceasedRows = computed(() => this.#split().deceased);
+  /** The dead the search matches (all of them with no search), so a search never lists other tokens under its result. */
+  protected readonly deceasedShown = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    return q ? this.deceasedRows().filter((r) => matches(r, q)) : this.deceasedRows();
   });
   protected readonly openLong = openLong;
   protected readonly duration = duration;

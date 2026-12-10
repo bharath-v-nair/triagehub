@@ -214,9 +214,10 @@
   color: var(--muted-foreground);
 }
 .pill[data-tone='note'] {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
+  /* A long note ("Waiting for bed 2 h 10") can wrap on a narrow tile: a flex item is a block, so a capsule's 999px radius
+     would cut into the second line. A small radius keeps the outline clear of the words at any height. */
+  border-radius: 0.5em;
+  border-color: var(--foreground);
   color: var(--foreground);
   font-weight: 600;
 }
@@ -281,7 +282,8 @@
   }
 }
 /* Arrivals open over 24 h (ADR 0024 §1): one line, in the late tone (an action for the nurse in charge), never a tile. */
-.wall-stuck {
+.wall-stuck,
+.wall-dead {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -291,7 +293,8 @@
   font-size: 26px;
   font-weight: 500;
 }
-.wall-stuck svg {
+.wall-stuck svg,
+.wall-dead svg {
   width: 1em;
   height: 1em;
   flex: none;

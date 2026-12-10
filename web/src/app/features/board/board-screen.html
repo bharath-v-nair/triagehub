@@ -190,7 +190,12 @@
 
 @if (feed.state() === 'loading' && rows().length === 0) {
   <p class="hint pad" role="status">Loading the board…</p>
-} @else if (rows().length === 0 && stuckRows().length === 0 && feed.state() === 'ok') {
+} @else if (
+  rows().length === 0 &&
+  stuckRows().length === 0 &&
+  deceasedRows().length === 0 &&
+  feed.state() === 'ok'
+) {
   <p class="hint pad">No open arrivals.</p>
 } @else if (layout() === 'table') {
   <div class="table-wrap board-grid" tabindex="0" role="region" aria-label="Board">
@@ -250,6 +255,7 @@
                   <span class="pt-in"
                     ><span class="nm" [title]="r.name">{{ r.name }}</span
                     ><span class="l2">{{ line2(r) }}</span>
+                    <th-mlc-badge [mlc]="r.mlc" />
                     @if (triagedBy(r); as t) {
                       <th-tip-button class="tb" variant="chip" testId="triaged-by" [label]="t.full"
                         ><svg class="tb-i" thIcon="activity" aria-hidden="true"></svg
@@ -338,6 +344,7 @@
               }
               <span class="l2row"
                 ><span class="l2">{{ line2(r) }}</span>
+                <th-mlc-badge [mlc]="r.mlc" />
                 @if (triagedBy(r); as t) {
                   <th-tip-button class="tb" variant="chip" testId="triaged-by" [label]="t.full"
                     ><svg class="tb-i" thIcon="activity" aria-hidden="true"></svg
@@ -372,6 +379,10 @@
       </section>
     }
   </div>
+}
+
+@if (deceasedShown().length > 0) {
+  <th-board-deceased [rows]="deceasedShown()" [now]="now()" />
 }
 
 @if (stuckRows().length > 0) {
