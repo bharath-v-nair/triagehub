@@ -12,6 +12,12 @@ public sealed record SyntheticTriage(
 {
     /// <summary>1 for the arrival's first triage; re-triages count up from 2.</summary>
     public int Seq { get; init; } = 1;
+
+    /// <summary>The ADR 0023 lowering reason when the nurse confirmed a less urgent zone than suggested; null otherwise.</summary>
+    public string? OverrideReasonCode { get; init; }
+
+    /// <summary>The note that <c>clinical_judgement</c> and <c>other</c> need (ADR 0023 §4).</summary>
+    public string? OverrideNote { get; init; }
 }
 
 public sealed record SyntheticDisposition(string Kind, DateTimeOffset At, Guid DoctorId);

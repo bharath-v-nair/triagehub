@@ -73,7 +73,7 @@ public class DemoRealismTests
             {
                 // Clean entries: planted errors stay on the first triage, and an override always has its reason.
                 Assert.Empty(list[i].Flags);
-                Assert.True(list[i].Suggested == list[i].Confirmed || list[i].OverrideReason is not null);
+                Assert.True(list[i].Suggested == list[i].Confirmed || list[i].OverrideReason is not null || list[i].OverrideReasonCode is not null);
                 Assert.Equal(i + 2, list[i].Seq);
                 Assert.InRange(list[i].PerformedAt, previous, previous + interval + TimeSpan.FromMinutes(Replay.LateMax));
                 previous = list[i].PerformedAt;

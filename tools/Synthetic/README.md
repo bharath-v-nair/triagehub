@@ -69,6 +69,9 @@ container runs it (`deploy/hosted/`, ADR 0021); it stops when the container slee
 - **Fail-safe paths:** a missing vital, an unexpected airway value or an impossible SpO2. None of them ever produces Green.
 - **Planted errors**, each listed in the manifest: `temperature_missing`, `impossible_vital`, `late_entry` (synced
   2–6 h late, offline), `phone_skip_reason_missing`, `override_reason_missing`. Planted overrides only ever raise urgency.
+- **Lowered zones (ADR 0023):** a nurse sometimes lowers a Yellow suggestion to Green with a reason code
+  (`remeasured_normal`, `normal_for_patient`, …; a note with `clinical_judgement` and `other`), so the overview's lowering
+  rate is not zero. Never a Red suggestion (only a doctor may lower Red) and never on a fail-safe path.
 - **Trial effect:** stepped wedge, where site n switches to TriageHub on `trialStart + n × periodDays` (1 Jul 2026 and
   30 days: in November 2026 S01–S04 are on TriageHub, S05–S07 still control). Door-to-triage is shorter, and data
   completeness and re-triage on time are higher, after the switch. These effects are invented and labelled as such.

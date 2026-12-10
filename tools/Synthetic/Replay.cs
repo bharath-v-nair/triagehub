@@ -128,7 +128,8 @@ public static class Replay
                 Offline = false,
                 Flags = [],
                 Seq = seq,
-                OverrideReason = first.Suggested == first.Confirmed ? null : first.OverrideReason ?? "Same findings as the first triage",
+                OverrideReason = first.Suggested == first.Confirmed || first.OverrideReasonCode is not null ? null
+                    : first.OverrideReason ?? "Same findings as the first triage",
             };
             last = at;
         }
