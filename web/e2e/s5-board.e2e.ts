@@ -522,6 +522,7 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
     await page.getByRole('button', { name: 'Confirm Died in ED' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'PIN not accepted' })).toBeVisible();
     expect(api.sent('POST', path('/disposition'))).toHaveLength(0);
+    await shot(page, 's5-death-pin');
     await page.getByLabel('Your PIN, to record this death').fill(TEST_PIN);
     await page.getByRole('button', { name: 'Confirm Died in ED' }).click();
     await expect.poll(() => api.sent('POST', path('/disposition')).length).toBe(1);
