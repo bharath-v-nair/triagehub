@@ -226,7 +226,11 @@ export class PatientView {
       // A nurse lowered Red (ADR 0023): the board zone stays Red, so show what the nurse chose against it.
       nurseZone: latest ? nurseLoweredRed(latest) : null,
       waitingMin: Number.isNaN(at) ? 0 : Math.max(0, Math.floor((this.now() - at) / 60_000)),
-      seen: !!d?.firstDoctorAt || !!d?.responsibleDoctorId || d?.status === 'in_treatment',
+      seen:
+        !!d?.firstDoctorAt ||
+        !!d?.responsibleDoctorId ||
+        d?.status === 'in_treatment' ||
+        d?.status === 'decided',
       noSignsOfLife: d?.status === 'awaiting_death_confirmation',
     };
   });
@@ -337,7 +341,8 @@ export class PatientView {
             this.outbox.set(rows);
             if (rows.some((r) => r.kind === 'RecordDisposition'))
               this.#dispositionSending.set(false);
-            if (rows.some((r) => r.kind === 'RecordLeftEd')) this.#leftEdSending.set(false);
+            if (rows.some((r) => r.kind === 'RecordLeftEd' && r.status === 'pending'))
+              this.#leftEdSending.set(false);
             const now = new Set(rows.filter((r) => r.status === 'pending').map((r) => r.id));
             // A command just reached the server: show the server's copy.
             if ([...pendingIds].some((p) => !now.has(p))) void this.load();

@@ -7,6 +7,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Icon } from '../../ui/icon';
@@ -33,16 +34,27 @@ const MIN = 60_000;
       <p class="le-done" data-testid="left-ed">
         Left ED recorded here{{ q.pending ? ' · not sent yet' : '' }}
       </p>
+    } @else if (closed()) {
+      <p class="le-done" data-testid="left-ed">Left the ED</p>
     } @else {
-      <p class="le-since" data-testid="boarding"><svg thIcon="bed"></svg>{{ since() }}</p>
+      <p class="le-since" data-testid="boarding">
+        <svg [thIcon]="decision()?.admitted ? 'bed' : 'clock'"></svg>{{ since() }}
+      </p>
       @if (!canRecord()) {
         <p class="le-note">A nurse or doctor records Left ED.</p>
       } @else if (confirming()) {
-        <div class="le-confirm" role="alertdialog" aria-labelledby="le-t" aria-describedby="le-b">
-          <p id="le-t" class="le-t">Confirm: token {{ token() }} has left the ED</p>
+        <div
+          class="le-confirm"
+          role="alertdialog"
+          aria-labelledby="le-t"
+          aria-describedby="le-b"
+          (keydown.escape)="back()"
+        >
+          <p id="le-t" class="le-t">Confirm: Left ED · token {{ token() }}</p>
           <p id="le-b">
-            The patient leaves every board. Record it when they have gone, not before. It can't be
-            changed afterwards.
+            Record this only after
+            {{ death() ? 'the body has been moved' : 'the patient has gone' }}. It removes them from
+            every board and can't be changed.
           </p>
           <div class="actions">
             <button
@@ -54,14 +66,13 @@ const MIN = 60_000;
             >
               Confirm Left ED
             </button>
-            <button type="button" class="btn btn-ghost" (click)="confirming.set(false)">
-              Go back
-            </button>
+            <button type="button" class="btn btn-ghost" (click)="back()">Go back</button>
           </div>
         </div>
       } @else {
         <div class="actions">
           <button
+            #open
             type="button"
             class="btn btn-outline"
             [disabled]="busy() || sent()"
@@ -69,7 +80,11 @@ const MIN = 60_000;
           >
             Left ED
           </button>
-          <span class="le-note">When the patient has gone to the ward, home or elsewhere.</span>
+          <span class="le-note">{{
+            death()
+              ? 'When the body has been moved.'
+              : 'When the patient has gone to the ward, home or elsewhere.'
+          }}</span>
         </div>
       }
     }
@@ -98,13 +113,15 @@ const MIN = 60_000;
       align-items: center;
       gap: 8px 12px;
     }
+    /* Never the focus colour: the auto-focused Confirm button's ring must be the only "focused" look. */
     .le-confirm {
       display: grid;
       gap: 10px;
       padding: 14px 16px;
-      border: 2px solid var(--ring);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
       border-radius: var(--radius);
-      background: var(--card);
+      background: var(--accent);
     }
     .le-t {
       font-weight: 700;
@@ -122,6 +139,8 @@ export class PatientLeftEd {
   readonly leftEdAt = input<string | null | undefined>(null);
   /** Left ED recorded on this workstation; `pending` until the server has it. */
   readonly queued = input<{ pending: boolean } | null>(null);
+  /** Left on this workstation's say-so without a Left ED row here (absconded, or Left ED being queued now). */
+  readonly closed = input(false);
   /** Nurse or doctor (the server enforces the same rule). */
   readonly canRecord = input.required<boolean>();
   readonly token = input('');
@@ -133,19 +152,46 @@ export class PatientLeftEd {
   /** Emitted once: a second click before the parent reports it must not record a second exit. */
   protected readonly sent = signal(false);
   private readonly confirmButton = viewChild<ElementRef<HTMLButtonElement>>('confirm');
+  private readonly openButton = viewChild<ElementRef<HTMLButtonElement>>('open');
+  /** Set by "Go back": focus returns to the Left ED button, never to the page. */
+  #returnFocus = false;
+  protected readonly death = computed(() => !!this.decision()?.death);
 
-  /** "Discharged 25 min ago · not left yet" / "Admitted · ward 2 h 10 ago · waiting for a bed". */
+  /** "Discharged, 25 min ago. Not left yet." / "Admitted · ward, 2 h 10 ago. Waiting for a bed." */
   protected readonly since = computed(() => {
     const d = this.decision();
     const at = d?.at ? Date.parse(d.at) : NaN;
-    const ago = Number.isNaN(at) ? '' : ` ${duration(Math.max(0, (this.now() - at) / MIN))} ago`;
+    const ago = Number.isNaN(at) ? '' : `, ${duration(Math.max(0, (this.now() - at) / MIN))} ago`;
+    if (d?.death) return `${d.word ?? 'Death'}${ago}. Body not moved yet.`;
     return d?.admitted
-      ? `${d.word ?? 'Admitted'}${ago} · waiting for a bed`
-      : `${d?.word ?? 'Decided'}${ago} · not left yet`;
+      ? `${d.word ?? 'Admitted'}${ago}. Waiting for a bed.`
+      : `${d?.word ?? 'Decided'}${ago}. Not left yet.`;
   });
 
   constructor() {
     effect(() => this.confirmButton()?.nativeElement.focus());
+    effect(() => {
+      const open = this.openButton();
+      if (open && this.#returnFocus) {
+        open.nativeElement.focus();
+        this.#returnFocus = false;
+      }
+    });
+    // Not stored after all (the send failed, or the server refused it): the button comes back so it can be tried again.
+    effect(() => {
+      const idle = !this.busy() && !this.closed() && !this.queued() && !this.leftEdAt();
+      untracked(() => {
+        if (idle && this.sent()) {
+          this.sent.set(false);
+          this.confirming.set(false);
+        }
+      });
+    });
+  }
+
+  protected back(): void {
+    this.#returnFocus = true;
+    this.confirming.set(false);
   }
 
   protected submit(): void {

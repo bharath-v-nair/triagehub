@@ -475,7 +475,13 @@ describe('rowStatus (one chip per row, most urgent first)', () => {
         decision: { kind: 'admitted_ward', at: at(-130) },
       });
       expect(r.seen).toBe(true);
-      expect(r.decision).toEqual({ admitted: true, word: 'Admitted · ward', at: at(-130) });
+      expect(r.decision).toEqual({
+        admitted: true,
+        death: false,
+        word: 'Admitted · ward',
+        short: null,
+        at: at(-130),
+      });
       expect(rowStatus(r, T)).toMatchObject([
         { tone: 'note', icon: 'bed', short: 'Waiting for bed 2 h 10' },
       ]);
@@ -492,6 +498,29 @@ describe('rowStatus (one chip per row, most urgent first)', () => {
       expect(rowStatus(r, T)).toMatchObject([
         { tone: 'note', short: 'Discharged · not left 25 min' },
       ]);
+    });
+
+    it('a death says the body is still in the ED, never a bed; a long decision keeps its time on the chip', () => {
+      const died = row({ status: 'decided', decision: { kind: 'died_in_ed', at: at(-25) } });
+      expect(rowStatus(died, T)).toMatchObject([
+        { tone: 'note', icon: 'clock', short: 'Body in ED 25 min' },
+      ]);
+      const referred = row({
+        status: 'decided',
+        decision: { kind: 'referred_higher_centre', at: at(-65) },
+      });
+      expect(rowStatus(referred, T)[0]).toMatchObject({ short: 'Referred · not left 65 min' });
+      expect(rowStatus(referred, T)[0]!.full).toContain('Referred to higher centre');
+    });
+
+    it('a decided boarder past 24 h is not labelled "open · check"', () => {
+      const r = row({
+        zone: 'red',
+        status: 'decided',
+        arrivedAt: at(-26 * 60),
+        decision: { kind: 'admitted_icu', at: at(-60) },
+      });
+      expect(openLong(r)).toBeNull();
     });
 
     it('fail safe: a decision this app does not know, or with no time, still shows (never hidden)', () => {

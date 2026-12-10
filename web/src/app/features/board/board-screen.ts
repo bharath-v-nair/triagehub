@@ -130,7 +130,7 @@ export class BoardScreen {
     );
   });
   /** The ⓘ Key's sample chips (no patient data). */
-  protected readonly keyChips: Record<'critical' | 'late' | 'soon', StatusItem[]> = {
+  protected readonly keyChips: Record<'critical' | 'late' | 'soon' | 'note', StatusItem[]> = {
     critical: [
       { tone: 'critical', icon: 'timer', short: '12 min over', full: 'Critical: act now.' },
     ],
@@ -139,6 +139,9 @@ export class BoardScreen {
       { tone: 'soon', icon: 'clock', short: '', full: 'One more item.' },
     ],
     soon: [{ tone: 'soon', icon: 'clock', short: 'In 5 min', full: 'Coming up.' }],
+    note: [
+      { tone: 'note', icon: 'bed', short: 'Waiting for bed', full: 'Decided; still in the ED.' },
+    ],
   };
   protected readonly needCount = computed(() => this.needs().length + this.feed.offBoard().length);
   /** The groups this filter and search show; "no signs of life" is in the band only. */

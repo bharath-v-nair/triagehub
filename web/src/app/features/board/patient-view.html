@@ -682,6 +682,7 @@
                 [decision]="dec"
                 [leftEdAt]="d.leftEdAt"
                 [queued]="leftEdQueued() ? { pending: leftEdQueued()!.status === 'pending' } : null"
+                [closed]="closed()"
                 [canRecord]="canRecordLeftEd()"
                 [token]="d.token ?? ''"
                 [busy]="busy()"
