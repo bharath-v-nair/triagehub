@@ -1126,6 +1126,23 @@ paths:
               schema: { $ref: '#/components/schemas/Overview' }
           description: Per-site aggregates and the wedge
         '403': { $ref: '#/components/responses/Problem' }
+  /overview/triagers:
+    get:
+      tags: [Trial]
+      summary: Lowering rate per triager (ADR 0023 §6; ClinicalArchitect only; audited cross-site read; API only, no screen)
+      description: >
+        Per site and every stepped-wedge period that has started: each triager's triages, lowered triages and reasons, with
+        the same rule and exclusions as the overview's LoweringFigure. A triager is a stable per-site code ("Nurse 07"):
+        per site and role, staff are numbered by their first triage ever received there, so a code never changes between
+        calls and never carries a name or user id. A triager with no triage in a period is not listed in it. Every other
+        role gets 403.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TriagerLowering' }
+          description: Per-site, per-period lowering figures by triager code
+        '403': { $ref: '#/components/responses/Problem' }
 
 components:
   securitySchemes:
@@ -1292,6 +1309,37 @@ components:
                 allOf: [{ $ref: '#/components/schemas/LoweringFigure' }]
                 nullable: true
                 description: Null for a planned period
+    TriagerLowering:
+      type: object
+      required: [asOf, today, sites]
+      properties:
+        asOf: { type: string, format: date-time }
+        today: { type: string, format: date, description: Today in IST }
+        sites:
+          type: array
+          items:
+            type: object
+            required: [siteId, code, periods]
+            properties:
+              siteId: { type: string, format: uuid }
+              code: { type: string, example: S01 }
+              periods:
+                type: array
+                description: Started periods only, by index
+                items:
+                  type: object
+                  required: [index, mode, triagers]
+                  properties:
+                    index: { type: integer }
+                    mode: { type: string, enum: [control, triagehub] }
+                    triagers:
+                      type: array
+                      items:
+                        allOf: [{ $ref: '#/components/schemas/LoweringFigure' }]
+                        type: object
+                        required: [triager]
+                        properties:
+                          triager: { type: string, example: Nurse 07, description: 'Role and a two-digit per-site number' }
     LoweringFigure:
       type: object
       description: >-

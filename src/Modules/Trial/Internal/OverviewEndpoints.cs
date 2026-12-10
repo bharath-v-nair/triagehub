@@ -25,7 +25,14 @@ internal static class OverviewEndpoints
 
     private static readonly TimeSpan Ist = new(5, 30, 0);
 
-    public static void Map(IEndpointRouteBuilder api) => api.MapGet("/overview/sites", SitesAsync);
+    /// <summary>ADR 0023 §6: per-triager lowering rates are for this role only, as an API query; no screen ranks staff.</summary>
+    private const string TriagerReader = "ClinicalArchitect";
+
+    public static void Map(IEndpointRouteBuilder api)
+    {
+        api.MapGet("/overview/sites", SitesAsync);
+        api.MapGet("/overview/triagers", TriagersAsync);
+    }
 
     private static async Task<IResult> SitesAsync(RequestSession session, TrialDbContext db, IArrivals arrivals, IArrivalTimings timings,
         ILoweringCounts lowerings, AuditWriter audit, TimeProvider time, CancellationToken cancel)
@@ -54,10 +61,7 @@ internal static class OverviewEndpoints
             .Select(g => new { index = g.Key, startsOn = g.Min(p => p.PlannedStartsOn), endsOn = g.Max(p => p.PlannedEndsOn) }).ToList();
         var current = columns.FirstOrDefault(c => c.startsOn <= today && today <= c.endsOn)?.index;
 
-        // Training arrivals are left out; one registered up to two days before the first period may be triaged inside it.
-        var training = await arrivals.ListTrainingIdsAsync(new DateTimeOffset(firstDay.AddDays(-2).ToDateTime(TimeOnly.MinValue), Ist).ToUniversalTime(),
-            start.AddDays(1).ToUniversalTime(), cancel);
-        var lowering = await lowerings.ByDayAsync(firstDay, today, training, cancel);
+        var lowering = await lowerings.ByDayAsync(firstDay, today, await TrainingAsync(arrivals, firstDay, start, cancel), cancel);
 
         var result = sites.Select(site =>
         {
@@ -116,13 +120,64 @@ internal static class OverviewEndpoints
         return TypedResults.Ok(new { asOf = now, today, currentPeriod = current, periods = columns, sites = result });
     }
 
-    /// <summary>A period's triages, the lowered ones, and the lowered ones by reason (every code, 0 when none).</summary>
-    private static object Lowering(List<LoweringDay> days) => new
+    /// <summary>
+    /// The lowering rate per triager (ADR 0023 §6), for the ClinicalArchitect only. Per site and stepped-wedge period that has
+    /// started, each triager as a stable per-site code ("Nurse 07") with their triages, lowered triages and reasons; the
+    /// same rule and exclusions as the overview. A triager with no triage in a period is not listed in it. Audited.
+    /// </summary>
+    private static async Task<IResult> TriagersAsync(RequestSession session, TrialDbContext db, IArrivals arrivals,
+        ILoweringCounts lowerings, AuditWriter audit, TimeProvider time, CancellationToken cancel)
     {
-        triages = days.Sum(d => d.Triages),
-        lowered = days.Sum(d => d.Lowered),
-        reasons = LoweringReasons.Codes.ToDictionary(c => c, c => days.Sum(d => d.Reasons.GetValueOrDefault(c))),
-    };
+        if (!session.IsCentral || !session.Roles.Contains(TriagerReader))
+        {
+            return Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Per-triager lowering rates are for the clinical architect");
+        }
+
+        var now = time.GetUtcNow();
+        var start = new DateTimeOffset(now.ToOffset(Ist).Date, Ist);
+        var today = DateOnly.FromDateTime(start.DateTime);
+        var sites = await db.Sites.AsNoTracking().OrderBy(s => s.Code).ToListAsync(cancel);
+        var periods = await db.Periods.AsNoTracking().Where(p => p.PlannedStartsOn <= today).ToListAsync(cancel);
+        var firstDay = periods.Count == 0 ? today : periods.Min(p => p.PlannedStartsOn);
+        var rows = await lowerings.ByTriagerAsync(firstDay, today, await TrainingAsync(arrivals, firstDay, start, cancel), cancel);
+
+        var result = sites.Select(site => new
+        {
+            siteId = site.Id,
+            code = site.Code,
+            periods = periods.Where(p => p.SiteId == site.Id).OrderBy(p => p.PeriodIndex).Select(p => new
+            {
+                index = p.PeriodIndex,
+                mode = p.PlannedMode,
+                triagers = rows.Where(r => r.SiteId == site.Id && r.Day >= p.PlannedStartsOn && r.Day <= p.PlannedEndsOn)
+                    .GroupBy(r => r.Triager).OrderBy(g => g.Key, StringComparer.Ordinal)
+                    .Select(g => Lowering(g.Key, [.. g.Select(r => (r.Triages, r.Lowered, r.Reasons))])),
+            }),
+        }).ToList();
+
+        await audit.WriteAsync([new AuditEntry("record.view", "trial.triager_lowering", null, null, null,
+            new JsonObject { ["sites"] = result.Count, ["triagers"] = rows.Select(r => (r.SiteId, r.Triager)).Distinct().Count() })], cancel);
+        return TypedResults.Ok(new { asOf = now, today, sites = result });
+    }
+
+    /// <summary>Training arrivals, left out of every lowering count; one registered up to two days before the first period may be triaged inside it.</summary>
+    private static Task<IReadOnlyList<Guid>> TrainingAsync(IArrivals arrivals, DateOnly firstDay, DateTimeOffset todayStart, CancellationToken cancel) =>
+        arrivals.ListTrainingIdsAsync(new DateTimeOffset(firstDay.AddDays(-2).ToDateTime(TimeOnly.MinValue), Ist).ToUniversalTime(),
+            todayStart.AddDays(1).ToUniversalTime(), cancel);
+
+    /// <summary>A period's triages, the lowered ones, and the lowered ones by reason (every code, 0 when none).</summary>
+    private static object Lowering(List<LoweringDay> days) => Lowering(null, [.. days.Select(d => (d.Triages, d.Lowered, d.Reasons))]);
+
+    private static object Lowering(string? triager, List<(int Triages, int Lowered, IReadOnlyDictionary<string, int> Reasons)> days)
+    {
+        var figure = new
+        {
+            triages = days.Sum(d => d.Triages),
+            lowered = days.Sum(d => d.Lowered),
+            reasons = LoweringReasons.Codes.ToDictionary(c => c, c => days.Sum(d => d.Reasons.GetValueOrDefault(c))),
+        };
+        return triager is null ? figure : new { triager, figure.triages, figure.lowered, figure.reasons };
+    }
 
     /// <summary>The waits that exist, by minute bucket; an arrival not yet triaged or seen adds nothing.</summary>
     private static int[] Histogram(IEnumerable<int?> buckets)
