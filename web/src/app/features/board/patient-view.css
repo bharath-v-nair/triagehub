@@ -452,6 +452,20 @@
 .pv-start {
   justify-self: start;
 }
+/* ADR 0027 §6: the app records and reminds; the paper registers stay the legal record. */
+.pv-paper {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+.pv-paper svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
 .pv-doc-only {
   display: inline-flex;
   align-items: center;

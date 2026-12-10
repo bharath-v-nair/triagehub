@@ -18,6 +18,8 @@ import {
   TRIAGE_TARGET_MIN,
   openLong,
   splitStuck,
+  deceasedLine,
+  mlcBadge,
   stuck,
   canMarkLeft,
   tokenText,
@@ -781,5 +783,77 @@ describe('calls and presumed left (ADR 0026)', () => {
       canMarkLeft(row({ zone: 'yellow', arrivedAt: at(-DAY - 1), status: 'in_treatment' })),
     ).toBe(false);
     expect(canMarkLeft(row({ zone: 'red', arrivedAt: at(-2 * DAY) }))).toBe(false);
+  });
+});
+
+describe('a recorded death: "Deceased · body in the ED" (ADR 0027 §8)', () => {
+  const DAY = 24 * 60;
+  const rows = (items: BoardItem[]) => boardRows(items, [], new Set(), T);
+  const died = (o: Partial<BoardItem> = {}) =>
+    item({
+      zone: 'black',
+      status: 'decided',
+      stage: 'decided',
+      firstDoctorAt: at(-20),
+      decision: { kind: 'died_in_ed', at: at(-10), doctorName: 'Dr Anil K' },
+      ...o,
+    });
+
+  it('leaves the zone groups, Not triaged and "Needs doctor now", oldest death first', () => {
+    const all = rows([
+      item({ token: '301', zone: 'red' }),
+      died({ token: '302', decision: { kind: 'died_in_ed', at: at(-5) } }),
+      died({ token: '303', zone: 'black', decision: { kind: 'brought_dead', at: at(-15) } }),
+    ]);
+    const { current, deceased } = splitStuck(all);
+    expect(current.map((r) => r.token)).toEqual(['301']);
+    expect(deceased.map((r) => r.token)).toEqual(['303', '302']);
+    expect(zoneGroups(current).flatMap((g) => g.rows.map((r) => r.token))).toEqual(['301']);
+    expect(needs(all).map((n) => n.row.token)).toEqual(['301']);
+  });
+
+  it('a body is never set aside as open over 24 h: it stays in its own group until Left ED', () => {
+    const { stuck: aside, deceased } = splitStuck(rows([died({ arrivedAt: at(-2 * DAY) })]));
+    expect(aside).toEqual([]);
+    expect(deceased).toHaveLength(1);
+  });
+
+  it('fail safe: only a recorded death moves a row; the desk flag and Black without a decision stay on the board', () => {
+    const { current, deceased } = splitStuck(
+      rows([
+        item({
+          token: '311',
+          zone: NONE,
+          status: 'awaiting_death_confirmation',
+          stage: 'registered',
+        }),
+        item({ token: '312', zone: 'black', status: 'waiting' }),
+      ]),
+    );
+    expect(deceased).toEqual([]);
+    expect(current.map((r) => r.token)).toEqual(['311', '312']);
+  });
+
+  it('says who reported it and that the death register confirms it (ADR 0027 §6)', () => {
+    expect(deceasedLine(rows([died()])[0]!)).toBe(
+      'Reported by Dr Anil K · confirm in the death register',
+    );
+    expect(deceasedLine(rows([died({ decision: { kind: 'died_in_ed', at: at(-1) } })])[0]!)).toBe(
+      'Reported by a doctor · confirm in the death register',
+    );
+  });
+});
+
+describe('the MLC badge (ADR 0027 §5)', () => {
+  it('reads MLC? when possible, MLC when confirmed, nothing when cleared or never raised', () => {
+    const [possible, confirmed, none] = boardRows(
+      [item({ mlc: 'possible' }), item({ mlc: 'confirmed' }), item({ mlc: null })],
+      [],
+      new Set(),
+      T,
+    );
+    expect(mlcBadge(possible!)).toEqual({ short: 'MLC?', full: 'Possible medico-legal case' });
+    expect(mlcBadge(confirmed!)).toEqual({ short: 'MLC', full: 'Medico-legal case (confirmed)' });
+    expect(mlcBadge(none!)).toBeNull();
   });
 });

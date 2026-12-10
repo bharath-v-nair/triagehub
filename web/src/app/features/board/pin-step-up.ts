@@ -18,7 +18,11 @@ export class PinStepUp {
   async confirm(pin: string): Promise<PinStepUpResult> {
     try {
       await firstValueFrom(
-        this.#http.post(`${API_BASE}/session/confirm-pin`, { pin }, { headers: { 'X-User-Activity': '1' } }),
+        this.#http.post(
+          `${API_BASE}/session/confirm-pin`,
+          { pin },
+          { headers: { 'X-User-Activity': '1' } },
+        ),
       );
       return 'ok';
     } catch (e) {

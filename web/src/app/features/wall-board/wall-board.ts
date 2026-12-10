@@ -118,11 +118,20 @@ export function needGroups(list: Need<WallRow>[]): NeedGroup[] {
 /**
  * The wall's rows and how many are set aside as open over 24 h (ADR 0024 §1): those are no tile, not in "in department",
  * "too many to fit" or "Needs doctor now"; one line counts them. A Red or "no signs of life" arrival is never set aside.
+ * A recorded death leaves the tiles too, counted on its own line (ADR 0027 §8).
  */
-export function wallSplit(rows: WallRow[]): { current: WallRow[]; stuck: number } {
-  const { current, stuck } = splitStuck(rows);
-  return { current, stuck: stuck.length };
+export function wallSplit(rows: WallRow[]): {
+  current: WallRow[];
+  stuck: number;
+  deceased: number;
+} {
+  const { current, stuck, deceased } = splitStuck(rows);
+  return { current, stuck: stuck.length, deceased: deceased.length };
 }
+
+/** A body still in the ED is no tile and not "in department" (ADR 0027 §8): one quiet line counts them. */
+export const deceasedWallLine = (n: number) =>
+  `${n} deceased · ${n === 1 ? 'body' : 'bodies'} in the ED · not counted above`;
 
 /** The wall's one line for the arrivals set aside: who acts and what to do. */
 export const stuckLine = (n: number) =>

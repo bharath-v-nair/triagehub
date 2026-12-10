@@ -190,7 +190,12 @@
 
 @if (feed.state() === 'loading' && rows().length === 0) {
   <p class="hint pad" role="status">Loading the board…</p>
-} @else if (rows().length === 0 && stuckRows().length === 0 && feed.state() === 'ok') {
+} @else if (
+  rows().length === 0 &&
+  stuckRows().length === 0 &&
+  deceasedRows().length === 0 &&
+  feed.state() === 'ok'
+) {
   <p class="hint pad">No open arrivals.</p>
 } @else if (layout() === 'table') {
   <div class="table-wrap board-grid" tabindex="0" role="region" aria-label="Board">
@@ -250,6 +255,12 @@
                   <span class="pt-in"
                     ><span class="nm" [title]="r.name">{{ r.name }}</span
                     ><span class="l2">{{ line2(r) }}</span>
+                    @if (mlcBadge(r); as m) {
+                      <span class="mlc" [attr.data-mlc]="r.mlc" [title]="m.full" data-testid="mlc"
+                        ><span class="sr-only">{{ m.full }}: </span
+                        ><span aria-hidden="true">{{ m.short }}</span></span
+                      >
+                    }
                     @if (triagedBy(r); as t) {
                       <th-tip-button class="tb" variant="chip" testId="triaged-by" [label]="t.full"
                         ><svg class="tb-i" thIcon="activity" aria-hidden="true"></svg
@@ -338,6 +349,12 @@
               }
               <span class="l2row"
                 ><span class="l2">{{ line2(r) }}</span>
+                @if (mlcBadge(r); as m) {
+                  <span class="mlc" [attr.data-mlc]="r.mlc" [title]="m.full" data-testid="mlc"
+                    ><span class="sr-only">{{ m.full }}: </span
+                    ><span aria-hidden="true">{{ m.short }}</span></span
+                  >
+                }
                 @if (triagedBy(r); as t) {
                   <th-tip-button class="tb" variant="chip" testId="triaged-by" [label]="t.full"
                     ><svg class="tb-i" thIcon="activity" aria-hidden="true"></svg
@@ -372,6 +389,47 @@
       </section>
     }
   </div>
+}
+
+@if (deceasedRows().length > 0) {
+  <!-- ADR 0027 §8: a body is not a patient waiting. Its own group at the bottom, no timer, no alerts, until Left ED. -->
+  <section class="dead board-grid" aria-labelledby="dead-title" data-testid="deceased-group">
+    <h2 class="dead-h" id="dead-title">
+      <svg thIcon="cross"></svg>Deceased · body in the ED
+      <span class="count" data-testid="deceased-count">{{ deceasedRows().length }}</span>
+    </h2>
+    <ul>
+      @for (r of deceasedRows(); track r.arrivalId) {
+        <li data-testid="deceased-row">
+          <a class="tok" [routerLink]="['/board', r.arrivalId]"
+            ><span class="sr-only">Open </span
+            ><span class="tok-w"
+              ><span class="tok">{{ r.token }}</span>
+              @if (r.tokenDay) {
+                <small class="tok-day">{{ r.tokenDay }}</small>
+              }
+            </span></a
+          >
+          <span class="nm" [title]="r.name">{{ r.name }}</span>
+          <span class="what"
+            >{{ r.decision?.word ?? 'Death recorded' }}
+            @if (sinceDeath(r.decision?.at); as m) {
+              · {{ duration(m) }} ago
+            }
+          </span>
+          <span class="by">{{ deceasedLine(r) }}</span>
+          <span>
+            @if (mlcBadge(r); as m) {
+              <span class="mlc" [attr.data-mlc]="r.mlc" [title]="m.full" data-testid="mlc"
+                ><span class="sr-only">{{ m.full }}: </span
+                ><span aria-hidden="true">{{ m.short }}</span></span
+              >
+            }
+          </span>
+        </li>
+      }
+    </ul>
+  </section>
 }
 
 @if (stuckRows().length > 0) {

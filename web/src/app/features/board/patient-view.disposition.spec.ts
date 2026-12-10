@@ -70,7 +70,7 @@ describe('PatientDisposition', () => {
     expect(recorded).toEqual(['brought_dead']);
   });
 
-  it('asks for the doctor\'s own PIN again; without four digits nothing is checked or recorded (ADR 0027 §2)', async () => {
+  it("asks for the doctor's own PIN again; without four digits nothing is checked or recorded (ADR 0027 §2)", async () => {
     const { el, click, typePin, confirm, recorded, pins } = setup();
     click('Died in ED');
     expect(document.activeElement).toBe(el.querySelector('input[type="password"]'));
@@ -116,7 +116,9 @@ describe('PatientDisposition', () => {
 
   it('says under the death actions that the paper register is the legal record (ADR 0027 §6)', () => {
     const { el, click } = setup();
-    expect(el.textContent).toContain('The paper register is the legal record. This app records and reminds.');
+    expect(el.textContent).toContain(
+      'The paper register is the legal record. This app records and reminds.',
+    );
     click('Died in ED');
     expect(el.querySelector('[role="alertdialog"]')!.textContent).toContain(
       'The paper register is the legal record.',

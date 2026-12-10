@@ -33,6 +33,8 @@ import {
   needs,
   rowStatus,
   shortDoctor,
+  deceasedLine,
+  mlcBadge,
   openLong,
   splitStuck,
   tokenText,
@@ -124,6 +126,15 @@ export class BoardScreen {
     const q = this.query().trim().toLowerCase();
     return q ? this.stuckRows().filter((r) => matches(r, q)) : this.stuckRows();
   });
+  /** "Deceased · body in the ED" (ADR 0027 §8): its own group at the bottom, no timer, no alerts, until Left ED. */
+  protected readonly deceasedRows = computed(() => this.#split().deceased);
+  protected readonly deceasedLine = deceasedLine;
+  protected readonly mlcBadge = mlcBadge;
+  /** Minutes since the death was recorded, for "Died in ED · 25 min ago". */
+  protected readonly sinceDeath = (at: string | undefined) =>
+    at && !Number.isNaN(Date.parse(at))
+      ? Math.max(0, Math.floor((this.now() - Date.parse(at)) / 60_000))
+      : null;
   protected readonly openLong = openLong;
   protected readonly duration = duration;
   protected readonly needs = computed(() => needs(this.rows()));

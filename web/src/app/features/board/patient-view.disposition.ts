@@ -7,7 +7,6 @@ import {
   input,
   output,
   signal,
-  viewChild,
   viewChildren,
 } from '@angular/core';
 import { Icon } from '../../ui/icon';
