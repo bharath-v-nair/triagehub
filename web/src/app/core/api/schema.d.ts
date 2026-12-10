@@ -21,7 +21,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The signed-in staff member on this device */
+                /** @description The signed-in staff member on this device. On a paired screen (`display`, `wall_board`), which has no staff session: the device alone (no `staffId`, no roles, `idleHideSeconds` 0), so the app opens that screen */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2401,6 +2401,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/overview/triagers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lowering rate per triager (ADR 0023 §6; ClinicalArchitect only; audited cross-site read; API only, no screen)
+         * @description Per site and every stepped-wedge period that has started: each triager's triages, lowered triages and reasons, with the same rule and exclusions as the overview's LoweringFigure. A triager is a stable per-site code ("Nurse 07"): per site and role, staff are numbered by their first triage ever received there, so a code never changes between calls and never carries a name or user id. A triager with no triage in a period is not listed in it. Every other role gets 403.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Per-site, per-period lowering figures by triager code */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TriagerLowering"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2469,6 +2509,34 @@ export interface components {
                 lowering: components["schemas"]["LoweringFigure"] | null;
             }[];
         };
+        TriagerLowering: {
+            /** Format: date-time */
+            asOf: string;
+            /**
+             * Format: date
+             * @description Today in IST
+             */
+            today: string;
+            sites: {
+                /** Format: uuid */
+                siteId: string;
+                /** @example S01 */
+                code: string;
+                /** @description Started periods only, by index */
+                periods: {
+                    index: number;
+                    /** @enum {string} */
+                    mode: "control" | "triagehub";
+                    triagers: ({
+                        /**
+                         * @description Role and a two-digit per-site number
+                         * @example Nurse 07
+                         */
+                        triager: string;
+                    } & components["schemas"]["LoweringFigure"])[];
+                }[];
+            }[];
+        };
         /** @description ADR 0023 §6: a site-period's triages (by IST day of clinical time, training left out), how many were lowered (a less urgent zone than the rules' suggestion; incomplete counts as Yellow), and the lowered ones by reason. A triage from before ADR 0023 counts under its joined text mapped to a code. Every triage counts, re-triages included (a patient triaged three times adds three); an offline stub triage counts once, as its merged copy once the arrival is registered. Counts only, no staff field. */
         LoweringFigure: {
             triages: number;
@@ -2490,8 +2558,12 @@ export interface components {
          * @enum {string}
          */
         SuggestedZone: "red" | "yellow" | "green" | "incomplete";
+        /** @description A staff session. On a paired screen (deviceKind display or wall_board) with no staff session, only roles ([]), siteId, deviceKind, idleHideSeconds (0), demo and careAreas ([]) are present: no staffId, displayName, shiftExpiresAt or temperatureUnit. */
         Session: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Absent on a paired screen
+             */
             staffId?: string;
             displayName?: string;
             roles?: string[];

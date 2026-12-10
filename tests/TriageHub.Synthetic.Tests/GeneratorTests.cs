@@ -63,7 +63,7 @@ public partial class GeneratorTests
     }
 
     [Fact]
-    public void Every_triage_matches_rule_version_1_and_is_never_confirmed_less_urgent()
+    public void Every_triage_matches_rule_version_1_and_is_confirmed_less_urgent_only_as_a_nurse_may_lower_it()
     {
         foreach (var a in Day.Value.Arrivals.Where(a => a.Triage is not null))
         {
@@ -72,8 +72,34 @@ public partial class GeneratorTests
 
             Assert.Equal(t.Suggested, result.Suggestion);
             Assert.Equal(t.Result, result.Json);
-            Assert.True(Rank(t.Confirmed) >= Rank(t.Suggested), $"{a.Id}: {t.Confirmed} is less urgent than {t.Suggested}");
+            if (Rank(t.Confirmed) < Rank(t.Suggested))
+            {
+                // ADR 0023: a Nurse lowers Yellow to Green only, with a reason code; never Red, never on a fail-safe path.
+                Assert.Equal(("yellow", "green", InputPath.Normal, "triagehub"), (t.Suggested, t.Confirmed, t.Path, a.SiteMode));
+                Assert.Contains(t.OverrideReasonCode, Reasons);
+                Assert.Null(t.OverrideReason);
+            }
+            else
+            {
+                Assert.Null(t.OverrideReasonCode);
+            }
         }
+    }
+
+    [Fact]
+    public void The_demo_profile_lowers_a_few_percent_of_triages_with_realistic_reasons_and_notes_where_required()
+    {
+        var generator = new Generator(Parameters.Load(), SharedPool, Outputs.DefaultSeed);
+        var triages = generator.Arrivals(Parameters.Load().Profile("demo"), Now).Where(a => a.Triage is not null).Select(a => a.Triage!).ToArray();
+        var lowered = triages.Where(t => t.OverrideReasonCode is not null).ToArray();
+
+        // First triages only; the overview also counts re-triages (Yellow every 15 min, Green every 60), so it shows about a third.
+        var rate = (double)lowered.Length / triages.Length;
+        Assert.InRange(rate, 0.02, 0.12);
+        Assert.All(lowered, t => Assert.Equal(("yellow", "green"), (t.Suggested, t.Confirmed)));
+        Assert.True(lowered.Select(t => t.OverrideReasonCode).Distinct().Count() >= 2, "only one reason used");
+        // clinical_judgement and other need a note (ADR 0023 §4); the others carry none.
+        Assert.All(lowered, t => Assert.Equal(t.OverrideReasonCode is "clinical_judgement" or "other", t.OverrideNote is not null));
     }
 
     [Fact]
@@ -261,11 +287,13 @@ public partial class GeneratorTests
             yield return "late_entry";
         }
 
-        if (t.Confirmed != t.Suggested && t.OverrideReason is null)
+        if (t.Confirmed != t.Suggested && t.OverrideReason is null && t.OverrideReasonCode is null)
         {
             yield return "override_reason_missing";
         }
     }
+
+    private static readonly string[] Reasons = ["remeasured_normal", "normal_for_patient", "wrong_reading", "doctor_advised", "clinical_judgement", "other"];
 
     private static int Rank(string zone) => zone switch { "red" => 3, "yellow" => 2, "incomplete" => 1, _ => 0 };
 

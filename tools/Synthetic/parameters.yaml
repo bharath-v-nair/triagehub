@@ -71,6 +71,13 @@ failSafe: { missingInput: 0.03, unexpectedInput: 0.01, label: "example" }
 # Nurse over-triage with a reason (an override up, never down; ADR 0008 "overrides at known rates").
 overrideWithReason: { value: 0.02, label: "example" }
 
+# A nurse lowers a Yellow suggestion to Green with a reason code (ADR 0023): share of Yellow suggestions on the normal path,
+# and the reasons by weight. Never Red (only a doctor may lower Red) and never on a fail-safe path. About 8% of first
+# triages; the overview counts re-triages too, so it shows about 1-4% per site.
+lowering:
+  share: { value: 0.2, label: "example" }
+  reasons: { remeasured_normal: 0.4, normal_for_patient: 0.25, wrong_reading: 0.15, clinical_judgement: 0.1, doctor_advised: 0.05, other: 0.05, label: "example" }
+
 # Planted data-quality errors (each listed in manifest.json); share of arrivals per kind.
 plantedErrors:
   label: example

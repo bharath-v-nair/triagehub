@@ -17,6 +17,8 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
     private static readonly string[] FemaleNames = ["Anjali", "Anu", "Asha", "Aswathy", "Bindu", "Deepa", "Divya", "Lekha", "Meera", "Nisha", "Remya", "Reshma", "Sindhu", "Sreeja"];
     private static readonly string[] Districts = ["Thiruvananthapuram", "Kollam", "Pathanamthitta", "Alappuzha", "Kottayam", "Idukki", "Ernakulam", "Thrissur", "Palakkad", "Malappuram", "Kozhikode", "Wayanad", "Kannur", "Kasaragod"];
     private static readonly string[] SkipReasons = ["no_phone", "refused", "not_known"];
+    private static readonly string[] JudgementNotes = ["Settled after analgesia", "Pain eased at rest", "Comfortable, walking unaided"];
+    private static readonly string[] OtherNotes = ["Seen in OP this morning, review only", "Dressing change only"];
     private static readonly string[] ErrorKinds = ["temperature_missing", "impossible_vital", "late_entry", "phone_skip_reason_missing", "override_reason_missing"];
 
     private readonly Dictionary<int, List<SyntheticPatient>> _known = [];
@@ -225,6 +227,24 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
             Manifest.Add(new(planted, arrivalId, id, $"confirmed {confirmed} over suggested {suggested} with no reason"));
         }
 
+        // Lowering draws from its own stream (deterministic per triage). A lowered arrival is Green from here on (doctor wait,
+        // stay, re-triage interval), and its Green stay can take one more draw from the hour's stream, so later arrivals in
+        // that site-hour may shift. Only at a site on TriageHub: control periods are paper triage, keyed in later.
+        var lowering = Rng.For(seed, $"lowering:{id}");
+        (string Code, string? Note)? lowered = null;
+        if (planted is null && path == InputPath.Normal && siteMode == "triagehub" && suggested == "yellow" && confirmed == "yellow"
+            && lowering.Chance(parameters.Number("lowering", "share")))
+        {
+            var code = lowering.Weighted(parameters.Mix("lowering", "reasons"));
+            lowered = (code, code switch
+            {
+                "clinical_judgement" => lowering.Pick(JudgementNotes),
+                "other" => lowering.Pick(OtherNotes),
+                _ => null,
+            });
+            (confirmed, reason) = ("green", null);
+        }
+
         var receivedAt = performedAt.AddSeconds(rng.Between(2, 20));
         var late = planted == "late_entry" && performedAt.AddHours(6) <= asOf;
         if (late)
@@ -234,7 +254,8 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
         }
 
         return new(id, performedAt, receivedAt, Ids.Nurse(site), inputs.ToJsonString(), [.. flags], suggested, entry.Result.FiredRules,
-            confirmed, reason, entry.Result.Json, late, path);
+            confirmed, reason, entry.Result.Json, late, path)
+        { OverrideReasonCode = lowered?.Code, OverrideNote = lowered?.Note };
     }
 
     /// <summary>

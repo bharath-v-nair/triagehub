@@ -5,7 +5,8 @@ import { FakeApi, FakeHub, sessionFor } from './fake-api';
 import { smallText } from './text-size';
 
 // S8 seven-site overview (step 1.11). The fixture is the real GET /overview/sites answer for the synthetic demo at
-// 14:00 IST on 10 Nov 2026 (seed 11): S01–S04 on TriageHub, S05–S07 control, period 5 of 8.
+// 14:00 IST on 10 Nov 2026 (seed 11): S01–S04 on TriageHub, S05–S07 control, period 5 of 8. The demo lowers some zones
+// (ADR 0023). OverviewFixtureTests checks the file is that answer; WRITE_S8_FIXTURE=1 on that test rewrites it.
 const OVERVIEW = JSON.parse(readFileSync(resolve(__dirname, 's8-overview.json'), 'utf8'));
 // Zone fills (ADR 0019 §4: zone colours mean zones only) and the violet urgency family.
 const FORBIDDEN = [

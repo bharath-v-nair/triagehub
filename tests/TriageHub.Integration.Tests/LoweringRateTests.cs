@@ -15,7 +15,7 @@ public sealed class LoweringRateTests(SessionEnvironment env) : IClassFixture<Se
     private static readonly TimeSpan Ist = TimeSpan.FromHours(5.5);
     private static readonly DateTimeOffset Now = new(2026, 12, 9, 14, 0, 0, Ist);
 
-    private static object Triage(DateTimeOffset at, string suggested, string confirmed, string? code = null, string? note = null,
+    internal static object Triage(DateTimeOffset at, string suggested, string confirmed, string? code = null, string? note = null,
         string? legacyReason = null, JsonObject? inputs = null, string? stubToken = null) => new
         {
             performedAt = at.ToUniversalTime(),
@@ -122,20 +122,20 @@ public sealed class LoweringRateTests(SessionEnvironment env) : IClassFixture<Se
         return browser;
     }
 
-    private sealed record Site(SessionEnvironment Env, Guid Id, Browser Desk, Browser Nurse, Browser Doctor)
+    internal sealed record Site(SessionEnvironment Env, Guid Id, Browser Desk, Browser Nurse, Browser Doctor)
     {
         /// <summary>Registers an arrival and triages it at <paramref name="at"/> (the clock set there, so it is not a late entry).</summary>
         public async Task TriageAsync(DateTimeOffset at, string suggested, string confirmed, string? code = null, string? note = null,
-            string? legacyReason = null, JsonObject? inputs = null, string role = "Nurse", bool training = false)
+            string? legacyReason = null, JsonObject? inputs = null, string role = "Nurse", bool training = false, Browser? by = null, DateTimeOffset? receivedAt = null)
         {
-            Env.Clock.Now = at.ToUniversalTime();
+            Env.Clock.Now = (receivedAt ?? at).ToUniversalTime();
             var (arrival, _) = await TriageTests.RegisterAsync(Desk);
             if (training)
             {
                 await Sql.ExecuteAsync(Env.Database.Superuser, $"update registration.arrival set is_training = true where id = '{arrival}'");
             }
 
-            var response = await TriageTests.PostAsync(role == "Doctor" ? Doctor : Nurse, $"/api/v1/arrivals/{arrival}/triages",
+            var response = await TriageTests.PostAsync(by ?? (role == "Doctor" ? Doctor : Nurse), $"/api/v1/arrivals/{arrival}/triages",
                 Triage(at, suggested, confirmed, code, note, legacyReason, inputs));
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         }
@@ -163,7 +163,7 @@ public sealed class LoweringRateTests(SessionEnvironment env) : IClassFixture<Se
         }
     }
 
-    private static IEnumerable<string> FieldNames(JsonElement element) => element.ValueKind switch
+    internal static IEnumerable<string> FieldNames(JsonElement element) => element.ValueKind switch
     {
         JsonValueKind.Object => element.EnumerateObject().SelectMany(p => FieldNames(p.Value).Prepend(p.Name)),
         JsonValueKind.Array => element.EnumerateArray().SelectMany(FieldNames),
