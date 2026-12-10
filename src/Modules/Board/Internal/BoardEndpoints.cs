@@ -91,7 +91,8 @@ internal static class BoardEndpoints
         var now = time.GetUtcNow();
         var states = await open.ListAsync(author.SiteId, now, cancel);
         var cards = (await arrivals.ListCardsAsync([.. states.Select(s => s.ArrivalId)], cancel)).ToDictionary(c => c.Id);
-        var triagers = await staff.DisplayNamesAsync(author.SiteId, [.. states.Select(s => s.TriagedBy).OfType<Guid>().Distinct()], cancel);
+        var triagers = await staff.DisplayNamesAsync(author.SiteId,
+            [.. states.Select(s => s.TriagedBy).Concat(states.Select(s => s.Decision?.DoctorId)).OfType<Guid>().Distinct()], cancel);
         var items = states
             .Where(s => zone is null || s.Zone == zone || Rank(s.Zone) == 0)
             .Select(s => (State: s, Card: cards.GetValueOrDefault(s.ArrivalId)))
@@ -118,9 +119,15 @@ internal static class BoardEndpoints
                 stage = i.State.Stage,
                 status = i.State.Status,
                 version = i.Card?.Version ?? 0,
-                alert = i.State.Alert is { } alert ? new { alert.TriageId, alert.Reasons, alert.ConfirmedZone, alert.ServerZone } : null,
+                // A recorded death carries no alert (ADR 0027 §8): a body needs no doctor now.
+                alert = i.State.Alert is { } alert && !DeathDecision(i.State) ? new { alert.TriageId, alert.Reasons, alert.ConfirmedZone, alert.ServerZone } : null,
                 // Decided, not yet left the ED (ADR 0025 §7): the decision and its time; the row stays in its zone with its timer.
-                decision = i.State.Decision is { } decision ? new { decision.Kind, decision.At } : null,
+                // "Reported by Dr X" (ADR 0027 §6): the deciding doctor's name; the paper register stays the legal record.
+                decision = i.State.Decision is { } decision
+                    ? new { decision.Kind, decision.At, doctorName = decision.DoctorId is { } doctor ? triagers.GetValueOrDefault(doctor) : null }
+                    : null,
+                // The MLC badge (ADR 0027 §5): possible or confirmed; null when never raised or cleared.
+                mlc = i.State.MlcStatus is "possible" or "confirmed" ? i.State.MlcStatus : null,
                 // Calls and the hall-check prompt (ADR 0026): the row stays in its zone with its timer until a nurse confirms.
                 calls = i.State.Calls,
                 lastCalledAt = i.State.LastCalledAt,
@@ -132,5 +139,8 @@ internal static class BoardEndpoints
     }
 
     /// <summary>0 = not triaged or unknown: most urgent, never least (CONTRIBUTING.md fail safe).</summary>
+    /// <summary>A body still in the ED: Black from a doctor's death decision (ADR 0015 B10, ADR 0027 §8). Black alone is not enough.</summary>
+    internal static bool DeathDecision(OpenArrival s) => s.Zone == "black" && s.Decision?.Kind is "died_in_ed" or "brought_dead";
+
     private static int Rank(string? zone) => zone is not null && ZoneRank.TryGetValue(zone, out var rank) ? rank : 0;
 }

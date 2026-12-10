@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type Locator, type Page, expect, test } from '@playwright/test';
-import { FakeApi, FakeHub, collectConsole, outbox, sessionFor, signIn } from './fake-api';
+import { FakeApi, FakeHub, TEST_PIN, collectConsole, outbox, sessionFor, signIn } from './fake-api';
 import { ago, inMin, startClock } from './clock';
 
 // One fixed noon IST, never the real clock (e2e/clock.ts).
@@ -516,9 +516,18 @@ test.describe('S5 full patient view (ADR 0017 §4)', () => {
       .getByRole('group', { name: 'Death' })
       .getByRole('button', { name: 'Died in ED' })
       .click();
+    // The doctor's own PIN again (ADR 0027 §2): a wrong one records nothing; the PIN never goes into the queued command.
+    await expect(page.getByLabel('Your PIN, to record this death')).toBeFocused();
+    await page.keyboard.type('1111');
+    await page.getByRole('button', { name: 'Confirm Died in ED' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'PIN not accepted' })).toBeVisible();
+    expect(api.sent('POST', path('/disposition'))).toHaveLength(0);
+    await page.getByLabel('Your PIN, to record this death').fill(TEST_PIN);
     await page.getByRole('button', { name: 'Confirm Died in ED' }).click();
     await expect.poll(() => api.sent('POST', path('/disposition')).length).toBe(1);
     expect(api.sent('POST', path('/disposition'))[0].body).toMatchObject({ kind: 'died_in_ed' });
+    expect(JSON.stringify(api.sent('POST', path('/disposition'))[0].body)).not.toContain(TEST_PIN);
+    expect(api.sent('POST', '/session/confirm-pin')).toHaveLength(2);
     await expect(page.getByTestId('disposition')).toContainText('Died in ED');
 
     expect(logs.join('\n')).not.toContain('Synthetic patient');

@@ -20,10 +20,16 @@ internal static class PulseEndpoints
     private static readonly string[] Zones = ["red", "yellow", "green"];
 
     /// <summary>
-    /// Not triaged is Waiting (an arrival with no signs of life included: it is open and has no zone yet). Fail safe: a zone this
-    /// endpoint does not know counts as Red, never dropped, so the pulse never shows an ED calmer than it is.
+    /// Not triaged is Waiting (an arrival with no signs of life included: it is open and has no zone yet). A body still in the ED
+    /// (Black with a doctor's death decision, ADR 0015 B10) is counted apart, never as a patient (ADR 0027 §8). Fail safe: any other
+    /// zone, Black without a death decision included, counts as Red, never dropped, so the pulse never shows an ED calmer than it is.
     /// </summary>
-    internal static string Group(string? zone) => zone is null ? "waiting" : Zones.Contains(zone) ? zone : "red";
+    internal static string Group(OpenArrival state) => state.Zone switch
+    {
+        null => "waiting",
+        _ when BoardEndpoints.DeathDecision(state) => "deceased",
+        var zone => Zones.Contains(zone) ? zone : "red",
+    };
 
     public static void Map(IEndpointRouteBuilder api) => api.MapGet("/pulse", ReadAsync).AllowEdDevice();
 
@@ -38,7 +44,7 @@ internal static class PulseEndpoints
         var now = time.GetUtcNow();
         var states = await open.ListAsync(site, now, cancel);
         var cards = (await arrivals.ListCardsAsync([.. states.Select(s => s.ArrivalId)], cancel)).ToDictionary(c => c.Id, c => c.ArrivedAt);
-        var groups = states.ToLookup(s => Group(s.Zone));
+        var groups = states.ToLookup(Group);
 
         int Count(string group) => groups[group].Count();
 
@@ -54,6 +60,7 @@ internal static class PulseEndpoints
             red = Count("red"),
             yellow = Count("yellow"),
             green = Count("green"),
+            deceased = Count("deceased"),
             longest = new { waiting = Longest("waiting"), red = Longest("red"), yellow = Longest("yellow"), green = Longest("green") },
         });
     }

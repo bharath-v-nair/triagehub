@@ -19,6 +19,13 @@ describe('classify (ADR 0005, ADR 0015 B6)', () => {
   });
 });
 
+describe('a death sent without its PIN step (ADR 0027 §2)', () => {
+  it('is rejected and shown, never a sign-in prompt that holds back every other command', () => {
+    expect(classify(403, 'pin_required')).toBe('reject');
+    expect(classify(403, 'not_doctor')).toBe('auth');
+  });
+});
+
 describe('backoffMs', () => {
   it('waits 1, 2, 5, 15 s, then every 15 s', () => {
     expect([1, 2, 3, 4, 5, 9].map(backoffMs)).toEqual([

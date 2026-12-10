@@ -8,7 +8,7 @@ namespace TriageHub.Modules.Triage.Internal;
 /// before ADR 0023 has joined text only, mapped as an older app's text is). The per-site and per-triager answers both sum
 /// these groups, so they always agree. Every triage row counts, re-triages included (ADR 0023 §6: lowered triages ÷ all
 /// triages). A stub row whose arrival was later registered is left out: the merge appended a copy under the real arrival
-/// (the table is append-only), and that copy is the one counted.
+/// (the table is append-only), and that copy is the one counted. A triage on a brought-dead arrival never counts (ADR 0027 §9).
 /// </summary>
 internal sealed class LoweringCounts(TriageDbContext db) : ILoweringCounts
 {
@@ -69,6 +69,7 @@ internal sealed class LoweringCounts(TriageDbContext db) : ILoweringCounts
                            t.override_reason_code as code, t.override_reason as legacy
                       from triage.triage t
                      where t.clinical_at >= {start} and t.clinical_at < {end} and t.arrival_id <> all ({excluded})
+                       and not exists (select 1 from triage.disposition d where d.arrival_id = t.arrival_id and d.kind = 'brought_dead')
                        and not ('stub_unmatched' = any (t.validation_flags)
                                 and exists (select 1 from triage.triage m where m.site_id = t.site_id and m.stub_arrival_id = t.arrival_id))) r
              group by 1, 2, 3, 4, 5, 6, 7

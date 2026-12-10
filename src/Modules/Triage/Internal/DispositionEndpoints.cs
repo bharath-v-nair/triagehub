@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Identity.Contracts;
 using TriageHub.Modules.Registration.Contracts;
 
 namespace TriageHub.Modules.Triage.Internal;
@@ -35,10 +36,14 @@ internal static class DispositionEndpoints
         DisplayEndpoints.Map(api);
     }
 
-    /// <summary>One-time append by a doctor (ADR 0015 B7): the first wins; a second gets 409 and a <c>sync_conflict</c> row, committed with the 409.</summary>
+    /// <summary>
+    /// One-time append by a doctor (ADR 0015 B7): the first wins; a second gets 409 and a <c>sync_conflict</c> row, committed with the 409.
+    /// A death needs the doctor's PIN again (ADR 0027 §2): without a fresh confirmation it is 403 <c>pin_required</c> and nothing is
+    /// written, so the patient stays on the boards as living (fail safe).
+    /// </summary>
     private static async Task<IResult> DisposeAsync(
         Guid arrivalId, RecordDispositionRequest body, HttpContext http, TriageDbContext db, RequestTransaction transaction, ICommandAuthor authors,
-        IArrivals arrivals, TimeProvider time, Outbox outbox, SyncConflicts conflicts, CancellationToken cancel)
+        IArrivals arrivals, RequestSession session, IPinConfirmations pins, TimeProvider time, Outbox outbox, SyncConflicts conflicts, CancellationToken cancel)
     {
         if (authors.Resolve(http) is not { } author || !author.InRole(Doctor))
         {
@@ -64,6 +69,13 @@ internal static class DispositionEndpoints
             var conflictId = await conflicts.RecordAsync(author.SiteId, arrivalId, "second_disposition", $"disposition:{first.ArrivalId}",
                 http.Request.Headers[IdempotencyHeaders.Key].ToString(), new { kind = body.Kind, doctorId = author.StaffId, at, hasNote = !string.IsNullOrWhiteSpace(body.Note) }, cancel);
             return Problems.Result(StatusCodes.Status409Conflict, "disposition_exists", $"A disposition is already recorded; this one is kept as conflict {conflictId}");
+        }
+
+        // After the second-disposition check, so a late death still leaves its sync_conflict row (ADR 0015 B7); still under the
+        // arrival lock and before any write, so a missing PIN step writes nothing.
+        if (IsDeath(body.Kind) && !(session.SessionId is { } sessionId && await pins.TakeAsync(sessionId, cancel)))
+        {
+            return Problems.Result(StatusCodes.Status403Forbidden, "pin_required", "Re-enter your PIN to record a death");
         }
 
         var state = await TriageEndpoints.StateAsync(db, arrival, cancel);

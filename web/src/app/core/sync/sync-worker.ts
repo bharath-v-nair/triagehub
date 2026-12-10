@@ -134,7 +134,7 @@ export class SyncWorker {
     for (const entry of queue) {
       if (heldBack.has(entry.arrivalId)) continue;
       const res = await this.transport.post(entry, this.#headers(entry));
-      const outcome = classify(res.status);
+      const outcome = classify(res.status, (res.body as { code?: string } | undefined)?.code);
       if (outcome === 'auth') {
         this.needsAuth.set(true);
         return;

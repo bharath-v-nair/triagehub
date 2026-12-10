@@ -20,6 +20,7 @@ public static class IdentityModule
         services.AddSingleton<Contracts.ISessionValidator, SessionValidator>();
         services.AddScoped<Contracts.IStaffDirectory, StaffDirectory>();
         services.AddScoped<Contracts.IDeviceStatusReader, DeviceStatusReader>();
+        services.AddScoped<Contracts.IPinConfirmations, PinConfirmations>();
         return services.AddModuleDbContext<IdentityDbContext>(IdentityDbContext.Schema);
     }
 
