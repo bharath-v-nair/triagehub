@@ -205,6 +205,10 @@ namespace TriageHub.Modules.Identity.Internal.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pin_blocked_at");
 
+                    b.Property<DateTimeOffset?>("PinConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pin_confirmed_at");
+
                     b.Property<int>("PinFailures")
                         .HasColumnType("integer")
                         .HasColumnName("pin_failures");

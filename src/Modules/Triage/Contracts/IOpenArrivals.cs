@@ -16,10 +16,10 @@ public sealed record TriageAlertRef(Guid TriageId, string[] Reasons, string Conf
 public sealed record OpenArrival(Guid ArrivalId, string? Zone, string Stage, string Status, DateTimeOffset? NextRetriageDueAt,
     string TimerState, string? MainComplaint, TriageAlertRef? Alert, DateTimeOffset? FirstDoctorAt = null, Guid? ResponsibleDoctorId = null,
     DateTimeOffset? RetriageDueAt = null, Guid? TriagedBy = null, string? TriagedByRole = null, DecisionRef? Decision = null,
-    int Calls = 0, DateTimeOffset? LastCalledAt = null, bool PresumedLeft = false);
+    int Calls = 0, DateTimeOffset? LastCalledAt = null, bool PresumedLeft = false, string MlcStatus = "none");
 
-/// <summary>A disposition (the doctor's decision) and when it was made: the start of the boarding clock for an admission (ADR 0025 §6).</summary>
-public sealed record DecisionRef(string Kind, DateTimeOffset At);
+/// <summary>A disposition (the doctor's decision), when and by whom: the start of the boarding clock for an admission (ADR 0025 §6).</summary>
+public sealed record DecisionRef(string Kind, DateTimeOffset At, Guid? DoctorId = null);
 
 /// <summary>Every open arrival of a site for the board (ADR 0018); runs in the request transaction under its site scope.</summary>
 public interface IOpenArrivals

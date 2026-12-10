@@ -147,7 +147,7 @@ public sealed class DecisionAndLeftEdTests(SessionEnvironment env) : IClassFixtu
         var (desk, nurse, doctor) = await StaffAsync();
         var (arrival, _) = await TriageTests.RegisterAsync(desk);
         await Post(nurse, $"/api/v1/arrivals/{arrival}/triages", TriageTests.Triage(env.Clock.Now, "red", "red", TriageTests.Inputs(i => i["heartRate"] = 130)));
-        await Post(doctor, $"/api/v1/arrivals/{arrival}/disposition", new { kind = "died_in_ed" });
+        await DeathAndMlcTests.DeathAsync(doctor, arrival);
 
         var late = await Browser.JsonAsync(await Post(nurse, $"/api/v1/arrivals/{arrival}/triages", TriageTests.Triage(env.Clock.Now.AddSeconds(1))));
 
