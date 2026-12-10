@@ -87,6 +87,19 @@ public sealed class DecisionAndLeftEdTests(SessionEnvironment env) : IClassFixtu
     }
 
     [Fact]
+    public async Task A_doctor_contact_entered_after_the_decision_keeps_the_stage_decided()
+    {
+        var (desk, nurse, doctor) = await StaffAsync();
+        var (arrival, _) = await TriageTests.RegisterAsync(desk);
+        await Post(nurse, $"/api/v1/arrivals/{arrival}/triages", TriageTests.Triage(env.Clock.Now));
+        await Post(doctor, $"/api/v1/arrivals/{arrival}/disposition", new { kind = "discharged" });
+
+        await Post(doctor, $"/api/v1/arrivals/{arrival}/seen", new { });
+
+        Assert.Equal("decided|decided", await ScalarAsync($"select status || '|' || stage from triage.arrival_state where arrival_id = '{arrival}'"));
+    }
+
+    [Fact]
     public async Task A_left_ed_time_before_the_decision_is_kept_at_the_decision_and_flagged()
     {
         var (desk, nurse, doctor) = await StaffAsync();

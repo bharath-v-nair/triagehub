@@ -31,7 +31,7 @@ internal sealed class RetriageDueChecker(IServiceScopeFactory scopes, TimeProvid
         await using (var command = transaction.CreateCommand("""
             select arrival_id, site_id, current_zone, next_retriage_due_at, current_zone_at from triage.arrival_state
              where status is distinct from 'closed' and (latest_triage_id is not null or next_retriage_due_at is not null)
-               and not (status = 'decided' and current_zone = 'black')
+               and not (status = 'decided' and current_zone is not distinct from 'black')
             """))
         {
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
