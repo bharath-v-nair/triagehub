@@ -50,6 +50,17 @@
         @if (complaint()) {
           <p class="pv-complaint" data-testid="pv-complaint">{{ complaint() }}</p>
         }
+        @if (d.calls?.presumedLeft && !lwbs()) {
+          <!-- The hall check sits lower on the page: say so at the top (ADR 0026 §3). -->
+          <button
+            type="button"
+            class="btn btn-outline pv-left-link"
+            data-testid="pv-presumed-left"
+            (click)="toCalls()"
+          >
+            <svg thIcon="call"></svg>Presumed left · check the waiting area ↓
+          </button>
+        }
         <ul class="pv-flags" aria-label="Flags">
           @if (d.flags?.drugAllergy) {
             <li class="pv-allergy" data-testid="pv-allergy">
@@ -661,6 +672,31 @@
           }
         </section>
 
+        <!-- Calls and left without being seen (ADR 0026): only while a nurse may still call this patient, or once closed so. -->
+        @if (d.calls?.callable || lwbs() || (d.calls?.unanswered ?? 0) > 0) {
+          <section class="panel sec" aria-labelledby="call-t">
+            <div class="sec-head">
+              <h2 id="call-t" class="panel-title" tabindex="-1">Calls</h2>
+            </div>
+            @for (id of [d.arrivalId]; track id) {
+              <th-patient-call
+                [calls]="d.calls?.unanswered ?? 0"
+                [pendingCalls]="callsPending()"
+                [lastCalledAt]="d.calls?.lastCalledAt"
+                [presumedLeft]="!!d.calls?.presumedLeft"
+                [leftAt]="d.leftEdKind === 'lwbs' ? (d.leftEdAt ?? null) : null"
+                [queued]="lwbsQueued() ? { pending: lwbsQueued()!.status === 'pending' } : null"
+                [canRecord]="canRecordLeftEd()"
+                [token]="d.token ?? ''"
+                [busy]="busy()"
+                (call)="recordCall('called')"
+                (stillHere)="recordCall('still_here')"
+                (confirmLeft)="recordLwbs()"
+              />
+            }
+          </section>
+        }
+
         <section class="panel sec" aria-labelledby="disp-t">
           <div class="sec-head">
             <h2 id="disp-t" class="panel-title">Disposition</h2>
@@ -677,7 +713,7 @@
               [busy]="busy()"
               (record)="recordDisposition($event)"
             />
-            @if (decision(); as dec) {
+            @if (!lwbs() && decision(); as dec) {
               <th-patient-left-ed
                 [decision]="dec"
                 [leftEdAt]="d.leftEdAt"

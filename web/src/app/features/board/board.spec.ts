@@ -19,6 +19,7 @@ import {
   openLong,
   splitStuck,
   stuck,
+  canMarkLeft,
   tokenText,
 } from './board';
 
@@ -738,5 +739,47 @@ describe('long durations on the board (ADR 0024 §2)', () => {
     expect(tokenText(old!)).toBe(`${old!.token} · 27 Oct`);
     expect(today!.tokenDay).toBeNull();
     expect(tokenText(today!)).toBe(today!.token);
+  });
+});
+
+describe('calls and presumed left (ADR 0026)', () => {
+  const DAY = 24 * 60;
+  const row = (o: Partial<BoardItem>) => boardRows([item(o)], [], new Set(), T)[0]!;
+  const call = (r: BoardRow) => rowStatus(r, T).find((s) => s.icon === 'call');
+
+  it('counts calls quietly, then asks a nurse to check the hall after the third', () => {
+    expect(call(row({}))).toBeUndefined();
+    expect(call(row({ calls: 2 }))).toEqual(
+      expect.objectContaining({ tone: 'note', short: 'Called 2×' }),
+    );
+    const presumed = call(row({ calls: 3, presumedLeft: true }))!;
+    expect(presumed.tone).toBe('late');
+    expect(presumed.short).toBe('Presumed left');
+    expect(presumed.full).toContain('Check the waiting area');
+  });
+
+  it('fail safe: presumed left changes nothing else on the row: same zone, group, timer and place', () => {
+    const plain = row({ arrivalId: 'p', zone: 'yellow', timerState: 'overdue' });
+    const presumed = row({
+      arrivalId: 'p',
+      zone: 'yellow',
+      timerState: 'overdue',
+      calls: 3,
+      presumedLeft: true,
+    });
+    expect(presumed.zone).toBe(plain.zone);
+    expect(presumed.timer).toBe(plain.timer);
+    expect(stuck(presumed)).toBe(false);
+    // The re-triage chip still leads: a hall check never hides a late re-triage.
+    expect(rowStatus(presumed, T)[0]!.short).toBe(rowStatus(plain, T)[0]!.short);
+  });
+
+  it('"Mark left" only on a set-aside row no doctor has seen', () => {
+    expect(canMarkLeft(row({ zone: 'yellow', arrivedAt: at(-DAY - 1) }))).toBe(true);
+    expect(canMarkLeft(row({ zone: 'yellow', arrivedAt: at(-60) }))).toBe(false);
+    expect(
+      canMarkLeft(row({ zone: 'yellow', arrivedAt: at(-DAY - 1), status: 'in_treatment' })),
+    ).toBe(false);
+    expect(canMarkLeft(row({ zone: 'red', arrivedAt: at(-2 * DAY) }))).toBe(false);
   });
 });

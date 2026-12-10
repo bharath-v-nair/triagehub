@@ -403,6 +403,8 @@
           <span class="nm" [title]="r.name">{{ r.name }}</span>
           <th-zone-chip [zone]="r.zone" size="sm" />
           <span class="age" data-testid="stuck-age">open {{ duration(r.waitingMin) }}</span>
+          <!-- Left without being seen (ADR 0026 §6): one tap, then a confirm step naming the token. -->
+          <th-mark-left class="ml" [row]="r" />
         </li>
       }
     </ul>
