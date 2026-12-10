@@ -627,9 +627,9 @@
       "today": {
         "arrivals": 49,
         "triaged": 46,
-        "doorToTriageMinutes": 23,
-        "seenByDoctor": 42,
-        "doorToDoctorMinutes": 59
+        "doorToTriageMinutes": 24,
+        "seenByDoctor": 43,
+        "doorToDoctorMinutes": 57
       },
       "last7Days": {
         "days": 7,
@@ -722,14 +722,14 @@
           "arrivals": 1626,
           "doorToTriageMinutes": 23,
           "lowering": {
-            "triages": 262,
-            "lowered": 10,
+            "triages": 333,
+            "lowered": 0,
             "reasons": {
-              "remeasured_normal": 4,
+              "remeasured_normal": 0,
               "normal_for_patient": 0,
-              "wrong_reading": 3,
+              "wrong_reading": 0,
               "doctor_advised": 0,
-              "clinical_judgement": 3,
+              "clinical_judgement": 0,
               "other": 0
             }
           }
@@ -772,7 +772,7 @@
         "triaged": 61,
         "doorToTriageMinutes": 25,
         "seenByDoctor": 57,
-        "doorToDoctorMinutes": 64
+        "doorToDoctorMinutes": 58
       },
       "last7Days": {
         "days": 7,
@@ -865,13 +865,13 @@
           "arrivals": 1489,
           "doorToTriageMinutes": 25,
           "lowering": {
-            "triages": 363,
-            "lowered": 2,
+            "triages": 383,
+            "lowered": 0,
             "reasons": {
-              "remeasured_normal": 1,
+              "remeasured_normal": 0,
               "normal_for_patient": 0,
               "wrong_reading": 0,
-              "doctor_advised": 1,
+              "doctor_advised": 0,
               "clinical_judgement": 0,
               "other": 0
             }
@@ -915,7 +915,7 @@
         "triaged": 45,
         "doorToTriageMinutes": 24,
         "seenByDoctor": 43,
-        "doorToDoctorMinutes": 61
+        "doorToDoctorMinutes": 60
       },
       "last7Days": {
         "days": 7,
@@ -1008,11 +1008,11 @@
           "arrivals": 1442,
           "doorToTriageMinutes": 25,
           "lowering": {
-            "triages": 226,
-            "lowered": 6,
+            "triages": 268,
+            "lowered": 0,
             "reasons": {
-              "remeasured_normal": 2,
-              "normal_for_patient": 4,
+              "remeasured_normal": 0,
+              "normal_for_patient": 0,
               "wrong_reading": 0,
               "doctor_advised": 0,
               "clinical_judgement": 0,

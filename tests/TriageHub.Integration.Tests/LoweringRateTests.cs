@@ -126,9 +126,9 @@ public sealed class LoweringRateTests(SessionEnvironment env) : IClassFixture<Se
     {
         /// <summary>Registers an arrival and triages it at <paramref name="at"/> (the clock set there, so it is not a late entry).</summary>
         public async Task TriageAsync(DateTimeOffset at, string suggested, string confirmed, string? code = null, string? note = null,
-            string? legacyReason = null, JsonObject? inputs = null, string role = "Nurse", bool training = false, Browser? by = null)
+            string? legacyReason = null, JsonObject? inputs = null, string role = "Nurse", bool training = false, Browser? by = null, DateTimeOffset? receivedAt = null)
         {
-            Env.Clock.Now = at.ToUniversalTime();
+            Env.Clock.Now = (receivedAt ?? at).ToUniversalTime();
             var (arrival, _) = await TriageTests.RegisterAsync(Desk);
             if (training)
             {

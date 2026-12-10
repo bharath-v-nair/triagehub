@@ -61,9 +61,23 @@ public sealed class TriagerLoweringTests(SessionEnvironment env) : IClassFixture
              "Nurse 04: 1/1 clinical_judgement=1"],
             Triagers(second, SessionEnvironment.Site1, 1));
 
+        // A triage performed in November but synced only now (offline) does not put its nurse ahead of anyone: numbering
+        // follows the server's receipt, so she is Nurse 05 and the others keep their codes.
+        var nurseD = await SignedInAsync(SessionEnvironment.Site1, "Nurse", Now.AddMinutes(-1));
+        await site1.TriageAsync(new DateTimeOffset(2026, 11, 21, 9, 0, 0, Ist), "yellow", "yellow", by: nurseD, receivedAt: Now.AddMinutes(-1));
+        var third = await GetAsync(architect);
+        Assert.Contains("Nurse 05: 1/0", Triagers(third, SessionEnvironment.Site1, 0).Concat(Triagers(third, SessionEnvironment.Site1, 1)));
+        Assert.Subset(Triagers(third, SessionEnvironment.Site1, 1).ToHashSet(), Triagers(second, SessionEnvironment.Site1, 1).ToHashSet());
+        Assert.Equal(["Nurse 01: 1/1 remeasured_normal=1"], Triagers(third, SessionEnvironment.Site1, 0).Where(t => t.StartsWith("Nurse 01", StringComparison.Ordinal)));
+
+        // A day later (a wider window, a new session) the codes are the same.
+        var tomorrow = await GetAsync(await CentralAsync("ClinicalArchitect", Now.AddDays(1)), Now.AddDays(1));
+        Assert.Equal(Triagers(third, SessionEnvironment.Site1, 1), Triagers(tomorrow, SessionEnvironment.Site1, 1));
+        Assert.Equal(Triagers(third, SessionEnvironment.Site1, 0), Triagers(tomorrow, SessionEnvironment.Site1, 0));
+
         // No name, user id, staff field or note: a code is all that identifies a triager.
-        var text = second.GetRawText();
-        Assert.Empty(LoweringRateTests.FieldNames(second).Intersect(["triagedBy", "staffId", "userName", "name", "overrideNote", "arrivalId"]));
+        var text = tomorrow.GetRawText();
+        Assert.Empty(LoweringRateTests.FieldNames(tomorrow).Intersect(["triagedBy", "staffId", "userName", "name", "overrideNote", "arrivalId"]));
         Assert.DoesNotContain("user.", text);
         Assert.DoesNotContain("Settled", text);
         foreach (var id in await StaffIdsAsync())
@@ -111,9 +125,9 @@ public sealed class TriagerLoweringTests(SessionEnvironment env) : IClassFixture
         }).Order()];
     }
 
-    private async Task<JsonElement> GetAsync(Browser browser)
+    private async Task<JsonElement> GetAsync(Browser browser, DateTimeOffset? at = null)
     {
-        env.Clock.Now = Now.ToUniversalTime();
+        env.Clock.Now = (at ?? Now).ToUniversalTime();
         var response = await browser.GetAsync(Path);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await Browser.JsonAsync(response);
@@ -144,12 +158,13 @@ public sealed class TriagerLoweringTests(SessionEnvironment env) : IClassFixture
         return browser;
     }
 
-    private async Task<Browser> CentralAsync(string role)
+    private async Task<Browser> CentralAsync(string role, DateTimeOffset? at = null)
     {
-        env.Clock.Now = Now.ToUniversalTime();
+        var now = at ?? Now;
+        env.Clock.Now = now.ToUniversalTime();
         var (browser, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "laptop");
         var staff = await env.NewStaffAsync(role, null, SessionEnvironment.TotpSecret);
-        Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync(SessionEnvironment.UserName(staff), totp: SessionEnvironment.TotpAt(Now))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync(SessionEnvironment.UserName(staff), totp: SessionEnvironment.TotpAt(now))).StatusCode);
         return browser;
     }
 

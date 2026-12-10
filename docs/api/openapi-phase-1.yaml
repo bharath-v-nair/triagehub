@@ -1134,8 +1134,9 @@ paths:
         Per site and every stepped-wedge period that has started: each triager's triages, lowered triages and reasons, with
         the same rule and exclusions as the overview's LoweringFigure. A triager is a stable per-site code ("Nurse 07"):
         per site and role, staff are numbered by their first triage ever received there, so a code never changes between
-        calls and never carries a name or user id. A triager with no triage in a period is not listed in it. Every other
-        role gets 403.
+        calls and never carries a name or user id. A person who triaged in two roles has two codes, and a training-only
+        triager keeps a number but is never listed. A site with one doctor makes "Doctor 01" recognisable: read the codes as
+        patterns, not people. A triager with no triage in a period is not listed in it. Every other role gets 403.
       responses:
         '200':
           content:
@@ -1347,7 +1348,7 @@ components:
         urgent zone than the rules' suggestion; incomplete counts as Yellow), and the lowered ones by reason. A triage from
         before ADR 0023 counts under its joined text mapped to a code. Every triage counts, re-triages included (a patient
         triaged three times adds three); an offline stub triage counts once, as its merged copy once the arrival is
-        registered. Counts only, no staff field.
+        registered. Counts only: no staff field (the per-triager query adds only a triager code).
       required: [triages, lowered, reasons]
       properties:
         triages: { type: integer }

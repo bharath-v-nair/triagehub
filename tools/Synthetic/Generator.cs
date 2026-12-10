@@ -227,10 +227,12 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
             Manifest.Add(new(planted, arrivalId, id, $"confirmed {confirmed} over suggested {suggested} with no reason"));
         }
 
-        // Lowering draws from its own stream, so every other value of the data stays as it was before lowering existed.
+        // Lowering draws from its own stream (deterministic per triage). A lowered arrival is Green from here on (doctor wait,
+        // stay, re-triage interval), and its Green stay can take one more draw from the hour's stream, so later arrivals in
+        // that site-hour may shift. Only at a site on TriageHub: control periods are paper triage, keyed in later.
         var lowering = Rng.For(seed, $"lowering:{id}");
         (string Code, string? Note)? lowered = null;
-        if (planted is null && path == InputPath.Normal && suggested == "yellow" && confirmed == "yellow"
+        if (planted is null && path == InputPath.Normal && siteMode == "triagehub" && suggested == "yellow" && confirmed == "yellow"
             && lowering.Chance(parameters.Number("lowering", "share")))
         {
             var code = lowering.Weighted(parameters.Mix("lowering", "reasons"));
@@ -252,7 +254,8 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
         }
 
         return new(id, performedAt, receivedAt, Ids.Nurse(site), inputs.ToJsonString(), [.. flags], suggested, entry.Result.FiredRules,
-            confirmed, reason, entry.Result.Json, late, path) { OverrideReasonCode = lowered?.Code, OverrideNote = lowered?.Note };
+            confirmed, reason, entry.Result.Json, late, path)
+        { OverrideReasonCode = lowered?.Code, OverrideNote = lowered?.Note };
     }
 
     /// <summary>

@@ -89,7 +89,7 @@ test.describe('S8 seven-site overview', () => {
     const s05 = rows.filter({ hasText: 'S05' });
     await expect(s05).toContainText('Control');
     await expect(s05).toContainText('Switches 28 Nov');
-    await expect(s05).toContainText('23 min');
+    await expect(s05).toContainText('24 min');
   });
 
   test('the wedge is a staircase: TriageHub from period n at site n, planned periods without numbers', async ({

@@ -75,7 +75,7 @@ public partial class GeneratorTests
             if (Rank(t.Confirmed) < Rank(t.Suggested))
             {
                 // ADR 0023: a Nurse lowers Yellow to Green only, with a reason code; never Red, never on a fail-safe path.
-                Assert.Equal(("yellow", "green", InputPath.Normal), (t.Suggested, t.Confirmed, t.Path));
+                Assert.Equal(("yellow", "green", InputPath.Normal, "triagehub"), (t.Suggested, t.Confirmed, t.Path, a.SiteMode));
                 Assert.Contains(t.OverrideReasonCode, Reasons);
                 Assert.Null(t.OverrideReason);
             }
