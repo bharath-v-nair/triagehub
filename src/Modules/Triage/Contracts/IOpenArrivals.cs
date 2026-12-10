@@ -9,10 +9,14 @@ public sealed record TriageAlertRef(Guid TriageId, string[] Reasons, string Conf
 /// null is "not seen"; <see cref="ResponsibleDoctorId"/> is "With" (ADR 0020 §3). <see cref="RetriageDueAt"/> is the due time the
 /// timer runs from (as <c>GET /board/retriage</c>, failing safe), null while the timer does not run (before the first triage).
 /// <see cref="TriagedBy"/> and <see cref="TriagedByRole"/> are the latest triage's author and role (ADR 0022 §2), null before it.
+/// <see cref="Decision"/> is the doctor's disposition of a patient who has not left the ED yet (ADR 0025), else null.
 /// </summary>
 public sealed record OpenArrival(Guid ArrivalId, string? Zone, string Stage, string Status, DateTimeOffset? NextRetriageDueAt,
     string TimerState, string? MainComplaint, TriageAlertRef? Alert, DateTimeOffset? FirstDoctorAt = null, Guid? ResponsibleDoctorId = null,
-    DateTimeOffset? RetriageDueAt = null, Guid? TriagedBy = null, string? TriagedByRole = null);
+    DateTimeOffset? RetriageDueAt = null, Guid? TriagedBy = null, string? TriagedByRole = null, DecisionRef? Decision = null);
+
+/// <summary>A disposition (the doctor's decision) and when it was made: the start of the boarding clock for an admission (ADR 0025 §6).</summary>
+public sealed record DecisionRef(string Kind, DateTimeOffset At);
 
 /// <summary>Every open arrival of a site for the board (ADR 0018); runs in the request transaction under its site scope.</summary>
 public interface IOpenArrivals

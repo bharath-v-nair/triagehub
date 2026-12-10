@@ -154,7 +154,7 @@ export function boardRows(
         status,
         noSignsOfLife: status === 'awaiting_death_confirmation',
         doctorId,
-        seen: !!doctorId || stage === 'seen' || status === 'in_treatment',
+        seen: !!doctorId || stage === 'seen' || status === 'in_treatment' || status === 'decided',
         triagedByName: i.triagedByName ?? null,
         triagedByRole: i.triagedByRole ?? null,
       };

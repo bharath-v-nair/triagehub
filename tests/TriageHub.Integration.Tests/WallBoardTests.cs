@@ -16,7 +16,7 @@ public sealed class WallBoardTests(SessionEnvironment env) : IClassFixture<Sessi
 {
     /// <summary>Every field a wall board item may carry; a new field is a decision, not an accident.</summary>
     private static readonly string[] ItemFields =
-        ["token", "zone", "arrivedAt", "waitingMinutes", "timerState", "nextRetriageDueAt", "stage", "status", "withDoctor", "rulesZone", "alert"];
+        ["token", "zone", "arrivedAt", "waitingMinutes", "timerState", "nextRetriageDueAt", "stage", "status", "withDoctor", "rulesZone", "alert", "decision", "decidedAt"];
 
     private static readonly string[] PatientWords =
         ["name", "complaint", "age", "sex", "uhid", "phone", "address", "aadhaar", "mark", "relation", "broughtby", "dob", "birth", "arrival", "patient", "reasons", "id", "display", "first", "last"];
@@ -97,10 +97,17 @@ public sealed class WallBoardTests(SessionEnvironment env) : IClassFixture<Sessi
         await TriageAsync(nurse, closed, now, "green", "green");
         await Expect(TriageTests.PostAsync(doctor, $"/api/v1/arrivals/{red}/seen", new { }), HttpStatusCode.NoContent);
         await Expect(TriageTests.PostAsync(doctor, $"/api/v1/arrivals/{closed}/disposition", new { kind = "discharged" }), HttpStatusCode.Created);
+        await Expect(TriageTests.PostAsync(nurse, $"/api/v1/arrivals/{closed}/left-ed", new { }), HttpStatusCode.Created);
+        // Decided but not left (ADR 0025 §7): stays on the TV, saying only "admitted".
+        var (boarder, boarderToken) = await TriageTests.RegisterAsync(desk);
+        await TriageAsync(nurse, boarder, now, "green", "green");
+        await Expect(TriageTests.PostAsync(doctor, $"/api/v1/arrivals/{boarder}/disposition", new { kind = "admitted_icu" }), HttpStatusCode.Created);
 
         var items = Items(await ReadAsync(await WallBoardAsync(SessionEnvironment.Site1)));
 
         Assert.Null(Item(items, closedToken));
+        Assert.Equal("admitted", Item(items, boarderToken)!.Value.GetProperty("decision").GetString());
+        Assert.Equal("decided", Item(items, boarderToken)!.Value.GetProperty("status").GetString());
         var redItem = Item(items, redToken)!.Value;
         Assert.Equal("red", redItem.GetProperty("zone").GetString());
         Assert.Equal("seen", redItem.GetProperty("stage").GetString());

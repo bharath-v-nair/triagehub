@@ -103,10 +103,13 @@ describe('boardRows: "With" and the rules zone', () => {
       item({ responsibleDoctorId: 'dr-1' }),
       item({ stage: 'seen' }),
       item({ status: 'in_treatment' }),
+      // A decided patient still in the ED (ADR 0025): a doctor has decided, so the doctor wait has stopped.
+      item({ status: 'decided', stage: 'decided' }),
       item(),
     ]);
     expect(rows.map((r) => [r.doctorId, r.seen])).toEqual([
       ['dr-1', true],
+      [null, true],
       [null, true],
       [null, true],
       [null, false],

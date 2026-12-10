@@ -18,6 +18,9 @@ public sealed record ArrivalSeenChange(Guid ArrivalId, string? Status);
 
 public sealed record DispositionRecordedChange(Guid ArrivalId, string? Kind, string? Zone);
 
+/// <summary>The patient left the ED (ADR 0025): the arrival is closed and leaves the boards.</summary>
+public sealed record LeftEdChange(Guid ArrivalId);
+
 public sealed record AssessmentRecordedChange(Guid ArrivalId, Guid AssessmentId, Guid? SupersedesId);
 
 public sealed record TreatmentRecordedChange(Guid ArrivalId, Guid EntryId, Guid? AmendsId);
@@ -64,6 +67,7 @@ public static class Changes
         ["StubMerged"] = typeof(StubMergedChange),
         ["ArrivalSeen"] = typeof(ArrivalSeenChange),
         ["DispositionRecorded"] = typeof(DispositionRecordedChange),
+        ["LeftEd"] = typeof(LeftEdChange),
         ["AssessmentRecorded"] = typeof(AssessmentRecordedChange),
         ["TreatmentRecorded"] = typeof(TreatmentRecordedChange),
         ["MlcChanged"] = typeof(MlcChangedChange),
@@ -98,13 +102,15 @@ public static class Changes
 
     /// <summary>
     /// Where a token shows on the display (ADR 0016). Red has no public queue, so a Red token shows only as with a doctor;
-    /// a closed arrival or one awaiting death confirmation leaves the screen; anything unexpected shows as waiting for
+    /// a closed arrival or one awaiting death confirmation leaves the screen; a decided one still in the ED shows as with a doctor
+    /// (a death decision leaves the screen) (ADR 0025); anything unexpected shows as waiting for
     /// triage, so a patient is never hidden by a value the display does not know.
     /// </summary>
     public static DisplayTokenChanged ForDisplay(string token, string? status, string? zone) => status switch
     {
         "closed" or "awaiting_death_confirmation" => new(token, null, "removed"),
-        "in_treatment" => new(token, null, "with_doctor"),
+        "decided" when zone == "black" => new(token, null, "removed"),
+        "in_treatment" or "decided" => new(token, null, "with_doctor"),
         _ when zone == "red" => new(token, null, "with_doctor"),
         _ when zone is "yellow" or "green" => new(token, zone, "waiting"),
         _ => new(token, null, "waiting"),

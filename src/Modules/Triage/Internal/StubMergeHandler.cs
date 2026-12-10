@@ -48,7 +48,7 @@ internal sealed class StubMergeHandler(TriageDbContext db, IArrivals arrivals, I
 
         await TriageEndpoints.LockAsync(transaction, arrival.Id, cancellationToken);
         var now = time.GetUtcNow();
-        var disposed = await db.Dispositions.AnyAsync(d => d.ArrivalId == arrival.Id, cancellationToken);
+        var disposed = await TriageEndpoints.FinishedAsync(db, arrival.Id, cancellationToken);
         var seq = await db.Triages.Where(t => t.ArrivalId == arrival.Id && t.SiteId == arrival.SiteId).Select(t => (int?)t.Seq).MaxAsync(cancellationToken) ?? 0;
         foreach (var (conflictId, triageId) in stubs)
         {

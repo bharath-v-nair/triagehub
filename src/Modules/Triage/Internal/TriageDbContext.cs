@@ -86,10 +86,10 @@ internal sealed class ArrivalState
 
     public DateTimeOffset? NextRetriageDueAt { get; set; }
 
-    /// <summary>registered, triaged, seen, closed.</summary>
+    /// <summary>registered, triaged, seen, decided, closed.</summary>
     public required string Stage { get; set; }
 
-    /// <summary>waiting, in_treatment, awaiting_death_confirmation, closed (LLD §4.3).</summary>
+    /// <summary>waiting, in_treatment, awaiting_death_confirmation, decided (a disposition, still in the ED), closed (left the ED) (LLD §4.3, ADR 0025).</summary>
     public required string Status { get; set; }
 
     public string MlcStatus { get; set; } = "none";
@@ -167,6 +167,31 @@ internal sealed class Disposition
     public string? Note { get; init; }
 
     /// <summary>e.g. <c>clock_skew</c> (review S3).</summary>
+    public required string[] ValidationFlags { get; init; }
+
+    public string? Signature { get; init; }
+}
+
+/// <summary>
+/// The patient physically left the ED (ADR 0025), one per arrival, after the disposition; only this closes the arrival. Recorded by a
+/// nurse or a doctor; an absconded disposition writes it at the same time. Append-only.
+/// </summary>
+internal sealed class EdExit
+{
+    public Guid ArrivalId { get; init; }
+
+    public Guid SiteId { get; init; }
+
+    public DateTimeOffset At { get; init; }
+
+    public DateTimeOffset ReceivedAt { get; init; }
+
+    public Guid RecordedBy { get; init; }
+
+    /// <summary>Nurse or Doctor.</summary>
+    public required string RecordedByRole { get; init; }
+
+    /// <summary>e.g. <c>clock_skew</c>, <c>left_before_decision</c>, <c>migrated_combined_disposition</c>.</summary>
     public required string[] ValidationFlags { get; init; }
 
     public string? Signature { get; init; }
@@ -276,6 +301,8 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
 
     public DbSet<Disposition> Dispositions => Set<Disposition>();
 
+    public DbSet<EdExit> Exits => Set<EdExit>();
+
     public DbSet<DoctorAssessment> Assessments => Set<DoctorAssessment>();
 
     public DbSet<TreatmentEntry> Treatments => Set<TreatmentEntry>();
@@ -316,8 +343,8 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
             state.ToTable("arrival_state", table =>
             {
                 table.HasCheckConstraint("ck_arrival_state_zone", "current_zone in ('red', 'yellow', 'green', 'black')");
-                table.HasCheckConstraint("ck_arrival_state_stage", "stage in ('registered', 'triaged', 'seen', 'closed')");
-                table.HasCheckConstraint("ck_arrival_state_status", "status in ('waiting', 'in_treatment', 'awaiting_death_confirmation', 'closed')");
+                table.HasCheckConstraint("ck_arrival_state_stage", "stage in ('registered', 'triaged', 'seen', 'decided', 'closed')");
+                table.HasCheckConstraint("ck_arrival_state_status", "status in ('waiting', 'in_treatment', 'awaiting_death_confirmation', 'decided', 'closed')");
             });
             state.HasKey(s => s.ArrivalId);
             state.Property(s => s.ArrivalId).ValueGeneratedNever();
@@ -331,6 +358,12 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
             disposition.HasKey(d => d.ArrivalId);
             disposition.Property(d => d.ArrivalId).ValueGeneratedNever();
             disposition.Property(d => d.Note).IsIdentifying();
+        });
+        modelBuilder.Entity<EdExit>(exit =>
+        {
+            exit.ToTable("ed_exit", table => table.HasCheckConstraint("ck_ed_exit_role", "recorded_by_role in ('Nurse', 'Doctor')"));
+            exit.HasKey(e => e.ArrivalId);
+            exit.Property(e => e.ArrivalId).ValueGeneratedNever();
         });
         modelBuilder.Entity<DoctorAssessment>(assessment =>
         {

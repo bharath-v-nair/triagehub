@@ -469,7 +469,7 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
         Assert.Equal("admitted_ward", await ScalarAsync($"select kind from triage.disposition where arrival_id = '{arrival}'"));
         Assert.Equal("1", await ScalarAsync($"select count(*) from platform.sync_conflict where arrival_id = '{arrival}' and kind = 'second_disposition' and status = 'open'"));
         Assert.Equal("discharged", await ScalarAsync($"select payload->>'kind' from platform.sync_conflict where arrival_id = '{arrival}'"));
-        Assert.Equal("closed|closed|green", await ScalarAsync($"select status || '|' || stage || '|' || current_zone from triage.arrival_state where arrival_id = '{arrival}'"));
+        Assert.Equal("decided|decided|green", await ScalarAsync($"select status || '|' || stage || '|' || current_zone from triage.arrival_state where arrival_id = '{arrival}'"));
         Assert.Equal((int.Parse(version) + 1).ToString(), await ScalarAsync($"select version from registration.arrival where id = '{arrival}'"));
         Assert.Equal(1, await OutboxCountAsync("DispositionRecorded", arrival));
     }
@@ -487,7 +487,7 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
         Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(doctor, $"/api/v1/arrivals/{arrival}/disposition", new { kind = "died" })).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await PostAsync(doctor, $"/api/v1/arrivals/{arrival}/disposition", new { kind = "died_in_ed" })).StatusCode);
 
-        Assert.Equal("black|closed", await ScalarAsync($"select current_zone || '|' || status from triage.arrival_state where arrival_id = '{arrival}'"));
+        Assert.Equal("black|decided", await ScalarAsync($"select current_zone || '|' || status from triage.arrival_state where arrival_id = '{arrival}'"));
         Assert.Equal("0", await ScalarAsync($"select count(*) from platform.sync_conflict where arrival_id = '{arrival}'"));
     }
 
@@ -508,7 +508,7 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
     }
 
     [Fact]
-    public async Task A_triage_after_the_disposition_is_kept_flagged_and_does_not_reopen_the_arrival()
+    public async Task A_triage_after_a_death_decision_is_kept_flagged_and_keeps_black()
     {
         var desk = await SignedInAsync("DEO", SessionEnvironment.Site1, kind: "desk");
         var nurse = await SignedInAsync("Nurse", SessionEnvironment.Site1);
@@ -519,7 +519,7 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
         var triage = await Browser.JsonAsync(await PostAsync(nurse, $"/api/v1/arrivals/{arrival}/triages", Triage(env.Clock.Now)));
 
         Assert.Contains("after_disposition", triage.GetProperty("validationFlags").EnumerateArray().Select(f => f.GetString()));
-        Assert.Equal("black|closed", await ScalarAsync($"select current_zone || '|' || status from triage.arrival_state where arrival_id = '{arrival}'"));
+        Assert.Equal("black|decided", await ScalarAsync($"select current_zone || '|' || status from triage.arrival_state where arrival_id = '{arrival}'"));
     }
 
     [Fact]
@@ -644,6 +644,7 @@ public sealed class TriageTests(SessionEnvironment env) : IClassFixture<SessionE
         await PostAsync(nurse, $"/api/v1/arrivals/{closed}/triages", Triage(start, "red", "red", Inputs(i => i["heartRate"] = 130)));
         await PostAsync(doctor, $"/api/v1/arrivals/{treated}/seen", new { });
         await PostAsync(doctor, $"/api/v1/arrivals/{closed}/disposition", new { kind = "admitted_icu" });
+        await PostAsync(nurse, $"/api/v1/arrivals/{closed}/left-ed", new { });
 
         async Task<Dictionary<Guid, JsonElement>> ListAsync(Browser browser)
         {

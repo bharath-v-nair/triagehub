@@ -40,7 +40,8 @@ internal static class ArrivalDetailEndpoints
         var assessments = await db.Assessments.AsNoTracking().Where(a => a.ArrivalId == arrivalId).OrderByDescending(a => a.PerformedAt).ThenByDescending(a => a.Id).ToListAsync(cancel);
         var treatments = await db.Treatments.AsNoTracking().Where(t => t.ArrivalId == arrivalId).OrderBy(t => t.GivenAt).ThenBy(t => t.Id).ToListAsync(cancel);
         var mlc = await db.MlcEvents.AsNoTracking().Where(m => m.ArrivalId == arrivalId).OrderBy(m => m.ReceivedAt).ThenBy(m => m.Id).ToListAsync(cancel);
-        var disposition = await db.Dispositions.AsNoTracking().Where(d => d.ArrivalId == arrivalId).Select(d => d.Kind).FirstOrDefaultAsync(cancel);
+        var decision = await db.Dispositions.AsNoTracking().Where(d => d.ArrivalId == arrivalId).Select(d => new { d.Kind, d.At }).FirstOrDefaultAsync(cancel);
+        var leftEdAt = await db.Exits.AsNoTracking().Where(e => e.ArrivalId == arrivalId).Select(e => (DateTimeOffset?)e.At).FirstOrDefaultAsync(cancel);
         var uhid = await arrivals.UhidAsync(arrivalId, cancel);
         var triagers = await staff.DisplayNamesAsync(author.SiteId, [.. triages.Select(t => t.TriagedBy).Distinct()], cancel);
 
@@ -75,7 +76,10 @@ internal static class ArrivalDetailEndpoints
             assessments = assessments.Select(a => DoctorEndpoints.Assessment(a, superseded.Contains(a.Id))),
             treatments = treatments.Select(t => DoctorEndpoints.Treatment(t, [.. amendedBy[t.Id]])),
             mlcEvents = mlc.Select(MlcEndpoints.Event),
-            disposition,
+            disposition = decision?.Kind,
+            // ADR 0025: the decision's time starts the boarding clock; Left ED ends the visit.
+            decidedAt = decision?.At,
+            leftEdAt,
             ehealthLink = ehealth.PatientRecordLink(uhid),
         });
     }

@@ -94,8 +94,10 @@ internal static class TriageEndpoints
             flags.Add("remark_too_long");
         }
 
-        var disposed = await db.Dispositions.AnyAsync(d => d.ArrivalId == targetId, cancel);
-        if (disposed)
+        // A re-triage of a decided patient still in the ED is normal (a boarder is observed); one after a death decision or after the patient
+        // left the ED is kept and raises the alert (ADR 0025 §7).
+        var finished = await FinishedAsync(db, targetId, cancel);
+        if (finished)
         {
             flags.Add("after_disposition");
         }
@@ -133,7 +135,7 @@ internal static class TriageEndpoints
             Signature = author.Signature,
         };
         db.Triages.Add(triage);
-        if (arrival is not null && !disposed)
+        if (arrival is not null && !finished)
         {
             await ApplyAsync(db, arrival, triage, verdict.Zone, verdict.RetriageMinutes, cancel);
         }
@@ -227,6 +229,14 @@ internal static class TriageEndpoints
     /// <summary>A <c>TriageAlert</c>'s reasons; one rule for the change and for the board's reload (ADR 0018). Empty: no alert.</summary>
     internal static string[] AlertReasons(bool mismatch, string? serverZone, string confirmedZone, IEnumerable<string> flags) =>
         [.. (mismatch ? new[] { "mismatch" } : []).Concat(MoreUrgent(serverZone, confirmedZone) ? ["more_urgent"] : []).Concat(flags.Intersect(AlertFlags))];
+
+    /// <summary>
+    /// The visit is over for the clinical record: a death decision (Black, ADR 0015 B10) or the patient left the ED (ADR 0025). A triage then is
+    /// kept and flagged but changes no zone or timer; before that, a decided patient is still in the ED and a triage applies as usual.
+    /// </summary>
+    internal static async Task<bool> FinishedAsync(TriageDbContext db, Guid arrivalId, CancellationToken cancel) =>
+        await db.Dispositions.AnyAsync(d => d.ArrivalId == arrivalId && (d.Kind == "died_in_ed" || d.Kind == "brought_dead"), cancel)
+        || await db.Exits.AnyAsync(e => e.ArrivalId == arrivalId, cancel);
 
     /// <summary>The arrival's state row, made on first use: waiting, or awaiting a doctor when the desk flagged brought dead (ADR 0015 B10).</summary>
     internal static async Task<ArrivalState> StateAsync(TriageDbContext db, ArrivalRef arrival, CancellationToken cancel)
