@@ -107,7 +107,7 @@ public sealed class ArrivalDetailTests(SessionEnvironment env) : IClassFixture<S
     }
 
     [Fact]
-    public async Task A_disposition_closes_the_view_and_bumps_the_etag()
+    public async Task A_disposition_then_left_ed_closes_the_view_and_each_bumps_the_etag()
     {
         var desk = await SignedInAsync("DEO", SessionEnvironment.Site1);
         var doctor = await SignedInAsync("Doctor", SessionEnvironment.Site1);
@@ -116,10 +116,15 @@ public sealed class ArrivalDetailTests(SessionEnvironment env) : IClassFixture<S
 
         await Expect(TriageTests.PostAsync(doctor, $"/api/v1/arrivals/{arrival}/disposition", new { kind = "discharged" }), HttpStatusCode.Created);
 
+        var decided = await DetailAsync(doctor, arrival);
+        await Expect(TriageTests.PostAsync(doctor, $"/api/v1/arrivals/{arrival}/left-ed", new { }), HttpStatusCode.Created);
         var detail = await DetailAsync(doctor, arrival);
+
         Assert.Equal("discharged", detail.GetProperty("disposition").GetString());
+        Assert.Equal("decided", decided.GetProperty("status").GetString());
         Assert.Equal("closed", detail.GetProperty("status").GetString());
-        Assert.True(detail.GetProperty("version").GetInt32() > before);
+        Assert.True(decided.GetProperty("version").GetInt32() > before);
+        Assert.True(detail.GetProperty("version").GetInt32() > decided.GetProperty("version").GetInt32());
     }
 
     [Fact]

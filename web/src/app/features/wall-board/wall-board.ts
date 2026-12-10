@@ -5,6 +5,7 @@ import {
   type BoardRow,
   type Need,
   boardRows,
+  decisionOf,
   fitColumn,
   hasAlert,
   needs,
@@ -55,6 +56,8 @@ export function wallRows(items: WallBoardItem[], now: number): WallRow[] {
       timer: i.arrivedAt ? r.timer : 'critical',
       doctorId: null,
       withDoctor: i.withDoctor ?? null,
+      // The TV has only "admitted" or "other" (ADR 0025 §7): "admitted" waits for a bed; "other" has no words, so "Decided".
+      decision: i.decision ? decisionOf(i.decision, i.decidedAt ?? '') : null,
     };
   });
 }

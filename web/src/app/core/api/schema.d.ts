@@ -1276,7 +1276,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record disposition and close the arrival (doctor only) */
+        /**
+         * Record the disposition, the doctor's decision (doctor only)
+         * @description ADR 0025: the arrival becomes decided and stays on the boards until Left ED. Absconded is decision and Left ED at once (status closed). A death decision sets Black and stops the re-triage timer.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1303,7 +1306,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Closed */
+                /** @description Decided (closed for absconded) */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -1311,6 +1314,64 @@ export interface paths {
                     content?: never;
                 };
                 /** @description A disposition already exists; this one is kept as a sync_conflict row (ADR 0015 B7) */
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/arrivals/{arrivalId}/left-ed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the patient left the ED, which closes the arrival (nurse or doctor)
+         * @description ADR 0025: once, after the disposition. 409 decision_required with no disposition yet (the patient stays on the boards); 409 left_ed_exists for a second one. A time before the decision is stored as the decision time and flagged left_before_decision.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-made UUIDv7 command id; a resend of the same request returns the first result (a stored 2xx as 200, with Idempotent-Replayed). The same key with a different method, path or body, or a key already used at another site, gets 422. A missing or non-UUIDv7 key gets 400. Receipts are kept 30 days. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                    /** @description Author of the command; authorised against the author's device_session as it stood at creation (ADR 0015 B5) */
+                    "X-Staff-Id": components["parameters"]["StaffId"];
+                    /** @description Signature over method, path, Idempotency-Key and body hash with the author's per-shift device-session key; sent online and offline */
+                    "X-Command-Signature": components["parameters"]["CommandSignature"];
+                    /** @description Sent only on user-initiated calls; only these reset the 15-minute idle timer (sync worker calls omit it) */
+                    "X-User-Activity"?: components["parameters"]["UserActivity"];
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    arrivalId: components["parameters"]["ArrivalId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RecordLeftEd"];
+                };
+            };
+            responses: {
+                /** @description Closed */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                /** @description decision_required or left_ed_exists */
                 409: components["responses"]["Problem"];
             };
         };
@@ -2410,7 +2471,7 @@ export interface paths {
         };
         /**
          * Lowering rate per triager (ADR 0023 §6; ClinicalArchitect only; audited cross-site read; API only, no screen)
-         * @description Per site and every stepped-wedge period that has started: each triager's triages, lowered triages and reasons, with the same rule and exclusions as the overview's LoweringFigure. A triager is a stable per-site code ("Nurse 07"): per site and role, staff are numbered by their first triage ever received there, so a code never changes between calls and never carries a name or user id. A triager with no triage in a period is not listed in it. Every other role gets 403.
+         * @description Per site and every stepped-wedge period that has started: each triager's triages, lowered triages and reasons, with the same rule and exclusions as the overview's LoweringFigure. A triager is a stable per-site code ("Nurse 07"): per site and role, staff are numbered by their first triage ever received there, so a code never changes between calls and never carries a name or user id. A person who triaged in two roles has two codes, and a training-only triager keeps a number but is never listed. A site with one doctor makes "Doctor 01" recognisable: read the codes as patterns, not people. A triager with no triage in a period is not listed in it. Every other role gets 403.
          */
         get: {
             parameters: {
@@ -2537,7 +2598,7 @@ export interface components {
                 }[];
             }[];
         };
-        /** @description ADR 0023 §6: a site-period's triages (by IST day of clinical time, training left out), how many were lowered (a less urgent zone than the rules' suggestion; incomplete counts as Yellow), and the lowered ones by reason. A triage from before ADR 0023 counts under its joined text mapped to a code. Every triage counts, re-triages included (a patient triaged three times adds three); an offline stub triage counts once, as its merged copy once the arrival is registered. Counts only, no staff field. */
+        /** @description ADR 0023 §6: a site-period's triages (by IST day of clinical time, training left out), how many were lowered (a less urgent zone than the rules' suggestion; incomplete counts as Yellow), and the lowered ones by reason. A triage from before ADR 0023 counts under its joined text mapped to a code. Every triage counts, re-triages included (a patient triaged three times adds three); an offline stub triage counts once, as its merged copy once the arrival is registered. Counts only: no staff field (the per-triager query adds only a triager code). */
         LoweringFigure: {
             triages: number;
             lowered: number;
@@ -2734,8 +2795,11 @@ export interface components {
             token?: string;
             /** Format: date-time */
             arrivedAt?: string;
-            /** @enum {string} */
-            status?: "waiting" | "in_treatment" | "awaiting_death_confirmation" | "closed";
+            /**
+             * @description decided: a disposition, not yet left the ED (ADR 0025)
+             * @enum {string}
+             */
+            status?: "waiting" | "in_treatment" | "awaiting_death_confirmation" | "decided" | "closed";
             currentZone?: components["schemas"]["Zone"];
             /** Format: date-time */
             nextRetriageDueAt?: string | null;
@@ -2766,6 +2830,16 @@ export interface components {
             treatments?: components["schemas"]["TreatmentEntry"][];
             mlcEvents?: components["schemas"]["MlcEvent"][];
             disposition?: components["schemas"]["DispositionKind"];
+            /**
+             * Format: date-time
+             * @description When the disposition was made; starts the boarding clock for an admission (ADR 0025)
+             */
+            decidedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the patient left the ED; null while still in the ED (ADR 0025)
+             */
+            leftEdAt?: string | null;
             /**
              * Format: uri
              * @description "Open in eHealth" by UHID; null while UHID pending
@@ -2933,6 +3007,13 @@ export interface components {
         RecordDisposition: {
             kind: components["schemas"]["DispositionKind"];
             note?: string | null;
+            /**
+             * Format: date-time
+             * @description Device time; defaults to receipt
+             */
+            performedAt?: string | null;
+        };
+        RecordLeftEd: {
             /**
              * Format: date-time
              * @description Device time; defaults to receipt
@@ -3144,13 +3225,19 @@ export interface components {
              */
             nextRetriageDueAt?: string | null;
             /** @enum {string} */
-            stage?: "registered" | "triaged" | "seen" | "closed";
+            stage?: "registered" | "triaged" | "seen" | "decided" | "closed";
             /**
-             * @description awaiting_death_confirmation: flagged "no signs of life · doctor now" at the desk (ADR 0015 B10, ADR 0019 §12)
+             * @description awaiting_death_confirmation: flagged "no signs of life · doctor now" at the desk (ADR 0015 B10, ADR 0019 §12); decided: a disposition, not yet left the ED (ADR 0025)
              * @enum {string}
              */
-            status?: "waiting" | "in_treatment" | "awaiting_death_confirmation";
+            status?: "waiting" | "in_treatment" | "awaiting_death_confirmation" | "decided";
             version?: number;
+            /** @description The disposition of a patient still in the ED (ADR 0025 §7); null before the decision */
+            decision?: {
+                kind: components["schemas"]["DispositionKind"];
+                /** Format: date-time */
+                at: string;
+            } | null;
             /** @description The latest triage's TriageAlert, so a board opened after the alert still shows it (ADR 0018); null when it raised none */
             alert?: components["schemas"]["BoardAlert"] | null;
         };
@@ -3168,9 +3255,9 @@ export interface components {
             token?: string;
             zone?: components["schemas"]["Zone"];
             /** @enum {string} */
-            status?: "waiting" | "in_treatment" | "awaiting_death_confirmation";
+            status?: "waiting" | "in_treatment" | "awaiting_death_confirmation" | "decided";
             /** @enum {string} */
-            stage?: "registered" | "triaged" | "seen" | "closed";
+            stage?: "registered" | "triaged" | "seen" | "decided" | "closed";
             /** Format: date-time */
             nextRetriageDueAt?: string;
             /**
@@ -3188,9 +3275,9 @@ export interface components {
             /** Format: uuid */
             entityId: string;
             /** @enum {string} */
-            type: "ArrivalRegistered" | "TriageRecorded" | "TriageAlert" | "StubMerged" | "ArrivalSeen" | "DispositionRecorded" | "ArrivalPatientLinked" | "RetriageDue";
+            type: "ArrivalRegistered" | "TriageRecorded" | "TriageAlert" | "StubMerged" | "ArrivalSeen" | "DispositionRecorded" | "LeftEd" | "ArrivalPatientLinked" | "RetriageDue";
             /** @description null for a type this client does not know; reload that arrival */
-            data?: (components["schemas"]["ArrivalRegisteredChange"] | components["schemas"]["TriageRecordedChange"] | components["schemas"]["TriageAlertChange"] | components["schemas"]["StubMergedChange"] | components["schemas"]["ArrivalSeenChange"] | components["schemas"]["DispositionRecordedChange"] | components["schemas"]["ArrivalPatientLinkedChange"] | components["schemas"]["RetriageDueChange"]) | null;
+            data?: (components["schemas"]["ArrivalRegisteredChange"] | components["schemas"]["TriageRecordedChange"] | components["schemas"]["TriageAlertChange"] | components["schemas"]["StubMergedChange"] | components["schemas"]["ArrivalSeenChange"] | components["schemas"]["DispositionRecordedChange"] | components["schemas"]["LeftEdChange"] | components["schemas"]["ArrivalPatientLinkedChange"] | components["schemas"]["RetriageDueChange"]) | null;
         };
         ArrivalRegisteredChange: {
             /** Format: uuid */
@@ -3240,6 +3327,10 @@ export interface components {
             arrivalId?: string;
             kind?: string;
             zone?: string | null;
+        };
+        LeftEdChange: {
+            /** Format: uuid */
+            arrivalId?: string;
         };
         ArrivalPatientLinkedChange: {
             /** Format: uuid */
@@ -3294,6 +3385,13 @@ export interface components {
             rulesZone?: "red" | "yellow" | "green" | null;
             /** @description The latest triage raised a TriageAlert (ADR 0018); a flag only, never its reasons */
             alert: boolean;
+            /**
+             * @description Decided, not yet left the ED (ADR 0025): admitted (waiting for a bed) or other; never the kind itself
+             * @enum {string|null}
+             */
+            decision?: "admitted" | "other" | null;
+            /** Format: date-time */
+            decidedAt?: string | null;
         };
         /** @description Hub method "wallChanged" to staff wall boards: the newest feed version, nothing else; the screen reloads GET /wall-board. */
         WallChanged: {

@@ -572,7 +572,8 @@ paths:
   /arrivals/{arrivalId}/disposition:
     post:
       tags: [Board]
-      summary: Record disposition and close the arrival (doctor only)
+      summary: Record the disposition, the doctor's decision (doctor only)
+      description: 'ADR 0025: the arrival becomes decided and stays on the boards until Left ED. Absconded is decision and Left ED at once (status closed). A death decision sets Black and stops the re-triage timer.'
       parameters:
         - $ref: '#/components/parameters/ArrivalId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -586,8 +587,30 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/RecordDisposition' }
       responses:
-        '201': { description: Closed }
+        '201': { description: 'Decided (closed for absconded)' }
         '409': { description: 'A disposition already exists; this one is kept as a sync_conflict row (ADR 0015 B7)', $ref: '#/components/responses/Problem' }
+  /arrivals/{arrivalId}/left-ed:
+    post:
+      tags: [Board]
+      summary: Record that the patient left the ED, which closes the arrival (nurse or doctor)
+      description: 'ADR 0025: once, after the disposition. 409 decision_required with no disposition yet (the patient stays on the boards); 409 left_ed_exists for a second one. A time before the decision is stored as the decision time and flagged left_before_decision.'
+      parameters:
+        - $ref: '#/components/parameters/ArrivalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/StaffId'
+        - $ref: '#/components/parameters/CommandSignature'
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordLeftEd' }
+      responses:
+        '201': { description: Closed }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'decision_required or left_ed_exists', $ref: '#/components/responses/Problem' }
 
   /arrivals/{arrivalId}/previous-visits:
     get:
@@ -1476,7 +1499,7 @@ components:
         patientLabel: { type: string, description: 'Name, or "Unknown male ~40" for an unknown patient (ADR 0017); initials for a patient of another site' }
         token: { type: string, description: 'Online: the site''s daily number, "001"; offline: the device-prefixed token, kept as sent' }
         arrivedAt: { type: string, format: date-time }
-        status: { type: string, enum: [waiting, in_treatment, awaiting_death_confirmation, closed] }
+        status: { type: string, enum: [waiting, in_treatment, awaiting_death_confirmation, decided, closed], description: 'decided: a disposition, not yet left the ED (ADR 0025)' }
         currentZone: { $ref: '#/components/schemas/Zone', nullable: true }
         nextRetriageDueAt: { type: string, format: date-time, nullable: true }
         version: { type: integer }
@@ -1502,6 +1525,8 @@ components:
             treatments: { type: array, items: { $ref: '#/components/schemas/TreatmentEntry' }, description: Originals and amendments }
             mlcEvents: { type: array, items: { $ref: '#/components/schemas/MlcEvent' } }
             disposition: { $ref: '#/components/schemas/DispositionKind', nullable: true }
+            decidedAt: { type: string, format: date-time, nullable: true, description: 'When the disposition was made; starts the boarding clock for an admission (ADR 0025)' }
+            leftEdAt: { type: string, format: date-time, nullable: true, description: 'When the patient left the ED; null while still in the ED (ADR 0025)' }
             ehealthLink: { type: string, format: uri, nullable: true, description: '"Open in eHealth" by UHID; null while UHID pending' }
     TriageInputs:
       type: object
@@ -1592,6 +1617,10 @@ components:
       properties:
         kind: { $ref: '#/components/schemas/DispositionKind' }
         note: { type: string, nullable: true }
+        performedAt: { type: string, format: date-time, nullable: true, description: Device time; defaults to receipt }
+    RecordLeftEd:
+      type: object
+      properties:
         performedAt: { type: string, format: date-time, nullable: true, description: Device time; defaults to receipt }
     PreviousVisit:
       type: object
@@ -1751,9 +1780,17 @@ components:
         waitingMinutes: { type: integer }
         timerState: { type: string, enum: [on_time, due_soon, overdue, critical] }
         nextRetriageDueAt: { type: string, format: date-time, nullable: true, description: 'The due time the timer runs from (as GET /board/retriage, failing safe), so a device keeps counting offline (review S12); null before the first triage' }
-        stage: { type: string, enum: [registered, triaged, seen, closed] }
-        status: { type: string, enum: [waiting, in_treatment, awaiting_death_confirmation], description: 'awaiting_death_confirmation: flagged "no signs of life · doctor now" at the desk (ADR 0015 B10, ADR 0019 §12)' }
+        stage: { type: string, enum: [registered, triaged, seen, decided, closed] }
+        status: { type: string, enum: [waiting, in_treatment, awaiting_death_confirmation, decided], description: 'awaiting_death_confirmation: flagged "no signs of life · doctor now" at the desk (ADR 0015 B10, ADR 0019 §12); decided: a disposition, not yet left the ED (ADR 0025)' }
         version: { type: integer }
+        decision:
+          description: 'The disposition of a patient still in the ED (ADR 0025 §7); null before the decision'
+          type: object
+          nullable: true
+          required: [kind, at]
+          properties:
+            kind: { $ref: '#/components/schemas/DispositionKind' }
+            at: { type: string, format: date-time }
         alert:
           description: 'The latest triage''s TriageAlert, so a board opened after the alert still shows it (ADR 0018); null when it raised none'
           type: object
@@ -1773,8 +1810,8 @@ components:
         arrivalId: { type: string, format: uuid }
         token: { type: string }
         zone: { $ref: '#/components/schemas/Zone', nullable: true }
-        status: { type: string, enum: [waiting, in_treatment, awaiting_death_confirmation] }
-        stage: { type: string, enum: [registered, triaged, seen, closed] }
+        status: { type: string, enum: [waiting, in_treatment, awaiting_death_confirmation, decided] }
+        stage: { type: string, enum: [registered, triaged, seen, decided, closed] }
         nextRetriageDueAt: { type: string, format: date-time }
         timerState: { type: string, enum: [on_time, due_soon, overdue, critical], description: 'due_soon from 5 min before, overdue from the due time, critical 15 min after (LLD §4.3)' }
     Change:
@@ -1785,7 +1822,7 @@ components:
         version: { type: integer, format: int64 }
         entity: { type: string, enum: [arrival] }
         entityId: { type: string, format: uuid }
-        type: { type: string, enum: [ArrivalRegistered, TriageRecorded, TriageAlert, StubMerged, ArrivalSeen, DispositionRecorded, ArrivalPatientLinked, RetriageDue] }
+        type: { type: string, enum: [ArrivalRegistered, TriageRecorded, TriageAlert, StubMerged, ArrivalSeen, DispositionRecorded, LeftEd, ArrivalPatientLinked, RetriageDue] }
         data:
           type: object
           nullable: true
@@ -1797,6 +1834,7 @@ components:
             - $ref: '#/components/schemas/StubMergedChange'
             - $ref: '#/components/schemas/ArrivalSeenChange'
             - $ref: '#/components/schemas/DispositionRecordedChange'
+            - $ref: '#/components/schemas/LeftEdChange'
             - $ref: '#/components/schemas/ArrivalPatientLinkedChange'
             - $ref: '#/components/schemas/RetriageDueChange'
     ArrivalRegisteredChange:
@@ -1817,6 +1855,9 @@ components:
     DispositionRecordedChange:
       type: object
       properties: { arrivalId: { type: string, format: uuid }, kind: { type: string }, zone: { type: string, nullable: true } }
+    LeftEdChange:
+      type: object
+      properties: { arrivalId: { type: string, format: uuid } }
     ArrivalPatientLinkedChange:
       type: object
       properties: { arrivalId: { type: string, format: uuid }, patientId: { type: string, format: uuid } }
@@ -1851,6 +1892,8 @@ components:
         withDoctor: { type: string, nullable: true, description: '"With": the doctor''s own display name, or "Doctor" when the site cannot name them' }
         rulesZone: { type: string, enum: [red, yellow, green], nullable: true, description: 'The rules'' zone when more urgent than the zone given (ADR 0019 §5)' }
         alert: { type: boolean, description: 'The latest triage raised a TriageAlert (ADR 0018); a flag only, never its reasons' }
+        decision: { type: string, enum: [admitted, other], nullable: true, description: 'Decided, not yet left the ED (ADR 0025): admitted (waiting for a bed) or other; never the kind itself' }
+        decidedAt: { type: string, format: date-time, nullable: true }
     WallChanged:
       type: object
       description: 'Hub method "wallChanged" to staff wall boards: the newest feed version, nothing else; the screen reloads GET /wall-board.'

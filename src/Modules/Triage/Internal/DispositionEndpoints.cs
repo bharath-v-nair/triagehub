@@ -10,9 +10,11 @@ namespace TriageHub.Modules.Triage.Internal;
 
 internal sealed record RecordDispositionRequest(string? Kind, string? Note, DateTimeOffset? PerformedAt);
 
+internal sealed record RecordLeftEdRequest(DateTimeOffset? PerformedAt);
+
 /// <summary>
-/// The status state machine (review S12; LLD §4.3): first triage → <c>waiting</c>; first doctor contact (<c>/seen</c>) →
-/// <c>in_treatment</c>; disposition → <c>closed</c>. A desk "brought dead" flag starts at <c>awaiting_death_confirmation</c>
+/// The status state machine (review S12; LLD §4.3; ADR 0025): first triage → <c>waiting</c>; first doctor contact (<c>/seen</c>) →
+/// <c>in_treatment</c>; disposition (the doctor's decision) → <c>decided</c>; Left ED → <c>closed</c>. A desk "brought dead" flag starts at <c>awaiting_death_confirmation</c>
 /// until a doctor's disposition. Re-triage reminders cover every open status with a due time: <c>waiting</c>, <c>in_treatment</c>,
 /// and a triaged arrival still flagged brought dead (a living patient wrongly flagged must not drop off the list).
 /// </summary>
@@ -20,6 +22,7 @@ internal static class DispositionEndpoints
 {
     private static readonly string[] Doctor = ["Doctor"];
     private static readonly string[] SiteStaff = ["DEO", "Nurse", "Doctor", "HospitalManager"];
+    private static readonly string[] FloorStaff = ["Nurse", "Doctor"];
     private static readonly string[] Kinds =
         ["admitted_ward", "admitted_icu", "discharged", "referred_higher_centre", "lama_dama", "absconded", "died_in_ed", "brought_dead", "sent_to_op_fast_track"];
 
@@ -27,6 +30,7 @@ internal static class DispositionEndpoints
     {
         DoctorContactEndpoints.Map(api);
         api.MapPost("/arrivals/{arrivalId:guid}/disposition", DisposeAsync);
+        api.MapPost("/arrivals/{arrivalId:guid}/left-ed", LeftEdAsync);
         api.MapGet("/board/retriage", RetriageListAsync);
         DisplayEndpoints.Map(api);
     }
@@ -82,13 +86,20 @@ internal static class DispositionEndpoints
             Signature = author.Signature,
         });
 
-        // Only a doctor's death disposition sets Black (ADR 0015 B10).
-        if (body.Kind is "died_in_ed" or "brought_dead")
+        // Only a doctor's death disposition sets Black (ADR 0015 B10); a death stops the re-triage timer. Any other decision keeps
+        // the timer running: the patient is still in the ED until Left ED (ADR 0025 §7, fail safe).
+        if (IsDeath(body.Kind))
         {
-            (state.CurrentZone, state.CurrentZoneAt) = ("black", at);
+            (state.CurrentZone, state.CurrentZoneAt, state.NextRetriageDueAt) = ("black", at, null);
         }
 
-        (state.Status, state.Stage, state.NextRetriageDueAt) = ("closed", "closed", null);
+        (state.Status, state.Stage) = ("decided", "decided");
+        // Absconded: the patient has already gone, so the decision is also the exit (ADR 0025 §4).
+        if (body.Kind == "absconded")
+        {
+            Leave(db, state, author, at, now, flags);
+        }
+
         await db.SaveChangesAsync(cancel);
         await arrivals.BumpVersionAsync(arrivalId, cancel);
         await outbox.EnqueueAsync(new OutboxEvent(author.SiteId, "DispositionRecorded", "arrival", arrivalId.ToString(), new { arrivalId, kind = body.Kind, zone = state.CurrentZone }), cancel);
@@ -96,7 +107,75 @@ internal static class DispositionEndpoints
         return TypedResults.Created($"/api/v1/arrivals/{arrivalId}/disposition", new { arrivalId, kind = body.Kind, at, status = state.Status, zone = state.CurrentZone });
     }
 
-    /// <summary>Open arrivals (not closed) due within 5 minutes or overdue, computed from the clock at each call (N31).</summary>
+    /// <summary>
+    /// The patient left the ED (ADR 0025): a nurse or a doctor, once, after the disposition; only this closes the arrival. Fail safe: with no
+    /// decision yet it is refused (409), so a tap never takes an undecided patient off the boards. A time before the decision is kept at the
+    /// decision's time and flagged.
+    /// </summary>
+    private static async Task<IResult> LeftEdAsync(
+        Guid arrivalId, RecordLeftEdRequest body, HttpContext http, TriageDbContext db, RequestTransaction transaction, ICommandAuthor authors,
+        IArrivals arrivals, TimeProvider time, Outbox outbox, CancellationToken cancel)
+    {
+        if (authors.Resolve(http) is not { } author || !author.InRole(FloorStaff))
+        {
+            return Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Only a nurse or a doctor records that a patient left the ED");
+        }
+
+        if (await arrivals.FindAsync(arrivalId, cancel) is not { } arrival)
+        {
+            return Problems.Result(StatusCodes.Status404NotFound, "not_found", "Arrival not found");
+        }
+
+        await TriageEndpoints.LockAsync(transaction, arrivalId, cancel);
+        if (await db.Dispositions.AsNoTracking().FirstOrDefaultAsync(d => d.ArrivalId == arrivalId, cancel) is not { } decision)
+        {
+            return Problems.Result(StatusCodes.Status409Conflict, "decision_required", "A doctor records the disposition before the patient leaves the ED");
+        }
+
+        if (await db.Exits.AnyAsync(e => e.ArrivalId == arrivalId, cancel))
+        {
+            return Problems.Result(StatusCodes.Status409Conflict, "left_ed_exists", "Left ED is already recorded");
+        }
+
+        var now = time.GetUtcNow();
+        var flags = new List<string>();
+        var at = ClinicalTime.Resolve(body.PerformedAt ?? now, http.Request.Headers[ClinicalTime.DeviceTimeHeader], now, flags);
+        if (at < decision.At)
+        {
+            (at, flags) = (decision.At, [.. flags, "left_before_decision"]);
+        }
+
+        var state = await TriageEndpoints.StateAsync(db, arrival, cancel);
+        Leave(db, state, author, at, now, flags);
+        await db.SaveChangesAsync(cancel);
+        await arrivals.BumpVersionAsync(arrivalId, cancel);
+        await outbox.EnqueueAsync(new OutboxEvent(author.SiteId, "LeftEd", "arrival", arrivalId.ToString(), new { arrivalId }), cancel);
+        await DisplayEndpoints.EnqueueAsync(outbox, db, arrival, cancel);
+        return TypedResults.Created($"/api/v1/arrivals/{arrivalId}/left-ed", new { arrivalId, at, status = state.Status });
+    }
+
+    internal static bool IsDeath(string? kind) => kind is "died_in_ed" or "brought_dead";
+
+    private static void Leave(TriageDbContext db, ArrivalState state, CommandAuthor author, DateTimeOffset at, DateTimeOffset now, List<string> flags)
+    {
+        db.Exits.Add(new EdExit
+        {
+            ArrivalId = state.ArrivalId,
+            SiteId = author.SiteId,
+            At = at,
+            ReceivedAt = now,
+            RecordedBy = author.StaffId,
+            RecordedByRole = author.InRole("Doctor") ? "Doctor" : "Nurse",
+            ValidationFlags = [.. flags],
+            Signature = author.Signature,
+        });
+        (state.Status, state.Stage, state.NextRetriageDueAt) = ("closed", "closed", null);
+    }
+
+    /// <summary>
+    /// Open arrivals (not closed) due within 5 minutes or overdue, computed from the clock at each call (N31). A decided patient still in the
+    /// ED stays on the list (ADR 0025 §7); only a death decision (Black, no timer) leaves it.
+    /// </summary>
     private static async Task<IResult> RetriageListAsync(HttpContext http, TriageDbContext db, ICommandAuthor authors, IArrivals arrivals, TimeProvider time, CancellationToken cancel)
     {
         if (authors.Resolve(http) is not { } author || !author.InRole(SiteStaff))
@@ -109,7 +188,8 @@ internal static class DispositionEndpoints
         // The fail-safe due time (also the checker's): a missing or too-late due time puts the arrival on the list sooner.
         var pulledIn = horizon - RetriageTimer.LongestInterval;
         var due = (await db.States.AsNoTracking()
-            .Where(s => s.SiteId == author.SiteId && s.Status != "closed" && (s.LatestTriageId != null || s.NextRetriageDueAt != null)
+            .Where(s => s.SiteId == author.SiteId && s.Status != "closed" && !(s.Status == "decided" && s.CurrentZone == "black")
+                        && (s.LatestTriageId != null || s.NextRetriageDueAt != null)
                         && (s.NextRetriageDueAt == null || s.NextRetriageDueAt <= horizon || s.CurrentZoneAt <= pulledIn))
             .ToListAsync(cancel))
             .Select(s => (State: s, DueAt: RetriageTimer.EffectiveDue(s.NextRetriageDueAt, s.CurrentZoneAt)))

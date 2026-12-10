@@ -153,6 +153,10 @@ public static class SqlWriter
         insert into triage.disposition (arrival_id, site_id, kind, at, received_at, doctor_id, first_doctor_at, validation_flags)
         values ({G(a.Id)}, {G(a.SiteId)}, {L(d.Kind)}, {T(d.At)}, {T(d.At)}, {G(d.DoctorId)}, {T(a.FirstDoctorAt)}, {Flags([])})
         on conflict (arrival_id) do nothing;
+        -- A synthetic stay ends when the patient leaves (ADR 0025): Left ED at the decision's time, so the arrival is closed.
+        insert into triage.ed_exit (arrival_id, site_id, at, received_at, recorded_by, recorded_by_role, validation_flags)
+        values ({G(a.Id)}, {G(a.SiteId)}, {T(d.At)}, {T(d.At)}, {G(d.DoctorId)}, 'Doctor', {Flags([])})
+        on conflict (arrival_id) do nothing;
 
         """);
 

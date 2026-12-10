@@ -19,10 +19,11 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
                    coalesce(s.status, case when a.brought_dead_flag then 'awaiting_death_confirmation' else 'waiting' end),
                    s.next_retriage_due_at, s.current_zone_at, s.latest_triage_id,
                    t.id, t.inputs::text, t.validation_flags, t.confirmed_zone, t.server_zone, t.mismatch_flag,
-                   s.first_doctor_at, s.responsible_doctor_id, t.triaged_by, t.triaged_by_role
+                   s.first_doctor_at, s.responsible_doctor_id, t.triaged_by, t.triaged_by_role, d.kind, d.at
               from registration.arrival a
               left join triage.arrival_state s on s.arrival_id = a.id
               left join triage.triage t on t.id = s.latest_triage_id
+              left join triage.disposition d on d.arrival_id = a.id
              where a.site_id = $1 and (s.status is null or s.status <> 'closed')
             """, siteId);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -31,8 +32,9 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
         {
             DateTimeOffset? Time(int i) => reader.IsDBNull(i) ? null : reader.GetFieldValue<DateTimeOffset>(i);
             var (nextDue, zoneAt) = (Time(4), Time(5));
-            // As GET /board/retriage: the timer runs once there is a triage or a due time.
-            DateTimeOffset? dueAt = reader.IsDBNull(6) && nextDue is null ? null : RetriageTimer.EffectiveDue(nextDue, zoneAt);
+            var decision = reader.IsDBNull(17) ? null : new DecisionRef(reader.GetString(17), reader.GetFieldValue<DateTimeOffset>(18));
+            // As GET /board/retriage: the timer runs once there is a triage or a due time, and stops only at a death decision (ADR 0025 §5).
+            DateTimeOffset? dueAt = (reader.IsDBNull(6) && nextDue is null) || DispositionEndpoints.IsDeath(decision?.Kind) ? null : RetriageTimer.EffectiveDue(nextDue, zoneAt);
             var timer = dueAt is { } due ? RetriageTimer.State(due, now) : "on_time";
             string? complaint = null;
             TriageAlertRef? alert = null;
@@ -47,7 +49,7 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
 
             open.Add(new OpenArrival(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetString(2), reader.GetString(3),
                 nextDue, timer, complaint, alert, Time(13), reader.IsDBNull(14) ? null : reader.GetGuid(14), dueAt,
-                reader.IsDBNull(15) ? null : reader.GetGuid(15), reader.IsDBNull(16) ? null : reader.GetString(16)));
+                reader.IsDBNull(15) ? null : reader.GetGuid(15), reader.IsDBNull(16) ? null : reader.GetString(16), decision));
         }
 
         return open;

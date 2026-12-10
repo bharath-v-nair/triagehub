@@ -171,7 +171,8 @@ internal static class DoctorContactEndpoints
             state.FirstDoctorAt = new[] { contact.PerformedAt, assessed, treated }.Where(t => t is not null).Min();
             state.ResponsibleDoctorId = contact.DoctorId;
             state.Status = state.Status == "waiting" ? "in_treatment" : state.Status;
-            state.Stage = "seen";
+            // A contact entered after the decision never moves the stage back from decided (ADR 0025).
+            state.Stage = state.Stage is "registered" or "triaged" ? "seen" : state.Stage;
         }
 
         await db.SaveChangesAsync(cancel);

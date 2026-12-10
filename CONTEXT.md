@@ -78,8 +78,16 @@ _Avoid_: Downgrade reason, override comment
 Lowered triages divided by all triages, for a site and period. A study measure, never shown per named person.
 
 **Disposition**:
-How an arrival ends, in Kerala words (ADR 0017): admitted (ward / ICU), discharged, referred to higher centre, LAMA / DAMA, absconded, died in ED, brought dead, sent to OP / fast track. Doctor-signed, once.
+The doctor's decision for an arrival, in Kerala words (ADR 0017): admitted (ward / ICU), discharged, referred to higher centre, LAMA / DAMA, absconded, died in ED, brought dead, sent to OP / fast track. Doctor-signed, once. It does not close the arrival: the patient stays on the boards as **decided** until **Left ED** (ADR 0025); absconded is both at once.
 _Avoid_: Outcome, discharge status
+
+**Left ED**:
+The patient physically left the emergency department (to a ward, home, another hospital, the mortuary). Recorded once by a nurse or a doctor, only after the disposition; it closes the arrival (ADR 0025).
+_Avoid_: Discharge (that is one disposition kind), exit time
+
+**Boarding**:
+Admitted, waiting for a bed: the time from an admission disposition to Left ED. Shown on the board as "Waiting for bed" with its own clock (ADR 0025).
+_Avoid_: Bed wait, holding
 
 **LWBS**:
 Left without being seen by a doctor. No longer a disposition kind (ADR 0017): an absconded arrival with no doctor contact counts as LWBS in reports.
@@ -128,7 +136,11 @@ What TriageHub sends eHealth for an arrival after its disposition: FHIR-shaped E
 
 **Door-to-doctor**: Minutes from registration to first doctor contact.
 
-**Length of stay (LOS)**: Minutes from registration to disposition.
+**Length of stay (LOS)**: Minutes from registration to Left ED (ADR 0025).
+
+**Door-to-decision**: Minutes from registration to the disposition.
+
+**Boarding time**: Minutes from an admission disposition to Left ED.
 
 **Re-triage interval**: The target minutes between triages for a waiting patient in a given zone. Set by the trial's protocol.
 

@@ -377,6 +377,7 @@ public sealed class LiveUpdateTests(SessionEnvironment env) : IClassFixture<Sess
         var (arrivalId, token, _) = await RegisterAsync(desk);
         await TriageAsync(nurse, arrivalId, env.Clock.GetUtcNow().AddMinutes(-120), "green");
         Assert.Equal(HttpStatusCode.Created, (await doctor.SendAsync(HttpMethod.Post, $"/api/v1/arrivals/{arrivalId}/disposition", new { kind = "discharged" }, activity: true)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await nurse.SendAsync(HttpMethod.Post, $"/api/v1/arrivals/{arrivalId}/left-ed", new { }, activity: true)).StatusCode);
 
         await checker.CheckOnceAsync(Cancel);
 

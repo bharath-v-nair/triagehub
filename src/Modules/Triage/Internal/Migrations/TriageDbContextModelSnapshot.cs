@@ -89,9 +89,9 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
 
                     b.ToTable("arrival_state", "triage", t =>
                         {
-                            t.HasCheckConstraint("ck_arrival_state_stage", "stage in ('registered', 'triaged', 'seen', 'closed')");
+                            t.HasCheckConstraint("ck_arrival_state_stage", "stage in ('registered', 'triaged', 'seen', 'decided', 'closed')");
 
-                            t.HasCheckConstraint("ck_arrival_state_status", "status in ('waiting', 'in_treatment', 'awaiting_death_confirmation', 'closed')");
+                            t.HasCheckConstraint("ck_arrival_state_status", "status in ('waiting', 'in_treatment', 'awaiting_death_confirmation', 'decided', 'closed')");
 
                             t.HasCheckConstraint("ck_arrival_state_zone", "current_zone in ('red', 'yellow', 'green', 'black')");
                         });
@@ -288,6 +288,50 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                     b.ToTable("doctor_contact", "triage", t =>
                         {
                             t.HasCheckConstraint("ck_doctor_contact_role", "entered_by_role in ('Nurse', 'Doctor')");
+                        });
+                });
+
+            modelBuilder.Entity("TriageHub.Modules.Triage.Internal.EdExit", b =>
+                {
+                    b.Property<Guid>("ArrivalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("arrival_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<Guid>("RecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by");
+
+                    b.Property<string>("RecordedByRole")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("recorded_by_role");
+
+                    b.Property<string>("Signature")
+                        .HasColumnType("text")
+                        .HasColumnName("signature");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.PrimitiveCollection<string[]>("ValidationFlags")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("validation_flags");
+
+                    b.HasKey("ArrivalId");
+
+                    b.ToTable("ed_exit", "triage", t =>
+                        {
+                            t.HasCheckConstraint("ck_ed_exit_role", "recorded_by_role in ('Nurse', 'Doctor')");
                         });
                 });
 

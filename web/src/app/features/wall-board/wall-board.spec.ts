@@ -92,6 +92,22 @@ describe('wallRows (the display-safe projection, read with the board functions)'
     expect(wallNeeds([r]).map((x) => x.kind)).toEqual(['alert']);
   });
 
+  it('a decided patient keeps its tile with the quiet decision pill (ADR 0025 §7)', () => {
+    const [bed, other, unknown] = wallRows(
+      [
+        item({ status: 'decided', stage: 'decided', decision: 'admitted', decidedAt: at(-130) }),
+        item({ status: 'decided', stage: 'decided', decision: 'other', decidedAt: at(-25) }),
+        item({ status: 'decided', stage: 'decided', decision: null }),
+      ],
+      T,
+    );
+    expect(tileStatus(bed!, T)?.parts).toEqual([
+      { tone: 'note', icon: 'bed', short: 'Waiting for bed 2 h 10' },
+    ]);
+    expect(tileStatus(other!, T)?.parts).toMatchObject([{ short: 'Decided · not left 25 min' }]);
+    expect(tileStatus(unknown!, T)?.parts).toMatchObject([{ short: 'Decided · not left' }]);
+  });
+
   it('no signs of life is its own state', () => {
     const [r] = wallRows([item({ zone: null, status: 'awaiting_death_confirmation' })], T);
     expect(r.noSignsOfLife).toBe(true);

@@ -4,6 +4,7 @@ import type { StatusItem } from '../kit/status-chip';
 import { type TimerState, timerState } from '../triage/retriage';
 import { zoneWord } from '../../ui/zone-chip';
 import { alertText } from './labels';
+import { DISPOSITIONS } from './doctor-command';
 import { duration, tokenDay } from './duration';
 
 export type BoardItem = Schemas['BoardItem'];
@@ -43,6 +44,19 @@ export interface BoardRow {
   /** The latest triage's author and the role they triaged in (ADR 0022); null before the first triage. */
   triagedByName?: string | null;
   triagedByRole?: string | null;
+  /**
+   * The doctor's decision while the patient is still in the ED (ADR 0025 §7): admitted (waiting for a bed), the decision's
+   * words ("Discharged"; null when this app does not know the kind), and when it was made. Null before the decision.
+   */
+  decision?: {
+    admitted: boolean;
+    /** Died in ED or brought dead: the body is still in the ED (ADR 0025 §5). */
+    death: boolean;
+    /** The full words ("Referred to higher centre") and the chip's ("Referred"); null for a kind this app does not know. */
+    word: string | null;
+    short: string | null;
+    at: string;
+  } | null;
 }
 
 /** What the board needs of a triage alert: a Set of ids (alert, no detail) or the feed's alerts by arrival. */
@@ -154,12 +168,38 @@ export function boardRows(
         status,
         noSignsOfLife: status === 'awaiting_death_confirmation',
         doctorId,
-        seen: !!doctorId || stage === 'seen' || status === 'in_treatment',
+        seen: !!doctorId || stage === 'seen' || status === 'in_treatment' || status === 'decided',
         triagedByName: i.triagedByName ?? null,
         triagedByRole: i.triagedByRole ?? null,
+        decision: i.decision ? decisionOf(i.decision.kind ?? '', i.decision.at ?? '') : null,
       };
     });
 }
+
+/** The chip's word for a decision that is not an admission: short enough that the time is never clipped. */
+const DECISION_SHORT: Record<string, string> = {
+  discharged: 'Discharged',
+  referred_higher_centre: 'Referred',
+  lama_dama: 'LAMA/DAMA',
+  absconded: 'Absconded',
+  sent_to_op_fast_track: 'To OP',
+};
+
+/** A decision's row form: admitted (any admitted_* kind) waits for a bed; an unknown kind keeps no words but still shows. */
+export const decisionOf = (kind: string, at: string): NonNullable<BoardRow['decision']> => {
+  const known = DISPOSITIONS.find((d) => d.kind === kind);
+  return {
+    admitted: kind.startsWith('admitted'),
+    death: !!known?.death,
+    word: known?.label ?? null,
+    short: DECISION_SHORT[kind] ?? null,
+    at,
+  };
+};
+
+/** Decided, not yet left the ED (ADR 0025 §7): the status says so, or a decision is known. */
+export const isDecided = (r: Pick<BoardRow, 'status' | 'decision'>) =>
+  r.status === 'decided' || !!r.decision;
 
 // ---------- the one sort, flag and wait function of every board view (ADR 0019 §2) ----------
 
@@ -455,6 +495,35 @@ export function rowStatus(r: BoardRow, now: number): StatusItem[] {
       full: 'Red: no doctor has seen this patient yet.',
     });
 
+  // Decided, not yet left the ED (ADR 0025 §7): a quiet note, last; the timers above keep running and lead.
+  if (isDecided(r)) {
+    const d = r.decision ?? null;
+    const since = d?.at ? Date.parse(d.at) : NaN;
+    const n = Number.isNaN(since) ? '' : duration(Math.max(0, (now - since) / MIN));
+    const ago = n ? ` ${n} ago` : '';
+    if (d?.death)
+      add(9, {
+        tone: 'note',
+        icon: 'clock',
+        short: `Body in ED${n ? ` ${n}` : ''}`,
+        full: `${d.word ?? 'Death'}${ago}. Record Left ED when the body is moved.`,
+      });
+    else if (d?.admitted)
+      add(9, {
+        tone: 'note',
+        icon: 'bed',
+        short: `Waiting for bed${n ? ` ${n}` : ''}`,
+        full: `${d.word ?? 'Admitted'}${ago}; waiting for a bed. Record Left ED when the patient goes to the ward.`,
+      });
+    else
+      add(9, {
+        tone: 'note',
+        icon: 'clock',
+        short: `${d?.short ?? 'Decided'} · not left${n ? ` ${n}` : ''}`,
+        full: `${d?.word ?? 'Decided'}${ago}; the patient has not left the ED yet. Record Left ED when they go.`,
+      });
+  }
+
   // Fail safe: the most urgent tone leads whatever its rank, so adding an item never makes the chip look calmer.
   return out
     .sort((a, b) => TONE_RANK[a[1].tone] - TONE_RANK[b[1].tone] || a[0] - b[0])
@@ -509,13 +578,15 @@ const openOverDay = (r: BoardRow) =>
 
 /**
  * Open over 24 h with no disposition: "check: still here?", set aside from the zone groups and the TV's tiles (ADR 0024
- * §1). Fail safe: never a Red or "no signs of life" arrival, and never one whose arrival time is unknown.
+ * §1). Fail safe: never a Red or "no signs of life" arrival, and never one whose arrival time is unknown. Never a decided
+ * one either (ADR 0025 §7): a patient waiting for a bed is known, not "still here?".
  */
-export const stuck = (r: BoardRow) => openOverDay(r) && !redLike(r) && !r.noSignsOfLife;
+export const stuck = (r: BoardRow) =>
+  openOverDay(r) && !redLike(r) && !r.noSignsOfLife && !isDecided(r);
 
 /** The label of an arrival open over 24 h that stays on screen (a Red): "open 26 d · check"; else null. */
 export const openLong = (r: BoardRow): string | null =>
-  openOverDay(r) ? `open ${duration(r.waitingMin)} · check` : null;
+  openOverDay(r) && !isDecided(r) ? `open ${duration(r.waitingMin)} · check` : null;
 
 /** The rows the board shows, in their order, and the ones set aside as open over 24 h, oldest first. */
 export function splitStuck<R extends BoardRow>(rows: R[]): { current: R[]; stuck: R[] } {

@@ -119,6 +119,8 @@ internal static class BoardEndpoints
                 status = i.State.Status,
                 version = i.Card?.Version ?? 0,
                 alert = i.State.Alert is { } alert ? new { alert.TriageId, alert.Reasons, alert.ConfirmedZone, alert.ServerZone } : null,
+                // Decided, not yet left the ED (ADR 0025 §7): the decision and its time; the row stays in its zone with its timer.
+                decision = i.State.Decision is { } decision ? new { decision.Kind, decision.At } : null,
             });
         return TypedResults.Ok(new { feedVersion, items });
     }

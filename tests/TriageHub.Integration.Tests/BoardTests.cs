@@ -78,6 +78,7 @@ public sealed class BoardTests(SessionEnvironment env) : IClassFixture<SessionEn
         await TriageAsync(nurse, closed, now, "green", "green");
         await Expect(TriageTests.PostAsync(doctor, $"/api/v1/arrivals/{red}/seen", new { }), HttpStatusCode.NoContent);
         await Expect(TriageTests.PostAsync(doctor, $"/api/v1/arrivals/{closed}/disposition", new { kind = "discharged" }), HttpStatusCode.Created);
+        await Expect(TriageTests.PostAsync(nurse, $"/api/v1/arrivals/{closed}/left-ed", new { }), HttpStatusCode.Created);
 
         var items = await BoardAsync(doctor);
 

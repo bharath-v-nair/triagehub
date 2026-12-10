@@ -60,6 +60,9 @@ internal static class WallBoardEndpoints
                 // The latest triage raised an alert (ADR 0018): a flag only, never its reasons, so the TV keeps it in
                 // "Needs doctor now" and never behind "+N more", as the doctor's board does.
                 alert = i.State.Alert is not null,
+                // Decided, not yet left (ADR 0025 §7), from across the room: "admitted" (waiting for a bed) or "other", never the kind itself.
+                decision = i.State.Decision is { } decision ? (decision.Kind is "admitted_ward" or "admitted_icu" ? "admitted" : "other") : null,
+                decidedAt = i.State.Decision?.At,
             });
         return TypedResults.Ok(new { feedVersion, items });
     }
