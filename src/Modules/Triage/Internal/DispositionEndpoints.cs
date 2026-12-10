@@ -61,11 +61,6 @@ internal static class DispositionEndpoints
         }
 
         await TriageEndpoints.LockAsync(transaction, arrivalId, cancel);
-        if (IsDeath(body.Kind) && !(session.SessionId is { } sessionId && await pins.TakeAsync(sessionId, cancel)))
-        {
-            return Problems.Result(StatusCodes.Status403Forbidden, "pin_required", "Re-enter your PIN to record a death");
-        }
-
         var now = time.GetUtcNow();
         var flags = new List<string>();
         var at = ClinicalTime.Resolve(body.PerformedAt ?? now, http.Request.Headers[ClinicalTime.DeviceTimeHeader], now, flags);
@@ -74,6 +69,13 @@ internal static class DispositionEndpoints
             var conflictId = await conflicts.RecordAsync(author.SiteId, arrivalId, "second_disposition", $"disposition:{first.ArrivalId}",
                 http.Request.Headers[IdempotencyHeaders.Key].ToString(), new { kind = body.Kind, doctorId = author.StaffId, at, hasNote = !string.IsNullOrWhiteSpace(body.Note) }, cancel);
             return Problems.Result(StatusCodes.Status409Conflict, "disposition_exists", $"A disposition is already recorded; this one is kept as conflict {conflictId}");
+        }
+
+        // After the second-disposition check, so a late death still leaves its sync_conflict row (ADR 0015 B7); still under the
+        // arrival lock and before any write, so a missing PIN step writes nothing.
+        if (IsDeath(body.Kind) && !(session.SessionId is { } sessionId && await pins.TakeAsync(sessionId, cancel)))
+        {
+            return Problems.Result(StatusCodes.Status403Forbidden, "pin_required", "Re-enter your PIN to record a death");
         }
 
         var state = await TriageEndpoints.StateAsync(db, arrival, cancel);

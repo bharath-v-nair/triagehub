@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../../core/api/api';
 
 /** The server's answer to the step-up; `offline` when no answer about the PIN came back (no response, 5xx, 429). */
-export type PinStepUpResult = 'ok' | 'wrong' | 'blocked' | 'offline';
+export type PinStepUpResult = 'ok' | 'wrong' | 'blocked' | 'signed_out' | 'offline';
 
 /**
  * The doctor's PIN again before a death (ADR 0027 §2): POST /session/confirm-pin leaves a one-use, 2-minute confirmation on
@@ -27,6 +27,7 @@ export class PinStepUp {
       return 'ok';
     } catch (e) {
       if (e instanceof HttpErrorResponse && e.status === 423) return 'blocked';
+      if (e instanceof HttpErrorResponse && e.status === 401) return 'signed_out';
       if (e instanceof HttpErrorResponse && (e.status === 403 || e.status === 400)) return 'wrong';
       return 'offline';
     }

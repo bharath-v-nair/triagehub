@@ -1,0 +1,26 @@
+<!-- ADR 0027 §8: a body is not a patient waiting. Its own group at the bottom, no timer, no alerts, until Left ED. -->
+<section class="dead" aria-labelledby="dead-title" data-testid="deceased-group">
+  <h2 class="dead-h" id="dead-title">
+    <svg thIcon="cross"></svg>Deceased · body in the ED
+    <span class="count" data-testid="deceased-count">{{ rows().length }}</span>
+  </h2>
+  <ul>
+    @for (r of rows(); track r.arrivalId) {
+      <li data-testid="deceased-row">
+        <a class="tok" [routerLink]="['/board', r.arrivalId]"
+          ><span class="sr-only">Open </span
+          ><span class="tok-w"
+            ><span class="tok">{{ r.token }}</span>
+            @if (r.tokenDay) {
+              <small class="tok-day">{{ r.tokenDay }}</small>
+            }
+          </span></a
+        >
+        <span class="nm" [title]="r.name">{{ r.name }}</span>
+        <span class="what">{{ text(r) }}</span>
+        <span class="by">{{ line(r) }}</span>
+        <th-mlc-badge [mlc]="r.mlc" />
+      </li>
+    }
+  </ul>
+</section>

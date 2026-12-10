@@ -1,0 +1,75 @@
+/* ---------- Deceased · body in the ED (ADR 0027 §8): quiet, at the bottom, the Black zone's own edge; no timer, no alert ---------- */
+.dead {
+  display: block;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-top: 12px;
+  border-left: 4px solid var(--zone-black-edge);
+}
+.dead-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 14px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.dead-h svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+.dead-h .count {
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+.dead ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(9rem, max-content) max-content 1fr max-content;
+}
+.dead li {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 14px;
+  border-top: 1px solid var(--border);
+}
+.dead .tok {
+  font-size: 1.125rem;
+  color: inherit;
+}
+.dead :is(.what, .by) {
+  font-size: var(--density-small);
+}
+.dead .what {
+  font-weight: 600;
+}
+.dead .by {
+  color: var(--muted-foreground);
+}
+@media (max-width: 720px) {
+  .dead ul {
+    grid-template-columns: max-content 1fr;
+  }
+  .dead :is(.what, .by) {
+    grid-column: 2;
+  }
+}
+.dead .tok-w {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.dead .tok-day {
+  color: var(--muted-foreground);
+}
+.dead :focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}

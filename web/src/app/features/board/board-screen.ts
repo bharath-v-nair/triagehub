@@ -33,15 +33,15 @@ import {
   needs,
   rowStatus,
   shortDoctor,
-  deceasedLine,
-  mlcBadge,
   openLong,
   splitStuck,
   tokenText,
   triagedByChip,
   zoneGroups,
 } from './board';
+import { BoardDeceased } from './board-deceased';
 import { duration } from './duration';
+import { MlcBadge } from './mlc-badge';
 import { BoardFeed } from './board-feed';
 import { DoctorNames } from './doctor-names';
 import { alertText, needText, sexAge } from './labels';
@@ -80,6 +80,8 @@ const SHAPE: Record<string, IconName> = { red: 'triangle', yellow: 'circle', gre
     PopoverButton,
     TipButton,
     BoardMarkLeft,
+    BoardDeceased,
+    MlcBadge,
   ],
   templateUrl: './board-screen.html',
   styleUrl: './board-screen.css',
@@ -128,16 +130,6 @@ export class BoardScreen {
   });
   /** "Deceased · body in the ED" (ADR 0027 §8): its own group at the bottom, no timer, no alerts, until Left ED. */
   protected readonly deceasedRows = computed(() => this.#split().deceased);
-  protected readonly deceasedLine = deceasedLine;
-  protected readonly mlcBadge = mlcBadge;
-  /** "Died in ED · 25 min ago": the decision's words and how long since it was recorded. */
-  protected readonly deathText = (r: BoardRow) => {
-    const at = Date.parse(r.decision?.at ?? '');
-    const word = r.decision?.word ?? 'Death recorded';
-    return Number.isNaN(at)
-      ? word
-      : `${word} · ${duration(Math.max(0, Math.floor((this.now() - at) / 60_000)))} ago`;
-  };
   protected readonly openLong = openLong;
   protected readonly duration = duration;
   protected readonly needs = computed(() => needs(this.rows()));
