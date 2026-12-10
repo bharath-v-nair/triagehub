@@ -21,6 +21,7 @@ public static class PlatformRegistration
     {
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IIdGenerator, UuidV7Generator>();
+        services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new UtcDateTimeOffsetConverter()));
         services.TryAddScoped<RequestActor>();
         services.TryAddScoped<RequestSession>();
         services.AddCommandAuthor();
