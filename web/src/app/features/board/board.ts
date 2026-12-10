@@ -57,6 +57,10 @@ export interface BoardRow {
     short: string | null;
     at: string;
   } | null;
+  /** Unanswered calls since the patient was last known to be here (ADR 0026); 0 when never called. */
+  calls?: number;
+  /** 3 unanswered calls: a nurse checks the hall, then confirms left or still here. The zone and timer stay as they are. */
+  presumedLeft?: boolean;
 }
 
 /** What the board needs of a triage alert: a Set of ids (alert, no detail) or the feed's alerts by arrival. */
@@ -168,10 +172,18 @@ export function boardRows(
         status,
         noSignsOfLife: status === 'awaiting_death_confirmation',
         doctorId,
-        seen: !!doctorId || stage === 'seen' || status === 'in_treatment' || status === 'decided',
+        // A treatment entry sets first doctor contact alone (no doctor named): still seen (ADR 0026 refuses LWBS for it).
+        seen:
+          !!doctorId ||
+          !!i.firstDoctorAt ||
+          stage === 'seen' ||
+          status === 'in_treatment' ||
+          status === 'decided',
         triagedByName: i.triagedByName ?? null,
         triagedByRole: i.triagedByRole ?? null,
         decision: i.decision ? decisionOf(i.decision.kind ?? '', i.decision.at ?? '') : null,
+        calls: i.calls ?? 0,
+        presumedLeft: !!i.presumedLeft,
       };
     });
 }
@@ -495,6 +507,23 @@ export function rowStatus(r: BoardRow, now: number): StatusItem[] {
       full: 'Red: no doctor has seen this patient yet.',
     });
 
+  // Calls (ADR 0026): after 3 a nurse must check the hall (late, never critical: it needs a nurse, not a doctor). The
+  // zone and timers above are unchanged; a presumed-left patient stays exactly where they were.
+  if (r.presumedLeft)
+    add(6, {
+      tone: 'late',
+      icon: 'call',
+      short: 'Presumed left',
+      full: `Called ${r.calls ?? 3} times, no answer. Check the waiting area, then confirm left or still here.`,
+    });
+  else if ((r.calls ?? 0) > 0)
+    add(9, {
+      tone: 'note',
+      icon: 'call',
+      short: `Called ${r.calls}×`,
+      full: `Called ${r.calls} ${r.calls === 1 ? 'time' : 'times'}, no answer yet.`,
+    });
+
   // Decided, not yet left the ED (ADR 0025 §7): a quiet note, last; the timers above keep running and lead.
   if (isDecided(r)) {
     const d = r.decision ?? null;
@@ -583,6 +612,12 @@ const openOverDay = (r: BoardRow) =>
  */
 export const stuck = (r: BoardRow) =>
   openOverDay(r) && !redLike(r) && !r.noSignsOfLife && !isDecided(r);
+
+/**
+ * "Mark left" in the over-24-h group (ADR 0026 §6): a set-aside row no doctor has seen. A seen one is the doctor's to
+ * record (absconded or LAMA), so it gets no button; the server refuses it the same way.
+ */
+export const canMarkLeft = (r: BoardRow) => stuck(r) && !r.seen;
 
 /** The label of an arrival open over 24 h that stays on screen (a Red): "open 26 d · check"; else null. */
 export const openLong = (r: BoardRow): string | null =>

@@ -640,7 +640,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: max-content minmax(9rem, max-content) max-content 1fr;
+  grid-template-columns: max-content minmax(9rem, max-content) max-content max-content 1fr;
 }
 .stuck li {
   grid-column: 1 / -1;
@@ -668,4 +668,8 @@
 .open-long {
   display: block;
   white-space: nowrap;
+}
+
+.stuck .ml {
+  justify-self: end;
 }

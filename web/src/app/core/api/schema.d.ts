@@ -1367,11 +1367,152 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            arrivalId: string;
+                            /** Format: date-time */
+                            at: string;
+                            /** @enum {string} */
+                            kind: "lwbs";
+                            /** @enum {string} */
+                            status: "closed";
+                        };
+                    };
                 };
                 403: components["responses"]["Problem"];
                 404: components["responses"]["Problem"];
                 /** @description decision_required or left_ed_exists */
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/arrivals/{arrivalId}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Call a waiting patient, or record that they are still here (nurse or doctor)
+         * @description ADR 0026: each counted call adds one unanswered call; a call within 2 minutes of the last counted one is kept but not counted. After 3 the patient is presumed left (a prompt for a hall check; zone and timer unchanged). still_here, a triage, a doctor contact or a doctor's note sets the count back to 0 and records when the patient was last known here; a call made at or before that time (synced late) is never counted. A back-dated call with no X-Device-Time counts at the time it is received. still_here is refused only once the patient has left (left_ed_exists). A call is refused with 409 not_triaged (call for triage instead), not_callable (Red or no signs of life), doctor_seen, decision_exists or left_ed_exists.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-made UUIDv7 command id; a resend of the same request returns the first result (a stored 2xx as 200, with Idempotent-Replayed). The same key with a different method, path or body, or a key already used at another site, gets 422. A missing or non-UUIDv7 key gets 400. Receipts are kept 30 days. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                    /** @description Author of the command; authorised against the author's device_session as it stood at creation (ADR 0015 B5) */
+                    "X-Staff-Id": components["parameters"]["StaffId"];
+                    /** @description Signature over method, path, Idempotency-Key and body hash with the author's per-shift device-session key; sent online and offline */
+                    "X-Command-Signature": components["parameters"]["CommandSignature"];
+                    /** @description Sent only on user-initiated calls; only these reset the 15-minute idle timer (sync worker calls omit it) */
+                    "X-User-Activity"?: components["parameters"]["UserActivity"];
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    arrivalId: components["parameters"]["ArrivalId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RecordCall"];
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CallResult"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                /** @description not_triaged, not_callable, doctor_seen, decision_exists or left_ed_exists */
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/arrivals/{arrivalId}/lwbs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the patient left without being seen, which closes the arrival with no disposition (nurse or doctor)
+         * @description ADR 0026: after a hall check, when the patient has 3 unanswered calls or has been open over 24 h. Writes a Left ED row of kind lwbs, never earlier than the arrival or the last counted call (flag before_last_call). The body is the RecordLeftEd shape (performedAt only). 409 calls_required otherwise; not_callable, doctor_seen, decision_exists, left_ed_exists as for calls.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-made UUIDv7 command id; a resend of the same request returns the first result (a stored 2xx as 200, with Idempotent-Replayed). The same key with a different method, path or body, or a key already used at another site, gets 422. A missing or non-UUIDv7 key gets 400. Receipts are kept 30 days. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                    /** @description Author of the command; authorised against the author's device_session as it stood at creation (ADR 0015 B5) */
+                    "X-Staff-Id": components["parameters"]["StaffId"];
+                    /** @description Signature over method, path, Idempotency-Key and body hash with the author's per-shift device-session key; sent online and offline */
+                    "X-Command-Signature": components["parameters"]["CommandSignature"];
+                    /** @description Sent only on user-initiated calls; only these reset the 15-minute idle timer (sync worker calls omit it) */
+                    "X-User-Activity"?: components["parameters"]["UserActivity"];
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    arrivalId: components["parameters"]["ArrivalId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RecordLeftEd"];
+                };
+            };
+            responses: {
+                /** @description Closed */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            arrivalId: string;
+                            /** Format: date-time */
+                            at: string;
+                            /** @enum {string} */
+                            kind: "lwbs";
+                            /** @enum {string} */
+                            status: "closed";
+                        };
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                /** @description calls_required, not_callable, doctor_seen, decision_exists or left_ed_exists */
                 409: components["responses"]["Problem"];
             };
         };
@@ -2841,6 +2982,20 @@ export interface components {
              */
             leftEdAt?: string | null;
             /**
+             * @description lwbs: left without being seen, no disposition (ADR 0026)
+             * @enum {string|null}
+             */
+            leftEdKind?: "after_decision" | "lwbs" | null;
+            /** @description Calls and the hall-check prompt (ADR 0026) */
+            calls?: {
+                unanswered: number;
+                /** Format: date-time */
+                lastCalledAt?: string | null;
+                presumedLeft: boolean;
+                /** @description Call and LWBS are allowed: not Red, not no signs of life, not doctor-seen, not decided, not left */
+                callable: boolean;
+            };
+            /**
              * Format: uri
              * @description "Open in eHealth" by UHID; null while UHID pending
              */
@@ -3019,6 +3174,29 @@ export interface components {
              * @description Device time; defaults to receipt
              */
             performedAt?: string | null;
+        };
+        RecordCall: {
+            /** @enum {string} */
+            action: "called" | "still_here";
+            /**
+             * Format: date-time
+             * @description Device time; defaults to receipt
+             */
+            performedAt?: string | null;
+        };
+        CallResult: {
+            /** Format: uuid */
+            arrivalId: string;
+            /** @enum {string} */
+            action: "called" | "still_here";
+            /** @description false for a call within 2 minutes of the last counted one */
+            counted: boolean;
+            /** @description Unanswered calls since the patient was last known to be here */
+            calls: number;
+            /** @description 3 or more unanswered calls: check the hall, then confirm or still here */
+            presumedLeft: boolean;
+            /** Format: date-time */
+            lastCalledAt?: string | null;
         };
         /** @description One earlier closed arrival of the same patient at this site (ADR 0017) */
         PreviousVisit: {
@@ -3232,6 +3410,20 @@ export interface components {
              */
             status?: "waiting" | "in_treatment" | "awaiting_death_confirmation" | "decided";
             version?: number;
+            /** @description Unanswered calls since the patient was last known to be here (ADR 0026) */
+            calls?: number;
+            /**
+             * Format: date-time
+             * @description The latest counted call
+             */
+            lastCalledAt?: string | null;
+            /** @description 3 or more unanswered calls: the board asks for a hall check; the row keeps its zone and timer until a nurse confirms (ADR 0026) */
+            presumedLeft?: boolean;
+            /**
+             * Format: date-time
+             * @description First doctor contact (the earliest doctor record); set means seen, even with no doctor named yet
+             */
+            firstDoctorAt?: string | null;
             /** @description The disposition of a patient still in the ED (ADR 0025 §7); null before the decision */
             decision?: {
                 kind: components["schemas"]["DispositionKind"];
@@ -3275,9 +3467,9 @@ export interface components {
             /** Format: uuid */
             entityId: string;
             /** @enum {string} */
-            type: "ArrivalRegistered" | "TriageRecorded" | "TriageAlert" | "StubMerged" | "ArrivalSeen" | "DispositionRecorded" | "LeftEd" | "ArrivalPatientLinked" | "RetriageDue";
+            type: "ArrivalRegistered" | "TriageRecorded" | "TriageAlert" | "StubMerged" | "ArrivalSeen" | "DispositionRecorded" | "LeftEd" | "PatientCalled" | "ArrivalPatientLinked" | "RetriageDue";
             /** @description null for a type this client does not know; reload that arrival */
-            data?: (components["schemas"]["ArrivalRegisteredChange"] | components["schemas"]["TriageRecordedChange"] | components["schemas"]["TriageAlertChange"] | components["schemas"]["StubMergedChange"] | components["schemas"]["ArrivalSeenChange"] | components["schemas"]["DispositionRecordedChange"] | components["schemas"]["LeftEdChange"] | components["schemas"]["ArrivalPatientLinkedChange"] | components["schemas"]["RetriageDueChange"]) | null;
+            data?: (components["schemas"]["ArrivalRegisteredChange"] | components["schemas"]["TriageRecordedChange"] | components["schemas"]["TriageAlertChange"] | components["schemas"]["StubMergedChange"] | components["schemas"]["ArrivalSeenChange"] | components["schemas"]["DispositionRecordedChange"] | components["schemas"]["LeftEdChange"] | components["schemas"]["PatientCalledChange"] | components["schemas"]["ArrivalPatientLinkedChange"] | components["schemas"]["RetriageDueChange"]) | null;
         };
         ArrivalRegisteredChange: {
             /** Format: uuid */
@@ -3331,6 +3523,13 @@ export interface components {
         LeftEdChange: {
             /** Format: uuid */
             arrivalId?: string;
+        };
+        /** @description A call or still here (ADR 0026) */
+        PatientCalledChange: {
+            /** Format: uuid */
+            arrivalId?: string;
+            calls?: number;
+            presumedLeft?: boolean;
         };
         ArrivalPatientLinkedChange: {
             /** Format: uuid */
