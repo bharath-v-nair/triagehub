@@ -175,6 +175,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/confirm-pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-enter the signed-in person's own PIN before a death decision (step-up, ADR 0027 §2)
+         * @description A right PIN leaves a one-use confirmation on this session for 2 minutes; a death disposition takes it. Wrong PINs count with resume failures (5 block the PIN until a password sign-in). The PIN is never part of a queued command.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        pin: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Confirmed (audited session.pin_confirmed) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                /** @description Wrong PIN, or no PIN session on this device (code pin_rejected; audited session.pin_failed) */
+                403: components["responses"]["Problem"];
+                /** @description 5 wrong PINs; a password sign-in is needed (code pin_blocked) */
+                423: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/lock": {
         parameters: {
             query?: never;
@@ -1313,6 +1372,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Not a doctor; or a death decision (died_in_ed, brought_dead) without a fresh PIN confirmation from POST /session/confirm-pin (code pin_required, nothing written; ADR 0027 §2) */
+                403: components["responses"]["Problem"];
                 /** @description A disposition already exists; this one is kept as a sync_conflict row (ADR 0015 B7) */
                 409: components["responses"]["Problem"];
             };
@@ -2292,6 +2353,8 @@ export interface paths {
                             red: number;
                             yellow: number;
                             green: number;
+                            /** @description A body still in the ED (Black from a doctor's death decision, not yet Left ED); in none of the other counts (ADR 0027 §8) */
+                            deceased: number;
                             longest: {
                                 waiting: number | null;
                                 red: number | null;
@@ -3429,7 +3492,14 @@ export interface components {
                 kind: components["schemas"]["DispositionKind"];
                 /** Format: date-time */
                 at: string;
+                /** @description The deciding doctor, for "Reported by Dr X · confirm in the death register" (ADR 0027 §6); null when the site cannot name them */
+                doctorName?: string | null;
             } | null;
+            /**
+             * @description The MLC badge (ADR 0027 §5): MLC? (possible) or MLC (confirmed); null when never raised or cleared
+             * @enum {string|null}
+             */
+            mlc?: "possible" | "confirmed" | null;
             /** @description The latest triage's TriageAlert, so a board opened after the alert still shows it (ADR 0018); null when it raised none */
             alert?: components["schemas"]["BoardAlert"] | null;
         };

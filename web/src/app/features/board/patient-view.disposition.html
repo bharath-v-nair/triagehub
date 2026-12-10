@@ -16,20 +16,53 @@
     <p id="dc-t" class="death-t">Confirm: {{ label(kind) }} · token {{ token() }}</p>
     <p id="dc-b">
       Check the patient in front of you. This sets the zone to Black and stops the re-triage timer.
-      It can't be changed afterwards.
+      It can't be changed afterwards. Enter your own PIN again to record it.
     </p>
+    <div class="death-pin">
+      <th-pin-pad
+        label="Your PIN, to record this death"
+        inputId="death-pin"
+        describedBy="death-pin-problem"
+        [(value)]="pin"
+        [disabled]="pinChecking() || pinProblem() === 'blocked'"
+        [error]="pinProblem() === 'wrong' || pinProblem() === 'blocked'"
+      >
+        <div id="death-pin-problem" class="pin-problem" role="alert">
+          @switch (pinProblem()) {
+            @case ('empty') {
+              <p><svg thIcon="alert"></svg>Enter your 4-digit PIN.</p>
+            }
+            @case ('wrong') {
+              <p><svg thIcon="alert"></svg>PIN not accepted. Nothing was recorded. Check it and try again.</p>
+            }
+            @case ('blocked') {
+              <p>
+                <svg thIcon="alert"></svg>PIN blocked after 5 wrong tries. Nothing was recorded. Lock the screen and
+                sign in with your password.
+              </p>
+            }
+            @case ('offline') {
+              <p>
+                <svg thIcon="alert"></svg>No connection. A death can't be recorded offline, because the PIN check needs
+                the server. Write it in the paper death register; the patient stays on the boards as living.
+              </p>
+            }
+          }
+        </div>
+      </th-pin-pad>
+    </div>
     <div class="actions">
       <button
-        #confirm
         type="button"
         class="btn btn-dark"
-        [disabled]="busy() || sent()"
+        [disabled]="busy() || sent() || pinChecking() || pinProblem() === 'blocked'"
         (click)="submit()"
       >
-        Confirm {{ label(kind) }}
+        {{ pinChecking() ? 'Checking PIN…' : 'Confirm ' + label(kind) }}
       </button>
       <button type="button" class="btn btn-ghost" (click)="cancelDeath()">Go back</button>
     </div>
+    <p class="paper"><svg thIcon="paper"></svg>The paper register is the legal record. This app records and reminds.</p>
   </div>
 } @else {
   <div class="disp-wrap" [class.disp-dead-first]="noSignsOfLife()">
@@ -74,6 +107,7 @@
           </button>
         }
       </div>
+      <p class="paper"><svg thIcon="paper"></svg>The paper register is the legal record. This app records and reminds.</p>
     </div>
   </div>
 }
