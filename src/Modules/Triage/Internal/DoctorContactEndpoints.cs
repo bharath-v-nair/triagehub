@@ -170,6 +170,8 @@ internal static class DoctorContactEndpoints
             var treated = await db.Treatments.Where(t => t.ArrivalId == contact.ArrivalId).MinAsync(t => (DateTimeOffset?)t.GivenAt, cancel);
             state.FirstDoctorAt = new[] { contact.PerformedAt, assessed, treated }.Where(t => t is not null).Min();
             state.ResponsibleDoctorId = contact.DoctorId;
+            // The patient is here: unanswered calls no longer count (ADR 0026 §4).
+            LwbsEndpoints.Present(state, contact.PerformedAt);
             state.Status = state.Status == "waiting" ? "in_treatment" : state.Status;
             // A contact entered after the decision never moves the stage back from decided (ADR 0025).
             state.Stage = state.Stage is "registered" or "triaged" ? "seen" : state.Stage;

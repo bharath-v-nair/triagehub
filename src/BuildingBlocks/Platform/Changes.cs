@@ -21,6 +21,9 @@ public sealed record DispositionRecordedChange(Guid ArrivalId, string? Kind, str
 /// <summary>The patient left the ED (ADR 0025): the arrival is closed and leaves the boards.</summary>
 public sealed record LeftEdChange(Guid ArrivalId);
 
+/// <summary>A counted call or "still here" (ADR 0026): <see cref="Calls"/> unanswered calls so far; 3 or more is presumed left.</summary>
+public sealed record PatientCalledChange(Guid ArrivalId, int Calls, bool PresumedLeft);
+
 public sealed record AssessmentRecordedChange(Guid ArrivalId, Guid AssessmentId, Guid? SupersedesId);
 
 public sealed record TreatmentRecordedChange(Guid ArrivalId, Guid EntryId, Guid? AmendsId);
@@ -68,6 +71,7 @@ public static class Changes
         ["ArrivalSeen"] = typeof(ArrivalSeenChange),
         ["DispositionRecorded"] = typeof(DispositionRecordedChange),
         ["LeftEd"] = typeof(LeftEdChange),
+        ["PatientCalled"] = typeof(PatientCalledChange),
         ["AssessmentRecorded"] = typeof(AssessmentRecordedChange),
         ["TreatmentRecorded"] = typeof(TreatmentRecordedChange),
         ["MlcChanged"] = typeof(MlcChangedChange),

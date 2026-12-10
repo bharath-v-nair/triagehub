@@ -156,11 +156,12 @@ internal static class DispositionEndpoints
 
     internal static bool IsDeath(string? kind) => kind is "died_in_ed" or "brought_dead";
 
-    private static void Leave(TriageDbContext db, ArrivalState state, CommandAuthor author, DateTimeOffset at, DateTimeOffset now, List<string> flags)
+    internal static void Leave(TriageDbContext db, ArrivalState state, CommandAuthor author, DateTimeOffset at, DateTimeOffset now, List<string> flags, string kind = "after_decision")
     {
         db.Exits.Add(new EdExit
         {
             ArrivalId = state.ArrivalId,
+            Kind = kind,
             SiteId = author.SiteId,
             At = at,
             ReceivedAt = now,

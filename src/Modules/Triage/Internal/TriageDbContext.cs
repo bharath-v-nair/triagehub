@@ -104,6 +104,15 @@ internal sealed class ArrivalState
     public Guid? ResponsibleDoctorId { get; set; }
 
     public Guid? LatestTriageId { get; set; }
+
+    /// <summary>Counted calls since the patient was last known to be here (ADR 0026); 3 or more is "presumed left".</summary>
+    public int UnansweredCalls { get; set; }
+
+    /// <summary>The latest counted call; a call within 2 minutes of it is not counted (ADR 0026 §1).</summary>
+    public DateTimeOffset? LastCalledAt { get; set; }
+
+    /// <summary>The latest time the patient was known to be here (still here, a triage, a doctor contact or note); calls at or before it are not counted (ADR 0026 §4).</summary>
+    public DateTimeOffset? LastPresentAt { get; set; }
 }
 
 /// <summary>
@@ -174,11 +183,15 @@ internal sealed class Disposition
 
 /// <summary>
 /// The patient physically left the ED (ADR 0025), one per arrival, after the disposition; only this closes the arrival. Recorded by a
-/// nurse or a doctor; an absconded disposition writes it at the same time. Append-only.
+/// nurse or a doctor; an absconded disposition writes it at the same time. Append-only. The one exit with no disposition is
+/// <see cref="Kind"/> <c>lwbs</c>: left without being seen, confirmed by a nurse after 3 unanswered calls or 24 h (ADR 0026).
 /// </summary>
 internal sealed class EdExit
 {
     public Guid ArrivalId { get; init; }
+
+    /// <summary><c>after_decision</c> (ADR 0025) or <c>lwbs</c> (ADR 0026).</summary>
+    public string Kind { get; init; } = "after_decision";
 
     public Guid SiteId { get; init; }
 
@@ -261,6 +274,34 @@ internal sealed class TreatmentEntry
     public string? Signature { get; init; }
 }
 
+/// <summary>One Call of a waiting patient, or "still here" (ADR 0026); append-only. <see cref="Counted"/> false: within 2 minutes of the last counted call.</summary>
+internal sealed class PatientCall
+{
+    public Guid Id { get; init; }
+
+    public Guid ArrivalId { get; init; }
+
+    public Guid SiteId { get; init; }
+
+    /// <summary>called, still_here.</summary>
+    public required string Action { get; init; }
+
+    public bool Counted { get; init; }
+
+    public Guid ByStaffId { get; init; }
+
+    /// <summary>Nurse or Doctor.</summary>
+    public required string Role { get; init; }
+
+    public DateTimeOffset At { get; init; }
+
+    public DateTimeOffset ReceivedAt { get; init; }
+
+    public required string[] ValidationFlags { get; init; }
+
+    public string? Signature { get; init; }
+}
+
 /// <summary>One MLC action (ADR 0017); append-only. <see cref="Status"/> is the arrival's MLC status after it.</summary>
 internal sealed class MlcEvent
 {
@@ -310,6 +351,8 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
     public DbSet<MlcEvent> MlcEvents => Set<MlcEvent>();
 
     public DbSet<DoctorContact> Contacts => Set<DoctorContact>();
+
+    public DbSet<PatientCall> Calls => Set<PatientCall>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -361,7 +404,12 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
         });
         modelBuilder.Entity<EdExit>(exit =>
         {
-            exit.ToTable("ed_exit", table => table.HasCheckConstraint("ck_ed_exit_role", "recorded_by_role in ('Nurse', 'Doctor')"));
+            exit.ToTable("ed_exit", table =>
+            {
+                table.HasCheckConstraint("ck_ed_exit_role", "recorded_by_role in ('Nurse', 'Doctor')");
+                table.HasCheckConstraint("ck_ed_exit_kind", "kind in ('after_decision', 'lwbs')");
+            });
+            exit.Property(e => e.Kind).HasDefaultValue("after_decision");
             exit.HasKey(e => e.ArrivalId);
             exit.Property(e => e.ArrivalId).ValueGeneratedNever();
         });
@@ -393,6 +441,16 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options,
             mlc.Property(m => m.Id).ValueGeneratedNever();
             mlc.HasIndex(m => new { m.ArrivalId, m.At });
             mlc.Property(m => m.Note).IsIdentifying();
+        });
+        modelBuilder.Entity<PatientCall>(call =>
+        {
+            call.ToTable("patient_call", table =>
+            {
+                table.HasCheckConstraint("ck_patient_call_action", "action in ('called', 'still_here')");
+                table.HasCheckConstraint("ck_patient_call_role", "role in ('Nurse', 'Doctor')");
+            });
+            call.Property(c => c.Id).ValueGeneratedNever();
+            call.HasIndex(c => new { c.ArrivalId, c.At });
         });
         modelBuilder.Entity<DoctorContact>(contact =>
         {

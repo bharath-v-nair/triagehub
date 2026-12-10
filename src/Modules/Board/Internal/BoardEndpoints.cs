@@ -121,6 +121,12 @@ internal static class BoardEndpoints
                 alert = i.State.Alert is { } alert ? new { alert.TriageId, alert.Reasons, alert.ConfirmedZone, alert.ServerZone } : null,
                 // Decided, not yet left the ED (ADR 0025 §7): the decision and its time; the row stays in its zone with its timer.
                 decision = i.State.Decision is { } decision ? new { decision.Kind, decision.At } : null,
+                // Calls and the hall-check prompt (ADR 0026): the row stays in its zone with its timer until a nurse confirms.
+                calls = i.State.Calls,
+                lastCalledAt = i.State.LastCalledAt,
+                presumedLeft = i.State.PresumedLeft,
+                // A treatment alone sets first doctor contact with no doctor named: the board must still count the patient as seen.
+                firstDoctorAt = i.State.FirstDoctorAt,
             });
         return TypedResults.Ok(new { feedVersion, items });
     }

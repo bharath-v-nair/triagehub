@@ -217,6 +217,7 @@ internal static class DoctorEndpoints
         }
 
         state.FirstDoctorAt = state.FirstDoctorAt is { } first && first <= at ? first : at;
+        LwbsEndpoints.Present(state, at); // a doctor's note proves the patient was here (ADR 0026 §4)
         state.ResponsibleDoctorId ??= assessedBy; // no "seen" yet: the assessing doctor has taken the arrival (ADR 0020 §3)
     }
 

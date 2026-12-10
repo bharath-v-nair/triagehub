@@ -41,7 +41,8 @@ internal static class ArrivalDetailEndpoints
         var treatments = await db.Treatments.AsNoTracking().Where(t => t.ArrivalId == arrivalId).OrderBy(t => t.GivenAt).ThenBy(t => t.Id).ToListAsync(cancel);
         var mlc = await db.MlcEvents.AsNoTracking().Where(m => m.ArrivalId == arrivalId).OrderBy(m => m.ReceivedAt).ThenBy(m => m.Id).ToListAsync(cancel);
         var decision = await db.Dispositions.AsNoTracking().Where(d => d.ArrivalId == arrivalId).Select(d => new { d.Kind, d.At }).FirstOrDefaultAsync(cancel);
-        var leftEdAt = await db.Exits.AsNoTracking().Where(e => e.ArrivalId == arrivalId).Select(e => (DateTimeOffset?)e.At).FirstOrDefaultAsync(cancel);
+        var exit = await db.Exits.AsNoTracking().Where(e => e.ArrivalId == arrivalId).Select(e => new { e.At, e.Kind }).FirstOrDefaultAsync(cancel);
+        var notCallable = await LwbsEndpoints.NotCallableAsync(db, arrival, state, cancel);
         var uhid = await arrivals.UhidAsync(arrivalId, cancel);
         var triagers = await staff.DisplayNamesAsync(author.SiteId, [.. triages.Select(t => t.TriagedBy).Distinct()], cancel);
 
@@ -79,7 +80,17 @@ internal static class ArrivalDetailEndpoints
             disposition = decision?.Kind,
             // ADR 0025: the decision's time starts the boarding clock; Left ED ends the visit.
             decidedAt = decision?.At,
-            leftEdAt,
+            leftEdAt = exit?.At,
+            // ADR 0026: lwbs = left without being seen (no disposition); after_decision otherwise.
+            leftEdKind = exit?.Kind,
+            calls = new
+            {
+                unanswered = state?.UnansweredCalls ?? 0,
+                lastCalledAt = state?.LastCalledAt,
+                // Only a prompt for someone who can still act on it: never for a doctor-seen, decided, Red or closed patient.
+                presumedLeft = notCallable is null && LwbsEndpoints.PresumedLeft(state?.UnansweredCalls ?? 0),
+                callable = notCallable is null && state?.LatestTriageId is not null,
+            },
             ehealthLink = ehealth.PatientRecordLink(uhid),
         });
     }

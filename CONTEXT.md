@@ -90,7 +90,14 @@ Admitted, waiting for a bed: the time from an admission disposition to Left ED. 
 _Avoid_: Bed wait, holding
 
 **LWBS**:
-Left without being seen by a doctor. No longer a disposition kind (ADR 0017): an absconded arrival with no doctor contact counts as LWBS in reports.
+Left without being seen by a doctor. Not a disposition kind (ADR 0017): a nurse or doctor confirms it after a hall check, once the patient has 3 unanswered calls or has been open over 24 h; it closes the arrival with a Left ED of kind LWBS and no disposition (ADR 0026). Reports count it, plus an absconded arrival with no doctor contact.
+
+**Call**:
+Staff calling a waiting patient's token to come in (ADR 0016). Each call is counted; one within 2 minutes of the last counted call is not. "Still here", a triage or a doctor contact sets the count back to 0 (ADR 0026).
+
+**Presumed left**:
+3 unanswered calls: the board asks a nurse to check the hall, then "Confirm left" or "Still here". Only a prompt: the patient keeps their zone, place and re-triage timer on every board until a nurse confirms (ADR 0026).
+_Avoid_: Absconded (that is a doctor's disposition), no-show
 
 **LAMA / DAMA**:
 Left against medical advice / discharged against medical advice, after being seen. One disposition kind.
