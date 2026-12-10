@@ -130,11 +130,14 @@ export class BoardScreen {
   protected readonly deceasedRows = computed(() => this.#split().deceased);
   protected readonly deceasedLine = deceasedLine;
   protected readonly mlcBadge = mlcBadge;
-  /** Minutes since the death was recorded, for "Died in ED · 25 min ago". */
-  protected readonly sinceDeath = (at: string | undefined) =>
-    at && !Number.isNaN(Date.parse(at))
-      ? Math.max(0, Math.floor((this.now() - Date.parse(at)) / 60_000))
-      : null;
+  /** "Died in ED · 25 min ago": the decision's words and how long since it was recorded. */
+  protected readonly deathText = (r: BoardRow) => {
+    const at = Date.parse(r.decision?.at ?? '');
+    const word = r.decision?.word ?? 'Death recorded';
+    return Number.isNaN(at)
+      ? word
+      : `${word} · ${duration(Math.max(0, Math.floor((this.now() - at) / 60_000)))} ago`;
+  };
   protected readonly openLong = openLong;
   protected readonly duration = duration;
   protected readonly needs = computed(() => needs(this.rows()));

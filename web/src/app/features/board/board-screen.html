@@ -411,12 +411,7 @@
             </span></a
           >
           <span class="nm" [title]="r.name">{{ r.name }}</span>
-          <span class="what"
-            >{{ r.decision?.word ?? 'Death recorded' }}
-            @if (sinceDeath(r.decision?.at); as m) {
-              · {{ duration(m) }} ago
-            }
-          </span>
+          <span class="what">{{ deathText(r) }}</span>
           <span class="by">{{ deceasedLine(r) }}</span>
           <span>
             @if (mlcBadge(r); as m) {
