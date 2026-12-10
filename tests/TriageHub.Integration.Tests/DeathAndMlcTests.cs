@@ -224,4 +224,40 @@ public sealed class DeathAndMlcTests(SessionEnvironment env) : IClassFixture<Ses
         Assert.Equal(1, lowering.GetProperty("triages").GetInt32());
         Assert.Equal(0, lowering.GetProperty("lowered").GetInt32());
     }
+
+    [Fact]
+    public async Task A_death_on_an_arrival_already_decided_keeps_its_conflict_row_even_without_the_pin_step()
+    {
+        env.Clock.Now = TestClock.Start;
+        var (desk, _, doctor) = await StaffAsync();
+        var (arrival, _) = await TriageTests.RegisterAsync(desk);
+        Assert.Equal(HttpStatusCode.Created, (await Post(doctor, $"/api/v1/arrivals/{arrival}/disposition", new { kind = "admitted_ward" })).StatusCode);
+
+        // ADR 0015 B7 first: the second disposition is a conflict, kept, whether or not the PIN was confirmed.
+        var late = await Post(doctor, $"/api/v1/arrivals/{arrival}/disposition", new { kind = "died_in_ed" });
+        Assert.Equal(HttpStatusCode.Conflict, late.StatusCode);
+        Assert.Equal("1", await ScalarAsync($"select count(*) from platform.sync_conflict where arrival_id = '{arrival}'"));
+        Assert.Equal("admitted_ward", await ScalarAsync($"select kind from triage.disposition where arrival_id = '{arrival}'"));
+    }
+
+    [Fact]
+    public async Task A_recorded_death_carries_no_alert_on_the_board_and_the_badge_goes_when_mlc_is_cleared()
+    {
+        env.Clock.Now = TestClock.Start;
+        var (desk, nurse, doctor) = await StaffAsync();
+        var (arrival, _) = await TriageTests.RegisterAsync(desk);
+        // Heart rate 130 is Red by the rules; Green confirmed: a triage alert.
+        await Post(nurse, $"/api/v1/arrivals/{arrival}/triages", TriageTests.Triage(env.Clock.Now, "green", "green", TriageTests.Inputs(i => i["heartRate"] = 130)));
+        Assert.NotEqual(JsonValueKind.Null, (await BoardItemAsync(doctor, arrival))!.Value.GetProperty("alert").ValueKind);
+        await Post(nurse, $"/api/v1/arrivals/{arrival}/mlc", new { action = "raised", at = env.Clock.Now });
+        env.Clock.Now = env.Clock.Now.AddSeconds(1);
+        await Post(doctor, $"/api/v1/arrivals/{arrival}/mlc", new { action = "cleared", at = env.Clock.Now, note = "Fall at home, no police case" });
+
+        Assert.Equal(HttpStatusCode.Created, (await DeathAsync(doctor, arrival)).StatusCode);
+
+        var row = (await BoardItemAsync(doctor, arrival))!.Value;
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("alert").ValueKind);
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("mlc").ValueKind);
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("nextRetriageDueAt").ValueKind);
+    }
 }

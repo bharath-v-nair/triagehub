@@ -114,6 +114,16 @@ describe('PatientDisposition', () => {
     expect(recorded).toEqual([]);
   });
 
+  it('a session that has ended says to sign in again, not "no connection"', async () => {
+    const { el, typePin, click, confirm, recorded } = setup({}, ['signed_out']);
+    click('Died in ED');
+    typePin('4821');
+    await confirm('Confirm Died in ED');
+    expect(el.textContent).toContain('Sign in again');
+    expect(el.textContent).not.toContain('No connection');
+    expect(recorded).toEqual([]);
+  });
+
   it('says under the death actions that the paper register is the legal record (ADR 0027 §6)', () => {
     const { el, click } = setup();
     expect(el.textContent).toContain(

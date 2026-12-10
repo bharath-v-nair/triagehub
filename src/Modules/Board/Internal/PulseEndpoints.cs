@@ -27,7 +27,7 @@ internal static class PulseEndpoints
     internal static string Group(OpenArrival state) => state.Zone switch
     {
         null => "waiting",
-        "black" when state.Decision?.Kind is "died_in_ed" or "brought_dead" => "deceased",
+        _ when BoardEndpoints.DeathDecision(state) => "deceased",
         var zone => Zones.Contains(zone) ? zone : "red",
     };
 

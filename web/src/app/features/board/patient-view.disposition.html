@@ -44,6 +44,12 @@
                 Lock the screen and sign in with your password.
               </p>
             }
+            @case ('signed_out') {
+              <p>
+                <svg thIcon="alert"></svg>Your session has ended. Nothing was recorded. Sign in
+                again, then record the death.
+              </p>
+            }
             @case ('offline') {
               <p>
                 <svg thIcon="alert"></svg>No connection. A death can't be recorded offline, because

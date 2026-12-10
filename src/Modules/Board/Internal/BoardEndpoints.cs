@@ -119,7 +119,8 @@ internal static class BoardEndpoints
                 stage = i.State.Stage,
                 status = i.State.Status,
                 version = i.Card?.Version ?? 0,
-                alert = i.State.Alert is { } alert ? new { alert.TriageId, alert.Reasons, alert.ConfirmedZone, alert.ServerZone } : null,
+                // A recorded death carries no alert (ADR 0027 §8): a body needs no doctor now.
+                alert = i.State.Alert is { } alert && !DeathDecision(i.State) ? new { alert.TriageId, alert.Reasons, alert.ConfirmedZone, alert.ServerZone } : null,
                 // Decided, not yet left the ED (ADR 0025 §7): the decision and its time; the row stays in its zone with its timer.
                 // "Reported by Dr X" (ADR 0027 §6): the deciding doctor's name; the paper register stays the legal record.
                 decision = i.State.Decision is { } decision
@@ -138,5 +139,8 @@ internal static class BoardEndpoints
     }
 
     /// <summary>0 = not triaged or unknown: most urgent, never least (CONTRIBUTING.md fail safe).</summary>
+    /// <summary>A body still in the ED: Black from a doctor's death decision (ADR 0015 B10, ADR 0027 §8). Black alone is not enough.</summary>
+    internal static bool DeathDecision(OpenArrival s) => s.Zone == "black" && s.Decision?.Kind is "died_in_ed" or "brought_dead";
+
     private static int Rank(string? zone) => zone is not null && ZoneRank.TryGetValue(zone, out var rank) ? rank : 0;
 }
