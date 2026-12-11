@@ -167,11 +167,23 @@ public sealed class AiLedgerTests(SessionEnvironment env) : IClassFixture<Sessio
         Assert.Equal("over_budget", result.Recorded);
     }
 
+    [Fact]
+    public async Task The_hosted_demo_mode_replays_recorded_answers_with_no_key()
+    {
+        await using var api = env.Create(new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["Ai:FeaturesOnByDefault"] = "true" });
+
+        var (result, recorded) = await SuggestAsync(api, Site1, Guid.CreateVersion7(), "pulse one twelve, BP one forty by ninety, sats ninety four");
+
+        Assert.Equal(AiOutcome.Suggested, result.Outcome);
+        Assert.Equal(112, result.Fields!["heartRate"]!["value"]!.GetValue<int>());
+        Assert.Equal("suggested", recorded);
+    }
+
     /// <summary>
     /// Calls the gateway the way a feature endpoint will, inside a site-scoped request transaction, and then rolls that
     /// transaction back: the call row is written in a transaction of its own, so it survives a feature that fails.
     /// </summary>
-    private async Task<(AiResult Result, string? Recorded)> SuggestAsync(ApiFactory api, Guid site, Guid staff)
+    private async Task<(AiResult Result, string? Recorded)> SuggestAsync(ApiFactory api, Guid site, Guid staff, string input = "pulse one twelve")
     {
         AiResult result;
         await using (var scope = api.Services.CreateAsyncScope())
@@ -180,7 +192,7 @@ public sealed class AiLedgerTests(SessionEnvironment env) : IClassFixture<Sessio
             await transaction.BeginAsync(Cancel);
             await transaction.ApplyScopeAsync(SiteScope.Site(site), Cancel);
             result = await scope.ServiceProvider.GetRequiredService<IAiGateway>()
-                .SuggestAsync(new AiRequest(AiFeatures.VoiceVitals, "pulse one twelve", new AiCaller(staff, site)), Cancel);
+                .SuggestAsync(new AiRequest(AiFeatures.VoiceVitals, input, new AiCaller(staff, site)), Cancel);
         }
 
         var recorded = await Sql.ScalarAsync<string?>(env.Database.Superuser, $"select outcome from ai.call where id = '{result.CallId}'");
