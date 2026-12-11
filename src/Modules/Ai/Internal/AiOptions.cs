@@ -29,6 +29,23 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
     /// <summary>Longest input sent to a model (characters); longer input falls back, so one request cannot burn the budget.</summary>
     public int MaxInputChars { get; init; } = 4000;
 
+    /// <summary>A feature with no switch row at a site is on (true) or off.</summary>
+    public bool FeaturesOnByDefault { get; init; }
+
+    /// <summary>Daily token cap per person per feature at a site (IST day).</summary>
+    public long UserTokensPerDay { get; init; } = 20_000;
+
+    /// <summary>Daily token cap per feature at a site, all people together.</summary>
+    public long FeatureTokensPerDay { get; init; } = 200_000;
+
+    /// <summary>Paid-tier list prices used to estimate cost, even on the free tier, so the production bill is known in advance.</summary>
+    public decimal InputUsdPerMillion { get; init; } = 0.30m;
+
+    public decimal OutputUsdPerMillion { get; init; } = 2.50m;
+
+    public decimal EstimateCostUsd(long inputTokens, long outputTokens) =>
+        Math.Round((inputTokens * InputUsdPerMillion + outputTokens * OutputUsdPerMillion) / 1_000_000m, 6);
+
     public static AiOptions From(IConfiguration configuration)
     {
         var section = configuration.GetSection("Ai");
@@ -40,6 +57,11 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
             section.GetValue("MaxOutputTokens", 1024))
         {
             MaxInputChars = section.GetValue("MaxInputChars", 4000),
+            FeaturesOnByDefault = section.GetValue("FeaturesOnByDefault", false),
+            UserTokensPerDay = section.GetValue("Budget:UserTokensPerDay", 20_000L),
+            FeatureTokensPerDay = section.GetValue("Budget:FeatureTokensPerDay", 200_000L),
+            InputUsdPerMillion = section.GetValue("Pricing:InputUsdPerMillion", 0.30m),
+            OutputUsdPerMillion = section.GetValue("Pricing:OutputUsdPerMillion", 2.50m),
         };
         if (options.Model.Contains("latest", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(options.Model))
         {

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.Modules.Ai.Contracts;
 using TriageHub.Modules.Ai.Internal;
 
@@ -19,10 +20,18 @@ public static class AiModule
         services.AddSingleton(options)
             .AddSingleton(PromptCatalog.Embedded)
             .AddKeyedSingleton(AiGateway.ClientKey, (_, _) => ModelClients.Create(options, AiOptions.ApiKey(configuration)))
+            .AddModuleDbContext<AiDbContext>(AiDbContext.Schema)
+            .AddScoped<AiStore>()
+            .AddScoped<IAiCallLog, AiCallLog>()
+            .AddScoped<IFeatureSwitches, FeatureSwitches>()
             .AddScoped<IAiGateway, AiGateway>();
         return services;
     }
 
     /// <param name="api">The <c>/api/v1</c> route group.</param>
-    public static IEndpointRouteBuilder MapAiModule(this IEndpointRouteBuilder api) => api;
+    public static IEndpointRouteBuilder MapAiModule(this IEndpointRouteBuilder api)
+    {
+        AiEndpoints.Map(api);
+        return api;
+    }
 }

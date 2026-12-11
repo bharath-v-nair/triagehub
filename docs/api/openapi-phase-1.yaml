@@ -21,6 +21,7 @@ tags:
   - name: Board
   - name: Display
   - name: Ops
+  - name: AI
   - name: Trial
   - name: Sync
   - name: Doctor
@@ -1264,6 +1265,137 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/TriagerLowering' }
           description: Per-site, per-period lowering figures by triager code
+        '403': { $ref: '#/components/responses/Problem' }
+
+  /ai/calls/{callId}/reviews:
+    post:
+      tags: [AI]
+      summary: Record what staff did with each suggested field of an AI call (suggestion ledger, ADR 0029)
+      description: >
+        Only the staff member who asked for the suggestion (403 not_your_call otherwise). Each field the call suggested, once,
+        as accepted, edited or rejected; rows are append-only. A call at another site is not found (row-level security).
+        Only a call whose outcome was "suggested" can be reviewed (409 no_suggestion); a field reviewed twice is 409 already_reviewed.
+      parameters:
+        - { name: callId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fields]
+              properties:
+                fields:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [field, decision]
+                    properties:
+                      field: { type: string, description: 'A field this call suggested, e.g. heartRate' }
+                      decision: { type: string, enum: [accepted, edited, rejected] }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [callId, reviewed]
+                properties:
+                  callId: { type: string, format: uuid }
+                  reviewed: { type: integer }
+          description: Recorded
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /ai/acceptance:
+    get:
+      tags: [AI]
+      summary: Acceptance rate per suggested field (accepted ÷ reviewed; edited counts as not accepted)
+      description: Admin, HospitalManager, ClinicalArchitect, PI, Coordinator or Analyst. Central roles see every site; site roles their own.
+      parameters:
+        - { name: feature, in: query, required: true, schema: { type: string, enum: [voice-vitals] } }
+        - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 366, default: 30 } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [feature, days, fields]
+                properties:
+                  feature: { type: string }
+                  days: { type: integer }
+                  fields:
+                    type: array
+                    items:
+                      type: object
+                      required: [field, accepted, edited, rejected, acceptanceRate]
+                      properties:
+                        field: { type: string }
+                        accepted: { type: integer }
+                        edited: { type: integer }
+                        rejected: { type: integer }
+                        acceptanceRate: { type: number, description: 'Three decimals, 0 to 1' }
+          description: Per-field counts and rate
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /ai/features:
+    get:
+      tags: [AI]
+      summary: Each AI feature and whether it is on at the caller's site
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [features]
+                properties:
+                  features:
+                    type: array
+                    items:
+                      type: object
+                      required: [feature, enabled]
+                      properties:
+                        feature: { type: string }
+                        enabled: { type: boolean }
+          description: Switch states
+        '403': { $ref: '#/components/responses/Problem' }
+  /ai/features/{feature}:
+    put:
+      tags: [AI]
+      summary: 'Kill switch: a site admin turns an AI feature on or off for the site, effective on the next call'
+      description: Site admin with a site scope only. With no switch row a feature is off (Ai:FeaturesOnByDefault, default false).
+      parameters:
+        - { name: feature, in: path, required: true, schema: { type: string, enum: [voice-vitals] } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, nullable: true, enum: [incident, cost, evaluation, maintenance, other], description: 'A code, never free text (it is audited)' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [feature, enabled]
+                properties:
+                  feature: { type: string }
+                  enabled: { type: boolean }
+          description: Saved
+        '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
 
 components:
