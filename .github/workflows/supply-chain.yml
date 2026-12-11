@@ -54,6 +54,7 @@ jobs:
           image-ref: triagehub-hosted:scan
           severity: HIGH,CRITICAL
           format: sarif
+          limit-severities-for-sarif: true
           output: trivy.sarif
           scanners: vuln
           exit-code: '0'

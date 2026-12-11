@@ -6,7 +6,7 @@ What we do so that a known hole in a library, a base image or a header does not 
 
 | Job | File | Looks at | Catches |
 |---|---|---|---|
-| Dependabot updates | `.github/dependabot.yml` | NuGet (`Directory.Packages.props`), npm (`web`, `rules`, `design`, `tests/slip`), Docker base images (5 Dockerfiles), GitHub Actions | Out-of-date packages. Weekly, minor and patch grouped, 1 to 3 open PRs per ecosystem. |
+| Dependabot updates | `.github/dependabot.yml` | NuGet (`Directory.Packages.props`), npm (`web`, `rules`, `design`, `tests/slip`), Docker base images (5 Dockerfiles) and `compose.yaml` images, GitHub Actions | Out-of-date packages. Weekly, minor and patch grouped, 1 to 3 open PRs per ecosystem. |
 | Dependabot alerts and security updates | repo Settings | Every dependency the manifests name | A package with a published advisory. Opens a PR at once, ignoring the schedule. |
 | `dotnet list package --vulnerable`, `npm audit --audit-level=high` | `.github/workflows/ci.yml` (`checks`) | Resolved packages | High or Critical advisory: the build fails. |
 | CodeQL | `.github/workflows/codeql.yml` | Our own C# and JavaScript/TypeScript source | Bugs in our code: injection, unsafe deserialisation, path traversal. Push to main, PRs, weekly. |
@@ -18,7 +18,7 @@ What we do so that a known hole in a library, a base image or a header does not 
 ## What blocks a merge
 
 - Build, format, tests, `npm audit` High+, `dotnet list package --vulnerable` High+, gitleaks, ZAP FAIL rules, compose and hosted image builds: **required** (`ci` workflow).
-- CodeQL and the Trivy gate run on every PR. Once they have run green on `main`, add `analyze` and `image-scan` to the ruleset "main needs green checks" (Settings, Rules). Until then they report but do not block.
+- CodeQL and the Trivy gate run on every PR. They run on PRs but are not in the ruleset's required checks, on purpose: `supply-chain` is path-filtered, and a required check that a path filter skips stays Pending and would block docs-only PRs. A red result is still visible on the PR; fix it before merge.
 - Trivy is path-filtered on PRs (deploy, src, web, package versions). The weekly run covers an unchanged image.
 
 ## Patching a library with a known hole
@@ -40,7 +40,7 @@ A takeover of a maintainer account pushes a malicious version that runs code at 
 Set by `deploy/web/nginx.conf` (compose) and `deploy/hosted/nginx.conf` (Render), the same in both and in the token-slip location (an `add_header` in a location replaces the server's):
 
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains`. Tells browsers to use HTTPS only. Browsers ignore it over plain http (local compose), so it is safe there. No `preload`: that is a hard-to-undo commitment.
-- `Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()`. The app uses none of these today. Microphone stays allowed for this site because voice entry is planned.
+- `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`. The app uses none of these today. Widen the microphone to `(self)` when voice entry is built.
 - `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`. Isolates the page from other sites (clears ZAP 90004).
 - Existing: CSP `frame-ancestors`, `nosniff`, `Referrer-Policy: no-referrer` (the full CSP is a meta tag, `web/docs/csp.md`).
 

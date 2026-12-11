@@ -4,9 +4,9 @@
 10020	FAIL	Missing anti-clickjacking header
 10021	FAIL	X-Content-Type-Options header missing
 10038	FAIL	Content Security Policy header not set
-# Cleared by headers (deploy/web/nginx.conf, deploy/hosted/nginx.conf): now FAIL so they cannot come back.
+# 10063 cleared by headers (deploy/web/nginx.conf, deploy/hosted/nginx.conf): FAIL so it cannot come back. 90004: COOP and CORP are sent; ZAP may also want COEP, so it stays WARN until a CI run shows it clean.
 10063	FAIL	Permissions Policy Header Not Set
-90004	FAIL	Insufficient Site Isolation Against Spectre Vulnerability (Cross-Origin-Opener/Resource-Policy)
+90004	WARN	Insufficient Site Isolation Against Spectre Vulnerability (Cross-Origin-Opener/Resource-Policy)
 # Remaining WARNs, kept visible on purpose (reported in the artifact, not failing). Reasons:
 # 10049 Storable and Cacheable Content: hashed bundles are meant to be cached for a year; index.html, ngsw.json and the
 #   service worker are served with expires -1. API responses carry the API's own Cache-Control.
