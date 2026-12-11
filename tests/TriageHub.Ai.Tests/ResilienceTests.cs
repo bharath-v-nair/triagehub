@@ -136,6 +136,28 @@ public class ResilienceTests
         Assert.Equal(AiResult.FallbackMessage, result.Message);
     }
 
+    [Fact]
+    public async Task Provider_errors_lose_their_text_but_keep_status_and_retry_after()
+    {
+        var model = new ScriptedChatClient(new ClientResultException("echo: Ravi Planted pulse 88", new FakeResponse(429, "0")), Valid);
+        var scrubbed = new ProviderErrorScrubber(model);
+
+        var error = await Assert.ThrowsAsync<ProviderFailure>(() => AskAsync(new ProviderErrorScrubber(new ScriptedChatClient(new ClientResultException("echo: Ravi Planted", new FakeResponse(503, "2"))))));
+        Assert.DoesNotContain("Ravi", error.Message);
+        Assert.Equal(503, error.Status);
+        Assert.Equal(TimeSpan.FromSeconds(2), error.RetryAfter);
+
+        Assert.Equal(Valid, (await AskAsync(Resilient(scrubbed))).Text);
+        Assert.Equal(2, model.Calls.Count);
+    }
+
+    [Fact]
+    public void The_http_clients_own_timeout_counts_as_transient()
+    {
+        Assert.True(ProviderError.Classify(new TaskCanceledException("timed out", new TimeoutException())).Transient);
+        Assert.False(ProviderError.Classify(new OperationCanceledException()).Transient);
+    }
+
     private static readonly AiCaller Nurse = new(Guid.CreateVersion7(), Guid.CreateVersion7());
 
     private static ClientResultException Status(int status, string? retryAfter = null) =>

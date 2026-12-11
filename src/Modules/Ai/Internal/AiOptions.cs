@@ -62,7 +62,7 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
         var section = configuration.GetSection("Ai");
         var options = new AiOptions(
             Enum.Parse<AiMode>(section["Mode"] ?? nameof(AiMode.Off), ignoreCase: true),
-            section["Provider"] ?? "gemini",
+            section["Provider"] ?? "gcp.gemini",
             new Uri(section["Endpoint"] ?? GeminiEndpoint),
             section["Model"] ?? DefaultModel,
             section.GetValue("MaxOutputTokens", 1024))
@@ -152,11 +152,15 @@ internal static class ModelClients
     private static IChatClient Provider(AiOptions options, string? apiKey) =>
         string.IsNullOrWhiteSpace(apiKey)
             ? throw new InvalidOperationException($"Ai:Mode is {options.Mode} but no key is configured (Ai:ApiKey, or the Keychain item '{Keychain.GeminiKeyService}' in Record mode).")
+            // Polly owns the per-attempt cut; the SDK's own timeout is only a backstop at the whole-call limit.
             : new OpenAIClient(
                     new ApiKeyCredential(apiKey),
-                    new OpenAIClientOptions { Endpoint = options.Endpoint, RetryPolicy = new ClientRetryPolicy(maxRetries: 0), NetworkTimeout = options.Resilience.AttemptTimeout })
+                    new OpenAIClientOptions { Endpoint = options.Endpoint, RetryPolicy = new ClientRetryPolicy(maxRetries: 0), NetworkTimeout = options.Resilience.TotalTimeout })
                 .GetChatClient(options.Model)
-                .AsIChatClient();
+                .AsIChatClient()
+                .AsBuilder()
+                .Use(inner => new ProviderErrorScrubber(inner))
+                .Build();
 }
 
 /// <summary>Mode Off: no model. The gateway answers "off" before reaching it; this is only a guard.</summary>

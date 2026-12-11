@@ -99,7 +99,9 @@ internal readonly record struct ProviderError(bool Transient, TimeSpan? RetryAft
 {
     public static ProviderError Classify(Exception? exception) => exception switch
     {
+        ProviderFailure e => new(IsTransient(e.Status), e.RetryAfter),
         ClientResultException e when IsTransient(e.Status) => new(true, RetryAfterOf(e)),
+        OperationCanceledException { InnerException: TimeoutException } => new(true, null), // the HTTP client's own timeout
         HttpRequestException { StatusCode: null } => new(true, null), // connection refused or reset
         HttpRequestException { StatusCode: { } status } => new(IsTransient((int)status), null),
         TimeoutRejectedException => new(true, null),
@@ -110,7 +112,7 @@ internal readonly record struct ProviderError(bool Transient, TimeSpan? RetryAft
         status is 0 or (int)HttpStatusCode.RequestTimeout or (int)HttpStatusCode.TooManyRequests or >= 500;
 
     /// <summary>Reads <c>Retry-After</c> as seconds or as an HTTP date; a missing or unreadable header gives null.</summary>
-    private static TimeSpan? RetryAfterOf(ClientResultException exception)
+    internal static TimeSpan? RetryAfterOf(ClientResultException exception)
     {
         if (exception.GetRawResponse()?.Headers.TryGetValue("Retry-After", out var value) is not true || value is null)
         {
@@ -125,5 +127,38 @@ internal readonly record struct ProviderError(bool Transient, TimeSpan? RetryAft
         return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)
             ? TimeSpan.FromTicks(Math.Max(0, (at - DateTimeOffset.UtcNow).Ticks))
             : null;
+    }
+}
+
+/// <summary>A provider error with its status and wait only: the provider's error text can echo the request, so it is dropped.</summary>
+internal sealed class ProviderFailure(int status, TimeSpan? retryAfter, string errorType)
+    : Exception($"The AI provider failed: HTTP {status} ({errorType}).")
+{
+    public int Status => status;
+
+    public TimeSpan? RetryAfter => retryAfter;
+}
+
+/// <summary>
+/// Innermost layer over the real provider: replaces its exceptions with <see cref="ProviderFailure"/> before tracing or
+/// logging can record their message, which may quote the (masked) request back.
+/// </summary>
+internal sealed class ProviderErrorScrubber(IChatClient inner) : DelegatingChatClient(inner)
+{
+    public override async Task<ChatResponse> GetResponseAsync(
+        IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.GetResponseAsync(messages, options, cancellationToken);
+        }
+        catch (ClientResultException e)
+        {
+            throw new ProviderFailure(e.Status, ProviderError.RetryAfterOf(e), nameof(ClientResultException));
+        }
+        catch (HttpRequestException e)
+        {
+            throw new ProviderFailure((int?)e.StatusCode ?? 0, null, nameof(HttpRequestException));
+        }
     }
 }

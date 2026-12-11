@@ -128,8 +128,8 @@ internal sealed class RecordingChatClient(IChatClient inner, PromptCatalog promp
     public override async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
         var list = messages.ToList();
+        var (prompt, rest) = ReplayKey.Split(prompts, list); // an unknown prompt fails before a paid call
         var response = await base.GetResponseAsync(list, options, cancellationToken);
-        var (prompt, rest) = ReplayKey.Split(prompts, list);
         var turn = new RecordedTurn(rest, response.Text, response.Usage?.InputTokenCount ?? 0, response.Usage?.OutputTokenCount ?? 0);
 
         await Gate.WaitAsync(cancellationToken);
@@ -142,7 +142,9 @@ internal sealed class RecordingChatClient(IChatClient inner, PromptCatalog promp
             var key = ReplayKey.For(prompt.Id, rest);
             var turns = existing.Turns.Where(t => ReplayKey.For(prompt.Id, t.Messages) != key).Append(turn).ToList();
             Directory.CreateDirectory(directory);
-            await File.WriteAllTextAsync(path, JsonSerializer.Serialize(existing with { Model = model, Turns = turns }, ReplayKey.Json) + "\n", cancellationToken);
+            var temporary = path + ".tmp";
+            await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(existing with { Model = model, Turns = turns }, ReplayKey.Json) + "\n", cancellationToken);
+            File.Move(temporary, path, overwrite: true); // a crash mid-write never leaves a broken recordings file
         }
         finally
         {
@@ -158,16 +160,22 @@ internal static class Keychain
 {
     public const string GeminiKeyService = "gemini-api-key";
 
-    public static string? Read(string service)
+    public static string? Read(string service) => Read("/usr/bin/security", ["find-generic-password", "-s", service, "-w"], TimeSpan.FromSeconds(5));
+
+    /// <summary>
+    /// Runs the reader with a time limit. A Keychain "allow access" prompt can block it, so on timeout the process is
+    /// killed and the answer is "no key". Output is read asynchronously, so a full pipe never deadlocks.
+    /// </summary>
+    internal static string? Read(string program, string[] arguments, TimeSpan limit)
     {
-        if (!OperatingSystem.IsMacOS())
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux())
         {
             return null;
         }
 
         try
         {
-            using var process = Process.Start(new ProcessStartInfo("/usr/bin/security", ["find-generic-password", "-s", service, "-w"])
+            using var process = Process.Start(new ProcessStartInfo(program, arguments)
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -178,11 +186,18 @@ internal static class Keychain
                 return null;
             }
 
-            var secret = process.StandardOutput.ReadToEnd().Trim();
-            process.WaitForExit(5000);
+            var output = process.StandardOutput.ReadToEndAsync();
+            _ = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(limit))
+            {
+                process.Kill(entireProcessTree: true);
+                return null;
+            }
+
+            var secret = output.GetAwaiter().GetResult().Trim();
             return process.ExitCode == 0 && secret.Length > 0 ? secret : null;
         }
-        catch (System.ComponentModel.Win32Exception)
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             return null;
         }

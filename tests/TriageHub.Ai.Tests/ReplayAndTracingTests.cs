@@ -95,6 +95,22 @@ public class ReplayAndTracingTests
     }
 
     [Fact]
+    public void The_key_reader_gives_up_on_a_blocked_process_and_never_throws()
+    {
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        var clock = Stopwatch.StartNew();
+        Assert.Null(Keychain.Read("/bin/sleep", ["10"], TimeSpan.FromMilliseconds(200)));
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5));
+        Assert.Equal("test-value", Keychain.Read("/bin/echo", ["test-value"], TimeSpan.FromSeconds(5)));
+        Assert.Null(Keychain.Read("/bin/sh", ["-c", "exit 44"], TimeSpan.FromSeconds(5)));
+        Assert.Null(Keychain.Read("/no/such/program", [], TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
     public void Record_mode_without_a_recordings_folder_is_refused_at_start()
     {
         var record = Replay with { Mode = AiMode.Record };
@@ -114,7 +130,7 @@ public class ReplayAndTracingTests
         };
         ActivitySource.AddActivityListener(listener);
         var model = new ChatClientBuilder(new ScriptedChatClient("""{"heartRate":{"value":88,"heard":"pulse 88"}}"""))
-            .UseOpenTelemetry(sourceName: AiTelemetry.SourceName)
+            .UseOpenTelemetry(sourceName: AiTelemetry.SourceName, configure: telemetry => telemetry.EnableSensitiveData = false)
             .Build();
 
         var result = await GatewayTests.Gateway(model).SuggestAsync(
@@ -126,15 +142,17 @@ public class ReplayAndTracingTests
         Assert.Equal("voice-vitals@v1", gateway.GetTagItem("triagehub.ai.prompt.id"));
         Assert.Equal("v1", gateway.GetTagItem("triagehub.ai.prompt.version"));
         Assert.Equal("suggested", gateway.GetTagItem("triagehub.ai.outcome"));
-        Assert.Equal(100L, gateway.GetTagItem("gen_ai.usage.input_tokens"));
-        Assert.Equal(20L, gateway.GetTagItem("gen_ai.usage.output_tokens"));
+        Assert.Equal(100L, gateway.GetTagItem("triagehub.ai.usage.input_tokens"));
+        Assert.Equal(20L, gateway.GetTagItem("triagehub.ai.usage.output_tokens"));
         Assert.True((double)gateway.GetTagItem("triagehub.ai.cost_usd")! > 0);
 
         var chat = Assert.Single(trace, s => s != gateway);
         Assert.Equal(gateway.SpanId, chat.ParentSpanId);
+        Assert.Equal(100, Convert.ToInt64(chat.GetTagItem("gen_ai.usage.input_tokens"), System.Globalization.CultureInfo.InvariantCulture));
         foreach (var span in trace)
         {
-            var values = string.Join("|", span.TagObjects.Select(t => t.Value?.ToString())) + string.Join("|", span.Events.Select(e => e.Name));
+            var values = string.Join("|", span.TagObjects.Select(t => t.Value?.ToString())) + span.StatusDescription
+                + string.Join("|", span.Events.SelectMany(e => e.Tags.Select(t => t.Value?.ToString()).Prepend(e.Name)));
             Assert.DoesNotContain("Ravi", values);
             Assert.DoesNotContain("pulse 88", values);
         }

@@ -7,8 +7,10 @@ namespace TriageHub.Modules.Ai.Internal;
 /// <summary>
 /// One trace per gateway call (ADR 0029), exported by the API's OpenTelemetry set-up (<c>TriageHub.*</c> sources and
 /// meters, <c>src/TriageHub.Api/Telemetry.cs</c>). The gateway span carries the OpenTelemetry GenAI attributes
-/// (<c>gen_ai.*</c>) plus the prompt id and version, outcome and estimated cost; each model attempt below it is a
-/// <c>chat {model}</c> span from Microsoft.Extensions.AI with sensitive data off. Never prompt or answer text.
+/// for the request (<c>gen_ai.provider.name</c>, <c>gen_ai.request.model</c>) plus the prompt id and version, outcome,
+/// attempts, the call's total tokens and estimated cost; each model attempt below it is a <c>chat {model}</c> span from
+/// Microsoft.Extensions.AI carrying that attempt's <c>gen_ai.usage.*</c> (so a backend summing gen_ai tokens counts each
+/// once), with sensitive data off. Never prompt or answer text.
 /// </summary>
 internal static class AiTelemetry
 {
@@ -25,8 +27,7 @@ internal static class AiTelemetry
     public static Activity? Start(Prompt prompt, AiOptions options, Guid callId)
     {
         var activity = Source.StartActivity($"ai.suggest {prompt.Feature}", ActivityKind.Internal);
-        activity?.SetTag("gen_ai.operation.name", "chat")
-            .SetTag("gen_ai.provider.name", options.Provider)
+        activity?.SetTag("gen_ai.provider.name", options.Provider)
             .SetTag("gen_ai.request.model", options.Model)
             .SetTag("triagehub.ai.feature", prompt.Feature)
             .SetTag("triagehub.ai.prompt.id", prompt.Id)
@@ -41,8 +42,8 @@ internal static class AiTelemetry
         var outcomeName = AiCallLog.OutcomeName(outcome);
         activity?.SetTag("triagehub.ai.outcome", outcomeName)
             .SetTag("triagehub.ai.attempts", attempts)
-            .SetTag("gen_ai.usage.input_tokens", inputTokens)
-            .SetTag("gen_ai.usage.output_tokens", outputTokens)
+            .SetTag("triagehub.ai.usage.input_tokens", inputTokens)
+            .SetTag("triagehub.ai.usage.output_tokens", outputTokens)
             .SetTag("triagehub.ai.cost_usd", (double)costUsd);
         if (outcome == AiOutcome.Fallback)
         {
