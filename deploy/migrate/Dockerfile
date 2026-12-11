@@ -1,6 +1,6 @@
 # Migration image: one EF Core migration bundle per module DbContext, run in order as the owner role
 # (ADR 0003: migrations run in the deploy pipeline, never at app start-up). Build from the repository root.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /source
 COPY .config/ .config/
 COPY global.json Directory.Build.props Directory.Packages.props ./
