@@ -12,15 +12,15 @@
     "shots": "node scripts/screenshots.mjs"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@fontsource/ibm-plex-mono": "5.3.0",
-    "@fontsource/ibm-plex-sans": "5.3.0",
-    "@fontsource/noto-sans-malayalam": "5.3.0",
-    "@playwright/test": "1.63.0",
-    "@tailwindcss/cli": "4.3.3",
-    "ag-grid-community": "36.2.0",
+    "@axe-core/playwright": "4.14.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@fontsource/noto-sans-malayalam": "5.3.1",
+    "@playwright/test": "1.65.2",
+    "@tailwindcss/cli": "4.3.5",
+    "ag-grid-community": "36.3.0",
     "culori": "4.0.2",
     "echarts": "6.1.0",
-    "tailwindcss": "4.3.3"
+    "tailwindcss": "4.3.5"
   }
 }
