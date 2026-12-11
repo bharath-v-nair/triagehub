@@ -1,5 +1,5 @@
 # Version bumps paused until after 18 Dec: limit 0 stops version-update PRs. Security updates still open PRs (separate setting).
-# Weekly dependency updates, grouped (minor and patch together) with small open-PR limits so the queue stays short.
+# Weekly dependency updates, grouped (minor and patch together) (open-PR limits are 0 for now, see line 1).
 # A security update for a known-vulnerable package ignores the schedule and the limits (docs/security/supply-chain.md).
 version: 2
 updates:

@@ -77,7 +77,7 @@ export function registerAndTriage(jar) {
   check(tri, { 'triaged': (r) => r.status === 201 || r.status === 200 });
 }
 
-// One iteration = one "arrival's worth" of traffic: ~1 in 6 requests is a write, the rest are board reads (planning model, docs/nfr.md).
+// One iteration = one "arrival's worth" of traffic: about 12% of iterations are a register + triage (two writes), the rest are board reads (planning model, docs/nfr.md).
 export function oneIteration(jar) {
   const roll = Math.random();
   if (roll < 0.12) registerAndTriage(jar); // 2 writes

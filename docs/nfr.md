@@ -70,14 +70,14 @@
 
 ## Measured load results
 
-11 Dec 2026, local only (never the hosted demo). Machine: MacBook Air M4, 16 GB, Docker Desktop VM (10 CPUs, 8 GB) running API, web proxy and PostgreSQL 18 together, k6 in a fourth container on the same Mac. Data: 120 days × 7 sites of synthetic arrivals (about 137,000 arrivals, 376 MB) plus the demo day. Profiles: `tools/load/` (how to run: `tools/load/README.md`). Traffic: about 12% register + triage, the rest board reads; one signed-in nurse on one tablet; per-device rate limits raised for the test stack. Caveat: this is one laptop running everything, so the numbers show shape and first bottleneck, not a production capacity.
+11 Dec 2026, local only (never the hosted demo). Machine: MacBook Air M4, 16 GB, Docker Desktop VM (10 CPUs, 8 GB) running API, web proxy and PostgreSQL 18 together, k6 in a fourth container on the same Mac. Data: 120 days × 7 sites of synthetic arrivals (about 137,000 arrivals, 376 MB) plus the demo day. Profiles: `tools/load/` (how to run: `tools/load/README.md`). Traffic: each iteration is either a board read (1 request, 88%) or register + triage (2 requests, 12%), so "req/s" below means iterations per second (about 28 actual requests/s at the planned 25); one signed-in nurse on one tablet; per-device rate limits raised for the test stack. Caveat: this is one laptop running everything, so the numbers show shape and first bottleneck, not a production capacity.
 
 | ID | Target | Measured | Result |
 |---|---|---|---|
-| N1 writes at 25 req/s, 5 min (not the full 30 min) | p95 < 300 ms, p99 < 800 ms | p95 45 ms, p99 66 ms; 0 errors in 8,371 requests | met |
+| N1 writes at 25 req/s, 5 min (not the full 30 min) | p95 < 300 ms, p99 < 800 ms | p95 45 ms, p99 66 ms; 0 errors in 8,371 requests (all types) | met |
 | N2 reads at 25 req/s, 5 min | p95 < 500 ms | p50 64 ms, p95 94 ms | met |
-| N3 stress | ≥ 250 req/s, p95 < 1 s, < 1% errors | stopped itself at about 22 s, around 40–55 req/s: 1.0% errors (9 of 893), p95 0.76 s | **not met**: the limit is about 40 req/s on this machine |
-| N4 spike (25 → 125 req/s for 2 min) | p95 < 1 s | p95 9.3 s, 3.2% errors, 10,380 iterations dropped | **not met** |
+| N3 stress | ≥ 250 req/s, p95 < 1 s, < 1% errors | stopped itself at 22 s, when the ramp had reached about 50 req/s; throughput had flattened near 40 req/s. 1.0% errors (9 of 893, cumulative), p95 0.76 s. The first check runs at 20 s, so the exact breaking point is approximate | **not met**: the limit is roughly 40–50 req/s on this machine |
+| N4 spike (25 → 125 req/s for 2 min, one site only) | p95 < 1 s | p95 9.3 s, 3.2% errors, 10,380 iterations dropped | **not met**; "no errors from other sites" and the 1-hour length were not tested |
 
 Planned peak is 25 req/s, so the system has headroom of roughly 1.6× on this machine, not the 10× that N3 asks for.
 
