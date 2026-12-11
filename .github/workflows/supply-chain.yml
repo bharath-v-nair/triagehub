@@ -1,0 +1,108 @@
+name: supply-chain
+
+# Scans the hosted demo's image and writes a software bill of materials (SBOM) for .NET and for the web app.
+# Dependency alerts come from Dependabot; source-code alerts from CodeQL (codeql.yml).
+on:
+  pull_request:
+    paths:
+      - 'deploy/**'
+      - 'src/**'
+      - 'web/**'
+      - 'Directory.Packages.props'
+      - '.github/workflows/supply-chain.yml'
+  push:
+    branches: [main]
+  schedule:
+    - cron: '15 3 * * 1' # Monday 08:45 IST: a new advisory against an unchanged image still shows up
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supply-chain-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image-scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the hosted image
+        run: docker build -f deploy/hosted/Dockerfile -t triagehub-hosted:scan .
+
+      # Gate: CRITICAL with a fix available fails the job. Findings with no fix yet cannot be acted on, so they only report.
+      - name: Trivy gate (CRITICAL, fixed)
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0, pinned by hash
+        with:
+          image-ref: triagehub-hosted:scan
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+          scanners: vuln
+
+      # Full report (HIGH and CRITICAL, fixed or not) for the Security tab. Skipped when code scanning is unavailable.
+      - name: Trivy report (SARIF)
+        if: always()
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0, pinned by hash
+        with:
+          image-ref: triagehub-hosted:scan
+          severity: HIGH,CRITICAL
+          format: sarif
+          output: trivy.sarif
+          scanners: vuln
+          exit-code: '0'
+
+      - name: Upload report to code scanning
+        if: always() && github.event_name != 'pull_request'
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy.sarif
+          category: trivy-hosted-image
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-hosted-image
+          path: trivy.sarif
+          if-no-files-found: ignore
+
+  sbom:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # CycloneDX for the solution (every NuGet package, transitive too), from the lock of what restore resolved.
+      - name: SBOM (.NET, CycloneDX)
+        run: |
+          dotnet tool install --global CycloneDX --version 6.3.2
+          mkdir -p sbom
+          dotnet restore TriageHub.slnx
+          dotnet-CycloneDX TriageHub.slnx -o sbom -fn dotnet.cdx.json -F Json
+
+      - name: SBOM (web app, CycloneDX)
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund --ignore-scripts
+          npm sbom --sbom-format cyclonedx --omit dev > ../sbom/web.cdx.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom/
