@@ -5,6 +5,7 @@
   <ItemGroup>
     <!-- Jint (BSD-2-Clause) runs the same json-logic-js and evaluator files as the browser (ADR 0007). -->
     <PackageReference Include="Jint" />
+    <PackageReference Include="Npgsql" />
   </ItemGroup>
   <ItemGroup>
     <!-- Embedded straight from rules/, never copied: the bundle test checks the bytes against rules/vendor/SHA256SUMS. -->

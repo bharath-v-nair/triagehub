@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Npgsql" />
     <ProjectReference Include="../../BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
     <ProjectReference Include="../Identity/TriageHub.Modules.Identity.csproj" />
     <ProjectReference Include="../Integration/TriageHub.Modules.Integration.csproj" />
