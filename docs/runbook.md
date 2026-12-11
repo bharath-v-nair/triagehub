@@ -25,7 +25,7 @@ Automatic alerts (a scheduled check of `/health/ready` and the deployed version)
 Symptom: it worked before the last merge to `main`; Render redeployed on merge (`autoDeploy: true`).
 
 1. Render dashboard → `triagehub-demo` → **Events** (or **Deploys**) → find the last good deploy → **Rollback**. Render redeploys that image without a rebuild.
-   - Free-tier limit: Render keeps only a short history of deploys for rollback on a free service (the senior-map note says the last 2). If the good one is older, roll forward: `git revert <merge commit>` on `main`, merge, let it deploy.
+   - Free-tier limit: Render keeps only a short history of deploys for rollback on a free service (about the last two; the Deploys list shows what is offered). If the good one is older, roll forward: `git revert <merge commit>` on `main`, merge, let it deploy.
    - Rollback turns auto-deploy off for the service until you turn it back on. Do that after the fix lands.
 2. The database does not roll back with the code. That is safe only if every migration follows § 3.
 3. Afterwards: write the cause and the prevention in the PR that fixes it ("Problems hit").
@@ -46,7 +46,7 @@ Consequences:
 
 Pick the smallest recovery that works.
 
-**A. Damage in the last 6 hours (a bad delete, a bad migration), Neon.** Neon's instant restore can rewind a branch to a point in its history. On the **Free plan the history window is 6 hours, capped at 1 GB of changes**, and Free allows **1 manual snapshot** and no scheduled backups. Source: Neon, *Plans*, https://neon.com/docs/introduction/plans, "Plan overview" and "Plan features" (checked 11 Dec 2026). Steps: Neon console → project → **Backup & Restore** (instant restore) → choose a time before the damage → restore. Neon keeps the pre-restore state as a backup branch.
+**A. Damage in the last 6 hours (a bad delete, a bad migration), Neon.** Neon's instant restore can rewind a branch to a point in its history. On the **Free plan the history window is 6 hours, capped at 1 GB of changes**, and Free allows **1 manual snapshot** and no scheduled backups. Source: Neon, *Plans*, https://neon.com/docs/introduction/plans, "Plan overview" and "Plan features" (checked 11 Dec 2026). Steps: Neon console → project → the branch's **Restore** (instant restore) page → choose a time before the damage → restore. Neon keeps the pre-restore state as a backup branch.
    Not a backup in the sense of a copy you hold: it vanishes with the project and ends after 6 hours.
 
 **B. Older than 6 hours, or the project is gone: restore our own dump.**
