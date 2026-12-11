@@ -33,3 +33,4 @@ Phase 4 adds AI features. Health data in India falls under the DPDP Act; identif
 ## Revisions
 - 25 Oct 2026, from R10 (`internal research notes`):
 - Microsoft.Extensions.AI is GA (10.11, MIT). Ollama connects through **OllamaSharp** (the Microsoft Ollama package is deprecated); DeepSeek through the OpenAI adapter with DeepSeek's base URL. Tool calling and JSON-schema output vary by provider/model, so every structured response is validated and rejected if invalid.
+- 12 Dec 2026: the provider list (Ollama, DeepSeek, "never Azure") is superseded by ADR 0029 (Gemini free tier for the synthetic pilot; Azure AI Foundry and Azure AI Speech in Central India for production). The hard boundaries above are unchanged.

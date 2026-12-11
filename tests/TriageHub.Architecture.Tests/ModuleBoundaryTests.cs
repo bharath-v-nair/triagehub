@@ -14,7 +14,7 @@ public class ModuleBoundaryTests
     [Fact]
     public void Phase_1_modules_exist()
     {
-        string[] expected = ["Audit", "Board", "Identity", "Integration", "Ops", "Registration", "Rules", "Triage", "Trial"];
+        string[] expected = ["Ai", "Audit", "Board", "Identity", "Integration", "Ops", "Registration", "Rules", "Triage", "Trial"];
         Assert.Equal(expected, Solution.ModuleNames);
     }
 
@@ -106,6 +106,19 @@ public class ModuleBoundaryTests
     {
         var result = Types.InAssembly(Solution.BuildingBlocks)
             .ShouldNot().HaveDependencyOn(Solution.ModulePrefix.TrimEnd('.'))
+            .GetResult();
+        AssertPasses(result);
+    }
+
+    /// <summary>ADR 0013, ADR 0029: AI never sets or changes a zone, so triage and the rule engine cannot even see the AI module.</summary>
+    [Theory]
+    [InlineData("Triage")]
+    [InlineData("Rules")]
+    public void Triage_and_the_rule_engine_never_reference_the_ai_module(string module)
+    {
+        Assert.DoesNotContain(Solution.Module(module).GetReferencedAssemblies(), name => name.Name == Solution.ModulePrefix + "Ai");
+        var result = Types.InAssembly(Solution.Module(module))
+            .ShouldNot().HaveDependencyOnAny(Solution.ModulePrefix + "Ai", "Microsoft.Extensions.AI")
             .GetResult();
         AssertPasses(result);
     }
