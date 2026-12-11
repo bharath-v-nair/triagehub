@@ -46,6 +46,11 @@ public static class IdentityModule
             DevEndpoints.Map(api);
         }
 
+        if (api.ServiceProvider.GetRequiredService<IConfiguration>().GetValue("Demo:Enabled", false))
+        {
+            HostedDemoEndpoints.Map(api);
+        }
+
         return api;
     }
 }

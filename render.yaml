@@ -36,6 +36,3 @@ services:
         generateValue: true
       - key: TRIAGEHUB_SYSTEM_PASSWORD
         generateValue: true
-      # The shared demo password (user name "demo"): Render shows it under Environment. Removed when the launcher's gate lands.
-      - key: DEMO_GATE_PASSWORD
-        generateValue: true

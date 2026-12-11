@@ -2,7 +2,7 @@
 # Starts the hosted demo (deploy/hosted/Dockerfile, ADR 0021). Needs:
 #   DATABASE_URL                 the Neon connection string of the database's admin role (pasted in the Render dashboard)
 #   TRIAGEHUB_{OWNER,APP,SYSTEM}_PASSWORD   the three role passwords (render.yaml has Render generate them)
-#   DEMO_GATE_PASSWORD           the shared demo password (user name "demo"; Render generates it); unset = no gate
+#   DEMO_GATE_PASSWORD           optional: a shared password for the whole site (user name "demo"); unset = open demo
 # Optional: DB_SSL_MODE (VerifyFull; Disable for a local test database), PORT (Render sets it), RENDER_GIT_COMMIT and
 # RENDER_EXTERNAL_URL (Render sets them).
 # 1. roles (every start, idempotent)  2. migrations + seed (only when this commit hasn't run them)  3. stand-in, API, live
@@ -56,9 +56,10 @@ if [[ "$done_already" != "1" ]]; then
       exit 1
     fi
   done
-  echo "Database: seed (sites, staff, devices, test logins)"
+  # dev-logins.sql (known passwords, one-time device codes) is not loaded: the page's own routes are the only way in.
+  echo "Database: seed (sites, staff, devices)"
   PGHOST="$host" PGPORT="$port" PGDATABASE="$db" PGUSER=triagehub_system PGPASSWORD="$TRIAGEHUB_SYSTEM_PASSWORD" PGSSLMODE="$pgssl" PGSSLROOTCERT="$pgroot" \
-    psql -q -v ON_ERROR_STOP=1 -f seed/dev-seed.sql -f seed/dev-logins.sql > /dev/null
+    psql -q -v ON_ERROR_STOP=1 -f seed/dev-seed.sql > /dev/null
   echo "insert into public.hosted_deploy (commit_sha) values (:'commit') on conflict do nothing" | psql "$admin_url" -q -v ON_ERROR_STOP=1 -v commit="$commit"
 else
   echo "Database: commit ${commit:0:7} already migrated and seeded"
@@ -71,11 +72,11 @@ quiet='Logging__LogLevel__Microsoft.AspNetCore=Warning'
 
 env ASPNETCORE_URLS=http://127.0.0.1:5100 DOTNET_GCHeapHardLimit=0x3000000 "$quiet" dotnet ehealth/TriageHub.EhealthStandIn.dll &
 
-# Development + Dev:Enrolment map the demo start page (/api/v1/dev: one button per screen) and the lock screen's demo PIN,
-# behind nginx's demo gate (ADR 0021). Until a gate of its own replaces it, the link is not shared.
+# Production, with Demo:Enabled: the one-tap page (/api/v1/try) and the lock screen's demo PIN. The dev routes stay off
+# (Development only). nginx's password gate is optional: set DEMO_GATE_PASSWORD to turn it back on.
 env ASPNETCORE_URLS=http://127.0.0.1:5000 \
-  ASPNETCORE_ENVIRONMENT="${HOSTED_ENVIRONMENT:-Development}" \
-  Dev__Enrolment="${HOSTED_DEV_ENROLMENT:-true}" \
+  ASPNETCORE_ENVIRONMENT="${HOSTED_ENVIRONMENT:-Production}" \
+  Demo__Enabled=true \
   ConnectionStrings__Live="$app_cs" \
   ConnectionStrings__System="$system_cs" \
   Database__MaxPoolSize=10 \

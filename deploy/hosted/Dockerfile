@@ -57,7 +57,7 @@ RUN apt-get update \
  && nginx -V 2>&1 | grep -q http_sub_module && nginx -V 2>&1 | grep -q http_realip_module
 COPY --from=dotnet /out/ /opt/triagehub/
 COPY --from=web /repo/web/dist/triagehub-web/browser/ /opt/triagehub/web/
-COPY deploy/db/seed/dev-seed.sql deploy/db/seed/dev-logins.sql /opt/triagehub/seed/
+COPY deploy/db/seed/dev-seed.sql /opt/triagehub/seed/
 COPY deploy/hosted/nginx.conf deploy/hosted/roles.sql /opt/triagehub/hosted/
 COPY --chmod=755 deploy/hosted/start.sh /opt/triagehub/hosted/start.sh
 # Workstation GC, a smaller heap target: three .NET processes share 512 MB.

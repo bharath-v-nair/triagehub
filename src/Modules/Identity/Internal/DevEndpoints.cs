@@ -81,7 +81,7 @@ internal static class DevEndpoints
     }
 
     /// <summary>Makes a one-time code for this browser and redeems it at once, through the same path as an admin-made code.</summary>
-    private static async Task<IResult> EnrolDeviceAsync(DevDeviceRequest body, SystemWork work, TimeProvider time, IIdGenerator ids, HttpContext http, CancellationToken cancel)
+    internal static async Task<IResult> EnrolDeviceAsync(DevDeviceRequest body, SystemWork work, TimeProvider time, IIdGenerator ids, HttpContext http, CancellationToken cancel)
     {
         if (body.Kind is null || !Kinds.Contains(body.Kind))
         {
@@ -113,14 +113,20 @@ internal static class DevEndpoints
     }
 
     /// <summary>Starts a shift for the seeded user of that role with the fixed dev PIN, as a real sign-in with that PIN would.</summary>
-    private static async Task<IResult> SignInAsync(
+    private static Task<IResult> SignInAsync(
         DevSignInRequest body, CurrentDevice currentDevice, RequestTransaction tx, RequestActor actor, SystemWork work, SessionRules rules,
+        TimeProvider time, IdentityDbContext db, AuditWriter audit, IIdGenerator ids, HttpContext http, CancellationToken cancel) =>
+        SignInCoreAsync(body, UserNames.Keys, currentDevice, tx, actor, work, rules, time, db, audit, ids, http, cancel);
+
+    /// <summary>The sign-in both the dev page and the hosted demo page use; <paramref name="allowedRoles"/> is what the caller's page offers.</summary>
+    internal static async Task<IResult> SignInCoreAsync(
+        DevSignInRequest body, IReadOnlyCollection<string> allowedRoles, CurrentDevice currentDevice, RequestTransaction tx, RequestActor actor, SystemWork work, SessionRules rules,
         TimeProvider time, IdentityDbContext db, AuditWriter audit, IIdGenerator ids, HttpContext http, CancellationToken cancel)
     {
         var device = currentDevice.Info!;
-        if (body.Role is null || !UserNames.TryGetValue(body.Role, out var userName) || DeviceKinds.IsScreen(device.Kind))
+        if (body.Role is null || !allowedRoles.Contains(body.Role) || !UserNames.TryGetValue(body.Role, out var userName) || DeviceKinds.IsScreen(device.Kind))
         {
-            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", $"Pick one of {string.Join(", ", UserNames.Keys)}");
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", $"Pick one of {string.Join(", ", allowedRoles)}");
         }
 
         var now = time.GetUtcNow();

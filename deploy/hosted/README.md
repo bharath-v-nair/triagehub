@@ -37,8 +37,8 @@ Never paste a password or connection string into a chat: it goes only into the p
 7. Click **Deploy Blueprint**. The first build takes ~15–20 minutes (it builds the app and the API).
 8. When the service shows **Live**, click it; its address is at the top, e.g. `https://triagehub-demo.onrender.com`
    (Render adds letters if the name is taken). Send that address to the build session, not the password.
-9. The demo password: in the service, left menu **Environment** → `DEMO_GATE_PASSWORD` → click the eye icon. The browser asks
-   for it once per visit: user name **demo**, that password. Send it to the doctors yourself (WhatsApp), never in a chat with an assistant.
+9. Open the address + `/api/v1/try`: the demo sign-in page (banner "Demo · synthetic patients", six buttons). There is no password:
+   every patient is made up. (To shut the site behind one shared password again, add the variable `DEMO_GATE_PASSWORD` under **Environment**; user name `demo`.)
 10. Check the free hours: workspace menu (top left) → **Billing** → the **Free instance hours** line. If his other free
    service (AIPhysioTracker) is kept awake by its own pinger, both share the 750 hours: pause that pinger until December.
 
@@ -57,15 +57,14 @@ Never paste a password or connection string into a chat: it goes only into the p
 Force a cold start: Render → `triagehub-demo` → **Manual Deploy** → **Restart service** (or leave it unpinged for 20 minutes). Then:
 
 ```bash
-SMOKE_GATE_PASSWORD='<the demo password>' deploy/hosted/smoke.sh https://triagehub-demo.onrender.com
+deploy/hosted/smoke.sh https://triagehub-demo.onrender.com
 ```
 
-It waits for the wake-up, then checks the app shell and headers, the eHealth stand-in, a doctor sign-in through the dev
-shortcuts and that the S01 board has a patient who arrived in the last 90 minutes. It prints counts and times only.
+It waits for the wake-up, then checks the app shell and headers, the eHealth stand-in, the demo sign-in page, a doctor sign-in through its routes and that the S01 board has a patient who arrived in the last 90 minutes. It prints counts and times only.
 
 ## How it starts (`start.sh`)
 1. Creates or updates the roles `triagehub_owner`, `triagehub_app`, `triagehub_system` with SQL (`roles.sql`; ADR 0006: none bypasses RLS).
-2. On a new commit only: the migration bundles (as owner), then `dev-seed.sql` and `dev-logins.sql` (as system).
+2. On a new commit only: the migration bundles (as owner), then `dev-seed.sql` (as system; `dev-logins.sql`, with its known passwords and device codes, is not loaded).
 3. Starts the stand-in, the API, the live feed (low priority) and nginx; if one stops, the container stops and Render restarts it.
 
 The live feed (`tools/Synthetic live`) starts 12 hours before the last arrival it wrote (12 hours before now on an empty
@@ -78,16 +77,18 @@ each hour is generated from the seed and the hour, and every write skips rows al
 docker build -f deploy/hosted/Dockerfile -t th-hosted .
 docker run --rm -p 10000:10000 -e DB_SSL_MODE=Disable -e DATABASE_URL=postgresql://admin:admin@host.docker.internal:5433/demo \
   -e TRIAGEHUB_OWNER_PASSWORD=o -e TRIAGEHUB_APP_PASSWORD=a -e TRIAGEHUB_SYSTEM_PASSWORD=s th-hosted
-# then http://localhost:10000/api/v1/dev (no gate unless DEMO_GATE_PASSWORD is set)
+# then http://localhost:10000/api/v1/try (no gate unless DEMO_GATE_PASSWORD is set)
 ```
 
 `DATABASE_URL` must be a role that can create roles and owns the database (Neon's `neondb_owner` is one), not a superuser.
 
-## Until the demo launcher merges
-The container runs as Development with the dev sign-in page (`/api/v1/dev`) and the test logins of `dev-logins.md`. An
-`onrender.com` address is easy to guess, so nginx asks for the shared demo password (`DEMO_GATE_PASSWORD`, user `demo`)
-on everything except `/health/`. The launcher replaces this with its own gate and turns the dev page off
-(`HOSTED_ENVIRONMENT`, `HOSTED_DEV_ENROLMENT`, and removing `DEMO_GATE_PASSWORD` from `render.yaml`).
+## Demo sign-in and what is switched on
+The container runs as **Production** with `Demo__Enabled=true` (`start.sh`). That one setting maps four routes: the page
+`/api/v1/try`, `/api/v1/try/info`, `/api/v1/try/device` and `/api/v1/try/session` (`HostedDemoEndpoints.cs`). The page signs a
+visitor in as Desk, Nurse, Doctor or Coordinator, or pairs a TV (wall board, waiting room), with the one demo PIN. Admin and the
+hospital manager are not offered. The setting is off by default, so any other deployment answers 404 on all four. The dev
+routes (`/api/v1/dev…`) stay Development-only and are absent here, and the test logins file is not loaded, so no password or
+device code of the repo works on the live link. `HostedDemoSignInTests` proves each of these.
 
 ## Check after the first deploy
 - Render's proxy must put the visitor's address last in `X-Forwarded-For` (nginx `real_ip`): open the app, then in Render →

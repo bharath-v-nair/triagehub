@@ -1,0 +1,184 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace TriageHub.Integration.Tests;
+
+/// <summary>
+/// The hosted demo's one-tap sign-in (<c>Demo:Enabled</c>, step P4a piece 1). It runs in any environment, including Production,
+/// but only when the switch is on; the dev routes stay off there. Staff are the seeded synthetic ones, with no test logins loaded
+/// (the hosted image does not run dev-logins.sql), so the only way in is the page's own routes.
+/// </summary>
+public sealed class HostedDemoSignInTests(PostgresFixture postgres)
+{
+    private const string Pin = "4821";
+    private static readonly Dictionary<string, string> On = new() { ["environment"] = "Production", ["Demo:Enabled"] = "true", ["RateLimits:IpPerMinute"] = "100000" };
+
+    private async Task<(ApiFactory Api, TestClock Clock, TestDatabase Database)> StartAsync(Dictionary<string, string> settings)
+    {
+        var database = await postgres.CreateDatabaseAsync("hosteddemo", migrateAndSeed: true);
+        var clock = new TestClock();
+        return (new ApiFactory(database.App, database.System, clock, settings), clock, database);
+    }
+
+    private static Browser NewBrowser(ApiFactory api, TestClock clock) =>
+        new(api.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, AllowAutoRedirect = false }), clock);
+
+    [Theory]
+    [InlineData("false")]
+    [InlineData(null)]
+    public async Task With_the_switch_off_the_demo_routes_do_not_exist_and_nobody_is_signed_in(string? enabled)
+    {
+        var settings = new Dictionary<string, string> { ["environment"] = "Production" };
+        if (enabled is not null)
+        {
+            settings["Demo:Enabled"] = enabled;
+        }
+
+        var (api, clock, database) = await StartAsync(settings);
+        await using var _ = api;
+        var browser = NewBrowser(api, clock);
+        var routes = api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Select(e => e.RoutePattern.RawText ?? "").ToList();
+
+        Assert.DoesNotContain(routes, route => Regex.IsMatch(route, "/try(/|$)", RegexOptions.IgnoreCase));
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync("/api/v1/try")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync("/api/v1/try/info")).StatusCode);
+        Assert.NotEqual(HttpStatusCode.Created, (await browser.PostAsync("/api/v1/try/device", new { kind = "laptop" })).StatusCode);
+        Assert.NotEqual(HttpStatusCode.Created, (await browser.PostAsync("/api/v1/try/session", new { role = "Doctor" })).StatusCode);
+        Assert.Null(browser.Cookie(Browser.DeviceCookie));
+        Assert.Equal(0L, await Sql.ScalarAsync<long>(database.Superuser, "select count(*) from identity.device_enrolment where used_at is not null"));
+    }
+
+    [Fact]
+    public async Task With_the_switch_on_in_Production_the_dev_routes_are_still_absent()
+    {
+        var (api, clock, _) = await StartAsync(On);
+        await using var _ = api;
+        var browser = NewBrowser(api, clock);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync("/api/v1/dev")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync("/api/v1/dev/enrol?code=dev-laptop-1")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync("/api/v1/dev/info")).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_page_has_the_banner_and_one_button_per_screen_and_says_the_pin()
+    {
+        var (api, clock, _) = await StartAsync(On);
+        await using var _ = api;
+
+        var page = await NewBrowser(api, clock).GetAsync("/api/v1/try");
+
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.Equal("text/html", page.Content.Headers.ContentType?.MediaType);
+        var html = await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("Demo · synthetic patients", html);
+        Assert.Contains(Pin, html);
+        foreach (var (screen, device, role) in new[]
+        {
+            ("desk", "desk", "DEO"), ("nurse", "tablet", "Nurse"), ("doctor", "laptop", "Doctor"),
+            ("coordinator", "laptop", "Coordinator"), ("wall", "wall_board", ""), ("tv", "display", ""),
+        })
+        {
+            Assert.Matches($"data-screen=\"{screen}\"[^>]*data-device=\"{device}\"[^>]*data-role=\"{role}\"", html);
+        }
+
+        Assert.DoesNotContain("HospitalManager", html);
+        Assert.DoesNotContain("dev-only-pass", html);
+    }
+
+    [Fact]
+    public async Task The_info_names_the_page_and_the_pin()
+    {
+        var (api, clock, _) = await StartAsync(On);
+        await using var _ = api;
+
+        var response = await NewBrowser(api, clock).GetAsync("/api/v1/try/info");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var info = await Browser.JsonAsync(response);
+        Assert.Equal(Pin, info.GetProperty("pin").GetString());
+        Assert.Equal("/api/v1/try", info.GetProperty("startPage").GetString());
+    }
+
+    [Theory]
+    [InlineData("desk", "DEO")]
+    [InlineData("tablet", "Nurse")]
+    [InlineData("laptop", "Doctor")]
+    [InlineData("laptop", "Coordinator")]
+    public async Task One_tap_enrols_the_browser_and_signs_in_each_staff_role_and_the_pin_unlocks_it(string kind, string role)
+    {
+        var (api, clock, _) = await StartAsync(On);
+        await using var _ = api;
+        var browser = NewBrowser(api, clock);
+
+        var enrolled = await browser.PostAsync("/api/v1/try/device", new { kind });
+        var signedIn = await browser.PostAsync("/api/v1/try/session", new { role });
+
+        Assert.Equal(HttpStatusCode.Created, enrolled.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, signedIn.StatusCode);
+        var session = await Browser.JsonAsync(await browser.GetAsync("/api/v1/session"));
+        Assert.Equal(role, session.GetProperty("roles")[0].GetString());
+        Assert.Equal(kind, session.GetProperty("deviceKind").GetString());
+        if (role != "Coordinator")
+        {
+            var staffId = session.GetProperty("staffId").GetGuid();
+            Assert.Equal(HttpStatusCode.Unauthorized, (await browser.PostAsync("/api/v1/session/resume", new { staffId, pin = "0001" })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await browser.PostAsync("/api/v1/session/resume", new { staffId, pin = Pin })).StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData("wall_board", "/api/v1/wall-board")]
+    [InlineData("display", "/api/v1/display")]
+    public async Task One_tap_pairs_a_tv_that_reads_its_screen_and_never_signs_in(string kind, string path)
+    {
+        var (api, clock, _) = await StartAsync(On);
+        await using var _ = api;
+        var tv = NewBrowser(api, clock);
+
+        Assert.Equal(HttpStatusCode.Created, (await tv.PostAsync("/api/v1/try/device", new { kind })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await tv.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await tv.PostAsync("/api/v1/try/session", new { role = "Nurse" })).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("HospitalManager")]
+    [InlineData("Analyst")]
+    public async Task A_role_the_page_does_not_offer_is_refused(string role)
+    {
+        var (api, clock, _) = await StartAsync(On);
+        await using var _ = api;
+        var browser = NewBrowser(api, clock);
+        await browser.PostAsync("/api/v1/try/device", new { kind = "laptop" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/try/session", new { role })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/v1/session")).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_unknown_device_kind_and_a_browser_with_no_device_get_nothing()
+    {
+        var (api, clock, _) = await StartAsync(On);
+        await using var _ = api;
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await NewBrowser(api, clock).PostAsync("/api/v1/try/device", new { kind = "workstation" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await NewBrowser(api, clock).PostAsync("/api/v1/try/session", new { role = "Nurse" })).StatusCode);
+    }
+
+    [Fact]
+    public void The_hosted_image_runs_as_Production_with_the_demo_switch_and_loads_no_test_logins()
+    {
+        var start = File.ReadAllText(Repository.Path("deploy", "hosted", "start.sh"));
+        Assert.Contains("Demo__Enabled=true", start);
+        Assert.Matches("HOSTED_ENVIRONMENT:-Production", start);
+        Assert.DoesNotContain("dev-logins.sql", string.Join('\n', start.Split('\n').Where(l => !l.TrimStart().StartsWith('#'))));
+        Assert.DoesNotContain("dev-logins.sql", File.ReadAllText(Repository.Path("deploy", "hosted", "Dockerfile")));
+        var render = File.ReadAllText(Repository.Path("render.yaml"));
+        Assert.DoesNotContain("DEMO_GATE_PASSWORD", string.Join('\n', render.Split('\n').Where(l => !l.TrimStart().StartsWith('#'))));
+    }
+}
