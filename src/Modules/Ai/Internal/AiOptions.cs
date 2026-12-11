@@ -30,7 +30,7 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
     public int MaxInputChars { get; init; } = 4000;
 
     /// <summary>A feature with no switch row at a site is on (true) or off.</summary>
-    public bool FeaturesOnByDefault { get; init; } = true;
+    public bool FeaturesOnByDefault { get; init; }
 
     /// <summary>Daily token cap per person per feature at a site (IST day).</summary>
     public long UserTokensPerDay { get; init; } = 20_000;
@@ -57,7 +57,7 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
             section.GetValue("MaxOutputTokens", 1024))
         {
             MaxInputChars = section.GetValue("MaxInputChars", 4000),
-            FeaturesOnByDefault = section.GetValue("FeaturesOnByDefault", true),
+            FeaturesOnByDefault = section.GetValue("FeaturesOnByDefault", false),
             UserTokensPerDay = section.GetValue("Budget:UserTokensPerDay", 20_000L),
             FeatureTokensPerDay = section.GetValue("Budget:FeatureTokensPerDay", 200_000L),
             InputUsdPerMillion = section.GetValue("Pricing:InputUsdPerMillion", 0.30m),

@@ -104,9 +104,9 @@ Schema `ai`, owned by the Ai module (`AiDbContext`, migration bundle `29-ai`; AD
 
 | Table | Columns | Notes |
 |---|---|---|
-| `call` **[site]** | id, site_id, staff_id, feature, prompt_version, model, outcome (suggested, fallback, off, over_budget), attempts, input_tokens, output_tokens, estimated_cost_usd, started_at, duration_ms | one row per gateway call, whatever the outcome; the daily token budget (per person and per feature, IST day) is summed from here; append-only for the runtime roles |
-| `suggestion_review` **[site]** | id, site_id, call_id (FK), feature, field, decision (accepted, edited, rejected), staff_id, reviewed_at; unique (call_id, field) | the suggestion ledger: what staff did with each suggested field; acceptance rate = accepted ÷ reviewed; append-only |
-| `feature_switch` **[site]** | site_id, feature (PK together), enabled, reason, changed_by, changed_at | per-site kill switch; no row = `Ai:FeaturesOnByDefault`; read on every call (no cache), so a change applies to the next call |
+| `call` **[site]** | id, site_id, staff_id, feature, prompt_version, model, outcome (suggested, fallback, off, over_budget), attempts, input_tokens, output_tokens, estimated_cost_usd, started_at, duration_ms, fields text[] (names of the suggested fields, never values) | one row per gateway call, written in its own short transaction (so it survives a feature that fails afterwards, and a cancelled call is still counted), whatever the outcome; the daily token budget (per person and per feature, IST day) is summed from here; append-only for the runtime roles |
+| `suggestion_review` **[site]** | id, site_id, call_id (FK), feature, field, decision (accepted, edited, rejected), staff_id, reviewed_at; unique (call_id, field) | the suggestion ledger: what the person who asked did with each field the call suggested (`call.fields`); acceptance rate = accepted ÷ reviewed; append-only |
+| `feature_switch` **[site]** | site_id, feature (PK together), enabled, reason (code: incident, cost, evaluation, maintenance, other), changed_by, changed_at | per-site kill switch; no row = `Ai:FeaturesOnByDefault` (default false: a site opts in); history in the audit log; read on every call (no cache), so a change applies to the next call |
 
 ## Later phases (entity level)
 | Phase | Entities |

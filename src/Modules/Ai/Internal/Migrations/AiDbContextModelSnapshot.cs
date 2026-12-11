@@ -48,6 +48,11 @@ namespace TriageHub.Modules.Ai.Internal.Migrations
                         .HasColumnType("text")
                         .HasColumnName("feature");
 
+                    b.PrimitiveCollection<string[]>("Fields")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("fields");
+
                     b.Property<long>("InputTokens")
                         .HasColumnType("bigint")
                         .HasColumnName("input_tokens");

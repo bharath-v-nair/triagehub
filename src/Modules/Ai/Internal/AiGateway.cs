@@ -49,7 +49,18 @@ internal sealed partial class AiGateway(
         }
 
         var masked = PiiMasker.Mask(request.Input, request.Identifiers ?? KnownIdentifiers.None);
-        var answer = await StructuredOutput.GetAsync(chat, prompt, masked.Text, options.ChatOptions(prompt), log, cancellationToken);
+        StructuredAnswer answer;
+        try
+        {
+            answer = await StructuredOutput.GetAsync(chat, prompt, masked.Text, options.ChatOptions(prompt), log, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The caller left mid-call: the model may have been reached, so the call is still logged (tokens unknown).
+            await FinishAsync(Outcome(AiOutcome.Fallback, AiResult.FallbackMessage), null);
+            throw;
+        }
+
         var result = answer.Fields is null
             ? Outcome(AiOutcome.Fallback, AiResult.FallbackMessage)
             : Outcome(AiOutcome.Suggested, null) with { Fields = (JsonObject)Unmask(answer.Fields, masked) };
@@ -61,11 +72,12 @@ internal sealed partial class AiGateway(
         async Task<AiResult> FinishAsync(AiResult result, StructuredAnswer? answer)
         {
             var (input, output) = (answer?.InputTokens ?? 0, answer?.OutputTokens ?? 0);
+            IReadOnlyList<string> fields = result.Fields is { } suggested ? [.. suggested.Select(f => f.Key)] : [];
             await calls.RecordAsync(
                 new AiCallRecord(
                     callId, request.Caller, request.Feature, prompt.VersionLabel, options.Model, result.Outcome, answer?.Attempts ?? 0,
-                    input, output, options.EstimateCostUsd(input, output), startedAt, (int)clock.ElapsedMilliseconds),
-                cancellationToken);
+                    input, output, options.EstimateCostUsd(input, output), startedAt, (int)clock.ElapsedMilliseconds, fields),
+                CancellationToken.None); // a short insert; it must land even when the caller has gone
             return result;
         }
     }

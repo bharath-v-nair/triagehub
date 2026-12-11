@@ -12,7 +12,7 @@ using TriageHub.Modules.Ai.Internal;
 namespace TriageHub.Modules.Ai.Internal.Migrations
 {
     [DbContext(typeof(AiDbContext))]
-    [Migration("20261211221945_Initial")]
+    [Migration("20261211223124_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -50,6 +50,11 @@ namespace TriageHub.Modules.Ai.Internal.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("feature");
+
+                    b.PrimitiveCollection<string[]>("Fields")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("fields");
 
                     b.Property<long>("InputTokens")
                         .HasColumnType("bigint")

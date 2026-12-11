@@ -21,6 +21,7 @@ public static class AiModule
             .AddSingleton(PromptCatalog.Embedded)
             .AddKeyedSingleton(AiGateway.ClientKey, (_, _) => ModelClients.Create(options, AiOptions.ApiKey(configuration)))
             .AddModuleDbContext<AiDbContext>(AiDbContext.Schema)
+            .AddScoped<AiStore>()
             .AddScoped<IAiCallLog, AiCallLog>()
             .AddScoped<IFeatureSwitches, FeatureSwitches>()
             .AddScoped<IAiGateway, AiGateway>();

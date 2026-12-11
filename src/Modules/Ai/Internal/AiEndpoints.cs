@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
 using TriageHub.Modules.Ai.Contracts;
@@ -15,6 +16,9 @@ namespace TriageHub.Modules.Ai.Internal;
 internal static class AiEndpoints
 {
     private static readonly string[] Decisions = ["accepted", "edited", "rejected"];
+
+    /// <summary>Why a feature was switched: a code, never free text (free text could carry a patient's name into the audit log).</summary>
+    private static readonly string[] SwitchReasons = ["incident", "cost", "evaluation", "maintenance", "other"];
     private static readonly string[] Readers = ["Admin", "HospitalManager", "ClinicalArchitect", "PI", "Coordinator", "Analyst"];
 
     public static void Map(IEndpointRouteBuilder api)
@@ -34,7 +38,7 @@ internal static class AiEndpoints
 
     /// <summary>Records what staff did with each suggested field of a call: accepted, edited or rejected. Once per field.</summary>
     private static async Task<IResult> ReviewAsync(
-        Guid callId, ReviewBody body, HttpContext http, AiDbContext db, PromptCatalog prompts, ICommandAuthor authors, IIdGenerator ids,
+        Guid callId, ReviewBody body, HttpContext http, AiDbContext db, ICommandAuthor authors, IIdGenerator ids,
         TimeProvider time, CancellationToken cancel)
     {
         if (authors.Resolve(http) is not { } author)
@@ -47,17 +51,22 @@ internal static class AiEndpoints
             return Problems.Result(StatusCodes.Status404NotFound, "not_found", "No AI call with this id");
         }
 
+        // Only the person who saw the suggestion says what they did with it: the acceptance rate is the evaluation measure.
+        if (call.StaffId != author.StaffId)
+        {
+            return Problems.Result(StatusCodes.Status403Forbidden, "not_your_call", "Only the person who asked for this suggestion reviews it");
+        }
+
         if (call.Outcome != "suggested")
         {
             return Problems.Result(StatusCodes.Status409Conflict, "no_suggestion", "This call suggested no fields");
         }
 
-        var known = prompts.All.First(p => p.Feature == call.Feature && p.VersionLabel == call.PromptVersion).Schema.Root["properties"]!.AsObject();
         if (body.Fields is not { Count: > 0 } fields
-            || fields.Any(f => !known.ContainsKey(f.Field) || !Decisions.Contains(f.Decision))
+            || fields.Any(f => !call.Fields.Contains(f.Field, StringComparer.Ordinal) || !Decisions.Contains(f.Decision))
             || fields.Select(f => f.Field).Distinct(StringComparer.Ordinal).Count() != fields.Count)
         {
-            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_review", "Each field once, a field of the feature, and accepted, edited or rejected");
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_review", "Each field once, a field the call suggested, and accepted, edited or rejected");
         }
 
         var reviewed = fields.Select(f => f.Field).ToList();
@@ -78,7 +87,16 @@ internal static class AiEndpoints
             StaffId = author.StaffId,
             ReviewedAt = now,
         }));
-        await db.SaveChangesAsync(cancel);
+        try
+        {
+            await db.SaveChangesAsync(cancel);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // A second review of the same field raced this one past the check above.
+            return Problems.Result(StatusCodes.Status409Conflict, "already_reviewed", "A field of this call was already reviewed");
+        }
+
         return TypedResults.Created($"/api/v1/ai/calls/{callId}/reviews", new { callId, reviewed = fields.Count });
     }
 
@@ -143,9 +161,9 @@ internal static class AiEndpoints
             return Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "A site admin switches AI features");
         }
 
-        if (!AiFeatures.All.Contains(feature) || body.Reason is { Length: > 200 })
+        if (!AiFeatures.All.Contains(feature) || (body.Reason is not null && !SwitchReasons.Contains(body.Reason)))
         {
-            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_switch", "A known feature, and a reason of 200 characters or fewer");
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_switch", "A known feature, and a reason of incident, cost, evaluation, maintenance or other");
         }
 
         var row = await db.Switches.FirstOrDefaultAsync(s => s.SiteId == author.SiteId && s.Feature == feature, cancel);

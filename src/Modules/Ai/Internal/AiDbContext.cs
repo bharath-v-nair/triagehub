@@ -32,6 +32,9 @@ internal sealed class AiCall
 
     public DateTimeOffset StartedAt { get; init; }
 
+    /// <summary>Names of the fields the model suggested (schema-checked names, never values): the ones staff may review.</summary>
+    public string[] Fields { get; init; } = [];
+
     public int DurationMs { get; init; }
 }
 

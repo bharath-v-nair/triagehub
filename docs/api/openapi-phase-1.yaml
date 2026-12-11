@@ -1272,10 +1272,13 @@ paths:
       tags: [AI]
       summary: Record what staff did with each suggested field of an AI call (suggestion ledger, ADR 0029)
       description: >
-        Site staff only. Each field of the call's feature once, as accepted, edited or rejected; rows are append-only. A call
-        at another site is not found (row-level security). Only a call whose outcome was "suggested" can be reviewed.
+        Only the staff member who asked for the suggestion (403 not_your_call otherwise). Each field the call suggested, once,
+        as accepted, edited or rejected; rows are append-only. A call at another site is not found (row-level security).
+        Only a call whose outcome was "suggested" can be reviewed (409 no_suggestion); a field reviewed twice is 409 already_reviewed.
       parameters:
         - { name: callId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Xsrf'
       requestBody:
         required: true
         content:
@@ -1291,7 +1294,7 @@ paths:
                     type: object
                     required: [field, decision]
                     properties:
-                      field: { type: string, description: 'A property of the feature''s output schema, e.g. heartRate' }
+                      field: { type: string, description: 'A field this call suggested, e.g. heartRate' }
                       decision: { type: string, enum: [accepted, edited, rejected] }
       responses:
         '201':
@@ -1366,8 +1369,11 @@ paths:
     put:
       tags: [AI]
       summary: 'Kill switch: a site admin turns an AI feature on or off for the site, effective on the next call'
+      description: Site admin with a site scope only. With no switch row a feature is off (Ai:FeaturesOnByDefault, default false).
       parameters:
         - { name: feature, in: path, required: true, schema: { type: string, enum: [voice-vitals] } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Xsrf'
       requestBody:
         required: true
         content:
@@ -1377,7 +1383,7 @@ paths:
               required: [enabled]
               properties:
                 enabled: { type: boolean }
-                reason: { type: string, maxLength: 200, nullable: true }
+                reason: { type: string, nullable: true, enum: [incident, cost, evaluation, maintenance, other], description: 'A code, never free text (it is audited)' }
       responses:
         '200':
           content:

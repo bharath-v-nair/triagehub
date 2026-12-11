@@ -34,6 +34,7 @@ namespace TriageHub.Modules.Ai.Internal.Migrations
                     output_tokens = table.Column<long>(type: "bigint", nullable: false),
                     estimated_cost_usd = table.Column<decimal>(type: "numeric(12,6)", precision: 12, scale: 6, nullable: false),
                     started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    fields = table.Column<string[]>(type: "text[]", nullable: false),
                     duration_ms = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table =>
