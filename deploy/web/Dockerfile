@@ -1,5 +1,5 @@
 # Web image: builds the Angular app (web/), then nginx serves it and forwards /api and /health to the API (same origin).
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /repo/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
