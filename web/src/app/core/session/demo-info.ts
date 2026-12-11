@@ -55,8 +55,8 @@ export class DemoInfoService {
 
   /** Asks once; no answer (production: 404, offline, or none within 3 s) is no demo info. */
   load(): Promise<DemoInfo | null> {
-    this.#loaded ??= this.#ask('dev')
-      .then((info) => info ?? this.#ask('try'))
+    this.#loaded ??= Promise.all([this.#ask('dev'), this.#ask('try')])
+      .then(([dev, hosted]) => dev ?? hosted)
       .then(
         (info) => {
           this.info.set(info);

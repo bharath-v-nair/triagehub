@@ -182,3 +182,92 @@ public sealed class HostedDemoSignInTests(PostgresFixture postgres)
         Assert.DoesNotContain("DEMO_GATE_PASSWORD", string.Join('\n', render.Split('\n').Where(l => !l.TrimStart().StartsWith('#'))));
     }
 }
+
+/// <summary>
+/// An open demo lets anyone type into fields that show on public boards, so with <c>Demo:Enabled</c> a written request may carry
+/// only short plain text. Off, nothing changes.
+/// </summary>
+public sealed class DemoInputGuardTests(PostgresFixture postgres)
+{
+    private static readonly Dictionary<string, string> On = new() { ["environment"] = "Production", ["Demo:Enabled"] = "true", ["RateLimits:IpPerMinute"] = "100000" };
+
+    private async Task<(ApiFactory Api, Browser Browser)> StartAsync(Dictionary<string, string> settings)
+    {
+        var database = await postgres.CreateDatabaseAsync("demoguard", migrateAndSeed: true);
+        var clock = new TestClock();
+        var api = new ApiFactory(database.App, database.System, clock, settings);
+        return (api, new Browser(api.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, AllowAutoRedirect = false }), clock));
+    }
+
+    [Theory]
+    [InlineData("<b>hello</b>")]
+    [InlineData("x<script>alert(1)</script>")]
+    [InlineData("line\u0007bell")]
+    public async Task Markup_and_control_characters_in_a_written_field_are_refused(string text)
+    {
+        var (api, browser) = await StartAsync(On);
+        await using var _ = api;
+
+        var response = await browser.PostAsync("/api/v1/try/session", new { role = text });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_long_text_even_deep_in_the_body_is_refused_and_a_short_one_passes_through()
+    {
+        var (api, browser) = await StartAsync(On);
+        await using var _ = api;
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await browser.PostAsync("/api/v1/try/session", new { items = new[] { new { note = new string('a', 121) } } })).StatusCode);
+        Assert.NotEqual(HttpStatusCode.UnprocessableEntity, (await browser.PostAsync("/api/v1/try/session", new { role = new string('a', 120) })).StatusCode);
+        Assert.NotEqual(HttpStatusCode.UnprocessableEntity, (await browser.PostAsync("/api/v1/try/device", new { kind = "laptop" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_huge_body_is_refused_before_it_is_read_in_full()
+    {
+        var (api, browser) = await StartAsync(On);
+        await using var _ = api;
+
+        var response = await browser.PostAsync("/api/v1/try/session", new { role = "Nurse", filler = Enumerable.Repeat("ab", 20_000).ToArray() });
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task With_the_switch_off_the_same_request_is_not_judged_by_the_guard()
+    {
+        var (api, browser) = await StartAsync(new Dictionary<string, string> { ["environment"] = "Production" });
+        await using var _ = api;
+
+        var response = await browser.PostAsync("/api/v1/try/session", new { role = "<b>hello</b>" });
+
+        Assert.NotEqual(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.NotEqual(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+    }
+}
+
+/// <summary>An older hosted image loaded the test logins; the scrub removes them (deploy/hosted/scrub.sql).</summary>
+public sealed class HostedScrubTests(PostgresFixture postgres)
+{
+    [Fact]
+    public async Task The_scrub_removes_the_test_passwords_totp_secrets_and_device_codes()
+    {
+        var database = await postgres.CreateDatabaseAsync("hostedscrub", migrateAndSeed: true);
+        foreach (var file in new[] { "dev-logins.sql", Path.Combine("..", "..", "hosted", "scrub.sql") })
+        {
+            await using var connection = new Npgsql.NpgsqlConnection(database.System);
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await using var command = new Npgsql.NpgsqlCommand(await File.ReadAllTextAsync(Repository.Path("deploy", "db", "seed", file), TestContext.Current.CancellationToken), connection);
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            if (file == "dev-logins.sql")
+            {
+                Assert.True(await Sql.ScalarAsync<long>(database.Superuser, "select count(*) from identity.staff where password_hash is not null") > 0);
+            }
+        }
+
+        Assert.Equal(0L, await Sql.ScalarAsync<long>(database.Superuser, "select count(*) from identity.staff where password_hash is not null or totp_secret is not null"));
+        Assert.Equal(0L, await Sql.ScalarAsync<long>(database.Superuser, "select count(*) from identity.device_enrolment where id::text like '01930000-0004-%'"));
+    }
+}

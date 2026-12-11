@@ -52,7 +52,8 @@ export function triagedByLabel(
   if (!who) return role ? `Triaged by a ${role.toLowerCase()}` : '';
   if (role === 'Doctor')
     return /^(dr|doctor)\b/i.test(who) ? `Triaged by ${who}` : `Triaged by Dr ${who}`;
-  if (role === 'Nurse') return /^nurse\b/i.test(who) ? `Triaged by ${who}` : `Triaged by Nurse ${who}`;
+  if (role === 'Nurse')
+    return /^nurse\b/i.test(who) ? `Triaged by ${who}` : `Triaged by Nurse ${who}`;
   return `Triaged by ${who}`;
 }
 

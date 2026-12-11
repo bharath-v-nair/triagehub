@@ -56,10 +56,11 @@ if [[ "$done_already" != "1" ]]; then
       exit 1
     fi
   done
-  # dev-logins.sql (known passwords, one-time device codes) is not loaded: the page's own routes are the only way in.
+  # dev-logins.sql (known passwords, one-time device codes) is not loaded, and scrub.sql removes what an older image loaded:
+  # the page's own routes are the only way in.
   echo "Database: seed (sites, staff, devices)"
   PGHOST="$host" PGPORT="$port" PGDATABASE="$db" PGUSER=triagehub_system PGPASSWORD="$TRIAGEHUB_SYSTEM_PASSWORD" PGSSLMODE="$pgssl" PGSSLROOTCERT="$pgroot" \
-    psql -q -v ON_ERROR_STOP=1 -f seed/dev-seed.sql > /dev/null
+    psql -q -v ON_ERROR_STOP=1 -f seed/dev-seed.sql -f seed/scrub.sql > /dev/null
   echo "insert into public.hosted_deploy (commit_sha) values (:'commit') on conflict do nothing" | psql "$admin_url" -q -v ON_ERROR_STOP=1 -v commit="$commit"
 else
   echo "Database: commit ${commit:0:7} already migrated and seeded"

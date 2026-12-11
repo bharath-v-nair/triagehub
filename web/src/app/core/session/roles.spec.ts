@@ -83,15 +83,25 @@ describe('role routing', () => {
     });
 
     it('opens a paired TV on its own screen from sign-in or the start, and leaves it there', () => {
-      expect(rerouteAfterRefresh('/signin', null, { deviceKind: 'display', roles: [] })).toBe('/display');
+      expect(rerouteAfterRefresh('/signin', null, { deviceKind: 'display', roles: [] })).toBe(
+        '/display',
+      );
       expect(rerouteAfterRefresh('/', null, { deviceKind: 'wall_board', roles: [] })).toBe('/wall');
-      expect(rerouteAfterRefresh('/display', null, { deviceKind: 'display', roles: [] })).toBeNull();
+      expect(
+        rerouteAfterRefresh('/display', null, { deviceKind: 'display', roles: [] }),
+      ).toBeNull();
     });
 
     it('moves a window that became a TV off a staff screen it was left on', () => {
-      expect(rerouteAfterRefresh('/triage', 'n1', { deviceKind: 'display', roles: [] })).toBe('/display');
-      expect(rerouteAfterRefresh('/board', null, { deviceKind: 'wall_board', roles: [] })).toBe('/wall');
-      expect(rerouteAfterRefresh('/wall', null, { deviceKind: 'display', roles: [] })).toBe('/display');
+      expect(rerouteAfterRefresh('/triage', 'n1', { deviceKind: 'display', roles: [] })).toBe(
+        '/display',
+      );
+      expect(rerouteAfterRefresh('/board', null, { deviceKind: 'wall_board', roles: [] })).toBe(
+        '/wall',
+      );
+      expect(rerouteAfterRefresh('/wall', null, { deviceKind: 'display', roles: [] })).toBe(
+        '/display',
+      );
     });
 
     it('stays put for the same person, for nobody, and on a screen the new person may use', () => {

@@ -81,7 +81,7 @@ internal static class HostedDemoEndpoints
             <button type="button" class="screen" aria-describedby="who-wall" data-screen="wall" data-device="wall_board" data-role=""><span class="what">Wall board</span><span class="who" id="who-wall">The staff TV: every zone's queue and waits. No names.</span></button>
             <button type="button" class="screen" aria-describedby="who-tv" data-screen="tv" data-device="display" data-role=""><span class="what">TV</span><span class="who" id="who-tv">The waiting-room TV: which token is called.</span></button>
           </div>
-          <p class="note">One browser window is one device: a new tap replaces the screen before. When a screen locks, the PIN is <span class="pin">{{DevEndpoints.DevPin}}</span> (the same for every demo user). The first tap can take a minute while the free server wakes up.</p>
+          <p class="note">One browser window is one device: a new tap replaces the screen before. When a screen locks, the PIN is <span class="pin">{{DevEndpoints.DevPin}}</span> (the same for every demo user; the Coordinator has none: if it locks, tap Coordinator again). The first tap can take a minute while the free server wakes up.</p>
         </main>
         <script>
           const status = document.getElementById('status');

@@ -53,6 +53,7 @@ describe('demo info (demo stacks only)', () => {
       const first = service.load();
       const second = service.load();
       http.expectOne('/api/v1/dev/info').flush(info);
+      http.expectOne('/api/v1/try/info').flush(null, { status: 404, statusText: 'Not Found' });
       expect(await first).toEqual(info);
       expect(await second).toEqual(info);
       expect(service.info()).toEqual(info);
@@ -63,8 +64,6 @@ describe('demo info (demo stacks only)', () => {
       const { service, http } = setup();
       const loaded = service.load();
       http.expectOne('/api/v1/dev/info').flush(null, { status: 404, statusText: 'Not Found' });
-      await Promise.resolve();
-      await Promise.resolve();
       http.expectOne('/api/v1/try/info').flush(null, { status: 404, statusText: 'Not Found' });
       expect(await loaded).toBeNull();
       expect(service.info()).toBeNull();
@@ -75,8 +74,6 @@ describe('demo info (demo stacks only)', () => {
       const hosted = { pin: '4821', startPage: '/api/v1/try' };
       const loaded = service.load();
       http.expectOne('/api/v1/dev/info').flush(null, { status: 404, statusText: 'Not Found' });
-      await Promise.resolve();
-      await Promise.resolve();
       http.expectOne('/api/v1/try/info').flush(hosted);
       expect(await loaded).toEqual(hosted);
       expect(demoStartFor('/', null, hosted)).toBe('/api/v1/try');
@@ -90,7 +87,6 @@ describe('demo info (demo stacks only)', () => {
         const request = http.expectOne('/api/v1/dev/info');
         await vi.advanceTimersByTimeAsync(3_000);
         const second = http.expectOne('/api/v1/try/info');
-        await vi.advanceTimersByTimeAsync(3_000);
         expect(await loaded).toBeNull();
         expect(request.cancelled).toBe(true);
         expect(second.cancelled).toBe(true);
