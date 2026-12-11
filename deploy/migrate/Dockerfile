@@ -27,6 +27,7 @@ RUN set -e; \
     bundle Modules/Rules RulesDbContext 26-rules; \
     bundle Modules/Triage TriageDbContext 27-triage; \
     bundle Modules/Integration IntegrationDbContext 28-integration; \
+    bundle Modules/Ai AiDbContext 29-ai; \
     bundle Modules/Audit AuditDbContext 30-audit
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0

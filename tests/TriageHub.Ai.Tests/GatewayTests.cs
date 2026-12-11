@@ -100,7 +100,7 @@ public class GatewayTests
     public async Task With_no_model_configured_ai_is_off_and_nothing_is_sent()
     {
         var off = AiOptions.From(new ConfigurationBuilder().Build());
-        var gateway = new AiGateway(ModelClients.Create(off, null), PromptCatalog.Embedded, off, new UuidV7Generator(TimeProvider.System), NullLogger<AiGateway>.Instance);
+        var gateway = Gateway(ModelClients.Create(off, null), options: off);
 
         var result = await gateway.SuggestAsync(Request("pulse 112"), TestContext.Current.CancellationToken);
 
@@ -162,8 +162,14 @@ public class GatewayTests
 
     private static AiRequest Request(string input) => new(AiFeatures.VoiceVitals, input, Nurse);
 
-    internal static AiGateway Gateway(Microsoft.Extensions.AI.IChatClient model, ILogger<AiGateway>? log = null) => new(
-        model, PromptCatalog.Embedded, Live, new UuidV7Generator(TimeProvider.System), log ?? NullLogger<AiGateway>.Instance);
+    internal static AiGateway Gateway(
+        Microsoft.Extensions.AI.IChatClient model, ILogger<AiGateway>? log = null, InMemoryControls? controls = null, AiOptions? options = null, TimeProvider? time = null)
+    {
+        controls ??= new InMemoryControls();
+        return new(
+            model, PromptCatalog.Embedded, options ?? Live, controls, controls, new UuidV7Generator(TimeProvider.System), time ?? TimeProvider.System,
+            log ?? NullLogger<AiGateway>.Instance);
+    }
 }
 
 /// <summary>Keeps formatted log lines, to prove what is (not) logged.</summary>

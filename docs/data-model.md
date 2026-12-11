@@ -99,12 +99,21 @@ Schema `platform`, owned by BuildingBlocks (`PlatformDbContext`, migration bundl
 | `dispatcher_lease` | name (PK), holder, expires_at (database clock) | one outbox dispatcher at a time (ADR 0015 S6); a batch keeps the row locked until it commits, so batches never overlap |
 | `audit.audit_log` | id, at, actor_id, role, site_id, device_id, action, entity, entity_id, before jsonb, after jsonb, row_hash (SHA-256), prev_hash (nullable until the Phase 3 chainer) | Audit module schema; insert only for the runtime roles (own `audit_insert` policy, ADR 0015 S7); monthly partitions Oct 2026 – Dec 2028 + default; `row_hash` set by trigger from the stored columns (`audit.row_hash(...)` recomputes it); one row per changed row (insert: new row, update: changed columns before/after, delete: old row); identifying columns stored as `[identifying]`, the row referenced by entity + id (ADR 0011) |
 
+### ai
+Schema `ai`, owned by the Ai module (`AiDbContext`, migration bundle `29-ai`; ADR 0029). Built in AI0. No prompt or answer text is stored.
+
+| Table | Columns | Notes |
+|---|---|---|
+| `call` **[site]** | id, site_id, staff_id, feature, prompt_version, model, outcome (suggested, fallback, off, over_budget), attempts, input_tokens, output_tokens, estimated_cost_usd, started_at, duration_ms | one row per gateway call, whatever the outcome; the daily token budget (per person and per feature, IST day) is summed from here; append-only for the runtime roles |
+| `suggestion_review` **[site]** | id, site_id, call_id (FK), feature, field, decision (accepted, edited, rejected), staff_id, reviewed_at; unique (call_id, field) | the suggestion ledger: what staff did with each suggested field; acceptance rate = accepted ÷ reviewed; append-only |
+| `feature_switch` **[site]** | site_id, feature (PK together), enabled, reason, changed_by, changed_at | per-site kill switch; no row = `Ai:FeaturesOnByDefault`; read on every call (no cache), so a change applies to the next call |
+
 ## Later phases (entity level)
 | Phase | Entities |
 |---|---|
 | 2 Trial & research | `data_query` (record, raised_by, status, answer); `data_freeze` (id, cutoff, criteria, schema/dictionary/SAP versions, row counts, manifest with SHA-256 per file, query status, locked_by, previous_freeze_id, unlock reason); `export_log`; `data_dictionary_field`; `report_run` (kind, period, file, sent_to); `training_case`; `site_readiness_item`; `safety_review_item` (override / under-triage / delay flags); reporting-copy views: `rpt.arrival`, `rpt.triage`, `rpt.disposition`, `rpt.site_period`, `rpt.consent` (pseudonymous ids, banded age; exact dates kept in the access-controlled trial release because shifting dates can move a record into the wrong period, R13) |
 | 3 Resilience | conflict resolution screen on the Phase 1 `sync_conflict` table; `backup_run`; `incident` |
-| 4 AI | `ai_call_log` (feature, provider, tokens, cost, latency, redaction_count; no prompt text with identifiers); `eval_run`, `eval_case`; `kb_document`, `kb_chunk` (embeddings, pgvector) for the help assistant; `voice_intake` (audio ref, transcript, WER sample flag) |
+| 4 AI | (`ai.call`, `ai.suggestion_review`, `ai.feature_switch` built in AI0, above); `eval_run`, `eval_case`; `kb_document`, `kb_chunk` (embeddings, pgvector) for the help assistant; `voice_intake` (audio ref, transcript, WER sample flag) |
 | 5 Story | none (content only) |
 
 ## Identifying columns and where they may go
