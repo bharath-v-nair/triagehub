@@ -15,7 +15,7 @@ COPY rules/src/ /repo/rules/src/
 COPY web/ ./
 RUN npm run build
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS dotnet
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dotnet
 WORKDIR /source
 COPY .config/ .config/
 COPY global.json Directory.Build.props Directory.Packages.props ./
