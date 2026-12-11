@@ -109,7 +109,7 @@ services:
 
   https:
     # Local HTTPS in front of web, for the phone (deploy/dev-https/Caddyfile). Put the Mac's Wi-Fi address in .env as LAN_IP.
-    image: caddy:2.10.2-alpine
+    image: caddy:2.11.9-alpine
     environment:
       LAN_IP: ${LAN_IP:-127.0.0.1}
     ports:
