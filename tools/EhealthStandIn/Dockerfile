@@ -1,5 +1,5 @@
 # eHealth Kerala stand-in image (local demo only). Build from the repository root: docker build -f tools/EhealthStandIn/Dockerfile .
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /source
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY tools/EhealthStandIn/ tools/EhealthStandIn/
