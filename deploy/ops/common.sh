@@ -1,13 +1,14 @@
 # Shared by backup.sh and restore.sh (sourced, not run).
 # Turns a postgresql://user:password@host[:port]/database?sslmode=... string into the libpq environment variables, so the
 # password never appears on a command line (where `ps` shows it) and is never printed.
-# Limit: the password is used as written, not percent-decoded (Neon's generated ones are plain letters and digits).
+# Limits: the password is used as written, not percent-decoded (Neon's generated ones are plain letters and digits), and it
+# must not contain '/' or '?'. Only sslmode is read from the options (channel_binding and the rest are ignored).
 use_database_url() {
   local url="$1" rest creds hostpart hostport query
   [[ "$url" == postgres://* || "$url" == postgresql://* ]] || { echo "DATABASE_URL must start with postgresql://" >&2; return 1; }
   rest="${url#*://}"
-  creds="${rest%%@*}"
-  hostpart="${rest#*@}"
+  creds="${rest%@*}"
+  hostpart="${rest##*@}"
   [[ "$rest" == *@* ]] || { echo "DATABASE_URL has no user@host part" >&2; return 1; }
   hostport="${hostpart%%/*}"
   PGDATABASE="${hostpart#*/}"; PGDATABASE="${PGDATABASE%%\?*}"

@@ -25,8 +25,8 @@ Automatic alerts (a scheduled check of `/health/ready` and the deployed version)
 Symptom: it worked before the last merge to `main`; Render redeployed on merge (`autoDeploy: true`).
 
 1. Render dashboard → `triagehub-demo` → **Events** (or **Deploys**) → find the last good deploy → **Rollback**. Render redeploys that image without a rebuild.
-   - Free-tier limit: Render keeps only a short history of deploys for rollback on a free service (about the last two; the Deploys list shows what is offered). If the good one is older, roll forward: `git revert <merge commit>` on `main`, merge, let it deploy.
-   - Rollback turns auto-deploy off for the service until you turn it back on. Do that after the fix lands.
+   - Free-tier limit: Render keeps only a short history of deploys for rollback on a free service (about the last two, unverified: the Deploys list shows what is offered). If the good one is older, roll forward: `git revert <merge commit>` on `main`, merge, let it deploy.
+   - Rollback may turn auto-deploy off for the service (unverified: check the service settings after a rollback and turn it back on once the fix lands).
 2. The database does not roll back with the code. That is safe only if every migration follows § 3.
 3. Afterwards: write the cause and the prevention in the PR that fixes it ("Problems hit").
 
@@ -63,7 +63,7 @@ Pick the smallest recovery that works.
 ```bash
 DATABASE_URL='<admin url, direct not pooled>' APP_VERSION=<commit SHA> deploy/ops/backup.sh
 ```
-It must be the admin role: the app roles are filtered by row-level security and would produce an incomplete dump. Free-tier note: a dump counts toward Neon's monthly data transfer.
+Run it on a quiet database (no writes during the dump), or the manifest counts will not match. It must be the admin role: the app roles are filtered by row-level security and would produce an incomplete dump. Free-tier note: a dump counts toward Neon's monthly data transfer.
 
 **Real deployment (KSDC VMs, ADR 0004):** continuous WAL archiving to a second site gives point-in-time recovery to within the RPO below; the same restore drill runs monthly on a copy.
 

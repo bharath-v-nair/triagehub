@@ -29,7 +29,7 @@ public class RestoreDrillTests(PostgresFixture postgres)
             "bash", "/opt/ops/backup.sh");
         var backupSeconds = backupClock.Elapsed.TotalSeconds;
         Assert.True(backup.ExitCode == 0, backup.Output);
-        var dump = backup.Output.Trim().Split('\n')[^1];
+        var dump = backup.Stdout.Trim().Split('\n')[^1];
         Assert.Matches(@"^/tmp/drill-\w+/triagehub-\d{8}T\d{6}Z-drill\.dump$", dump);
         Assert.DoesNotContain("postgresql://", backup.Output);
 
@@ -71,7 +71,7 @@ public class RestoreDrillTests(PostgresFixture postgres)
         Assert.True(backup.ExitCode == 0, backup.Output);
 
         var restore = await postgres.ExecAsync(
-            new Dictionary<string, string> { ["DATABASE_URL"] = postgres.SuperuserUrl(name) }, "bash", "/opt/ops/restore.sh", backup.Output.Trim().Split('\n')[^1]);
+            new Dictionary<string, string> { ["DATABASE_URL"] = postgres.SuperuserUrl(name) }, "bash", "/opt/ops/restore.sh", backup.Stdout.Trim().Split('\n')[^1]);
 
         Assert.NotEqual(0, restore.ExitCode);
         Assert.Contains("not empty", restore.Output);

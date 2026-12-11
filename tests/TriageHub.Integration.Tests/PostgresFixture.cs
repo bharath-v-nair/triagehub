@@ -31,14 +31,14 @@ public sealed class PostgresFixture : IAsyncLifetime
     public string SuperuserConnectionString => _container.GetConnectionString();
 
     /// <summary>Runs a command inside the container (the ops scripts need the server's own pg_dump and psql, version 18).</summary>
-    public async Task<(int ExitCode, string Output)> ExecAsync(IReadOnlyDictionary<string, string> environment, params string[] command)
+    public async Task<(int ExitCode, string Output, string Stdout)> ExecAsync(IReadOnlyDictionary<string, string> environment, params string[] command)
     {
         // `env` sets the variables for the script only; each command word is passed on as its own argument.
         var arguments = new List<string> { "env" };
         arguments.AddRange(environment.Select(e => $"{e.Key}={e.Value}"));
         arguments.AddRange(command);
         var result = await _container.ExecAsync(arguments);
-        return ((int)(result.ExitCode ?? -1), result.Stdout + result.Stderr);
+        return ((int)(result.ExitCode ?? -1), result.Stdout + result.Stderr, result.Stdout);
     }
 
     /// <summary>A superuser URL (to the given database) as the ops scripts take it; for a throwaway test container only.</summary>
