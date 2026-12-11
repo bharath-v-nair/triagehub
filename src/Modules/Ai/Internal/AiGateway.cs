@@ -30,6 +30,7 @@ internal sealed partial class AiGateway(
         var callId = ids.NewId();
         var startedAt = time.GetUtcNow();
         var clock = Stopwatch.StartNew();
+        using var activity = AiTelemetry.Start(prompt, options, callId);
 
         if (options.Mode == AiMode.Off || !await switches.IsOnAsync(request.Caller.SiteId, request.Feature, cancellationToken))
         {
@@ -73,10 +74,12 @@ internal sealed partial class AiGateway(
         {
             var (input, output) = (answer?.InputTokens ?? 0, answer?.OutputTokens ?? 0);
             IReadOnlyList<string> fields = result.Fields is { } suggested ? [.. suggested.Select(f => f.Key)] : [];
+            var cost = options.EstimateCostUsd(input, output);
+            AiTelemetry.Finish(activity, request.Feature, result.Outcome, answer?.Attempts ?? 0, input, output, cost);
             await calls.RecordAsync(
                 new AiCallRecord(
                     callId, request.Caller, request.Feature, prompt.VersionLabel, options.Model, result.Outcome, answer?.Attempts ?? 0,
-                    input, output, options.EstimateCostUsd(input, output), startedAt, (int)clock.ElapsedMilliseconds, fields),
+                    input, output, cost, startedAt, (int)clock.ElapsedMilliseconds, fields),
                 CancellationToken.None); // a short insert; it must land even when the caller has gone
             return result;
         }

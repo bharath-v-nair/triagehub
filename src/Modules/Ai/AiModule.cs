@@ -19,7 +19,8 @@ public static class AiModule
         var options = AiOptions.From(configuration);
         services.AddSingleton(options)
             .AddSingleton(PromptCatalog.Embedded)
-            .AddKeyedSingleton(AiGateway.ClientKey, (_, _) => ModelClients.Create(options, AiOptions.ApiKey(configuration)))
+            .AddKeyedSingleton(AiGateway.ClientKey, (services, _) => ModelClients.Create(
+                options, AiOptions.ApiKey(configuration, options.Mode), services.GetRequiredService<PromptCatalog>(), services.GetRequiredService<TimeProvider>()))
             .AddModuleDbContext<AiDbContext>(AiDbContext.Schema)
             .AddScoped<AiStore>()
             .AddScoped<IAiCallLog, AiCallLog>()
