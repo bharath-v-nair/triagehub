@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cold-start smoke for the hosted demo (step 1.14). Usage: deploy/hosted/smoke.sh https://<service>.onrender.com
 # Run it after a forced sleep (deploy/hosted/README.md, "Cold-start smoke"): it waits for the service to wake, then checks
-# the app shell, security headers, the eHealth stand-in, a doctor sign-in through the dev shortcuts and a live board
+# the app shell, security headers, the eHealth stand-in, the demo sign-in page, a doctor sign-in through its routes and a live board
 # (patients at site S01, the latest arrival within the last 90 minutes, as nights are quiet). Exits non-zero on the first failure.
 # Needs curl and jq. Prints no patient data: counts and times only. With the demo gate on, pass its password in
 # SMOKE_GATE_PASSWORD (user name demo); it then also checks that the app refuses a visitor without it.
@@ -34,7 +34,7 @@ ok "database reachable (/health/ready)"
 # The gate: without the password the app answers 401; /health/ stays open for the pinger.
 if [[ -n "${SMOKE_GATE_PASSWORD:-}" ]]; then
   [[ "$(command curl -s -o /dev/null -w '%{http_code}' "$base/")" == "401" ]] || fail "the app is open without the demo password"
-  [[ "$(command curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/dev")" == "401" ]] || fail "the dev sign-in is open without the demo password"
+  [[ "$(command curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/try")" == "401" ]] || fail "the demo sign-in is open without the demo password"
   ok "demo gate: 401 without the password"
 fi
 
@@ -53,13 +53,20 @@ ok "app shell and $bundle"
 curl -sf "$base/ehealth/" | grep -q 'href="/ehealth/' || fail "/ehealth/ page missing or links not rewritten"
 ok "eHealth stand-in"
 
-# 4. Sign in as the S01 doctor with the dev shortcuts (double-submit XSRF cookie first), then read the board.
-curl -s -c "$jar" -b "$jar" -o /dev/null -X POST -H 'Content-Type: application/json' -d '{}' "$base/api/v1/dev/device" || true
+# 4. The demo sign-in page (banner, six buttons), the dev routes absent, then sign in as the S01 doctor through the page's
+# routes (double-submit XSRF cookie first) and read the board.
+curl -sf "$base/api/v1/try" > /tmp/smoke-try.$$ || fail "the demo sign-in page is not served (Demo__Enabled?)"
+grep -q 'Demo · synthetic patients' /tmp/smoke-try.$$ || fail "the demo sign-in page has no banner"
+[[ "$(grep -c 'data-screen=' /tmp/smoke-try.$$)" == "6" ]] || fail "the demo sign-in page does not have six buttons"
+rm -f /tmp/smoke-try.$$
+[[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/dev")" == "404" ]] || fail "the dev sign-in answers on the hosted demo"
+ok "demo sign-in page: banner, six buttons; dev routes absent"
+curl -s -c "$jar" -b "$jar" -o /dev/null -X POST -H 'Content-Type: application/json' -d '{}' "$base/api/v1/try/device" || true
 xsrf="$(awk '$6 == "__Host-th_xsrf" { print $7 }' "$jar")"
-[[ -n "$xsrf" ]] || fail "no XSRF cookie (is the dev sign-in on? HOSTED_DEV_ENROLMENT)"
+[[ -n "$xsrf" ]] || fail "no XSRF cookie"
 post() { curl -s -c "$jar" -b "$jar" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "X-XSRF-TOKEN: $xsrf" -d "$2" "$base$1"; }
-[[ "$(post /api/v1/dev/device '{"kind":"laptop"}')" == "201" ]] || fail "device enrolment"
-[[ "$(post /api/v1/dev/session '{"role":"Doctor"}')" == "201" ]] || fail "doctor sign-in"
+[[ "$(post /api/v1/try/device '{"kind":"laptop"}')" == "201" ]] || fail "device enrolment"
+[[ "$(post /api/v1/try/session '{"role":"Doctor"}')" == "201" ]] || fail "doctor sign-in"
 # Times may carry an offset (+05:30) or Z and fractions of a second; jq's date parser takes only whole-second Z times.
 epoch='def epoch: sub("\\.[0-9]+"; "") | capture("^(?<t>.{19})(?<z>Z|[+-][0-9]{2}:[0-9]{2})$")
   | (.t + "Z" | fromdateiso8601) - (if .z == "Z" then 0 else ((.z[1:3] | tonumber) * 3600 + (.z[4:6] | tonumber) * 60) * (if .z[0:1] == "+" then 1 else -1 end) end);'

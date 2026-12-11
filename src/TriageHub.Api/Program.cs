@@ -18,6 +18,7 @@ app.UseTraceparentResponseHeader();
 app.UseForwardedHeaders();
 app.UseRouting();
 app.UseCsrf();
+app.UseDemoInputGuard();
 app.UseIpRateLimit();
 app.UseRequestTransaction();
 app.UseSessions();
