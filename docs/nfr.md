@@ -17,10 +17,10 @@
 | ID | Requirement | Target | Proven by |
 |---|---|---|---|
 | **Performance** | | | |
-| N1 | Write API latency at peak | p95 < 300 ms, p99 < 800 ms | k6 peak profile (25 req/s, 30 min) on the Mac |
-| N2 | Read API latency (board, lists) at peak | p95 < 500 ms | k6 peak profile |
-| N3 | Stress | ≥ 250 req/s with p95 < 1 s and < 1% errors; breaking point and cause recorded | k6 stress profile, ramp until failure |
-| N4 | Spike (Pooram-style: one site at 5× for 1 h) | no errors from other sites; p95 < 1 s | k6 spike profile |
+| N1 | Write API latency at peak | p95 < 300 ms, p99 < 800 ms | k6 peak profile (25 req/s, 30 min) on the Mac (measured: § Measured load results) |
+| N2 | Read API latency (board, lists) at peak | p95 < 500 ms | k6 peak profile (measured: § Measured load results) |
+| N3 | Stress | ≥ 250 req/s with p95 < 1 s and < 1% errors; breaking point and cause recorded | k6 stress profile, ramp until failure (measured: § Measured load results) |
+| N4 | Spike (Pooram-style: one site at 5× for 1 h) | no errors from other sites; p95 < 1 s | k6 spike profile (measured: § Measured load results) |
 | N5 | Soak (Phase 3) | 2 h at peak: memory growth < 10%, no DB connection leak, p95 stable | k6 soak + ops view metrics |
 | N6 | Volume (Phase 3) | dashboard queries on 2 years × 7 sites p95 < 2 s; board load < 500 ms | volume test on full dataset; slow-query log |
 | N7 | Scalability (Phase 3) | 28 sites at the same per-site load stay within N1–N2 on one API instance, or the limit is documented | k6 scalability runs (7 → 14 → 28) |
@@ -67,6 +67,21 @@
 | N41 | Rate limits | sign-in/resume/enrolment 10/min per IP; writes 120/min per device; reads 600/min per device | integration tests |
 | N42 | Clock skew | skew > 2 min flagged and server-corrected | integration test with a skewed device clock |
 | N35 | Cost | ₹0/month hosting; AI only from capped prepaid credit | monthly cost check (playbook C6) |
+
+## Measured load results
+
+11 Dec 2026, local only (never the hosted demo). Machine: MacBook Air M4, 16 GB, Docker Desktop VM (10 CPUs, 8 GB) running API, web proxy and PostgreSQL 18 together, k6 in a fourth container on the same Mac. Data: 120 days × 7 sites of synthetic arrivals (about 137,000 arrivals, 376 MB) plus the demo day. Profiles: `tools/load/` (how to run: `tools/load/README.md`). Traffic: about 12% register + triage, the rest board reads; one signed-in nurse on one tablet; per-device rate limits raised for the test stack. Caveat: this is one laptop running everything, so the numbers show shape and first bottleneck, not a production capacity.
+
+| ID | Target | Measured | Result |
+|---|---|---|---|
+| N1 writes at 25 req/s, 5 min (not the full 30 min) | p95 < 300 ms, p99 < 800 ms | p95 45 ms, p99 66 ms; 0 errors in 8,371 requests | met |
+| N2 reads at 25 req/s, 5 min | p95 < 500 ms | p50 64 ms, p95 94 ms | met |
+| N3 stress | ≥ 250 req/s, p95 < 1 s, < 1% errors | stopped itself at about 22 s, around 40–55 req/s: 1.0% errors (9 of 893), p95 0.76 s | **not met**: the limit is about 40 req/s on this machine |
+| N4 spike (25 → 125 req/s for 2 min) | p95 < 1 s | p95 9.3 s, 3.2% errors, 10,380 iterations dropped | **not met** |
+
+Planned peak is 25 req/s, so the system has headroom of roughly 1.6× on this machine, not the 10× that N3 asks for.
+
+**Where it breaks first: PostgreSQL CPU, not the API.** During stress and spike the database container used 500–1,060% CPU (of 1,000%) while the API stayed near 120%. The heavy query is the board's open-arrivals list (`src/Modules/Triage/Internal/OpenArrivals.cs`). It starts from `registration.arrival`, left-joins `triage.arrival_state`, and keeps rows where the state is not `closed`. No index can serve that condition, so each board read scans all of a site's history: `EXPLAIN ANALYZE` showed parallel sequential scans of `arrival` (about 36,000 rows for the site, out of 69,000) and `arrival_state` (about 139,000 rows), 28–48 ms of database time per read at 120 days of data. Cost grows with history, not with open patients. This is not a one-line index fix: it needs the query rewritten to start from the partial index `IX_arrival_state_site_id_next_retriage_due_at` (open rows only) or a site-scoped open-arrivals table. Not done; recorded as the next step if capacity ever matters. Second caveat: the load script never closes the arrivals it creates, so the open board grew by about 1,100 rows during a run; stress and spike were re-run after closing the earlier test rows.
 
 ## To confirm with the clinical team
 Real arrivals/day and peak hour per site; re-triage interval per zone; retention period for records and audit; device counts; whether the TV is smart.
