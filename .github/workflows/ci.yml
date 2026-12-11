@@ -179,6 +179,11 @@ jobs:
           npx playwright install --with-deps chromium
           npx playwright test -c playwright.demo.config.ts demo-start
 
+      - name: Offline chaos in a real browser (Playwright against the stack)
+        # Desk and tablet go offline, queue 5 patients each, come back: 0 lost, 0 duplicated; and a reply cut after the server got the request.
+        working-directory: web
+        run: npx playwright test -c playwright.demo.config.ts 'offline-chaos\.e2e'
+
       - name: Logs on failure
         if: failure()
         run: docker compose logs --no-color --tail 100
