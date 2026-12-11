@@ -1,64 +1,65 @@
-# Weekly dependency updates, grouped (minor and patch together) with small open-PR limits so the queue stays short.
+# Version bumps paused until after 18 Dec: limit 0 stops version-update PRs. Security updates still open PRs (separate setting).
+# Weekly dependency updates, grouped (minor and patch together) (open-PR limits are 0 for now, see line 1).
 # A security update for a known-vulnerable package ignores the schedule and the limits (docs/security/supply-chain.md).
 version: 2
 updates:
   - package-ecosystem: nuget
     directory: "/"
     schedule: {interval: weekly, day: monday, time: "03:00", timezone: Asia/Kolkata}
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0
     groups:
       nuget-minor-patch: {update-types: [minor, patch]}
   - package-ecosystem: npm
     directory: "/web"
     schedule: {interval: weekly, day: monday, time: "03:00", timezone: Asia/Kolkata}
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0
     groups:
       web-minor-patch: {update-types: [minor, patch]}
   - package-ecosystem: npm
     directory: "/rules"
     schedule: {interval: weekly, day: monday, time: "03:00", timezone: Asia/Kolkata}
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0
     groups:
       rules-minor-patch: {update-types: [minor, patch]}
   - package-ecosystem: npm
     directory: "/design"
     schedule: {interval: weekly, day: monday, time: "03:00", timezone: Asia/Kolkata}
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0
     groups:
       design-minor-patch: {update-types: [minor, patch]}
   - package-ecosystem: npm
     directory: "/tests/slip"
     schedule: {interval: weekly, day: monday, time: "03:00", timezone: Asia/Kolkata}
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0
     groups:
       tests-slip-minor-patch: {update-types: [minor, patch]}
   - package-ecosystem: docker
     directory: "/deploy/hosted"
     schedule: {interval: weekly, day: monday, time: "03:00", timezone: Asia/Kolkata}
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 0
   - package-ecosystem: docker
     directory: "/deploy/api"
     schedule: {interval: weekly, day: monday, time: "03:00", timezone: Asia/Kolkata}
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 0
   - package-ecosystem: docker
     directory: "/deploy/web"
     schedule: {interval: weekly, day: monday, time: "03:00", timezone: Asia/Kolkata}
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 0
   - package-ecosystem: docker
     directory: "/deploy/migrate"
     schedule: {interval: weekly, day: monday, time: "03:00", timezone: Asia/Kolkata}
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 0
   - package-ecosystem: docker
     directory: "/tools/EhealthStandIn"
     schedule: {interval: weekly, day: monday, time: "03:00", timezone: Asia/Kolkata}
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 0
   - package-ecosystem: github-actions
     directory: "/"
     schedule: {interval: weekly, day: monday, time: "03:00", timezone: Asia/Kolkata}
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0
     groups:
       actions: {update-types: [minor, patch]}
   - package-ecosystem: docker-compose
     directory: "/"
     schedule: {interval: weekly, day: monday, time: "03:00", timezone: Asia/Kolkata}
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 0

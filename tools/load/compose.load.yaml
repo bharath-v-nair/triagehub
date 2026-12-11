@@ -1,0 +1,19 @@
+# Overlay for a second, throw-away stack (project th-load) next to the live one: other host ports, rate limits raised.
+# Why raised: limits count per device and per staff member (N41), and one k6 run is a few virtual users, not 56 devices.
+# Local only. Never use against the hosted demo.
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1:15432:5432"
+  ehealth:
+    ports: !reset []
+  web:
+    ports: !override
+      - "127.0.0.1:18080:8080"
+  api:
+    environment:
+      RateLimits__IpPerMinute: "100000"
+      RateLimits__WritesPerMinute: "100000"
+      RateLimits__ReadsPerMinute: "100000"
+  https:
+    profiles: ["never"]
