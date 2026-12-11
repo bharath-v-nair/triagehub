@@ -284,3 +284,33 @@ _Avoid_: Owner, assignee
 **Waiting-room display**:
 A screen in the waiting area showing tokens per zone, never names.
 _Avoid_: TV board, kiosk
+
+## AI platform (ADR 0029)
+
+**AI suggestion**:
+Fields an AI feature proposes (e.g. heart rate heard in speech). A person accepts, edits or rejects each field; nothing is saved without that. Never a zone; not the same as a **Suggested zone**, which only the rules give.
+_Avoid_: AI result, prediction
+
+**AI fallback**:
+What a feature returns when the model is off, slow, over budget or gives an invalid answer twice: no fields, and "enter the values by hand".
+_Avoid_: default value, best guess
+
+**Suggestion ledger**:
+One row per suggested field per call: accepted, edited or rejected, by whom, at which site. The acceptance rate per field comes from it.
+_Avoid_: feedback log
+
+**Feature switch**:
+The per-site on/off for one AI feature, stored in the database and read on every call, so it works without a restart.
+_Avoid_: kill flag, toggle
+
+**AI budget**:
+Tokens per day allowed per person and per feature at a site; over it, the feature returns the fallback until the next day.
+_Avoid_: quota
+
+**Masking**:
+Replacing names, phones, UHIDs and similar with placeholders such as `[NAME_1]` before text leaves the server, and putting them back in the answer.
+_Avoid_: anonymisation (masking is reversible), redaction
+
+**Replay**:
+Serving recorded model answers, keyed by prompt version and masked input, so CI and the hosted demo need no key.
+_Avoid_: mock, cache

@@ -1,0 +1,43 @@
+---
+status: accepted
+date: 2026-12-12
+---
+
+# 0029 AI platform: one gateway, Gemini for the synthetic pilot, Azure AI Foundry (Central India) for production
+
+Supersedes only the **provider list** of ADR 0013 (Ollama in development, DeepSeek for the demo, "never Azure"). ADR 0013's hard boundaries stand unchanged: no AI suggests, changes or ranks a zone or treatment, and identifiable data never goes to an external model.
+
+## Context
+The AI layer (AI0 platform, then AI1 voice vitals, AI2 protocol assistant, AI4 study-data assistant) needs one place where every model call is controlled. The pilot uses synthetic data only and has no budget; a real deployment holds health data under the DPDP Act 2023 and must keep it in India. CI and the hosted demo must run with no API key and no cost.
+
+## Decision
+- **One gateway, `src/Modules/Ai`, behind Microsoft.Extensions.AI `IChatClient` (10.11.1).** Every call goes: feature switch → budget → mask identifiers → model → schema check (one repair) → unmask → ledger id. Other modules see only `Contracts` (`IAiGateway`).
+- **Provider = any OpenAI-compatible chat endpoint, chosen by configuration only** (`Ai:Endpoint`, `Ai:Model`, key):
+  - synthetic pilot: **Gemini API free tier** through its OpenAI-compatible endpoint (`generativelanguage.googleapis.com/v1beta/openai/`);
+  - production: **Azure AI Foundry, Central India region** (data residency), the same client pointed at the resource's `/openai/v1/` endpoint. Production auth is a managed identity (added with the deployment; not run in the pilot).
+  - One adapter (`Microsoft.Extensions.AI.OpenAI`) serves both, so the swap is a config change, not code.
+- **Speech (AI1): Azure AI Speech, F0 tier, Central India**, behind its own interface.
+- **Pinned exact model ids, never an alias.** Default `gemini-3.6-flash`; `Ai:Model` containing `latest` is refused at start-up. A model change is a config change with a re-run of the eval sets. Check the free-tier quota for the pinned id at the first live recording.
+- **Modes:** `Off` (default; every call falls back to "enter by hand"), `Live`, and (AI0 PR3) `Replay` / `Record`: CI and the hosted demo replay recorded answers, so no key exists on Render.
+- **Prompts are versioned files in git** (`Prompts/<feature>/v<n>.md` + `v<n>.schema.json`, embedded in the assembly). `Prompts/prompts.lock.json` pins each version's SHA-256: editing a shipped version fails CI; a change is a new version.
+- **Fixed-shape output, validated by our own code.** Each feature has a JSON Schema; every object sets `additionalProperties: false`, so a hallucinated field is rejected. The validator enforces a small keyword set and refuses a schema that uses any other keyword, so a schema never promises more than is checked. One repair try, told only the failing paths; then the fallback ("enter by hand"). A partly valid answer is never salvaged.
+- **Identifiers are masked before any call and unmasked after**, per call (`[NAME_1]`, `[PHONE_1]`, `[UHID_1]`, `[EMAIL_1]`, `[ID_1]`): first the values the caller knows, then shapes in free text. Vital signs and times never match.
+- **Logs carry ids, counts and error kinds, never prompt or answer content**, and never a field name the model invented.
+- **Architecture test:** the `Triage` and `Rules` assemblies reference neither the Ai module nor Microsoft.Extensions.AI; no feature schema may contain a zone, colour, priority, category, urgency or acuity field.
+
+## Considered options
+| Option | Why not |
+|---|---|
+| Keep ADR 0013's Ollama + DeepSeek | Ollama strains a 16 GB laptop next to Docker; DeepSeek is prepaid and hosted outside India, so neither is the production story. |
+| Google's own Gemini SDK | A second adapter for one provider; the OpenAI-compatible endpoint keeps one code path for Gemini and Foundry. |
+| JsonSchema.Net for validation | From v8 it ships under a maintenance-fee EULA; our schemas use about ten keywords, enforced in ~150 lines. The schemas stay standard JSON Schema, so a library can replace the validator later. |
+| Salvage the valid fields of a failed answer | A field from an answer we rejected is a guess; the nurse types it instead. |
+
+## Consequences
+- Masking by shape finds a name only after a title or a lead phrase ("Mr.", "name is", "patient", "wife of"). A bare name with neither is masked only when the caller passes it in `KnownIdentifiers`, so every feature passes the patient's and bystanders' names it holds.
+- Phones are found as digit runs with any separators, and as eight or more spoken digit words (speech-to-text output). A run of vital signs read out can look like a phone and be masked: that fails safe (the nurse types the value).
+- Masking by shape over-masks (a word like "Amma" in a known name is masked everywhere); that costs a little accuracy, never privacy.
+- The schema hint sent to the provider is advisory: providers differ in JSON-schema support, so our validator is the only check that counts.
+- A value in a valid shape can still be made up (e.g. "sats 98" when none was said). The schema cannot catch that; AI1 adds a grounding check ("heard" must appear in the transcript, and its digits must match the value) and a deterministic reader cross-check.
+- To check at the first live recording: that `gemini-3.6-flash` is an exact id on the free tier, and that Gemini's OpenAI-compatible endpoint accepts the schema keywords we send. If not, the fallback still holds (every call says "enter by hand").
+- Real recordings wait for the Gemini key in the macOS Keychain (`gemini-api-key`); until then tests use fakes and replay files written by hand.

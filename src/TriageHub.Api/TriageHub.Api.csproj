@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
+    <ProjectReference Include="../Modules/Ai/TriageHub.Modules.Ai.csproj" />
     <ProjectReference Include="../Modules/Audit/TriageHub.Modules.Audit.csproj" />
     <ProjectReference Include="../Modules/Board/TriageHub.Modules.Board.csproj" />
     <ProjectReference Include="../Modules/Identity/TriageHub.Modules.Identity.csproj" />

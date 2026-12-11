@@ -4,6 +4,7 @@
     <Project Path="src/BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
   </Folder>
   <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/Ai/TriageHub.Modules.Ai.csproj" />
     <Project Path="src/Modules/Audit/TriageHub.Modules.Audit.csproj" />
     <Project Path="src/Modules/Board/TriageHub.Modules.Board.csproj" />
     <Project Path="src/Modules/Identity/TriageHub.Modules.Identity.csproj" />
@@ -19,6 +20,7 @@
     <Project Path="tools/Synthetic/TriageHub.Synthetic.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/TriageHub.Ai.Tests/TriageHub.Ai.Tests.csproj" />
     <Project Path="tests/TriageHub.Architecture.Tests/TriageHub.Architecture.Tests.csproj" />
     <Project Path="tests/TriageHub.Integration.Tests/TriageHub.Integration.Tests.csproj" />
     <Project Path="tests/TriageHub.Rules.Tests/TriageHub.Rules.Tests.csproj" />

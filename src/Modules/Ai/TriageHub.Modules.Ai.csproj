@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.AI" />
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Prompts and their output schemas are versioned files in git, shipped inside the assembly (ADR 0029). -->
+    <EmbeddedResource Include="Prompts/**/*.md;Prompts/**/*.json" LogicalName="Prompts/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TriageHub.Ai.Tests" />
+  </ItemGroup>
+</Project>

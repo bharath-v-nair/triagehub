@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "voice-vitals v1",
+  "description": "Vital signs heard in a nurse's speech. A sign not clearly heard is left out. Ranges are what a device can show, not normal ranges.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "heartRate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "beats per minute",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "systolicBp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "mmHg",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "diastolicBp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "mmHg",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "respiratoryRate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "breaths per minute",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "spo2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "percent",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "temperatureC": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "degrees Celsius",
+      "properties": {
+        "value": {
+          "type": "number",
+          "minimum": 25,
+          "maximum": 45
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "gcs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "Glasgow Coma Scale total",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 15
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "grbsMgDl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "bedside glucose, mg/dL",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 1000
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    }
+  }
+}
