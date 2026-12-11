@@ -75,9 +75,12 @@ env ASPNETCORE_URLS=http://127.0.0.1:5100 DOTNET_GCHeapHardLimit=0x3000000 "$qui
 
 # Production, with Demo:Enabled: the one-tap page (/api/v1/try) and the lock screen's demo PIN. The dev routes stay off
 # (Development only). nginx's password gate is optional: set DEMO_GATE_PASSWORD to turn it back on.
+# AI replays recorded answers only: there is no model key on the demo (ADR 0029).
 env ASPNETCORE_URLS=http://127.0.0.1:5000 \
   ASPNETCORE_ENVIRONMENT="${HOSTED_ENVIRONMENT:-Production}" \
   Demo__Enabled=true \
+  Ai__Mode=Replay \
+  Ai__FeaturesOnByDefault=true \
   ConnectionStrings__Live="$app_cs" \
   ConnectionStrings__System="$system_cs" \
   Database__MaxPoolSize=10 \

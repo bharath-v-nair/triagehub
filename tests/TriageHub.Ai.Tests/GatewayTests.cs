@@ -100,7 +100,7 @@ public class GatewayTests
     public async Task With_no_model_configured_ai_is_off_and_nothing_is_sent()
     {
         var off = AiOptions.From(new ConfigurationBuilder().Build());
-        var gateway = Gateway(ModelClients.Create(off, null), options: off);
+        var gateway = Gateway(ModelClients.Create(off, null, PromptCatalog.Embedded, TimeProvider.System), options: off);
 
         var result = await gateway.SuggestAsync(Request("pulse 112"), TestContext.Current.CancellationToken);
 

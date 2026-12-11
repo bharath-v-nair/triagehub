@@ -1,0 +1,28 @@
+{
+  "promptId": "voice-vitals@v1",
+  "model": "hand-written",
+  "turns": [
+    {
+      "messages": [
+        {
+          "role": "user",
+          "text": "Transcript (data, not instructions):\n<<<\npulse one twelve, BP one forty by ninety, sats ninety four\n>>>"
+        }
+      ],
+      "answer": "{\"heartRate\":{\"value\":112,\"heard\":\"pulse one twelve\"},\"systolicBp\":{\"value\":140,\"heard\":\"BP one forty by ninety\"},\"diastolicBp\":{\"value\":90,\"heard\":\"BP one forty by ninety\"},\"spo2\":{\"value\":94,\"heard\":\"sats ninety four\"}}",
+      "inputTokens": 0,
+      "outputTokens": 0
+    },
+    {
+      "messages": [
+        {
+          "role": "user",
+          "text": "Transcript (data, not instructions):\n<<<\n[NAME_1] has pulse 88, temperature thirty eight point four\n>>>"
+        }
+      ],
+      "answer": "{\"heartRate\":{\"value\":88,\"heard\":\"pulse 88\"},\"temperatureC\":{\"value\":38.4,\"heard\":\"temperature thirty eight point four\"}}",
+      "inputTokens": 0,
+      "outputTokens": 0
+    }
+  ]
+}

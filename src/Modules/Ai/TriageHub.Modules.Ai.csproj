@@ -2,6 +2,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.AI" />
     <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
+    <PackageReference Include="Polly.Core" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
@@ -9,6 +10,8 @@
   <ItemGroup>
     <!-- Prompts and their output schemas are versioned files in git, shipped inside the assembly (ADR 0029). -->
     <EmbeddedResource Include="Prompts/**/*.md;Prompts/**/*.json" LogicalName="Prompts/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- Recorded model answers for Replay mode (CI, hosted demo): masked text only (ADR 0029). -->
+    <EmbeddedResource Include="Recordings/*.json" LogicalName="Recordings/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="TriageHub.Ai.Tests" />
