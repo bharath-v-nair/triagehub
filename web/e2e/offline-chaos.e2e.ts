@@ -123,8 +123,8 @@ test.describe('offline chaos', () => {
       if (req.method() !== 'POST') return route.continue();
       const key = req.headers()['idempotency-key'] ?? '';
       if (cut.has(key)) return route.continue();
-      cut.add(key);
       await route.fetch();
+      cut.add(key);
       await route.abort('connectionreset');
     });
 
@@ -146,7 +146,9 @@ test.describe('offline chaos', () => {
         timeout: 90_000,
         message: `replies ${replies}`,
       })
-      .toBe(names.length);
+      .toBeGreaterThanOrEqual(names.length);
+    // Every first try was really cut after the server got it.
+    expect(cut.size).toBe(names.length);
     // The retry has happened and still no second arrival.
     await expectExactly(doctor.page, t, names);
     await desk.context.close();
