@@ -133,6 +133,11 @@ jobs:
           # Only the token slip may be framed, by this site (the desk previews and prints it); other API paths stay 'none'.
           curl -sSI http://localhost:8080/api/v1/arrivals/0190a000-0000-7000-8000-000000000000/slip | grep -qi "frame-ancestors 'self'"
           curl -sSI http://localhost:8080/api/v1/session | grep -qi "frame-ancestors 'none'"
+          # Same header set as the hosted demo (deploy/hosted/smoke.sh): HSTS and Permissions-Policy.
+          curl -fsSI http://localhost:8080/ | grep -qi "strict-transport-security: max-age=31536000; includeSubDomains"
+          curl -fsSI http://localhost:8080/ | grep -qi "permissions-policy: camera=(), microphone=(), geolocation=()"
+          curl -fsSI http://localhost:8080/ | grep -qi "cross-origin-opener-policy: same-origin"
+          curl -fsSI http://localhost:8080/ | grep -qi "cross-origin-resource-policy: same-origin"
           curl -fsS http://localhost:8080/ngsw.json | grep -q '"index": "/index.html"'
 
       - name: Migrated, seeded and isolated
