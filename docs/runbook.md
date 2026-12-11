@@ -1,0 +1,83 @@
+# Runbook: when something breaks
+
+Who this is for: whoever is on call (today: one engineer). Each section is a checklist. Scope: the hosted demo (Render free + Neon free,
+ADR 0021, 0028) and, where it differs, what a real hospital deployment would do. The demo holds synthetic data only.
+
+Terms. **RPO** (recovery point objective): how much recent data we may lose. **RTO** (recovery time objective): how long we may be down.
+**Expand/contract**: a way to change the database in two safe steps (see § 3).
+
+## 1. The site is down (the "3 AM" list)
+
+1. Open `https://triagehub-demo.onrender.com/health/live`. It never touches the database.
+   - No answer or 5xx: the container is down or still waking (free Render sleeps after 15 min idle; a cold start takes about a minute). Go to step 3.
+   - `Healthy`: the web server and API process are up. Go to step 2.
+2. Open `/health/ready`. It needs the database.
+   - `Unhealthy` with `/health/live` healthy: the API cannot reach Neon. Open the Neon status page (https://neonstatus.com) and the Neon console: is the project suspended (free hours used up) or the compute starting? If Neon is fine, check the connection string in Render → service → Environment (`DATABASE_URL`).
+3. Render dashboard → `triagehub-demo` → **Logs**. Look for the last lines before the stop. `deploy/hosted/start.sh` stops the whole container if any of its four processes (stand-in, API, live feed, nginx) exits, and Render restarts it. A restart loop means one process fails on start: read its error.
+4. Did it start failing right after a deploy? Do § 2.
+5. Is the data damaged or gone? Do § 4.
+6. Nurses on a real deployment: the tablets keep working offline and queue saves (outbox). Paper triage is the fallback; nothing is lost while the outbox stays on the tablet. After recovery, check Ops → devices for stuck backlogs.
+
+Automatic alerts (a scheduled check of `/health/ready` and the deployed version) are planned as P4a item 4; today the check is manual.
+
+## 2. A bad release
+
+Symptom: it worked before the last merge to `main`; Render redeployed on merge (`autoDeploy: true`).
+
+1. Render dashboard → `triagehub-demo` → **Events** (or **Deploys**) → find the last good deploy → **Rollback**. Render redeploys that image without a rebuild.
+   - Free-tier limit: Render keeps only a short history of deploys for rollback on a free service (about the last two, unverified: the Deploys list shows what is offered). If the good one is older, roll forward: `git revert <merge commit>` on `main`, merge, let it deploy.
+   - Rollback may turn auto-deploy off for the service (unverified: check the service settings after a rollback and turn it back on once the fix lands).
+2. The database does not roll back with the code. That is safe only if every migration follows § 3.
+3. Afterwards: write the cause and the prevention in the PR that fixes it ("Problems hit").
+
+## 3. Migrations: why a rollback never needs a "down"
+
+Rule (expand/contract): a migration may only **add** things (a nullable column, a new table, an index) in the release that needs them. The code of the release before it must still run on the changed database. Only a later release, after the old code is gone for good, may **remove** things (the "contract" step).
+
+Why: a code rollback leaves the database at the new version. If the new schema only added things, the old code ignores them and works. So we roll back code, never the database. A down-migration run on production data would delete columns that already hold data.
+
+Consequences:
+- A rename is three releases: add the new column and write to both; move reads and backfill; drop the old column.
+- A release that both drops a column and ships code that stops using it cannot be rolled back. Review rejects it.
+- The test `MigrationTests` proves migrations apply and revert on an empty database. That protects development; it is **not** the production rollback plan.
+- If a destructive step is unavoidable: take a dump first (`deploy/ops/backup.sh`), and treat the restore in § 4 as the way back.
+
+## 4. We lost the database (or damaged the data)
+
+Pick the smallest recovery that works.
+
+**A. Damage in the last 6 hours (a bad delete, a bad migration), Neon.** Neon's instant restore can rewind a branch to a point in its history. On the **Free plan the history window is 6 hours, capped at 1 GB of changes**, and Free allows **1 manual snapshot** and no scheduled backups. Source: Neon, *Plans*, https://neon.com/docs/introduction/plans, "Plan overview" and "Plan features" (checked 11 Dec 2026). Steps: Neon console → project → the branch's **Restore** (instant restore) page → choose a time before the damage → restore. Neon keeps the pre-restore state as a backup branch.
+   Not a backup in the sense of a copy you hold: it vanishes with the project and ends after 6 hours.
+
+**B. Older than 6 hours, or the project is gone: restore our own dump.**
+1. Get the newest dump file (`triagehub-<UTC time>-<version>.dump` + `.manifest`). Where dumps are kept is a decision for the deployment; for the demo, run `backup.sh` before risky changes and keep the file on the laptop (never in git).
+2. Create a new empty Neon project (Postgres 18) and a database. Create the three roles with `deploy/hosted/roles.sql` (the dump holds data, not roles).
+3. Restore, as the admin role:
+   ```bash
+   DATABASE_URL='<admin url of the empty database>' deploy/ops/restore.sh path/to/triagehub-<time>-<version>.dump
+   ```
+   It refuses a database that is not empty, then checks row counts per table, migration version per module and that row-level security is still forced. Any `FAIL` line means do not go live.
+4. Put the new connection string into Render (`DATABASE_URL`) and redeploy. Check `/health/ready`.
+
+**Taking a dump** (before a risky change, or on a schedule once one exists):
+```bash
+DATABASE_URL='<admin url, direct not pooled>' APP_VERSION=<commit SHA> deploy/ops/backup.sh
+```
+Run it on a quiet database (no writes during the dump), or the manifest counts will not match. It must be the admin role: the app roles are filtered by row-level security and would produce an incomplete dump. Free-tier note: a dump counts toward Neon's monthly data transfer.
+
+**Real deployment (KSDC VMs, ADR 0004):** continuous WAL archiving to a second site gives point-in-time recovery to within the RPO below; the same restore drill runs monthly on a copy.
+
+## 5. Incident clock (a real deployment, not the demo)
+
+If the incident may involve personal data or a security breach: CERT-In Directions 2022 require reporting within **6 hours** of noticing. Order: contain → report to CERT-In (incident@cert-in.org.in) within 6 h → assess personal-data impact → from May 2027 inform the Data Protection Board and the affected people, details within 72 hours → write it all down. Contacts and the full flow: `docs/data-protection.md` § incident. Keep security and audit logs at least 180 days (CERT-In), one year (DPDP Rule 6).
+
+## 6. RPO and RTO: claimed vs measured
+
+| | Claimed (`docs/nfr.md` N17) | Measured / true today |
+|---|---|---|
+| Production RPO | 15 min (WAL archiving) | **Not built.** Only designed. |
+| Production RTO | 1 h | Restore step measured below; the rest (VM, DNS, people) not measured |
+| Demo RPO | 24 h | In practice: 6 h of Neon history, otherwise the last manual dump (none scheduled). Honest answer: demo data is synthetic and regenerates, so RPO is not needed |
+| Demo RTO | n/a | Rollback in Render: minutes; empty-database rebuild: one redeploy (`start.sh` migrates and seeds) |
+
+Restore drill (runs in CI on every build: `RestoreDrillTests`, postgres:18 container, synthetic data; the job summary shows the numbers). First measurement, 11 Dec 2026, on a laptop: 72 synthetic arrivals plus the seed, **backup 0.2 s, restore 0.3 s**. That is a tiny database. The number shows the procedure works; it does not predict the time for a year of real data. Plan: re-measure on the 1,000-patient-day replay (P4a item 2) before quoting an RTO to anyone.
