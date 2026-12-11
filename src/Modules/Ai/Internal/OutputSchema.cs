@@ -177,6 +177,7 @@ internal sealed class OutputSchema
         JsonValueKind.Array => "array",
         JsonValueKind.String => "string",
         JsonValueKind.True or JsonValueKind.False => "boolean",
-        _ => value.AsValue().TryGetValue<long>(out _) ? "integer" : "number",
+        // JSON Schema: 112.0 is an integer too.
+        _ => value.AsValue().TryGetValue<decimal>(out var d) && d == decimal.Truncate(d) ? "integer" : "number",
     };
 }

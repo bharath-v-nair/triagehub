@@ -11,7 +11,7 @@ namespace TriageHub.Modules.Ai.Internal;
 /// The one path every AI call takes (ADR 0029): mask → model → schema check (one repair) → unmask.
 /// The model sees only masked text; the caller gets fields a person confirms, or a fallback, never a guess.
 /// </summary>
-internal sealed class AiGateway(
+internal sealed partial class AiGateway(
     [FromKeyedServices(AiGateway.ClientKey)] IChatClient chat,
     PromptCatalog prompts,
     AiOptions options,
@@ -24,6 +24,16 @@ internal sealed class AiGateway(
     {
         var prompt = prompts.Active(request.Feature);
         var callId = ids.NewId();
+        if (options.Mode == AiMode.Off)
+        {
+            return new AiResult(callId, request.Feature, AiOutcome.Off, null, AiResult.OffMessage, prompt.VersionLabel);
+        }
+
+        if (request.Input.Length > options.MaxInputChars)
+        {
+            LogInputTooLong(log, prompt.Id, request.Input.Length);
+            return new AiResult(callId, request.Feature, AiOutcome.Fallback, null, AiResult.FallbackMessage, prompt.VersionLabel);
+        }
 
         var masked = PiiMasker.Mask(request.Input, request.Identifiers ?? KnownIdentifiers.None);
         var answer = await StructuredOutput.GetAsync(chat, prompt, masked.Text, options.ChatOptions(prompt), log, cancellationToken);
@@ -43,4 +53,7 @@ internal sealed class AiGateway(
         JsonValue value when value.TryGetValue<string>(out var text) => JsonValue.Create(masked.Unmask(text)),
         _ => node.DeepClone(),
     };
+
+    [LoggerMessage(EventId = 7103, Level = LogLevel.Warning, Message = "AI input too long: prompt {PromptId}, {Length} characters")]
+    private static partial void LogInputTooLong(ILogger log, string promptId, int length);
 }

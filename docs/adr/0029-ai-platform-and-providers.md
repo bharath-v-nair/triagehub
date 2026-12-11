@@ -34,6 +34,10 @@ The AI layer (AI0 platform, then AI1 voice vitals, AI2 protocol assistant, AI4 s
 | Salvage the valid fields of a failed answer | A field from an answer we rejected is a guess; the nurse types it instead. |
 
 ## Consequences
+- Masking by shape finds a name only after a title or a lead phrase ("Mr.", "name is", "patient", "wife of"). A bare name with neither is masked only when the caller passes it in `KnownIdentifiers`, so every feature passes the patient's and bystanders' names it holds.
+- Phones are found as digit runs with any separators, and as eight or more spoken digit words (speech-to-text output). A run of vital signs read out can look like a phone and be masked: that fails safe (the nurse types the value).
 - Masking by shape over-masks (a word like "Amma" in a known name is masked everywhere); that costs a little accuracy, never privacy.
 - The schema hint sent to the provider is advisory: providers differ in JSON-schema support, so our validator is the only check that counts.
+- A value in a valid shape can still be made up (e.g. "sats 98" when none was said). The schema cannot catch that; AI1 adds a grounding check ("heard" must appear in the transcript, and its digits must match the value) and a deterministic reader cross-check.
+- To check at the first live recording: that `gemini-3.6-flash` is an exact id on the free tier, and that Gemini's OpenAI-compatible endpoint accepts the schema keywords we send. If not, the fallback still holds (every call says "enter by hand").
 - Real recordings wait for the Gemini key in the macOS Keychain (`gemini-api-key`); until then tests use fakes and replay files written by hand.

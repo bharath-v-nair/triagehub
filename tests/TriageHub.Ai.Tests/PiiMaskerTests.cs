@@ -46,6 +46,19 @@ public class PiiMaskerTests
     [InlineData("brought by Mr. Planted Bystander from the bus stand", "Bystander")]
     [InlineData("Smt Kamala Plantedname, conscious", "Plantedname")]
     [InlineData("my name is Joseph Plantedson", "Plantedson")]
+    [InlineData("number 984 700 0111", "700")]
+    [InlineData("number 98 47 00 01 11 ok", "01 11")]
+    [InlineData("number 9847-000-111", "000-111")]
+    [InlineData("number +91 9847 000 111", "9847")]
+    [InlineData("number (98470)00111", "00111")]
+    [InlineData("number 98470.00111", "00111")]
+    [InlineData("landline 0471 2345678", "2345678")]
+    [InlineData("phone 9847012345 98 percent", "9847012345")]
+    [InlineData("son's phone nine eight four seven zero one two three four five", "four seven zero")]
+    [InlineData("mr. ravi plantedkumar came at 10", "plantedkumar")]
+    [InlineData("his name is Ravi Plantedkumar", "Plantedkumar")]
+    [InlineData("patient ravi plantedkumar pulse 112", "plantedkumar")]
+    [InlineData("brought by wife of joseph plantedson", "plantedson")]
     public void Identifiers_found_only_by_shape_in_free_text_are_masked(string text, string planted)
     {
         var masked = PiiMasker.Mask(text, KnownIdentifiers.None);
@@ -58,6 +71,8 @@ public class PiiMaskerTests
     [InlineData("BP 140/90, pulse 112, RR 24, SpO2 91%, temp 38.4, GCS 15, GRBS 210")]
     [InlineData("BP one forty by ninety, heart rate 52")]
     [InlineData("fell from 3 metres at 10:45, pain score 8/10")]
+    [InlineData("BP140-90 HR-1120 SpO2-98 recorded")]
+    [InlineData("patient is drowsy, GCS 12, called back again")]
     public void Vital_signs_and_times_are_never_masked(string text)
     {
         var masked = PiiMasker.Mask(text, Patient);
@@ -93,6 +108,15 @@ public class PiiMaskerTests
         var masked = PiiMasker.Mask("Ravi Planted", KnownIdentifiers.None with { Names = ["Ravi Planted"] });
 
         Assert.Equal("[NAME_1] and [NAME_7]", masked.Unmask("[NAME_1] and [NAME_7]").Replace("Ravi Planted", "[NAME_1]"));
+    }
+
+    [Fact]
+    public void A_known_name_that_is_a_placeholder_word_does_not_break_placeholders()
+    {
+        var masked = PiiMasker.Mask("Name Planted on 9847012345", KnownIdentifiers.None with { Names = ["Name Planted", "Phone"] });
+
+        Assert.Equal("[NAME_1] on [PHONE_1]", masked.Text);
+        Assert.Equal("Name Planted on 9847012345", masked.Unmask(masked.Text));
     }
 
     [Fact]

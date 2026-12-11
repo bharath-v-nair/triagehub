@@ -21,10 +21,13 @@ internal enum AiMode
 /// pilot, Azure AI Foundry (Central India) in production; only <c>Endpoint</c>, <c>Model</c> and the key change.
 /// </summary>
 /// <param name="Model">An exact, pinned model id. An alias that moves (anything with "latest") is refused at start-up.</param>
-internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, string Model, string? ApiKey, int MaxOutputTokens)
+internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, string Model, int MaxOutputTokens)
 {
     public const string GeminiEndpoint = "https://generativelanguage.googleapis.com/v1beta/openai/";
     public const string DefaultModel = "gemini-3.6-flash";
+
+    /// <summary>Longest input sent to a model (characters); longer input falls back, so one request cannot burn the budget.</summary>
+    public int MaxInputChars { get; init; } = 4000;
 
     public static AiOptions From(IConfiguration configuration)
     {
@@ -34,8 +37,10 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
             section["Provider"] ?? "gemini",
             new Uri(section["Endpoint"] ?? GeminiEndpoint),
             section["Model"] ?? DefaultModel,
-            section["ApiKey"],
-            section.GetValue("MaxOutputTokens", 1024));
+            section.GetValue("MaxOutputTokens", 1024))
+        {
+            MaxInputChars = section.GetValue("MaxInputChars", 4000),
+        };
         if (options.Model.Contains("latest", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(options.Model))
         {
             throw new InvalidOperationException("Ai:Model must be an exact model id, never an alias such as 'latest' (ADR 0029).");
@@ -44,8 +49,8 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
         return options;
     }
 
-    /// <summary>Never print the key: records print every member by default.</summary>
-    public override string ToString() => $"AiOptions {{ Mode = {Mode}, Provider = {Provider}, Endpoint = {Endpoint}, Model = {Model} }}";
+    /// <summary>The key is read only when the client is built and never kept on the options, so no log or dump can show it.</summary>
+    public static string? ApiKey(IConfiguration configuration) => configuration["Ai:ApiKey"];
 
     public ChatOptions ChatOptions(Prompt prompt) => new()
     {
@@ -60,12 +65,12 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
 internal static class ModelClients
 {
     /// <summary>The model client for the mode. Live needs a key; the OpenAI client's own retries are off (one retry policy, ours).</summary>
-    public static IChatClient Create(AiOptions options) => options.Mode switch
+    public static IChatClient Create(AiOptions options, string? apiKey) => options.Mode switch
     {
-        AiMode.Live when string.IsNullOrWhiteSpace(options.ApiKey) =>
+        AiMode.Live when string.IsNullOrWhiteSpace(apiKey) =>
             throw new InvalidOperationException("Ai:Mode is Live but no Ai:ApiKey is configured."),
         AiMode.Live => new OpenAIClient(
-                new ApiKeyCredential(options.ApiKey!),
+                new ApiKeyCredential(apiKey),
                 new OpenAIClientOptions { Endpoint = options.Endpoint, RetryPolicy = new ClientRetryPolicy(maxRetries: 0) })
             .GetChatClient(options.Model)
             .AsIChatClient(),
@@ -73,7 +78,7 @@ internal static class ModelClients
     };
 }
 
-/// <summary>Mode Off: no model. The gateway turns the failure into the "enter manually" fallback.</summary>
+/// <summary>Mode Off: no model. The gateway answers "off" before reaching it; this is only a guard.</summary>
 internal sealed class NoModelChatClient : IChatClient
 {
     public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>

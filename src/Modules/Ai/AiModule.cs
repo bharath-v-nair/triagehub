@@ -18,7 +18,7 @@ public static class AiModule
         var options = AiOptions.From(configuration);
         services.AddSingleton(options)
             .AddSingleton(PromptCatalog.Embedded)
-            .AddKeyedSingleton(AiGateway.ClientKey, (_, _) => ModelClients.Create(options))
+            .AddKeyedSingleton(AiGateway.ClientKey, (_, _) => ModelClients.Create(options, AiOptions.ApiKey(configuration)))
             .AddScoped<IAiGateway, AiGateway>();
         return services;
     }

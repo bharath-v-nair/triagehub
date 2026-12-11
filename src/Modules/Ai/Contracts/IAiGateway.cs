@@ -34,7 +34,7 @@ public enum AiOutcome
     /// <summary>No usable answer (invalid twice, timeout, provider down): the person enters the values by hand.</summary>
     Fallback,
 
-    /// <summary>The feature is switched off for this site.</summary>
+    /// <summary>AI is switched off: for this feature at this site, or everywhere (no model configured).</summary>
     Off,
 
     /// <summary>Today's token budget for this person or this feature is spent.</summary>
@@ -47,7 +47,7 @@ public enum AiOutcome
 public sealed record AiResult(Guid CallId, string Feature, AiOutcome Outcome, JsonObject? Fields, string? Message, string? PromptVersion)
 {
     public const string FallbackMessage = "Could not read this. Enter the values by hand.";
-    public const string OffMessage = "AI help is off for this feature at this site.";
+    public const string OffMessage = "AI help is off. Enter the values by hand.";
     public const string OverBudgetMessage = "AI help has reached today's limit. Enter the values by hand.";
 }
 

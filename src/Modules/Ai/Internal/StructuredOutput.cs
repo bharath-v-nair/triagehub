@@ -76,9 +76,12 @@ internal static partial class StructuredOutput
             trimmed = firstLineEnd < 0 || !trimmed.EndsWith("```", StringComparison.Ordinal) ? "" : trimmed[(firstLineEnd + 1)..^3];
         }
 
+        // Duplicate keys ("spo2" said twice) are refused at parse time; otherwise they surface later as an
+        // ArgumentException whose message holds a key the model chose. Parsing fully here makes any problem a JsonException.
         try
         {
-            return JsonNode.Parse(trimmed);
+            using var document = JsonDocument.Parse(trimmed, new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = 16 });
+            return JsonNode.Parse(document.RootElement.GetRawText());
         }
         catch (JsonException)
         {

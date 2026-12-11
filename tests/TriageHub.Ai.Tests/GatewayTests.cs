@@ -97,13 +97,50 @@ public class GatewayTests
     }
 
     [Fact]
-    public async Task With_no_model_configured_every_call_falls_back()
+    public async Task With_no_model_configured_ai_is_off_and_nothing_is_sent()
     {
-        var gateway = Gateway(ModelClients.Create(AiOptions.From(new ConfigurationBuilder().Build())));
+        var off = AiOptions.From(new ConfigurationBuilder().Build());
+        var gateway = new AiGateway(ModelClients.Create(off, null), PromptCatalog.Embedded, off, new UuidV7Generator(TimeProvider.System), NullLogger<AiGateway>.Instance);
 
         var result = await gateway.SuggestAsync(Request("pulse 112"), TestContext.Current.CancellationToken);
 
+        Assert.Equal(AiOutcome.Off, result.Outcome);
+        Assert.Equal(AiResult.OffMessage, result.Message);
+    }
+
+    [Fact]
+    public async Task A_duplicate_key_is_an_invalid_answer_not_a_crash_and_its_name_is_not_logged()
+    {
+        var logs = new ListLogger();
+        const string twice = """{"spo2":{"value":90,"heard":"sats 90"},"spo2":{"value":99,"heard":"sats 99"}}""";
+        var model = new ScriptedChatClient(twice, twice);
+
+        var result = await Gateway(model, logs).SuggestAsync(Request("sats 90 no 99"), TestContext.Current.CancellationToken);
+
         Assert.Equal(AiOutcome.Fallback, result.Outcome);
+        Assert.DoesNotContain(logs.Lines, l => l.Contains("spo2", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_whole_number_written_with_a_decimal_point_is_still_an_integer()
+    {
+        var model = new ScriptedChatClient("""{"heartRate":{"value":112.0,"heard":"pulse 112"}}""");
+
+        var result = await Gateway(model).SuggestAsync(Request("pulse 112"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(AiOutcome.Suggested, result.Outcome);
+        Assert.Single(model.Calls);
+    }
+
+    [Fact]
+    public async Task Input_longer_than_the_cap_falls_back_without_calling_the_model()
+    {
+        var model = new ScriptedChatClient(Valid);
+
+        var result = await Gateway(model).SuggestAsync(Request(new string('x', 4001)), TestContext.Current.CancellationToken);
+
+        Assert.Equal(AiOutcome.Fallback, result.Outcome);
+        Assert.Empty(model.Calls);
     }
 
     [Fact]
@@ -121,10 +158,12 @@ public class GatewayTests
         await Assert.ThrowsAsync<ArgumentException>(() => Gateway(new ScriptedChatClient()).SuggestAsync(Request("x") with { Feature = "zone-picker" }, TestContext.Current.CancellationToken));
     }
 
+    internal static readonly AiOptions Live = AiOptions.From(new ConfigurationBuilder().Build()) with { Mode = AiMode.Live };
+
     private static AiRequest Request(string input) => new(AiFeatures.VoiceVitals, input, Nurse);
 
     internal static AiGateway Gateway(Microsoft.Extensions.AI.IChatClient model, ILogger<AiGateway>? log = null) => new(
-        model, PromptCatalog.Embedded, AiOptions.From(new ConfigurationBuilder().Build()), new UuidV7Generator(TimeProvider.System), log ?? NullLogger<AiGateway>.Instance);
+        model, PromptCatalog.Embedded, Live, new UuidV7Generator(TimeProvider.System), log ?? NullLogger<AiGateway>.Instance);
 }
 
 /// <summary>Keeps formatted log lines, to prove what is (not) logged.</summary>
