@@ -62,7 +62,7 @@ jobs:
 
       - name: Set up Node
         if: steps.detect.outputs.web == 'true' || steps.detect.outputs.rules == 'true' || steps.detect.outputs.design == 'true' || steps.detect.outputs.slip == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
 
@@ -167,7 +167,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
 
