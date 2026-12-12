@@ -210,6 +210,28 @@ public sealed partial class ProtocolAssistantTests(SessionEnvironment env) : ICl
     }
 
     [Fact]
+    public async Task Questions_and_cached_answers_stay_in_their_site_and_the_question_log_is_append_only()
+    {
+        var caller = NewCaller();
+        var other = NewCaller();
+        await AskAsync(Api(new SourceModel(QuoteFirstSource)), caller, "How often do I re-triage a Yellow patient?");
+
+        var questionsSeen = await Sql.ScalarAsync<long>(env.Database.App, "select count(*) from ai.protocol_question", Sql.SiteScope(other.SiteId));
+        var answersSeen = await Sql.ScalarAsync<long>(env.Database.App, "select count(*) from ai.protocol_answer", Sql.SiteScope(other.SiteId));
+        var ownQuestions = await Sql.ScalarAsync<long>(env.Database.App, "select count(*) from ai.protocol_question", Sql.SiteScope(caller.SiteId));
+        var edit = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => Sql.ScalarAsync<int>(env.Database.App,
+            "update ai.protocol_question set outcome = 'refused' returning 1", Sql.SiteScope(caller.SiteId)));
+        var erase = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => Sql.ScalarAsync<int>(env.Database.App,
+            "delete from ai.protocol_question returning 1", Sql.SiteScope(caller.SiteId)));
+
+        Assert.Equal(0, questionsSeen);
+        Assert.Equal(0, answersSeen);
+        Assert.Equal(1, ownQuestions);
+        Assert.Equal(Npgsql.PostgresErrorCodes.InsufficientPrivilege, edit.SqlState);
+        Assert.Equal(Npgsql.PostgresErrorCodes.InsufficientPrivilege, erase.SqlState);
+    }
+
+    [Fact]
     public async Task A_corpus_that_fails_to_load_shows_the_unavailable_message_not_an_error()
     {
         var api = env.Create(
