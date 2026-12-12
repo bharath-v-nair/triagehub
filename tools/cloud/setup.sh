@@ -21,7 +21,7 @@ hash -r
 npx --yes playwright@1 install --with-deps chromium
 
 # Pull the database image once so Compose and Testcontainers start fast
-docker pull postgres:18 || true
+docker pull pgvector/pgvector:pg18 || true
 
 dotnet --version
 node --version

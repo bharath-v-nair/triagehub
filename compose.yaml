@@ -5,7 +5,8 @@ name: triagehub
 
 services:
   postgres:
-    image: postgres:18
+    # PostgreSQL 18 with the pgvector extension (protocol assistant, ADR 0031).
+    image: pgvector/pgvector:pg18
     environment:
       POSTGRES_DB: triagehub
       POSTGRES_USER: postgres
@@ -25,6 +26,20 @@ services:
       timeout: 3s
       retries: 30
 
+  # The vector extension is not trusted, so the administrator creates it (the roles script does too, on a new volume;
+  # this step covers a volume made before ADR 0031). Safe to re-run.
+  extensions:
+    image: pgvector/pgvector:pg18
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-q", "-c", "create extension if not exists vector"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: triagehub
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:-triagehub-local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   migrate:
     build:
       context: .
@@ -32,11 +47,11 @@ services:
     environment:
       ConnectionStrings__Owner: Host=postgres;Database=triagehub;Username=triagehub_owner;Password=${TRIAGEHUB_OWNER_PASSWORD:-owner-local};GSS Encryption Mode=Disable
     depends_on:
-      postgres:
-        condition: service_healthy
+      extensions:
+        condition: service_completed_successfully
 
   seed:
-    image: postgres:18
+    image: pgvector/pgvector:pg18
     # dev-logins.sql adds the test passwords and one-time device codes (deploy/db/seed/dev-logins.md).
     command: ["psql", "-v", "ON_ERROR_STOP=1", "-q", "-f", "/seed/dev-seed.sql", "-f", "/seed/dev-logins.sql"]
     environment:

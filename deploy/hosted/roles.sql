@@ -24,5 +24,8 @@ grant connect, create on database :"db" to triagehub_owner;
 grant connect on database :"db" to triagehub_app, triagehub_system;
 revoke create on schema public from public;
 
+-- The protocol assistant's vectors (ADR 0031). Not a trusted extension, so the admin role creates it, not the owner.
+create extension if not exists vector;
+
 -- Which commit last migrated and seeded this database, so a woken container skips that work (0.1 CPU: minutes saved).
 create table if not exists public.hosted_deploy (commit_sha text primary key, deployed_at timestamptz not null default now());
