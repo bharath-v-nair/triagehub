@@ -22,6 +22,8 @@ internal static class AiTelemetry
 
     private static readonly Counter<long> Calls = Meter.CreateCounter<long>("triagehub.ai.calls", "{call}", "AI gateway calls by feature and outcome");
 
+    private static readonly Counter<long> Embeddings = Meter.CreateCounter<long>("triagehub.ai.embeddings", "{call}", "AI embedding calls by feature and outcome");
+
     private static readonly Counter<double> Cost = Meter.CreateCounter<double>("triagehub.ai.cost", "USD", "Estimated model cost at list prices");
 
     public static Activity? Start(Prompt prompt, AiOptions options, Guid callId)
@@ -35,6 +37,31 @@ internal static class AiTelemetry
             .SetTag("triagehub.ai.prompt.hash", prompt.Hash)
             .SetTag("triagehub.ai.call_id", callId);
         return activity;
+    }
+
+    public static Activity? StartEmbedding(string feature, AiOptions options, string model, int inputs) =>
+        Source.StartActivity($"ai.embed {feature}", ActivityKind.Internal)
+            ?.SetTag("gen_ai.provider.name", options.Provider)
+            .SetTag("gen_ai.operation.name", "embeddings")
+            .SetTag("gen_ai.request.model", model)
+            .SetTag("triagehub.ai.feature", feature)
+            .SetTag("triagehub.ai.inputs", inputs);
+
+    public static void FinishEmbedding(Activity? activity, string feature, AiOutcome outcome, long inputTokens, decimal costUsd = 0)
+    {
+        if (costUsd > 0)
+        {
+            Cost.Add((double)costUsd, new KeyValuePair<string, object?>("triagehub.ai.feature", feature));
+        }
+
+        var outcomeName = AiCallLog.OutcomeName(outcome);
+        activity?.SetTag("triagehub.ai.outcome", outcomeName).SetTag("gen_ai.usage.input_tokens", inputTokens);
+        if (outcome == AiOutcome.Fallback)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, "fallback");
+        }
+
+        Embeddings.Add(1, new TagList { { "triagehub.ai.feature", feature }, { "triagehub.ai.outcome", outcomeName } });
     }
 
     public static void Finish(Activity? activity, string feature, AiOutcome outcome, int attempts, long inputTokens, long outputTokens, decimal costUsd)

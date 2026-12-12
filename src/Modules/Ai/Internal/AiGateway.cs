@@ -14,6 +14,7 @@ namespace TriageHub.Modules.Ai.Internal;
 /// </summary>
 internal sealed partial class AiGateway(
     [FromKeyedServices(AiGateway.ClientKey)] IChatClient chat,
+    [FromKeyedServices(AiGateway.ClientKey)] IEmbeddingGenerator<string, Embedding<float>> embedder,
     PromptCatalog prompts,
     AiOptions options,
     IFeatureSwitches switches,
@@ -46,14 +47,15 @@ internal sealed partial class AiGateway(
         if (request.Input.Length > options.MaxInputChars)
         {
             LogInputTooLong(log, prompt.Id, request.Input.Length);
-            return await FinishAsync(Outcome(AiOutcome.Fallback, AiResult.FallbackMessage), null);
+            return await FinishAsync(Outcome(AiOutcome.Fallback, AiResult.FallbackMessage) with { Failure = AiFailure.InputTooLong }, null);
         }
 
         var masked = PiiMasker.Mask(request.Input, request.Identifiers ?? KnownIdentifiers.None);
         StructuredAnswer answer;
         try
         {
-            answer = await StructuredOutput.GetAsync(chat, prompt, masked.Text, options.ChatOptions(prompt), log, cancellationToken);
+            answer = await StructuredOutput.GetAsync(
+                chat, prompt, masked.Text, options.ChatOptions(prompt), log, cancellationToken, request.Sources, request.Check);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -63,7 +65,10 @@ internal sealed partial class AiGateway(
         }
 
         var result = answer.Fields is null
-            ? Outcome(AiOutcome.Fallback, AiResult.FallbackMessage)
+            ? Outcome(AiOutcome.Fallback, AiResult.FallbackMessage) with
+            {
+                Failure = answer.FailureReason == "provider" ? AiFailure.Provider : AiFailure.Invalid,
+            }
             : Outcome(AiOutcome.Suggested, null) with { Fields = (JsonObject)Unmask(answer.Fields, masked) };
         return await FinishAsync(result, answer);
 
@@ -81,7 +86,60 @@ internal sealed partial class AiGateway(
                     callId, request.Caller, request.Feature, prompt.VersionLabel, options.Model, result.Outcome, answer?.Attempts ?? 0,
                     input, output, cost, startedAt, (int)clock.ElapsedMilliseconds, fields),
                 CancellationToken.None); // a short insert; it must land even when the caller has gone
-            return result;
+            return result with { InputTokens = input, OutputTokens = output };
+        }
+    }
+
+    public async Task<AiEmbeddings> EmbedAsync(AiEmbeddingRequest request, CancellationToken cancellationToken)
+    {
+        var model = options.EmbeddingModelFor();
+        if (options.Mode == AiMode.Off || !await switches.IsOnAsync(request.Caller.SiteId, request.Feature, cancellationToken))
+        {
+            return new AiEmbeddings(AiOutcome.Off, null, model);
+        }
+
+        if (request.Inputs.Count == 0)
+        {
+            return new AiEmbeddings(AiOutcome.Suggested, [], model);
+        }
+
+        // Typed text is length-checked like a chat input. Its tokens are not budgeted: a question's embedding is a few
+        // tokens and the answer call that follows it is checked against the budget (ADR 0031).
+        if (!request.ServerText && request.Inputs.Any(i => i.Length > options.MaxInputChars))
+        {
+            LogInputTooLong(log, request.Feature, request.Inputs.Max(i => i.Length));
+            return new AiEmbeddings(AiOutcome.Fallback, null, model);
+        }
+
+        // A question can name a patient; the server's own documents are sent as they are.
+        IReadOnlyList<string> inputs = request.ServerText
+            ? request.Inputs
+            : [.. request.Inputs.Select(i => PiiMasker.Mask(i, KnownIdentifiers.None).Text)];
+        using var activity = AiTelemetry.StartEmbedding(request.Feature, options, model, inputs.Count);
+        try
+        {
+            var vectors = await embedder.GenerateAsync(inputs, new EmbeddingGenerationOptions { Dimensions = AiOptions.EmbeddingDimensions }, cancellationToken);
+            if (vectors.Count != inputs.Count || vectors.Any(v => v.Vector.Length != AiOptions.EmbeddingDimensions))
+            {
+                LogEmbeddingShape(log, request.Feature, vectors.Count, inputs.Count);
+                AiTelemetry.FinishEmbedding(activity, request.Feature, AiOutcome.Fallback, 0);
+                return new AiEmbeddings(AiOutcome.Fallback, null, model);
+            }
+
+            var tokens = vectors.Usage?.InputTokenCount ?? 0;
+            AiTelemetry.FinishEmbedding(activity, request.Feature, AiOutcome.Suggested, tokens, options.EstimateEmbeddingCostUsd(tokens));
+            return new AiEmbeddings(AiOutcome.Suggested, [.. vectors.Select(v => v.Vector.ToArray())], model);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            AiTelemetry.FinishEmbedding(activity, request.Feature, AiOutcome.Fallback, 0); // the caller left; the span still ends
+            throw;
+        }
+        catch (Exception ex)
+        {
+            LogEmbeddingFailed(log, request.Feature, ex.GetType().Name);
+            AiTelemetry.FinishEmbedding(activity, request.Feature, AiOutcome.Fallback, 0);
+            return new AiEmbeddings(AiOutcome.Fallback, null, model);
         }
     }
 
@@ -93,6 +151,12 @@ internal sealed partial class AiGateway(
         JsonValue value when value.TryGetValue<string>(out var text) => JsonValue.Create(masked.Unmask(text)),
         _ => node.DeepClone(),
     };
+
+    [LoggerMessage(EventId = 7105, Level = LogLevel.Warning, Message = "AI embedding failed: feature {Feature}, {ErrorType}")]
+    private static partial void LogEmbeddingFailed(ILogger log, string feature, string errorType);
+
+    [LoggerMessage(EventId = 7106, Level = LogLevel.Warning, Message = "AI embedding had the wrong shape: feature {Feature}, {Got} vectors for {Expected} inputs")]
+    private static partial void LogEmbeddingShape(ILogger log, string feature, int got, int expected);
 
     [LoggerMessage(EventId = 7103, Level = LogLevel.Warning, Message = "AI input too long: prompt {PromptId}, {Length} characters")]
     private static partial void LogInputTooLong(ILogger log, string promptId, int length);
