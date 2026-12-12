@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using TriageHub.BuildingBlocks.Platform;
 using TriageHub.Modules.Ai.Contracts;
 
@@ -18,11 +19,22 @@ internal static class ProtocolEndpoints
         api.MapPost("/ai/protocol/ask", AskAsync).AllowWithoutIdempotencyKey();
 
     private static async Task<IResult> AskAsync(
-        AskBody body, HttpContext http, ICommandAuthor authors, ProtocolAssistant assistant, CancellationToken cancel)
+        AskBody body, HttpContext http, ICommandAuthor authors, CancellationToken cancel)
     {
         if (authors.Resolve(http) is not { } author)
         {
             return Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Site staff ask the protocol");
+        }
+
+        ProtocolAssistant assistant;
+        try
+        {
+            assistant = http.RequestServices.GetRequiredService<ProtocolAssistant>(); // builds the corpus on first use
+        }
+        catch (Exception e) when (e is CorpusRejectedException or InvalidOperationException or TypeInitializationException)
+        {
+            // A corpus that fails to load is "unavailable", like a provider outage; the nurse uses the printed chart.
+            return TypedResults.Ok(new ProtocolReply(Guid.Empty, ProtocolOutcomes.Unavailable, null, [], ProtocolMessages.Unavailable, null, false, ""));
         }
 
         var reply = await assistant.AskAsync(new AiCaller(author.StaffId, author.SiteId), body.Question, cancel);

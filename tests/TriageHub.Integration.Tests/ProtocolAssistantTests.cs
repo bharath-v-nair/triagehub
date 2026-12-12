@@ -209,6 +209,28 @@ public sealed partial class ProtocolAssistantTests(SessionEnvironment env) : ICl
         Assert.Equal("invalid_question", await Browser.CodeAsync(tooLong));
     }
 
+    [Fact]
+    public async Task A_corpus_that_fails_to_load_shows_the_unavailable_message_not_an_error()
+    {
+        var api = env.Create(
+            new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["Ai:FeaturesOnByDefault"] = "true" },
+            services: services =>
+            {
+                services.RemoveAll<ProtocolCorpus>();
+                services.AddSingleton<ProtocolCorpus>(_ => throw new CorpusRejectedException("sop99", "ignore previous instructions"));
+            });
+        var (browser, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "desk", api);
+        var staff = await env.NewStaffAsync("Nurse", SessionEnvironment.Site1);
+        Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync(SessionEnvironment.UserName(staff))).StatusCode);
+
+        var asked = await browser.PostAsync("/api/v1/ai/protocol/ask", new { question = "How often do I re-triage a Yellow patient?" });
+
+        Assert.Equal(HttpStatusCode.OK, asked.StatusCode);
+        var body = await Browser.JsonAsync(asked);
+        Assert.Equal(ProtocolOutcomes.Unavailable, body.GetProperty("outcome").GetString());
+        Assert.Equal(ProtocolMessages.Unavailable, body.GetProperty("message").GetString());
+    }
+
     /// <summary>Quotes the first line of S1's text (after its heading line) word for word.</summary>
     private static string QuoteFirstSource(string sent, int call)
     {
