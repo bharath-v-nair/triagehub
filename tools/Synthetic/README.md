@@ -77,3 +77,15 @@ container runs it (`deploy/hosted/`, ADR 0021); it stops when the container slee
   completeness and re-triage on time are higher, after the switch. These effects are invented and labelled as such.
 - **Identifiers that are obviously synthetic:** names such as `K. Anu (syn)`, phones `+91 0xxxx xxxxx` (no Indian mobile
   number starts with 0), UHIDs `SYN` plus 16 hex digits (unique, from the patient id), and addresses on "Synthetic Lane".
+
+## Simulated pilot B
+
+```bash
+dotnet run --project tools/Synthetic -- pilot-b [--seed N] [--connection "..."] [--out dir]
+```
+
+A 13-week trial run at S01 (Mon 3 Aug – Fri 30 Oct 2026), labelled **simulated pilot** (ADR 0030): every arrival, a
+keyed-in sample of paper forms (weeks 5–8), app triages in the live shifts (weeks 9–13), duplicates, late entries,
+range warnings, outages with offline queues and one sync conflict, the Trial schedule and daily rollups. It prints the
+weekly measures. Load it into **its own** database (another Compose project), never next to the demo data: both use
+the S01 trial schedule. It needs the sites, so start that project with `up -d postgres migrate seed` first. `--out` writes `data.sql`, `incidents.json` and `weekly.json` instead.
