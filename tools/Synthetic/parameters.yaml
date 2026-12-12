@@ -92,3 +92,33 @@ dispositionMix:
   red: { admitted_icu: 0.3, admitted_ward: 0.5, referred_higher_centre: 0.1, died_in_ed: 0.05, lama_dama: 0.05 }
   yellow: { admitted_ward: 0.35, discharged: 0.55, referred_higher_centre: 0.05, lama_dama: 0.05 }
   green: { discharged: 0.85, sent_to_op_fast_track: 0.15 }
+
+# Simulated pilot B (ADR 0030): GMC Thiruvananthapuram ED (site S01), a QI trial run, Mon 3 Aug - Fri 30 Oct 2026,
+# weeks 1-13 from Monday. Weeks 1-8 paper (5-8 = the Trial module's control period), 9-13 the app (TriageHub period).
+# Chapter 1 weekly numbers are targets for weeks 9-12; their research basis is research/2026-12-12-simulated-pilot-*.md.
+# Lists run over weeks 1-13 unless they say otherwise. "assumption" = invented for the story, never a finding.
+pilotB:
+  # Week 13 holds Mon-Fri only (the review week ends on Fri 30 Oct).
+  arrivalsPerWeek: { value: [2830, 2790, 2700, 2650, 2820, 2790, 2850, 2780, 2760, 2910, 2840, 2795, 2050], label: "simulated pilot: about 400/day (nursing-college listing, weak source); wk 9-12 chapter 1; Onam dip wk 3-4 assumption" }
+  # Monday to Sunday; every day stays within 350-500 arrivals.
+  dayOfWeek: { value: [1.08, 1.02, 1.0, 0.98, 1.0, 0.96, 0.96], label: "simulated pilot: assumption" }
+  # Paper weeks 5-8: a data-entry person keys a sample of forms later; week 7's forms went to the records library first.
+  paperKeyedShare: { value: [0.5, 0.5, 0.12, 0.5], label: "simulated pilot: assumption" }
+  paperComplete: { value: 0.48, label: "simulated pilot: Indian district hospital 32% all 5 vitals, Ethiopia temperature 59%" }
+  # When a paper form is incomplete, the chance each vital is blank (respiratory rate most often).
+  paperMissing: { respiratoryRate: 0.8, temperatureC: 0.35, spo2: 0.3, systolicBp: 0.15, heartRate: 0.1, label: "simulated pilot: assumption" }
+  paperTriageMinutes: { value: 4.5, label: "simulated pilot: Uganda Smart Triage median 4 min" }
+  paperTimeRounded: { value: 0.25, label: "simulated pilot: assumption (written to the nearest 5 minutes)" }
+  paperTimeMissing: { value: 0.08, label: "simulated pilot: assumption" }
+  # App weeks 9-13: shifts live (1 day, 2 day + evening, 3 all 24 h) and the measures.
+  appLiveShifts: { value: [1, 2, 2, 3, 3], label: "simulated pilot: chapter 1 roll-out" }
+  coverage: { value: [0.55, 0.70, 0.79, 0.84, 0.85], label: "simulated pilot: chapter 1 (wk 13 assumption); Uganda above 90% only after months" }
+  nightCoverage: { value: [0, 0, 0, 0.61, 0.63], label: "simulated pilot: chapter 1, 2 nurses for 40+ patients at night" }
+  appComplete: { value: [0.96, 0.97, 0.97, 0.96, 0.96], label: "simulated pilot: chapter 1 (required fields; not-measured allowed)" }
+  appTriageMinutes: { value: [5.6, 5.0, 4.7, 4.6, 4.6], label: "simulated pilot: chapter 1; Ontario electronic triage +35 s" }
+  duplicateShare: { value: [0.041, 0.036, 0.030, 0.028, 0.027], label: "simulated pilot: chapter 1; US 2.9% and 5-10%, unknown patients the main cause" }
+  unknownDuplicateShare: { value: 0.7, label: "simulated pilot: assumption" }
+  rangeWarnings: { value: [212, 188, 150, 141, 100], label: "simulated pilot: chapter 1; US ED 178-190 wrong vitals per 1,000" }
+  # Nights from Thu 22 Oct (the "Triaged at" field is live): records entered late with a reason.
+  nightLateShare: { value: 0.08, label: "simulated pilot: assumption" }
+  triageSpread: { value: 0.45, label: "simulated pilot: assumption" }
