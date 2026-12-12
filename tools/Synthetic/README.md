@@ -88,4 +88,4 @@ A 13-week trial run at S01 (Mon 3 Aug – Fri 30 Oct 2026), labelled **simulated
 keyed-in sample of paper forms (weeks 5–8), app triages in the live shifts (weeks 9–13), duplicates, late entries,
 range warnings, outages with offline queues and one sync conflict, the Trial schedule and daily rollups. It prints the
 weekly measures. Load it into **its own** database (another Compose project), never next to the demo data: both use
-the S01 trial schedule. It needs the sites, so start that project with `up -d postgres migrate seed` first. `--out` writes `data.sql`, `incidents.json` and `weekly.json` instead.
+the S01 trial schedule. It needs the sites, so start that project with `up -d postgres migrate seed` first. `--out` writes `data.sql`, `incidents.json`, `weekly.json` and `protocol.json` (the protocol assistant, weeks 10-12) instead.

@@ -46,6 +46,9 @@ public static class PilotBOutput
         var weeks = Weeks(parameters, data);
         File.WriteAllText(Path.Combine(directory, "incidents.json"), JsonSerializer.Serialize(new { label = "simulated pilot", seed, data.Incidents }, Json) + "\n");
         File.WriteAllText(Path.Combine(directory, "weekly.json"), JsonSerializer.Serialize(new { label = "simulated pilot", seed, weeks }, Json) + "\n");
+        File.WriteAllText(
+            Path.Combine(directory, "protocol.json"),
+            JsonSerializer.Serialize(new { label = "simulated pilot", seed, weeks = ProtocolLedger.Weeks(data.Protocol) }, Json) + "\n");
         return weeks;
     }
 
@@ -69,6 +72,8 @@ public static class PilotBOutput
 
             yield return sql.Append(SqlWriter.Commit).ToString();
         }
+
+        yield return ProtocolLedger.Sql(data.Protocol);
     }
 
     /// <summary>The Trial module's periods at S01: paper (control) weeks 5-8, the app (TriageHub) weeks 9-13.</summary>
