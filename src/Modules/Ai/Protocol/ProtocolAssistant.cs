@@ -141,17 +141,17 @@ internal sealed class ProtocolAssistant(
                 return Reply(ProtocolOutcomes.NotFound, ProtocolMessages.NotFound);
             }
 
-            // Layer 3: whatever a source said, a drug or a dose is never shown as protocol.
-            if (ProtocolGuard.NamesTreatment(answer))
-            {
-                return Refuse(ProtocolRefusal.Treatment);
-            }
-
             var citations = fields["citations"]!.AsArray().Select(c =>
             {
                 var chunk = found[int.Parse(c!["source"]!.GetValue<string>()[1..], System.Globalization.CultureInfo.InvariantCulture) - 1];
                 return new ProtocolCitation(chunk.ChunkId, chunk.DocTitle, chunk.Heading, chunk.Sample, c["quote"]!.GetValue<string>());
             }).ToList();
+
+            // Layer 3: whatever a source said, a drug or a dose is never shown as protocol, in the answer or in a quote.
+            if (ProtocolGuard.NamesTreatment(answer) || citations.Any(c => ProtocolGuard.NamesTreatment(c.Quote)))
+            {
+                return Refuse(ProtocolRefusal.Treatment);
+            }
             log.Cited = [.. citations.Select(c => c.ChunkId).Distinct()];
             return new ProtocolReply(log.Id, ProtocolOutcomes.Answered, answer, citations, null, null, false, search.Corpus.Version);
         }
