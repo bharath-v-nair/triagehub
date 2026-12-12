@@ -2,6 +2,7 @@
 private/
 .env
 .env.*
+!.env.example
 *.pem
 *.pfx
 appsettings.*.local.json

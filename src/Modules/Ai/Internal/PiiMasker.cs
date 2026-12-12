@@ -16,6 +16,10 @@ internal static partial class PiiMasker
         "is", "was", "has", "had", "with", "and", "from", "who", "aged", "age", "came", "brought", "complains", "says", "said",
         "back", "again", "the", "a", "an", "of", "on", "in", "at", "to", "for", "by", "years", "yrs", "male", "female", "pulse",
         "bp", "sats", "spo2", "temp", "temperature", "rr", "gcs", "grbs", "heart", "rate", "pain", "since", "not", "no",
+        // Protocol questions ("can a patient stay…", "a patient in red…"): words no one is named.
+        "stay", "stays", "stayed", "wait", "waits", "waiting", "waited", "should", "must", "can", "needs", "need", "gets", "goes", "arrives",
+        "arrived", "leaves", "are", "does", "do", "be", "been", "seen", "zone", "category", "colour", "color", "red", "yellow", "green",
+        "black", "token", "after", "before", "when", "if", "or", "that", "which", "lowered", "moved", "shifted",
     };
 
     private static readonly Dictionary<string, char> DigitWords = new(StringComparer.OrdinalIgnoreCase)

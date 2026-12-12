@@ -37,6 +37,17 @@ public class PiiMaskerTests
     }
 
     [Theory]
+    [InlineData("How long can a patient stay in the emergency department?")]
+    [InlineData("Can a patient in red be moved to the ward?")]
+    [InlineData("What happens when a patient waits more than an hour?")]
+    public void Protocol_questions_about_a_patient_in_general_are_left_as_they_are(string question) =>
+        Assert.Equal(question, PiiMasker.Mask(question, KnownIdentifiers.None).Text);
+
+    [Fact]
+    public void A_name_after_patient_is_still_masked() =>
+        Assert.DoesNotContain("Plantedname", PiiMasker.Mask("patient Joseph Plantedname stays in red", KnownIdentifiers.None).Text, StringComparison.Ordinal);
+
+    [Theory]
     [InlineData("call back on +91 98470 12345 please", "98470")]
     [InlineData("phone 9847012345", "9847012345")]
     [InlineData("landline-free 09847012345", "9847012345")]
