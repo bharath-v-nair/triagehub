@@ -114,8 +114,12 @@ public sealed class PilotB(Parameters parameters, ulong seed)
                 var (patient, pregnant) = _people.NewPatient(at, false, rng);
                 drafts.Add(new Draft
                 {
-                    Id = rng.NewId(at), ArrivedAt = at, Patient = patient, Pregnant = pregnant,
-                    Zone = rng.Weighted(parameters.Mix("zoneSplit")), Mode = rng.Weighted(parameters.Mix("modeOfArrival")),
+                    Id = rng.NewId(at),
+                    ArrivedAt = at,
+                    Patient = patient,
+                    Pregnant = pregnant,
+                    Zone = rng.Weighted(parameters.Mix("zoneSplit")),
+                    Mode = rng.Weighted(parameters.Mix("modeOfArrival")),
                 });
             }
         }
@@ -194,8 +198,14 @@ public sealed class PilotB(Parameters parameters, ulong seed)
             var years = p.BirthDate is { } born ? at.Year - born.Year : p.AgeEstimateYears!.Value;
             original.Patient = p with
             {
-                Name = null, BirthDate = null, AgeEstimateYears = Math.Max(1, years), Phone = null, Address = null, Uhid = null,
-                IsUnknown = true, IdentifyingMarks = "Synthetic: no documents, brought without bystanders",
+                Name = null,
+                BirthDate = null,
+                AgeEstimateYears = Math.Max(1, years),
+                Phone = null,
+                Address = null,
+                Uhid = null,
+                IsUnknown = true,
+                IdentifyingMarks = "Synthetic: no documents, brought without bystanders",
             };
             named = p.Name is null ? named with { Name = Generator.Name(p.Sex, rng), IsUnknown = false, IdentifyingMarks = null } : named;
         }
@@ -311,7 +321,8 @@ public sealed class PilotB(Parameters parameters, ulong seed)
             p.Phone is null ? (p.IsUnknown ? "not_known" : rng.Pick(new[] { "no_phone", "refused", "not_known" })) : null,
             p.Address is null ? "not_known" : null,
             minor ? Generator.Name(rng.Chance(0.5) ? "female" : "male", rng) : null, minor ? rng.Pick(new[] { "mother", "father" }) : null,
-            flags, Week(day) <= 8 ? "control" : "triagehub", triage, seen, disposition) { SupersededTriages = superseded };
+            flags, Week(day) <= 8 ? "control" : "triagehub", triage, seen, disposition)
+        { SupersededTriages = superseded };
     }
 
     private SyntheticTriage Triage(Draft d, int months, string zone, DateTimeOffset clinical, Rng rng, bool desk = false)
@@ -377,8 +388,11 @@ public sealed class PilotB(Parameters parameters, ulong seed)
         return new(rng.NewId(performed), performed, received, d.Nurse ?? rng.Pick(OnShift(clinical)), json, [.. flags], result.Suggestion,
             result.FiredRules, confirmed, reason, result.Json, d.Offline && !desk, d.Missing.Length > 0 && !desk ? InputPath.MissingInput : InputPath.Normal)
         {
-            ClinicalAt = clinical, Remark = desk ? null : d.Remark, Seq = d.Conflict && !desk ? 2 : 1,
-            OverrideReasonCode = lowered ? "other" : null, OverrideNote = lowered ? reason : null,
+            ClinicalAt = clinical,
+            Remark = desk ? null : d.Remark,
+            Seq = d.Conflict && !desk ? 2 : 1,
+            OverrideReasonCode = lowered ? "other" : null,
+            OverrideNote = lowered ? reason : null,
         };
     }
 
