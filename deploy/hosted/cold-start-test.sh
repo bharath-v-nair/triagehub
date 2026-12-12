@@ -17,10 +17,13 @@ cleanup() { docker rm -f th-hosted-test-app th-hosted-test-db > /dev/null 2>&1 |
 trap cleanup EXIT
 cleanup
 docker network create "$net" > /dev/null
-docker run -d --name th-hosted-test-db --network "$net" -e POSTGRES_PASSWORD=test-only postgres:18 > /dev/null
+docker run -d --name th-hosted-test-db --network "$net" -e POSTGRES_PASSWORD=test-only pgvector/pgvector:pg18 > /dev/null
 for _ in $(seq 1 60); do docker exec th-hosted-test-db pg_isready -h 127.0.0.1 -U postgres > /dev/null 2>&1 && break; sleep 1; done
 docker exec th-hosted-test-db psql -q -U postgres -c "create role admin login password 'test-only' createrole" -c "create database demo owner admin"
 docker exec th-hosted-test-db psql -q -U postgres -d demo -c "alter schema public owner to pg_database_owner"
+# Neon lets its admin role create pgvector; a plain non-superuser cannot (not a trusted extension), so the test's superuser
+# stands in for that one step. roles.sql and the migration then find it already there.
+docker exec th-hosted-test-db psql -q -U postgres -d demo -c "create extension if not exists vector"
 
 run() {
   docker run -d --name th-hosted-test-app --network "$net" -p 127.0.0.1:10080:10000 \

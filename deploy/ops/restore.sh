@@ -22,7 +22,8 @@ existing="$(psql -qtA -c "select count(*) from pg_tables where schemaname not in
 
 start=$SECONDS
 # One transaction: a failure leaves the target empty again, not half-restored.
-pg_restore --no-password --exit-on-error --single-transaction --dbname "$PGDATABASE" "$dump"
+# --no-comments: "comment on extension vector" needs the extension's owner, which a non-superuser admin is not.
+pg_restore --no-password --exit-on-error --single-transaction --no-comments --dbname "$PGDATABASE" "$dump"
 psql -qtA -c "analyze" > /dev/null
 elapsed=$((SECONDS - start))
 

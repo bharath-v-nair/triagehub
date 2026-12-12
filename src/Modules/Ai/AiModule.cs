@@ -27,7 +27,9 @@ public static class AiModule
             .AddScoped<AiStore>()
             .AddScoped<IAiCallLog, AiCallLog>()
             .AddScoped<IFeatureSwitches, FeatureSwitches>()
-            .AddScoped<IAiGateway, AiGateway>();
+            .AddScoped<IAiGateway, AiGateway>()
+            .AddSingleton(_ => Protocol.ProtocolCorpus.Embedded) // loaded on first use: a bad corpus never stops triage starting
+            .AddScoped<Protocol.ProtocolSearch>();
         return services;
     }
 

@@ -12,8 +12,13 @@
     <EmbeddedResource Include="Prompts/**/*.md;Prompts/**/*.json" LogicalName="Prompts/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- Recorded model answers for Replay mode (CI, hosted demo): masked text only (ADR 0029). -->
     <EmbeddedResource Include="Recordings/*.json" LogicalName="Recordings/%(Filename)%(Extension)" />
+    <!-- The protocol assistant's versioned corpus (ADR 0031). G.O. 998 is the repository's own transcription, linked, not copied. -->
+    <EmbeddedResource Include="Protocol/Corpus/*.md;Protocol/Corpus/*.json" LogicalName="Protocol/Corpus/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../../docs/sources/go-998-triage-format.md" LogicalName="Protocol/Corpus/go-998-triage-format.md" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="TriageHub.Ai.Tests" />
+    <!-- The protocol index and search are internal; their row-level security and SQL are tested against PostgreSQL. -->
+    <InternalsVisibleTo Include="TriageHub.Integration.Tests" />
   </ItemGroup>
 </Project>

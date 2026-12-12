@@ -6,7 +6,7 @@ using Testcontainers.PostgreSql;
 namespace TriageHub.Integration.Tests;
 
 /// <summary>
-/// One PostgreSQL 18 container for the whole test run, set up as in deployment: the roles from
+/// One PostgreSQL 18 container (with pgvector, as deployed) for the whole test run, set up as in deployment: the roles from
 /// <c>deploy/db/init</c>, every module's migrations applied as the owner, the development seed loaded as the system role.
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
@@ -18,7 +18,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     private const string AppPassword = "app-test";
     private const string SystemPassword = "system-test";
 
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18")
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("pgvector/pgvector:pg18")
         .WithDatabase(Database)
         .WithEnvironment("TRIAGEHUB_OWNER_PASSWORD", OwnerPassword)
         .WithEnvironment("TRIAGEHUB_APP_PASSWORD", AppPassword)
