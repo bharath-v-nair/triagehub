@@ -7,6 +7,7 @@ namespace TriageHub.Synthetic;
 //   load     [--profile demo] [--seed N] [--connection "..."]   (into the local Compose stack by default)
 //   replay   [--site 1] [--speed 10] [--minutes 20] [--connection "..."]
 //   live     [--seed N] [--connection "..."]   (the hosted demo: all sites, real time, until stopped)
+//   pilot-b  [--seed N] [--connection "..."] [--out dir]   (simulated pilot B, ADR 0030: into its own database, or files)
 public static class Cli
 {
     public static async Task<int> Main(string[] args)
@@ -75,8 +76,20 @@ public static class Cli
                 }
 
                 return 0;
+            case "pilot-b":
+                var weeks = options.TryGetValue("out", out var outDirectory)
+                    ? PilotBOutput.Write(parameters, seed, outDirectory)
+                    : await PilotBOutput.LoadAsync(parameters, seed, connection);
+                Console.WriteLine("Simulated pilot B (S01, 3 Aug - 30 Oct 2026): week, arrivals, coverage, night, complete, median min, duplicates, range, outages");
+                foreach (var w in weeks)
+                {
+                    Console.WriteLine(FormattableString.Invariant(
+                        $"  {(w.FromWeek == w.ToWeek ? $"wk {w.FromWeek}" : $"wk {w.FromWeek}-{w.ToWeek}"),-8} {w.Arrivals,6} {w.Coverage,7:P0} {w.NightCoverage,6:P0} {w.Completeness,7:P0} {w.MedianTriageMinutes,6:0.0} {w.DuplicateShare,6:P1} {w.RangeWarnings,5} {w.Outages,3}"));
+                }
+
+                return 0;
             default:
-                Console.Error.WriteLine("Usage: generate | load | replay | live (see tools/Synthetic/README.md)");
+                Console.Error.WriteLine("Usage: generate | load | replay | live | pilot-b (see tools/Synthetic/README.md)");
                 return 1;
         }
     }
