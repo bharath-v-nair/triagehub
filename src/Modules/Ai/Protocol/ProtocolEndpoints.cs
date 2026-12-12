@@ -37,7 +37,17 @@ internal static class ProtocolEndpoints
             return TypedResults.Ok(new ProtocolReply(Guid.Empty, ProtocolOutcomes.Unavailable, null, [], ProtocolMessages.Unavailable, null, false, ""));
         }
 
-        var reply = await assistant.AskAsync(new AiCaller(author.StaffId, author.SiteId), body.Question, cancel);
+        ProtocolReply reply;
+        try
+        {
+            reply = await assistant.AskAsync(new AiCaller(author.StaffId, author.SiteId), body.Question, cancel);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // A database or provider fault is a message, never a 500 (ADR 0031): the nurse uses the printed chart.
+            return TypedResults.Ok(new ProtocolReply(Guid.Empty, ProtocolOutcomes.Unavailable, null, [], ProtocolMessages.Unavailable, null, false, ""));
+        }
+
         return reply.Outcome == ProtocolOutcomes.InvalidQuestion
             ? Problems.Result(StatusCodes.Status400BadRequest, "invalid_question", ProtocolMessages.InvalidQuestion)
             : TypedResults.Ok(reply);
