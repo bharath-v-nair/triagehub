@@ -106,5 +106,5 @@ public static class AiFeatures
     /// <summary>AI2: answers about G.O. 998, the ED procedures and the app, each with a quote the server has checked.</summary>
     public const string ProtocolAssistant = "protocol-assistant";
 
-    public static IReadOnlyList<string> All { get; } = [VoiceVitals];
+    public static IReadOnlyList<string> All { get; } = [VoiceVitals, ProtocolAssistant];
 }

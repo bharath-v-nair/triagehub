@@ -90,6 +90,13 @@ services:
       Ehealth__Adapter: ${EHEALTH_ADAPTER:-Http}
       Ehealth__BaseUrl: http://ehealth:8080/
       Ehealth__PublicBaseUrl: ${EHEALTH_PUBLIC_URL:-http://localhost:8090/}
+      # AI (ADR 0029, 0031): off unless .env says otherwise; README "Run with your own keys".
+      Ai__Mode: ${AI_MODE:-Off}
+      Ai__FeaturesOnByDefault: ${AI_FEATURES_ON:-true}
+      Ai__Endpoint: ${AI_ENDPOINT:-https://generativelanguage.googleapis.com/v1beta/openai/}
+      Ai__Model: ${AI_MODEL:-gemini-3.6-flash}
+      Ai__Embedding__Model: ${AI_EMBEDDING_MODEL:-gemini-embedding-001}
+      Ai__ApiKey: ${AI_API_KEY:-}
     depends_on:
       seed:
         condition: service_completed_successfully
