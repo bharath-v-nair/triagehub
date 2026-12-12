@@ -138,7 +138,7 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
             [.. flags], siteMode, triage, seen, disposition);
     }
 
-    private (SyntheticPatient, bool Pregnant) NewPatient(DateTimeOffset at, bool broughtDead, Rng rng)
+    internal (SyntheticPatient, bool Pregnant) NewPatient(DateTimeOffset at, bool broughtDead, Rng rng)
     {
         var band = rng.Weighted(parameters.Mix("ageMix"));
         var years = band switch
@@ -276,7 +276,7 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
         new DateTimeOffset(DateOnly.Parse(parameters.Text("trial", "trialStart"), CultureInfo.InvariantCulture).ToDateTime(TimeOnly.MinValue), Ist)
             .AddDays(site * parameters.Number("trial", "periodDays"));
 
-    private static string Name(string sex, Rng rng) =>
+    internal static string Name(string sex, Rng rng) =>
         $"{(char)('A' + rng.Between(0, 19))}. {rng.Pick(sex == "female" ? FemaleNames : MaleNames)} (syn)";
 
     private static DateTimeOffset Trim(DateTimeOffset t) => new(t.Ticks - t.Ticks % TimeSpan.TicksPerSecond, t.Offset);

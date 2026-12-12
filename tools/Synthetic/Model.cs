@@ -18,6 +18,18 @@ public sealed record SyntheticTriage(
 
     /// <summary>The note that <c>clinical_judgement</c> and <c>other</c> need (ADR 0023 §4).</summary>
     public string? OverrideNote { get; init; }
+
+    /// <summary>The clinical "Triaged at" time; the time it was entered (<see cref="PerformedAt"/>) unless set back for a late entry.</summary>
+    public DateTimeOffset ClinicalAt
+    {
+        get => _clinicalAt ?? PerformedAt;
+        init => _clinicalAt = value;
+    }
+
+    /// <summary>A note on the triage, such as the reason for a late entry.</summary>
+    public string? Remark { get; init; }
+
+    private readonly DateTimeOffset? _clinicalAt;
 }
 
 public sealed record SyntheticDisposition(string Kind, DateTimeOffset At, Guid DoctorId);
@@ -51,6 +63,9 @@ public sealed record SyntheticArrival(
     public DateTimeOffset? NextRetriageDueAt => Disposition is null && Triage is { } t
         ? t.PerformedAt.AddMinutes(t.Confirmed == "green" ? 60 : 15)
         : null;
+
+    /// <summary>Earlier versions of the triage kept beside <see cref="Triage"/>, such as the losing side of a sync conflict.</summary>
+    public IReadOnlyList<SyntheticTriage> SupersededTriages { get; init; } = [];
 
     /// <summary>The same arrival with every time moved by <paramref name="map"/> (replay compresses a simulated day into a session).</summary>
     public SyntheticArrival Map(Func<DateTimeOffset, DateTimeOffset> map) => this with
