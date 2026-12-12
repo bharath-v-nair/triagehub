@@ -163,11 +163,12 @@ public class GatewayTests
     private static AiRequest Request(string input) => new(AiFeatures.VoiceVitals, input, Nurse);
 
     internal static AiGateway Gateway(
-        Microsoft.Extensions.AI.IChatClient model, ILogger<AiGateway>? log = null, InMemoryControls? controls = null, AiOptions? options = null, TimeProvider? time = null)
+        Microsoft.Extensions.AI.IChatClient model, ILogger<AiGateway>? log = null, InMemoryControls? controls = null, AiOptions? options = null, TimeProvider? time = null,
+        Microsoft.Extensions.AI.IEmbeddingGenerator<string, Microsoft.Extensions.AI.Embedding<float>>? embedder = null)
     {
         controls ??= new InMemoryControls();
         return new(
-            model, PromptCatalog.Embedded, options ?? Live, controls, controls, new UuidV7Generator(TimeProvider.System), time ?? TimeProvider.System,
+            model, embedder ?? new TriageHub.Modules.Ai.Protocol.HashingEmbeddingGenerator(), PromptCatalog.Embedded, options ?? Live, controls, controls, new UuidV7Generator(TimeProvider.System), time ?? TimeProvider.System,
             log ?? NullLogger<AiGateway>.Instance);
     }
 }

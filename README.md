@@ -11,7 +11,7 @@ Needs Docker and the .NET 10 SDK.
 
 - Whole stack: `docker compose up --build`, then open http://localhost:8080 (`/health/live`, `/health/ready`). Compose creates the database roles, runs the migration bundles and loads the synthetic seed before the API starts; after changing `deploy/db/init`, reset with `docker compose down -v`. Step by step, phone included: "Run the whole stack" below.
 - New migration (per module): `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/Modules/<Module> --startup-project src/TriageHub.Api --context <Module>DbContext --output-dir Internal/Migrations`; make the class `internal`, and call `EnableSiteIsolation` for every table with a `site_id` (the policy-coverage test fails otherwise). Add a new module context to `deploy/migrate/Dockerfile`.
-- Tests: `dotnet test --verbosity quiet` (integration tests start `postgres:18` with Testcontainers, so Docker must be running).
+- Tests: `dotnet test --verbosity quiet` (integration tests start `pgvector/pgvector:pg18` (PostgreSQL 18 + pgvector) with Testcontainers, so Docker must be running).
 
 ## Run the whole stack (laptop and phone)
 Works on Intel and Apple-silicon Macs and on Linux: the images build for the machine's own CPU. Needs Docker Desktop running and about 6 GB free disk. Everything below is Development only, with synthetic data.

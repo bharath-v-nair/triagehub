@@ -10,13 +10,46 @@ namespace TriageHub.Modules.Ai.Contracts;
 public interface IAiGateway
 {
     Task<AiResult> SuggestAsync(AiRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Embeds texts for retrieval (ADR 0031): the same switch, masking, resilience and tracing as a chat call. Embedding
+    /// calls are not written to the call log, which keeps one row per answer.
+    /// </summary>
+    Task<AiEmbeddings> EmbedAsync(AiEmbeddingRequest request, CancellationToken cancellationToken);
 }
 
 /// <param name="Feature">A feature id from <see cref="AiFeatures"/>.</param>
 /// <param name="Input">Free text for the model (a transcript, a question). It is masked before it leaves the server.</param>
 /// <param name="Caller">Who asks, for the budget and the suggestion ledger.</param>
 /// <param name="Identifiers">Identifiers the caller already knows are in the text, masked first.</param>
-public sealed record AiRequest(string Feature, string Input, AiCaller Caller, KnownIdentifiers? Identifiers = null);
+/// <param name="Sources">The server's own reference text (never patient data), sent unmasked after the input and labelled data, not instructions.</param>
+/// <param name="Check">A feature's own check of a schema-valid answer (e.g. "each quote is in its source"). Its problems are
+/// server-written descriptions, never the model's text; they get the same single repair try as a schema error.</param>
+public sealed record AiRequest(
+    string Feature, string Input, AiCaller Caller, KnownIdentifiers? Identifiers = null, IReadOnlyList<string>? Sources = null,
+    Func<JsonObject, IReadOnlyList<string>>? Check = null);
+
+/// <param name="ServerText">True when the inputs are the server's own documents: they are not masked.</param>
+public sealed record AiEmbeddingRequest(string Feature, IReadOnlyList<string> Inputs, AiCaller Caller, bool ServerText = false);
+
+/// <param name="Model">The embedding model id; an index built with one model is never searched with another's vectors.</param>
+/// <param name="Vectors">One per input, in order; null unless the outcome is <see cref="AiOutcome.Suggested"/>.</param>
+public sealed record AiEmbeddings(AiOutcome Outcome, IReadOnlyList<float[]>? Vectors, string Model);
+
+/// <summary>Why a call fell back.</summary>
+public enum AiFailure
+{
+    None,
+
+    /// <summary>The provider failed, timed out, rate-limited us, or the circuit breaker is open.</summary>
+    Provider,
+
+    /// <summary>The answer failed the schema or the feature's check twice.</summary>
+    Invalid,
+
+    /// <summary>The input was longer than the configured limit.</summary>
+    InputTooLong,
+}
 
 public sealed record AiCaller(Guid StaffId, Guid SiteId);
 
@@ -46,6 +79,14 @@ public enum AiOutcome
 /// <param name="Message">A short line for the screen when there are no fields.</param>
 public sealed record AiResult(Guid CallId, string Feature, AiOutcome Outcome, JsonObject? Fields, string? Message, string? PromptVersion)
 {
+    /// <summary>Why the call fell back; <see cref="AiFailure.None"/> unless the outcome is <see cref="AiOutcome.Fallback"/>.</summary>
+    public AiFailure Failure { get; init; }
+
+    /// <summary>The model's input and output tokens for this call (both attempts).</summary>
+    public long InputTokens { get; init; }
+
+    public long OutputTokens { get; init; }
+
     public const string FallbackMessage = "Could not read this. Enter the values by hand.";
     public const string OffMessage = "AI help is off. Enter the values by hand.";
     public const string OverBudgetMessage = "AI help has reached today's limit. Enter the values by hand.";
@@ -56,6 +97,9 @@ public static class AiFeatures
 {
     /// <summary>AI1: spoken vital signs to fixed fields, each with the words it came from.</summary>
     public const string VoiceVitals = "voice-vitals";
+
+    /// <summary>AI2: answers about G.O. 998, the ED procedures and the app, each with a quote the server has checked.</summary>
+    public const string ProtocolAssistant = "protocol-assistant";
 
     public static IReadOnlyList<string> All { get; } = [VoiceVitals];
 }

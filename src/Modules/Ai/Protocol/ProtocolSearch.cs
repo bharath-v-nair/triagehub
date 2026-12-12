@@ -1,0 +1,123 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using TriageHub.Modules.Ai.Contracts;
+using TriageHub.Modules.Ai.Internal;
+
+namespace TriageHub.Modules.Ai.Protocol;
+
+/// <summary>One chunk found for a question, with its fused score and the rank it had in each list (null: not in that list).</summary>
+internal sealed record RetrievedChunk(string ChunkId, string DocId, string DocTitle, string Heading, string Body, bool Sample, double Score, long? TextRank, long? VectorRank);
+
+/// <summary>
+/// The per-site protocol index and hybrid search (ADR 0031): PostgreSQL full-text search and pgvector cosine distance,
+/// each list's top 20 merged by reciprocal rank fusion (k = 60). The index is built on first use, keyed by site, corpus
+/// version and embedding model. Full-text rank is BM25-like: each query term's PostgreSQL rank (headings weigh most,
+/// divided by the log of the chunk's length) times the term's inverse document frequency in the site's corpus, so a
+/// chunk full of "patient" does not beat a short one about "SpO2". Exact vector search: a site holds about a hundred chunks, so an approximate index would
+/// only lose recall (add HNSW with iterative scans past ~10,000 chunks).
+/// </summary>
+internal sealed class ProtocolSearch(AiStore store, IAiGateway gateway, ProtocolCorpus corpus)
+{
+    public const int Candidates = 20;
+    public const int RrfK = 60;
+
+    public ProtocolCorpus Corpus => corpus;
+
+    /// <summary>
+    /// Builds the site's index if it is missing. Embedding happens outside any transaction; the insert is one short
+    /// transaction, and two first questions racing both insert the same rows (no conflict, no lock held over the network).
+    /// If embedding fails, the chunks still go in without vectors, so full-text search works, and the next question retries.
+    /// </summary>
+    /// <returns>The embedding model the index is keyed by.</returns>
+    public async Task<string> EnsureIndexedAsync(AiCaller caller, string embeddingModel, CancellationToken cancellationToken)
+    {
+        var ready = await store.RunAsync(caller.SiteId, db => db.Database.SqlQuery<int>($"""
+            select count(*)::int as "Value" from ai.protocol_corpus
+             where site_id = {caller.SiteId} and corpus_version = {corpus.Version} and embedding_model = {embeddingModel}
+            """).SingleAsync(cancellationToken), cancellationToken);
+        if (ready > 0)
+        {
+            return embeddingModel;
+        }
+
+        var chunks = corpus.Chunks;
+        var embedded = await gateway.EmbedAsync(
+            new AiEmbeddingRequest(AiFeatures.ProtocolAssistant, [.. chunks.Select(c => c.SearchText)], caller, ServerText: true), cancellationToken);
+        var vectors = embedded.Outcome == AiOutcome.Suggested ? embedded.Vectors : null;
+
+        await store.RunAsync(caller.SiteId, async db =>
+        {
+            string?[] literals = vectors is null ? new string?[chunks.Count] : [.. vectors.Select(Literal)];
+            await db.Database.ExecuteSqlAsync($"""
+                insert into ai.protocol_chunk (site_id, corpus_version, embedding_model, chunk_id, doc_id, doc_title, heading, body, sample, embedding)
+                select {caller.SiteId}, {corpus.Version}, {embeddingModel}, c.id, c.doc, c.title, c.heading, c.body, c.sample, c.vec::vector
+                  from unnest({chunks.Select(c => c.Id).ToArray()}::text[], {chunks.Select(c => c.DocId).ToArray()}::text[],
+                              {chunks.Select(c => c.DocTitle).ToArray()}::text[], {chunks.Select(c => c.Heading).ToArray()}::text[],
+                              {chunks.Select(c => c.Body).ToArray()}::text[], {chunks.Select(c => c.Sample).ToArray()}::boolean[],
+                              {literals}::text[]) as c(id, doc, title, heading, body, sample, vec)
+                on conflict (site_id, corpus_version, embedding_model, chunk_id)
+                do update set embedding = coalesce(excluded.embedding, ai.protocol_chunk.embedding)
+                """, cancellationToken);
+            if (vectors is not null)
+            {
+                await db.Database.ExecuteSqlAsync($"""
+                    insert into ai.protocol_corpus (site_id, corpus_version, embedding_model, chunk_count, indexed_at)
+                    values ({caller.SiteId}, {corpus.Version}, {embeddingModel}, {chunks.Count}, now())
+                    on conflict do nothing
+                    """, cancellationToken);
+            }
+
+            return 0;
+        }, cancellationToken);
+        return embeddingModel;
+    }
+
+    /// <summary>The top chunks for a question: full text and (when a vector is given) cosine distance, fused by rank.</summary>
+    public Task<List<RetrievedChunk>> SearchAsync(
+        AiCaller caller, string embeddingModel, string question, float[]? questionVector, int top, CancellationToken cancellationToken)
+    {
+        var vector = questionVector is null ? null : Literal(questionVector);
+        return store.RunAsync(caller.SiteId, db => db.Database.SqlQuery<RetrievedChunk>($"""
+            with chunks as (
+              select * from ai.protocol_chunk
+               where site_id = {caller.SiteId} and corpus_version = {corpus.Version} and embedding_model = {embeddingModel}
+            ),
+            terms as (
+              select distinct to_tsquery('simple', quote_literal(lexeme)) as term
+                from unnest(tsvector_to_array(to_tsvector('english', {question}))) as lexeme
+            ),
+            idf as (
+              select t.term, ln(1 + ((select count(*) from chunks) - count(c.chunk_id) + 0.5) / (count(c.chunk_id) + 0.5)) as weight
+                from terms t left join chunks c on c.search @@ t.term
+               group by t.term
+            ),
+            fts as (
+              select chunk_id, row_number() over (order by score desc, chunk_id) as r
+                from (select c.chunk_id, sum(i.weight * ts_rank(c.search, i.term, 1)) as score
+                        from chunks c join idf i on c.search @@ i.term
+                       group by c.chunk_id) as scored
+               order by r limit {Candidates}
+            ),
+            vec as (
+              select c.chunk_id, row_number() over (order by c.embedding <=> {vector}::vector, c.chunk_id) as r
+                from chunks c
+               where {vector}::text is not null and c.embedding is not null
+               order by r limit {Candidates}
+            )
+            select c.chunk_id as "ChunkId", c.doc_id as "DocId", c.doc_title as "DocTitle", c.heading as "Heading", c.body as "Body",
+                   c.sample as "Sample",
+                   (coalesce(1.0 / ({RrfK} + fts.r), 0) + coalesce(1.0 / ({RrfK} + vec.r), 0))::float8 as "Score",
+                   fts.r as "TextRank", vec.r as "VectorRank"
+              from chunks c
+              left join fts on fts.chunk_id = c.chunk_id
+              left join vec on vec.chunk_id = c.chunk_id
+             where fts.r is not null or vec.r is not null
+             order by "Score" desc, c.chunk_id
+             limit {top}
+            """).ToListAsync(cancellationToken), cancellationToken);
+    }
+
+    /// <summary>pgvector's text form, "[0.1,0.2,…]", with invariant digits whatever the server's culture.</summary>
+    public static string Literal(float[] vector) =>
+        "[" + string.Join(',', vector.Select(v => v.ToString("R", CultureInfo.InvariantCulture))) + "]";
+}

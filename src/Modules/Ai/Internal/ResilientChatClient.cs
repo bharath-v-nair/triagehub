@@ -45,7 +45,7 @@ internal sealed class ResilientChatClient(IChatClient inner, AiResilience settin
         }
     }
 
-    private static ResiliencePipeline Build(AiResilience settings, TimeProvider time)
+    internal static ResiliencePipeline Build(AiResilience settings, TimeProvider time)
     {
         var builder = new ResiliencePipelineBuilder { TimeProvider = time }.AddTimeout(settings.TotalTimeout);
         if (settings.MaxRetries > 0)
@@ -151,6 +151,45 @@ internal sealed class ProviderErrorScrubber(IChatClient inner) : DelegatingChatC
         try
         {
             return await base.GetResponseAsync(messages, options, cancellationToken);
+        }
+        catch (ClientResultException e)
+        {
+            throw new ProviderFailure(e.Status, ProviderError.RetryAfterOf(e), nameof(ClientResultException));
+        }
+        catch (HttpRequestException e)
+        {
+            throw new ProviderFailure((int?)e.StatusCode ?? 0, null, nameof(HttpRequestException));
+        }
+    }
+}
+
+/// <summary>
+/// The same timeouts, retries and breaker for embeddings (ADR 0031), with its own breaker instance: a failing embedding
+/// endpoint must not stop answers that need no new embedding, and the reverse.
+/// </summary>
+internal sealed class ResilientEmbeddingGenerator(IEmbeddingGenerator<string, Embedding<float>> inner, AiResilience settings, TimeProvider time)
+    : DelegatingEmbeddingGenerator<string, Embedding<float>>(inner)
+{
+    private readonly ResiliencePipeline _pipeline = ResilientChatClient.Build(settings, time);
+
+    public override async Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+        IEnumerable<string> values, EmbeddingGenerationOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        var list = values as IReadOnlyList<string> ?? [.. values];
+        return await _pipeline.ExecuteAsync(async token => await base.GenerateAsync(list, options, token), cancellationToken);
+    }
+}
+
+/// <summary>Innermost over the real embedding endpoint: its error text can echo the input, so only status and wait survive.</summary>
+internal sealed class EmbeddingErrorScrubber(IEmbeddingGenerator<string, Embedding<float>> inner)
+    : DelegatingEmbeddingGenerator<string, Embedding<float>>(inner)
+{
+    public override async Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+        IEnumerable<string> values, EmbeddingGenerationOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.GenerateAsync(values, options, cancellationToken);
         }
         catch (ClientResultException e)
         {

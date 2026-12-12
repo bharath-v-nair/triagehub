@@ -17,7 +17,7 @@ cleanup() { docker rm -f th-hosted-test-app th-hosted-test-db > /dev/null 2>&1 |
 trap cleanup EXIT
 cleanup
 docker network create "$net" > /dev/null
-docker run -d --name th-hosted-test-db --network "$net" -e POSTGRES_PASSWORD=test-only postgres:18 > /dev/null
+docker run -d --name th-hosted-test-db --network "$net" -e POSTGRES_PASSWORD=test-only pgvector/pgvector:pg18 > /dev/null
 for _ in $(seq 1 60); do docker exec th-hosted-test-db pg_isready -h 127.0.0.1 -U postgres > /dev/null 2>&1 && break; sleep 1; done
 docker exec th-hosted-test-db psql -q -U postgres -c "create role admin login password 'test-only' createrole" -c "create database demo owner admin"
 docker exec th-hosted-test-db psql -q -U postgres -d demo -c "alter schema public owner to pg_database_owner"

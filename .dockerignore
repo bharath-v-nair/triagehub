@@ -5,7 +5,9 @@
 .git/
 .claude/
 private/
-docs/
+docs/**
+# The protocol assistant embeds the G.O. 998 transcription (ADR 0031).
+!docs/sources/go-998-triage-format.md
 research/
 .env
 .dev-https/

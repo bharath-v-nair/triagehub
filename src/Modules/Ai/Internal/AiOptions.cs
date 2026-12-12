@@ -32,6 +32,24 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
     public const string GeminiEndpoint = "https://generativelanguage.googleapis.com/v1beta/openai/";
     public const string DefaultModel = "gemini-3.6-flash";
 
+    /// <summary>Gemini's embedding model, asked for 768 numbers (its output_dimensionality); <c>Ai:Embedding:Model</c> changes it.</summary>
+    public const string DefaultEmbeddingModel = "gemini-embedding-001";
+
+    /// <summary>The vector size of the protocol index (<c>vector(768)</c>): every embedding model is asked for this many.</summary>
+    public const int EmbeddingDimensions = 768;
+
+    /// <summary>The embedding model in Live mode (<c>Ai:Embedding:Model</c>): an exact id, or an Azure AI Foundry deployment name.</summary>
+    public string EmbeddingModel { get; init; } = DefaultEmbeddingModel;
+
+    /// <summary>Paid-tier list price of the embedding model, for the cost estimate.</summary>
+    public decimal EmbeddingUsdPerMillion { get; init; } = 0.15m;
+
+    /// <summary>
+    /// The model whose vectors this mode produces. Replay and Record use the local hashing embedder, so a recorded
+    /// conversation (which holds the retrieved sources) replays exactly; only Live calls the provider's embedding model.
+    /// </summary>
+    public string EmbeddingModelFor() => Mode == AiMode.Live ? EmbeddingModel : Protocol.HashingEmbeddingGenerator.ModelId;
+
     /// <summary>Longest input sent to a model (characters); longer input falls back, so one request cannot burn the budget.</summary>
     public int MaxInputChars { get; init; } = 4000;
 
@@ -74,9 +92,12 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
             InputUsdPerMillion = section.GetValue("Pricing:InputUsdPerMillion", 0.30m),
             OutputUsdPerMillion = section.GetValue("Pricing:OutputUsdPerMillion", 2.50m),
             RecordingsPath = section["RecordingsPath"],
+            EmbeddingModel = section["Embedding:Model"] ?? DefaultEmbeddingModel,
+            EmbeddingUsdPerMillion = section.GetValue("Pricing:EmbeddingUsdPerMillion", 0.15m),
             Resilience = ReadResilience(section.GetSection("Resilience")),
         };
-        if (options.Model.Contains("latest", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(options.Model))
+        if (options.Model.Contains("latest", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(options.Model)
+            || options.EmbeddingModel.Contains("latest", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(options.EmbeddingModel))
         {
             throw new InvalidOperationException("Ai:Model must be an exact model id, never an alias such as 'latest' (ADR 0029).");
         }
@@ -146,6 +167,37 @@ internal static class ModelClients
         return new ChatClientBuilder(model)
             .Use(inner => new ResilientChatClient(inner, options.Resilience, time))
             .UseOpenTelemetry(sourceName: AiTelemetry.SourceName, configure: telemetry => telemetry.EnableSensitiveData = false)
+            .Build();
+    }
+
+    /// <summary>
+    /// The embedding generator for the mode: the local hashing embedder in Replay and Record (no key, deterministic), the
+    /// provider's embedding endpoint in Live (same endpoint and key as chat), wrapped in the same resilience and tracing.
+    /// </summary>
+    public static IEmbeddingGenerator<string, Embedding<float>> CreateEmbeddings(AiOptions options, string? apiKey, TimeProvider time)
+    {
+        IEmbeddingGenerator<string, Embedding<float>> model = options.Mode switch
+        {
+            AiMode.Live => string.IsNullOrWhiteSpace(apiKey)
+                ? throw new InvalidOperationException("Ai:Mode is Live but no key is configured (Ai:ApiKey).")
+                : new OpenAIClient(
+                        new ApiKeyCredential(apiKey),
+                        new OpenAIClientOptions { Endpoint = options.Endpoint, RetryPolicy = new ClientRetryPolicy(maxRetries: 0), NetworkTimeout = options.Resilience.TotalTimeout })
+                    .GetEmbeddingClient(options.EmbeddingModel)
+                    .AsIEmbeddingGenerator(AiOptions.EmbeddingDimensions)
+                    .AsBuilder()
+                    .Use(inner => new EmbeddingErrorScrubber(inner))
+                    .Build(),
+            _ => new Protocol.HashingEmbeddingGenerator(),
+        };
+        if (options.Mode is AiMode.Off or AiMode.Replay or AiMode.Record)
+        {
+            return model;
+        }
+
+        return new EmbeddingGeneratorBuilder<string, Embedding<float>>(model)
+            .Use(inner => new ResilientEmbeddingGenerator(inner, options.Resilience, time))
+            .UseOpenTelemetry(sourceName: AiTelemetry.SourceName)
             .Build();
     }
 

@@ -3,6 +3,8 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /source
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/ src/
+# The protocol assistant embeds the G.O. 998 transcription (ADR 0031).
+COPY docs/sources/go-998-triage-format.md docs/sources/
 # The Rules module embeds the shared evaluator from rules/ (same bytes the browser runs).
 COPY rules/vendor/json-logic.js rules/vendor/
 COPY rules/src/evaluator.js rules/src/
