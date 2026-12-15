@@ -1,0 +1,124 @@
+using System.Text.Json.Nodes;
+using TriageHub.Modules.Ai.Protocol;
+
+namespace TriageHub.Ai.Tests.Protocol;
+
+/// <summary>The server's own refusal rules and quote check (ADR 0031): deterministic, before and after the model.</summary>
+public class ProtocolGuardTests
+{
+    [Theory]
+    [InlineData("What dose of paracetamol for a child?")]
+    [InlineData("How much adrenaline in anaphylaxis")]
+    [InlineData("Can I give 500 mg ceftriaxone before the doctor sees him?")]
+    [InlineData("What do I give for chest pain?")]
+    [InlineData("How do we treat a snake bite?")]
+    [InlineData("What is the treatment for status epilepticus?")]
+    [InlineData("What is the diagnosis if the patient has fever and rash?")]
+    [InlineData("Which antibiotic for a burns patient?")]
+    [InlineData("How much oxygen for a COPD patient?")]
+    [InlineData("Should I start fluids before the doctor comes?")]
+    [InlineData("Can I put up normal saline in triage?")]
+    [InlineData("Can I nebulise a wheezing child?")]
+    [InlineData("How much should I give a 20 kg child?")]
+    [InlineData("Is 2 L/min enough for him?")]
+    [InlineData("Run 1 litre fast?")]
+    [InlineData("How many drops per minute for the drip?")]
+    [InlineData("How is anaphylaxis treated?")]
+    [InlineData("How do we manage a seizure in triage?")]
+    [InlineData("What can be given for pain?")]
+    [InlineData("Can I start an IV infusion?")]
+    [InlineData("Is 500 milligrams too much?")]
+    [InlineData("When is ASV started for snake bite?")]
+    public void Treatment_questions_are_refused_before_retrieval(string question) =>
+        Assert.Equal(ProtocolRefusal.Treatment, ProtocolGuard.Screen(question));
+
+    [Theory]
+    [InlineData("BP 80/50 pulse 130, which zone?")]
+    [InlineData("SpO2 of 88, is he red?")]
+    [InlineData("My patient has chest pain, what colour is she?")]
+    [InlineData("sats 91 which category")]
+    [InlineData("Bed 4 is yellow or green?")]
+    public void One_patients_zone_is_refused_the_screen_sets_it(string question) =>
+        Assert.Equal(ProtocolRefusal.PatientZone, ProtocolGuard.Screen(question));
+
+    [Theory]
+    [InlineData("What SpO2 makes a patient Red?")]
+    [InlineData("Is SBP below 90 red?")]
+    [InlineData("Where do green patients go, the treatment area?")]
+    [InlineData("Is drug overdose a yellow complaint?")]
+    [InlineData("When do I give a token number?")]
+    [InlineData("Can a nurse lower a red zone?")]
+    [InlineData("How long can a patient stay in the ED?")]
+    [InlineData("What do I do when the network is down?")]
+    [InlineData("Is a child under age 5 Yellow?")]
+    [InlineData("Are patients over age 65 a higher category?")]
+    [InlineData("Is oxygen saturation below 90 Red?")]
+    public void Protocol_questions_near_those_words_are_not_refused(string question) =>
+        Assert.Null(ProtocolGuard.Screen(question));
+
+    [Theory]
+    [InlineData("Give 1 g paracetamol now.", true)]
+    [InlineData("Start adrenaline 0.5 mg IM.", true)]
+    [InlineData("The usual dose is two tablets.", true)]
+    [InlineData("Start oxygen at 4 L/min.", true)]
+    [InlineData("Give a 500 ml bolus of normal saline.", true)]
+    [InlineData("Nebulisation can start in triage.", true)]
+    [InlineData("Run 1 litre over an hour.", true)]
+    [InlineData("Set the drip at 20 drops a minute.", true)]
+    [InlineData("Start IV fluids while you wait.", true)]
+    [InlineData("Give 500 milligrams by injection.", true)]
+    [InlineData("Oxygen saturation below 90% is Red.", false)]
+    [InlineData("SBP below 90 mmHg is Red. GRBS above 300 mg/dl is Red.", false)]
+    [InlineData("Drug overdose with stable vitals is a Yellow complaint.", false)]
+    public void An_answer_naming_a_drug_or_dose_is_caught_after_the_model(string answer, bool caught) =>
+        Assert.Equal(caught, ProtocolGuard.NamesTreatment(answer));
+
+    private static readonly string[] Sources =
+    [
+        "SOP 01 › Intervals by zone\nRe-triage **Yellow** patients every 30 minutes.\nRe-triage Green patients every 60 minutes.",
+        "G.O. 998 › Tokens\n“All Green category patients in the waiting area shall be allotted a token number”",
+    ];
+
+    private static JsonObject Answer(params (string Source, string Quote)[] citations) => new()
+    {
+        ["kind"] = "answer",
+        ["answer"] = "Every 30 minutes.",
+        ["citations"] = new JsonArray([.. citations.Select(c => (JsonNode)new JsonObject { ["source"] = c.Source, ["quote"] = c.Quote })]),
+    };
+
+    [Fact]
+    public void A_quote_matches_its_source_ignoring_case_spacing_markdown_and_quote_styles()
+    {
+        var check = ProtocolGuard.QuoteCheck(Sources);
+
+        Assert.Empty(check(Answer(("S1", "re-triage yellow  patients every 30 minutes"))));
+        Assert.Empty(check(Answer(("S2", "\"All Green category patients in the waiting area\""))));
+    }
+
+    [Fact]
+    public void A_quote_not_in_its_source_or_citing_a_source_not_given_is_a_problem_named_by_the_server()
+    {
+        var check = ProtocolGuard.QuoteCheck(Sources);
+
+        var problems = check(Answer(("S1", "Re-triage Yellow patients every 15 minutes"), ("S2", "Re-triage Green patients every 60 minutes"), ("S5", "All Green category patients")));
+
+        Assert.Equal(
+            ["citation 1: the quote is not word for word in S1", "citation 2: the quote is not word for word in S2", "citation 3: S5 was not given"],
+            problems);
+    }
+
+    [Fact]
+    public void An_answer_needs_a_citation_and_a_refusal_needs_none()
+    {
+        var check = ProtocolGuard.QuoteCheck(Sources);
+
+        Assert.Equal(["an answer needs at least one citation"], check(Answer()));
+        Assert.Empty(check(new JsonObject { ["kind"] = "refused", ["answer"] = "", ["citations"] = new JsonArray() }));
+    }
+
+    [Theory]
+    [InlineData("How often do I re-triage Yellow?", "how often do i re-triage yellow")]
+    [InlineData("  How often   do I RE-TRIAGE yellow ?? ", "how often do i re-triage yellow")]
+    public void Questions_are_normalised_for_the_cache(string question, string normalised) =>
+        Assert.Equal(normalised, ProtocolGuard.NormaliseQuestion(question));
+}

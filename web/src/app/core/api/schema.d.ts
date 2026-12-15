@@ -2706,10 +2706,308 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/calls/{callId}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record what staff did with each suggested field of an AI call (suggestion ledger, ADR 0029)
+         * @description Only the staff member who asked for the suggestion (403 not_your_call otherwise). Each field the call suggested, once, as accepted, edited or rejected; rows are append-only. A call at another site is not found (row-level security). Only a call whose outcome was "suggested" can be reviewed (409 no_suggestion); a field reviewed twice is 409 already_reviewed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-made UUIDv7 command id; a resend of the same request returns the first result (a stored 2xx as 200, with Idempotent-Replayed). The same key with a different method, path or body, or a key already used at another site, gets 422. A missing or non-UUIDv7 key gets 400. Receipts are kept 30 days. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    callId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        fields: {
+                            /** @description A field this call suggested, e.g. heartRate */
+                            field: string;
+                            /** @enum {string} */
+                            decision: "accepted" | "edited" | "rejected";
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            callId: string;
+                            reviewed: number;
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Acceptance rate per suggested field (accepted ÷ reviewed; edited counts as not accepted)
+         * @description Admin, HospitalManager, ClinicalArchitect, PI, Coordinator or Analyst. Central roles see every site; site roles their own.
+         */
+        get: {
+            parameters: {
+                query: {
+                    feature: "voice-vitals" | "protocol-assistant";
+                    days?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Per-field counts and rate */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            feature: string;
+                            days: number;
+                            fields: {
+                                field: string;
+                                accepted: number;
+                                edited: number;
+                                rejected: number;
+                                /** @description Three decimals, 0 to 1 */
+                                acceptanceRate: number;
+                            }[];
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Each AI feature and whether it is on at the caller's site */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Switch states */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            features: {
+                                feature: string;
+                                enabled: boolean;
+                            }[];
+                        };
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/features/{feature}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kill switch: a site admin turns an AI feature on or off for the site, effective on the next call
+         * @description Site admin with a site scope only. With no switch row a feature is off (Ai:FeaturesOnByDefault, default false).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-made UUIDv7 command id; a resend of the same request returns the first result (a stored 2xx as 200, with Idempotent-Replayed). The same key with a different method, path or body, or a key already used at another site, gets 422. A missing or non-UUIDv7 key gets 400. Receipts are kept 30 days. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    feature: "voice-vitals" | "protocol-assistant";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        /**
+                         * @description A code, never free text (it is audited)
+                         * @enum {string|null}
+                         */
+                        reason?: "incident" | "cost" | "evaluation" | "maintenance" | "other" | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            feature: string;
+                            enabled: boolean;
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/protocol/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the protocol: an answer from G.O. 998, the ED procedures and the app guide, with quotes the server checked (ADR 0031)
+         * @description Site staff. Not a device-outbox command, so no Idempotency-Key. Every outcome is a 200 with the server's own text in `message` (refusals, not found, no verified answer, unavailable, off, over budget); only a missing or over-long question is 400 invalid_question. The question text is never stored. Triage never depends on this call.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        question: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The reply to show */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProtocolReply"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ProtocolReply: {
+            /** Format: uuid */
+            questionId: string;
+            /** @enum {string} */
+            outcome: "answered" | "refused" | "not_found" | "no_verified_answer" | "unavailable" | "off" | "over_budget";
+            /** @description At most 600 characters; only when answered */
+            answer: string | null;
+            citations: {
+                /** @description Stable id, e.g. sop01:intervals-by-zone */
+                chunkId: string;
+                document: string;
+                section: string;
+                /** @description A sample procedure written for the simulated pilot, not a hospital document */
+                sample: boolean;
+                /** @description Word for word from the section; checked by the server */
+                quote: string;
+            }[];
+            /** @description The server's text for every outcome except answered */
+            message: string | null;
+            /** @enum {string|null} */
+            refusal: "treatment" | "patient_zone" | null;
+            cacheHit: boolean;
+            corpusVersion: string;
+        };
         Overview: {
             /** Format: date-time */
             asOf: string;
