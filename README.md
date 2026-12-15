@@ -13,6 +13,28 @@ Needs Docker and the .NET 10 SDK.
 - New migration (per module): `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/Modules/<Module> --startup-project src/TriageHub.Api --context <Module>DbContext --output-dir Internal/Migrations`; make the class `internal`, and call `EnableSiteIsolation` for every table with a `site_id` (the policy-coverage test fails otherwise). Add a new module context to `deploy/migrate/Dockerfile`.
 - Tests: `dotnet test --verbosity quiet` (integration tests start `pgvector/pgvector:pg18` (PostgreSQL 18 + pgvector) with Testcontainers, so Docker must be running).
 
+## Run with your own keys
+The AI features (voice vitals, "Ask the protocol"; ADR 0029, 0031) run in one of four modes, set by `Ai:Mode`. Triage works the same in every mode: the AI never sets a zone, and with AI off or down the nurse uses the printed chart.
+
+| Mode | What it does | Key |
+|---|---|---|
+| `Off` (default) | No AI. The buttons say "off". | none |
+| `Replay` | Answers recorded in `src/Modules/Ai/Recordings/` (CI and the hosted demo). An unrecorded question shows "unavailable". | none |
+| `Live` | Your provider, your key, your cost. | yes |
+| `Record` | `Live`, and each answer is saved to `Ai:RecordingsPath` for replay. Developer machine only. | yes |
+
+The provider is any OpenAI-compatible endpoint: Gemini (default) or an Azure AI Foundry resource. The same key serves chat and embeddings.
+
+1. Get a key. Gemini: open Google AI Studio → **Get API key** → **Create API key**. Foundry: in the Azure portal open your Azure AI Foundry (Azure OpenAI) resource → **Keys and Endpoint**; deploy a chat model and an embedding model that can return 768 numbers (e.g. `text-embedding-3-small`), and use the resource's `https://<name>.openai.azure.com/openai/v1/` address as the endpoint and the deployment names as the models.
+2. Give the key to the app in one of these ways. Never put it in a committed file.
+   - **docker compose:** `cp .env.example .env`, then in `.env` set `AI_MODE=Live` and `AI_API_KEY=<your key>` (and `AI_ENDPOINT`, `AI_MODEL`, `AI_EMBEDDING_MODEL` for Foundry). Run `docker compose up -d --build --wait`.
+   - **`dotnet run` (Development):** `dotnet user-secrets set "Ai:ApiKey" "<your key>" --project src/TriageHub.Api`, and `dotnet user-secrets set "Ai:Mode" "Live" --project src/TriageHub.Api`. The secret is stored in your user profile, outside the repo.
+   - **Environment variables:** `Ai__Mode=Live`, `Ai__ApiKey=<your key>`, `Ai__Endpoint=…`, `Ai__Model=…`, `Ai__Embedding__Model=…` (double underscore for `:`).
+   - **Azure App Service:** store the key in Key Vault and set the app setting `Ai__ApiKey` to a Key Vault reference, `@Microsoft.KeyVault(SecretUri=https://<vault>.vault.azure.net/secrets/ai-api-key/)`; give the app's managed identity the **Key Vault Secrets User** role.
+3. Check: sign in as the **Triage nurse**, click **Ask the protocol**, ask "How often do I re-triage a Yellow patient?". An answer shows a quote and its source. The first question at a site takes a few seconds longer: it builds that site's index (one embedding call for the whole corpus).
+4. Limits: each person and each feature has a daily token budget (`Ai:Budget:UserTokensPerDay`, `Ai:Budget:FeatureTokensPerDay`); at the limit the screen says so. A free-tier key is rate-limited (HTTP 429): the screen then says "Protocol help is unavailable. Use the printed chart.", and questions already answered at the site still come from the answer cache.
+5. A site admin switches a feature off for the site with `PUT /api/v1/ai/features/<feature>`; the next question sees it.
+
 ## Run the whole stack (laptop and phone)
 Works on Intel and Apple-silicon Macs and on Linux: the images build for the machine's own CPU. Needs Docker Desktop running and about 6 GB free disk. Everything below is Development only, with synthetic data.
 

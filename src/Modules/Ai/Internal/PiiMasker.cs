@@ -16,6 +16,16 @@ internal static partial class PiiMasker
         "is", "was", "has", "had", "with", "and", "from", "who", "aged", "age", "came", "brought", "complains", "says", "said",
         "back", "again", "the", "a", "an", "of", "on", "in", "at", "to", "for", "by", "years", "yrs", "male", "female", "pulse",
         "bp", "sats", "spo2", "temp", "temperature", "rr", "gcs", "grbs", "heart", "rate", "pain", "since", "not", "no",
+        // Protocol questions ("can a patient stay…", "a patient in red…"): words no one is named.
+        "stay", "stays", "stayed", "wait", "waits", "waiting", "waited", "should", "must", "can", "needs", "need", "gets", "goes", "arrives",
+        "arrived", "leaves", "are", "does", "do", "be", "been", "seen", "after", "before", "when", "if", "or", "that", "which", "lowered",
+        "moved", "shifted",
+    };
+
+    // After "patient" only ("a patient Green on arrival"): after a title they are surnames ("Mr Green") and are masked.
+    private static readonly HashSet<string> ZoneWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "zone", "category", "colour", "color", "red", "yellow", "green", "black", "orange", "token",
     };
 
     private static readonly Dictionary<string, char> DigitWords = new(StringComparer.OrdinalIgnoreCase)
@@ -60,7 +70,7 @@ internal static partial class PiiMasker
         text = SpokenDigits().Replace(text, m => map.For("PHONE", m.Value, SpokenToDigits(m.Value)));
         text = AadhaarLike().Replace(text, m => map.For("ID", m.Value));
         text = UhidLike().Replace(text, m => map.For("UHID", m.Value));
-        text = LeadName().Replace(text, m => NamePart(m.Groups["name"].Value) is { Length: > 0 } name
+        text = LeadName().Replace(text, m => NamePart(m.Groups["name"].Value, m.Groups["lead"].Value) is { Length: > 0 } name
             ? m.Groups["lead"].Value + map.For("NAME", name) + m.Groups["name"].Value[name.Length..]
             : m.Value);
         return new MaskedText(text, map.Placeholders);
@@ -107,9 +117,11 @@ internal static partial class PiiMasker
     }
 
     /// <summary>The words after a title or lead phrase, up to the first word that is clearly not a name.</summary>
-    private static string NamePart(string words)
+    private static string NamePart(string words, string lead)
     {
-        var kept = words.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeWhile(w => !NotNames.Contains(w)).ToList();
+        var afterPatient = lead.TrimEnd().EndsWith("patient", StringComparison.OrdinalIgnoreCase);
+        var kept = words.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .TakeWhile(w => !NotNames.Contains(w) && !(afterPatient && ZoneWords.Contains(w))).ToList();
         return kept.Count == 0 ? "" : words[..(words.IndexOf(kept[^1], StringComparison.Ordinal) + kept[^1].Length)];
     }
 

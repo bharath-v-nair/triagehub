@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace TriageHub.Integration.Tests;
 
@@ -43,7 +44,9 @@ public sealed class SessionEnvironment(PostgresFixture postgres) : IAsyncLifetim
     public async ValueTask DisposeAsync() => await Api.DisposeAsync();
 
     /// <summary>Tests share one client address, so the rate limits are out of the way unless a test asks for the real ones (<paramref name="defaultLimits"/>).</summary>
-    internal ApiFactory Create(Dictionary<string, string>? settings = null, TestClock? clock = null, LogCapture? logs = null, bool defaultLimits = false)
+    internal ApiFactory Create(
+        Dictionary<string, string>? settings = null, TestClock? clock = null, LogCapture? logs = null, bool defaultLimits = false,
+        Action<IServiceCollection>? services = null)
     {
         var all = defaultLimits ? new Dictionary<string, string>() : new Dictionary<string, string>
         {
@@ -57,7 +60,7 @@ public sealed class SessionEnvironment(PostgresFixture postgres) : IAsyncLifetim
             all[name] = value;
         }
 
-        return new ApiFactory(Database.App, Database.System, clock ?? Clock, all, logs ?? Logs);
+        return new ApiFactory(Database.App, Database.System, clock ?? Clock, all, logs ?? Logs, services);
     }
 
     internal Browser NewBrowser(ApiFactory? api = null) => new((api ?? Api).CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false }), Clock);

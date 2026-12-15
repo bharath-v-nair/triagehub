@@ -12,7 +12,8 @@ namespace TriageHub.Integration.Tests;
 /// </summary>
 internal sealed class ApiFactory(
     string liveConnectionString, string systemConnectionString = "", TestClock? clock = null,
-    IReadOnlyDictionary<string, string>? settings = null, LogCapture? logs = null) : WebApplicationFactory<Program>
+    IReadOnlyDictionary<string, string>? settings = null, LogCapture? logs = null, Action<IServiceCollection>? services = null)
+    : WebApplicationFactory<Program>
 {
     /// <summary>Nothing listens on port 1, so connections are refused at once.</summary>
     public const string UnreachableDatabase = "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=2";
@@ -31,17 +32,19 @@ internal sealed class ApiFactory(
             builder.UseSetting(name, value);
         }
 
-        builder.ConfigureTestServices(services =>
+        builder.ConfigureTestServices(collection =>
         {
             if (clock is not null)
             {
-                services.Replace<TimeProvider>(clock);
+                collection.Replace<TimeProvider>(clock);
             }
 
             if (logs is not null)
             {
-                services.AddSingleton<ILoggerProvider>(logs);
+                collection.AddSingleton<ILoggerProvider>(logs);
             }
+
+            services?.Invoke(collection);
         });
     }
 }
