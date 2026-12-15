@@ -24,6 +24,7 @@ import { boardRows } from '../board/board';
 import { BoardFeed } from '../board/board-feed';
 import { waitText } from '../board/labels';
 import { type DeviceTriage, type NurseRow, nurseGroups, nurseList } from './nurse-list';
+import { ProtocolAsk } from './protocol-ask';
 import { siteUnit } from './temperature';
 import { type TriagePatient, type TriageSaved, TriageForm } from './triage-form';
 import type { ConfirmedZone } from './triage-command';
@@ -47,7 +48,7 @@ const ruleState = (e: unknown): RuleState => {
 @Component({
   selector: 'th-triage-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TriageForm, ZoneChip, Icon],
+  imports: [TriageForm, ZoneChip, Icon, ProtocolAsk],
   templateUrl: './triage-screen.html',
   styleUrl: './triage-screen.css',
 })
