@@ -84,7 +84,7 @@ internal sealed class ProtocolAssistant(
 
     private async Task<ProtocolReply> AskLoggedAsync(AiCaller caller, string? question, QuestionLog log, Stopwatch clock, CancellationToken cancellationToken)
     {
-        var text = question?.Trim() ?? "";
+        var text = ProtocolGuard.CleanQuestion(question ?? "");
         if (text.Length is 0 or > MaxQuestionChars)
         {
             return await FinishAsync(Reply(ProtocolOutcomes.InvalidQuestion, ProtocolMessages.InvalidQuestion));

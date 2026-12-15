@@ -6,7 +6,8 @@ namespace TriageHub.Synthetic;
 /// <summary>A dated event of the simulated pilot, with the arrivals that show it (none when the data model cannot).</summary>
 public sealed record PilotIncident(string Kind, DateTimeOffset From, DateTimeOffset To, string Detail, Guid[] ArrivalIds);
 
-public sealed record PilotBData(SyntheticArrival[] Arrivals, PilotIncident[] Incidents);
+/// <param name="Protocol">The protocol assistant's ledger rows, weeks 10-12 (ADR 0031).</param>
+public sealed record PilotBData(SyntheticArrival[] Arrivals, PilotIncident[] Incidents, IReadOnlyList<ProtocolQuestionRow> Protocol);
 
 /// <summary>
 /// Simulated pilot B (ADR 0030): GMC Thiruvananthapuram ED (S01), Mon 3 Aug - Fri 30 Oct 2026. Every arrival comes from the
@@ -91,7 +92,7 @@ public sealed class PilotB(Parameters parameters, ulong seed)
             .SelectMany(day => day.OrderBy(d => d.ArrivedAt).ThenBy(d => d.Id).Select((d, i) => Finish(d, i + 1)))
             .OrderBy(a => a.ArrivedAt).ThenBy(a => a.Id)
             .ToArray();
-        return new(arrivals, [.. _incidents.OrderBy(i => i.From)]);
+        return new(arrivals, [.. _incidents.OrderBy(i => i.From)], ProtocolLedger.Rows(seed));
     }
 
     private List<Draft> Days(int week)
