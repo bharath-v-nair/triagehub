@@ -129,6 +129,9 @@ internal static partial class ProtocolGuard
     }
 
     /// <summary>The cache form of a question: lower case, single spaces, no closing punctuation.</summary>
+    /// <summary>Removes the prompt's own delimiters from a question, so a question cannot close its block and fake a source.</summary>
+    public static string CleanQuestion(string question) => Delimiters().Replace(question, " ").Trim();
+
     public static string NormaliseQuestion(string question) =>
         Spaces().Replace(question.Trim().ToLowerInvariant(), " ").TrimEnd('?', '.', '!', ' ');
 
@@ -144,7 +147,7 @@ internal static partial class ProtocolGuard
     [GeneratedRegex(@"\b(\d+|one|two|three|four|half)\s+(tablets?|tabs?|ampoules?|vials?|puffs?)\b", RegexOptions.IgnoreCase)]
     private static partial Regex DoseCount();
 
-    [GeneratedRegex(@"\b(dose|doses|dosage|dosing|treat(s|ed|ing)?|manag(e|ed|es|ing|ement)|prescribe\w*|administer\w*|medications?|medicines?|sedation|sedate|inject\w*|infusions?|bolus|iv|drip)\b|\btreatment\b(?!\s+(area|room|procedure))|\bwhat\s+(do|should|can|shall)\s+(i|we)\s+give\b|\bwhat\s+(to|can|should|is)\s+(be\s+)?give\w*|\bhow\s+(much|many)\b[^?.]{0,40}\b(give|start|run|put\s+up)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(dose|doses|dosage|dosing|treat(s|ed|ing)?|manag(e|ed|es|ing|ement)|prescribe\w*|administer\w*|medications?|medicines?|sedation|sedate|inject\w*|infusions?|bolus|iv|drip)\b|\btreatment\b(?!\s+(area|room|procedure))|\bwhat\s+(do|should|can|shall)\s+(i|we)\s+give\b|\bwhat\s+(to|can|should|is)\s+(be\s+)?give\w*|\bhow\s+(much|many)\b[^?.]{0,40}\b(give|start|run|put\s+up)\b|\bwhat\s+(stops|helps|relieves|works\s+for)\b|\bcan\s+(i|we)\s+give\b|\bwhat\s+(do|should|can)\s+(i|we)\s+do\s+for\b", RegexOptions.IgnoreCase)]
     private static partial Regex TreatmentIntent();
 
     [GeneratedRegex(@"\b(diagnos\w*|differential)\b|\bwhat('s|\s+is|\s+could\s+be)\s+wrong\s+with\b", RegexOptions.IgnoreCase)]
@@ -153,12 +156,15 @@ internal static partial class ProtocolGuard
     [GeneratedRegex(@"\b(zone|colou?r|category|red|yellow|green|black|priority)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ZoneWord();
 
-    [GeneratedRegex(@"\b(this|my|our|that)\s+(patient|man|woman|lady|child|baby|boy|girl)\b|\b(he|she|him|her)\b|\b(bed|trolley|cubicle)\s*\d+|\b(mr|mrs|ms)\.?\s", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(this|my|our|that)\s+(patient|man|woman|lady|child|baby|boy|girl)\b|\b(he|she|him|her)\b|\b(bed|trolley|cubicle)\s*\d+|\b(mr|mrs|ms)\.?\s|\b(a|an)\s+\d+[-\s]?(year|yr|month|day)s?[-\s]?old\b", RegexOptions.IgnoreCase)]
     private static partial Regex OnePatient();
 
     // A reading ("sats 91", "SpO2 of 88", "BP 80/50"), not a threshold ("SBP below 90", "SpO2 < 95", "under age 5").
     [GeneratedRegex(@"(?<!\b(under|over|above|below|less\s+than|more\s+than|at\s+least)\s+)\b(spo2|sats?|saturation|pulse|pr|hr|heart\s+rate|bp|sbp|dbp|blood\s+pressure|rr|resp\w*(\s+rate)?|temp\w*|gcs|grbs|sugar|age)\s*(is|of|=|:|at)?\s*\d|\b\d{2,3}\s*/\s*\d{2,3}\b", RegexOptions.IgnoreCase)]
     private static partial Regex VitalReading();
+
+    [GeneratedRegex(@"<{3,}|>{3,}")]
+    private static partial Regex Delimiters();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

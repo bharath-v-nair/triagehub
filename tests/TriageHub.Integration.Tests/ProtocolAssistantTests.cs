@@ -277,7 +277,7 @@ public sealed partial class ProtocolAssistantTests(SessionEnvironment env) : ICl
     {
         var api = env.Create(
             new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["Ai:FeaturesOnByDefault"] = "true" },
-            services: services => services.Replace(ServiceDescriptor.Singleton<IFeatureSwitches>(new FaultySwitches())));
+            services: services => services.Replace<IFeatureSwitches>(new FaultySwitches()));
         var (browser, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "desk", api);
         var staff = await env.NewStaffAsync("Nurse", SessionEnvironment.Site1);
         Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync(SessionEnvironment.UserName(staff))).StatusCode);

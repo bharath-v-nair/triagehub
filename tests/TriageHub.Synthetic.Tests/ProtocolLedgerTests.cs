@@ -24,7 +24,10 @@ public class ProtocolLedgerTests
     [Fact]
     public void The_ledger_is_the_same_for_the_same_seed_and_keeps_no_question_text()
     {
-        Assert.Equal(Rows.Select(r => r.Id), ProtocolLedger.Rows(Outputs.DefaultSeed).Select(r => r.Id));
+        static string Shape(IEnumerable<ProtocolQuestionRow> rows) =>
+            string.Join("|", rows.Select(r => $"{r.AskedAt:O} {r.Outcome} {r.DurationMs} {r.Call?.InputTokens}"));
+        Assert.Equal(Shape(Rows), Shape(ProtocolLedger.Rows(Outputs.DefaultSeed)));
+        Assert.NotEqual(Shape(Rows), Shape(ProtocolLedger.Rows(Outputs.DefaultSeed + 1)));
         Assert.All(Rows.Where(r => r.QuestionHash is not null), r => Assert.Matches("^[0-9a-f]{64}$", r.QuestionHash!));
         Assert.All(Rows.Where(r => r.Outcome == "answered"), r => Assert.NotEmpty(r.Cited));
     }

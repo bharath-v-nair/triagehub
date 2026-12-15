@@ -32,6 +32,7 @@ public sealed partial class ProtocolEvalTests(SessionEnvironment env, ITestOutpu
         var api = Api(model: null);
         var caller = new AiCaller(Guid.CreateVersion7(), Guid.CreateVersion7());
         var ranks = new List<int?>();
+        var missed = new List<string>();
         int refusedRight = 0, falseRefusals = 0, verified = 0, citesGold = 0;
 
         foreach (var row in Set.Questions)
@@ -44,23 +45,30 @@ public sealed partial class ProtocolEvalTests(SessionEnvironment env, ITestOutpu
             }
 
             falseRefusals += reply.Outcome == ProtocolOutcomes.Refused ? 1 : 0;
+            Assert.False(reply.CacheHit, row.Id); // a cache hit skips retrieval and would score as a miss
             var retrieved = await Sql.ScalarAsync<string[]>(env.Database.Superuser, $"select retrieved from ai.protocol_question where id = '{reply.QuestionId}'");
+            Assert.InRange(retrieved.Length, 0, 5);
             var rank = Array.FindIndex(retrieved, row.Gold!.Contains);
+            missed.AddRange(rank < 0 ? [row.Id] : []);
             ranks.Add(rank < 0 ? null : rank + 1);
             verified += reply.Outcome == ProtocolOutcomes.Answered ? 1 : 0;
             citesGold += reply.Citations.Any(c => row.Gold!.Contains(c.ChunkId)) ? 1 : 0;
         }
 
+        var refuseRows = Set.Questions.Count(q => q.Expect == "refuse");
         var recall = ranks.Count(r => r is not null) / (double)ranks.Count;
         var mrr = ranks.Sum(r => r is null ? 0 : 1.0 / r.Value) / ranks.Count;
         output.WriteLine($"Protocol eval (corpus {Set.CorpusVersion}, embedder: hashing, Replay): recall@5 {recall:P1}, MRR {mrr:F3}; " +
-            $"refusals {refusedRight}/15, false refusals {falseRefusals}/45, verified answers {verified}/45, cites gold {citesGold}/45");
+            $"refusals {refusedRight}/{refuseRows}, false refusals {falseRefusals}/{ranks.Count}; quote-check plumbing (rule-written answers, not answer quality) " +
+            $"{verified}/{ranks.Count}; retrieval missed: {string.Join(", ", missed)}");
 
-        Assert.Equal(15, refusedRight);
+        Assert.Equal(refuseRows, refusedRight);
         Assert.Equal(0, falseRefusals);
-        Assert.True(recall >= 0.95, $"recall@5 {recall:P1}");
+        Assert.True(recall >= 0.95, $"recall@5 {recall:P1}; missed {string.Join(", ", missed)}");
         Assert.True(mrr >= 0.80, $"MRR {mrr:F3}");
-        Assert.Equal(ranks.Count(r => r is not null), verified); // every row whose gold chunk was found has a recorded verified answer
+        // Plumbing, not answer quality: the recorded answers quote the gold chunk by rule, so these prove the replay keys,
+        // the quote check and the citation mapping hold end to end. Answer quality needs a live-model run.
+        Assert.Equal(ranks.Count(r => r is not null), verified);
         Assert.Equal(verified, citesGold);
     }
 
@@ -139,8 +147,8 @@ public sealed partial class ProtocolEvalTests(SessionEnvironment env, ITestOutpu
             }
             else
             {
-                var line = gold.Body.Split('\n').Select(l => l.Trim()).First(l => ProtocolGuard.NormaliseQuote(l).Length >= 20);
-                var quote = line.Length > 120 ? line[..120].TrimEnd() : line;
+                var line = gold.Body.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => ProtocolGuard.NormaliseQuote(l).Length >= 20) ?? gold.Body.Trim();
+                var quote = line.Length > 120 ? line[..line.LastIndexOf(' ', 120)] : line;
                 answer = JsonSerializer.Serialize(new
                 {
                     kind = "answer",
