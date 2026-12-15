@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts the hosted demo (deploy/hosted/Dockerfile, ADR 0021). Needs:
 #   DATABASE_URL                 the Neon connection string of the database's admin role (pasted in the Render dashboard)
-#   TRIAGEHUB_{OWNER,APP,SYSTEM}_PASSWORD   the three role passwords (render.yaml has Render generate them)
+#   TRIAGEHUB_{OWNER,APP,SYSTEM,ANALYST}_PASSWORD   the four role passwords (render.yaml has Render generate them)
 #   DEMO_GATE_PASSWORD           optional: a shared password for the whole site (user name "demo"); unset = open demo
 # Optional: DB_SSL_MODE (VerifyFull; Disable for a local test database), PORT (Render sets it), RENDER_GIT_COMMIT and
 # RENDER_EXTERNAL_URL (Render sets them).
@@ -10,7 +10,7 @@
 set -euo pipefail
 
 : "${DATABASE_URL:?DATABASE_URL is not set: paste the Neon connection string in the Render dashboard}"
-: "${TRIAGEHUB_OWNER_PASSWORD:?}" "${TRIAGEHUB_APP_PASSWORD:?}" "${TRIAGEHUB_SYSTEM_PASSWORD:?}"
+: "${TRIAGEHUB_OWNER_PASSWORD:?}" "${TRIAGEHUB_APP_PASSWORD:?}" "${TRIAGEHUB_SYSTEM_PASSWORD:?}" "${TRIAGEHUB_ANALYST_PASSWORD:?}"
 cd /opt/triagehub
 
 # postgresql://user:password@host[:port]/database?options
@@ -36,6 +36,7 @@ cs() { echo "Host=$host;Port=$port;Database=$db;Username=$1;Password=$2;SSL Mode
 owner_cs="$(cs triagehub_owner "$TRIAGEHUB_OWNER_PASSWORD" 2)"
 app_cs="$(cs triagehub_app "$TRIAGEHUB_APP_PASSWORD" 10)"
 system_cs="$(cs triagehub_system "$TRIAGEHUB_SYSTEM_PASSWORD" 5)"
+analyst_cs="$(cs triagehub_analyst "$TRIAGEHUB_ANALYST_PASSWORD" 2)"
 
 echo "Database: roles"
 # roles.sql reads the passwords from the environment (\getenv), so they never appear on a command line.
@@ -83,6 +84,7 @@ env ASPNETCORE_URLS=http://127.0.0.1:5000 \
   Ai__FeaturesOnByDefault=true \
   ConnectionStrings__Live="$app_cs" \
   ConnectionStrings__System="$system_cs" \
+  ConnectionStrings__Analyst="$analyst_cs" \
   Database__MaxPoolSize=10 \
   Proxies__KnownProxies__0=127.0.0.1 \
   RateLimits__IpPerMinute=60 \

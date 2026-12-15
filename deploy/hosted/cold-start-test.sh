@@ -29,7 +29,7 @@ run() {
   docker run -d --name th-hosted-test-app --network "$net" -p 127.0.0.1:10080:10000 \
     -e DB_SSL_MODE=Disable -e RENDER_GIT_COMMIT=ci-test \
     -e DATABASE_URL="postgresql://admin:test-only@th-hosted-test-db:5432/demo?sslmode=disable" \
-    -e DEMO_GATE_PASSWORD=gate-test-only -e TRIAGEHUB_OWNER_PASSWORD=owner-test-only -e TRIAGEHUB_APP_PASSWORD=app-test-only -e TRIAGEHUB_SYSTEM_PASSWORD=system-test-only \
+    -e DEMO_GATE_PASSWORD=gate-test-only -e TRIAGEHUB_OWNER_PASSWORD=owner-test-only -e TRIAGEHUB_APP_PASSWORD=app-test-only -e TRIAGEHUB_SYSTEM_PASSWORD=system-test-only -e TRIAGEHUB_ANALYST_PASSWORD=analyst-test-only \
     "$image" > /dev/null
 }
 
