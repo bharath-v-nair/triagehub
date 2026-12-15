@@ -13,8 +13,10 @@ public class SiteIsolationTests(PostgresFixture postgres)
         const string sql = """
             select n.nspname || '.' || c.relname as name, c.relrowsecurity, c.relforcerowsecurity,
                    pg_get_userbyid(c.relowner) as owner,
-                   array(select p.polname from pg_policy p where p.polrelid = c.oid order by p.polname) as policies,
-                   (select coalesce(bool_and(r = any (array['triagehub_app', 'triagehub_system']::name[])), false)
+                   array(select p.polname from pg_policy p where p.polrelid = c.oid and p.polname <> 'analyst_read' order by p.polname) as policies,
+                   (select coalesce(bool_and(r = any (array['triagehub_app', 'triagehub_system']::name[])
+                                             -- ADR 0032: the data assistant's role, read only, through its own policy
+                                             or (r = 'triagehub_analyst' and p.polname = 'analyst_read' and p.polcmd = 'r')), false)
                       from pg_policy p, unnest(p.polroles) as role_oid, lateral (select coalesce(pg_get_userbyid(role_oid), 'public') as r) as roles
                      where p.polrelid = c.oid and role_oid <> 0) as runtime_roles_only,
                    (select count(*) from pg_policy p where p.polrelid = c.oid and 0 = any (p.polroles)) as public_policies
@@ -116,9 +118,9 @@ public class SiteIsolationTests(PostgresFixture postgres)
              where rolname like 'triagehub\_%' and (rolsuper or rolbypassrls or rolcreaterole)
             """);
         var roles = await Sql.ScalarAsync<long>(postgres.OwnerConnectionString,
-            "select count(*) from pg_roles where rolname in ('triagehub_owner', 'triagehub_app', 'triagehub_system')");
+            "select count(*) from pg_roles where rolname in ('triagehub_owner', 'triagehub_app', 'triagehub_system', 'triagehub_analyst')");
 
-        Assert.Equal(3L, roles);
+        Assert.Equal(4L, roles);
         Assert.Equal(0L, unsafeRoles);
     }
 

@@ -7,9 +7,11 @@ internal sealed record DataResult(IReadOnlyList<string> Columns, IReadOnlyList<o
 
 /// <summary>
 /// Runs a query the guard allowed (ADR 0032, layers 3-5): as the read-only analyst role, in a read-only transaction with a
-/// 5-second limit and one site's scope, wrapped in a row limit; then hides small groups. It always rolls back.
+/// 5-second limit and one site's scope, wrapped in a row limit; then hides small groups. It always rolls back. The data
+/// source (the analyst pool) belongs to the caller. Rows come in the order the query asks for; without an order by, the
+/// first 200 are whichever the database returns first.
 /// </summary>
-internal sealed class DataQueryRunner(NpgsqlDataSource analyst) : IAsyncDisposable
+internal sealed class DataQueryRunner(NpgsqlDataSource analyst)
 {
     public const int MaxRows = 200;
 
@@ -53,6 +55,4 @@ internal sealed class DataQueryRunner(NpgsqlDataSource analyst) : IAsyncDisposab
         };
         await batch.ExecuteNonQueryAsync(ct);
     }
-
-    public ValueTask DisposeAsync() => analyst.DisposeAsync();
 }

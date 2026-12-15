@@ -31,12 +31,12 @@ public sealed class PilotBDatabase(PostgresFixture postgres) : IAsyncLifetime
 /// </summary>
 public class DataViewsTests(PilotBDatabase pilot) : IClassFixture<PilotBDatabase>
 {
-    private DataQueryRunner Runner() => new(NpgsqlDataSource.Create(pilot.Database.Analyst));
 
     [Fact]
     public async Task The_weekly_report_over_the_views_equals_the_generator_for_every_pilot_week()
     {
-        await using var runner = Runner();
+        await using var source = NpgsqlDataSource.Create(pilot.Database.Analyst);
+        var runner = new DataQueryRunner(source);
         foreach (var expected in pilot.Weeks)
         {
             var report = await PilotReport.RunAsync(runner, PilotBDatabase.Site, expected.FromWeek, expected.ToWeek, TestContext.Current.CancellationToken);
@@ -80,6 +80,8 @@ public class DataViewsTests(PilotBDatabase pilot) : IClassFixture<PilotBDatabase
             "select count(uhid) from registration.patient",
             "select count(guardian_name) from registration.arrival",
             "select count(remark) from triage.triage",
+            "select count(inputs) from triage.triage",
+            "select count(address) from registration.patient",
             "select count(staff_id) from ai.protocol_question",
             "select count(*) from identity.staff",
         })
@@ -89,6 +91,7 @@ public class DataViewsTests(PilotBDatabase pilot) : IClassFixture<PilotBDatabase
         }
 
         // Read only by default; even in a read-write transaction it has no write grant.
+        Assert.Equal("on", await Sql.ScalarAsync<string>(analyst, "show default_transaction_read_only"));
         var write = await Assert.ThrowsAsync<PostgresException>(() => Sql.ExecuteAsync(analyst,
             "begin read write; insert into analytics.pilot (site_id, starts_on, ends_on) values (gen_random_uuid(), current_date, current_date); commit"));
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, write.SqlState);
@@ -97,7 +100,8 @@ public class DataViewsTests(PilotBDatabase pilot) : IClassFixture<PilotBDatabase
     [Fact]
     public async Task The_runner_caps_the_rows_and_hides_small_groups()
     {
-        await using var runner = Runner();
+        await using var source = NpgsqlDataSource.Create(pilot.Database.Analyst);
+        var runner = new DataQueryRunner(source);
         var site = PilotBDatabase.Site;
         var ct = TestContext.Current.CancellationToken;
 

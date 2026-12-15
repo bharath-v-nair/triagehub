@@ -27,9 +27,9 @@ namespace TriageHub.Modules.Ai.Internal.Migrations
         // (ADR 0015 B9): visible only through an arrival the analyst can see, like the app's own patient policy.
         private static readonly (string Table, string Columns, string Policy)[] BaseColumns =
         [
-            ("registration.arrival", "id, site_id, patient_id, token_day, arrived_at, mode_of_arrival, validation_flags", SiteOnly),
+            ("registration.arrival", "id, site_id, patient_id, token_day, arrived_at, mode_of_arrival, validation_flags, is_training", SiteOnly),
             ("registration.patient", "id, sex, birth_date, age_estimate_years", "id in (select a.patient_id from registration.arrival a)"),
-            ("triage.triage", "arrival_id, site_id, seq, clinical_at, inputs, validation_flags, confirmed_zone, offline", SiteOnly),
+            ("triage.triage", "arrival_id, site_id, seq, clinical_at, vitals_complete, validation_flags, confirmed_zone, offline", SiteOnly),
             ("triage.disposition", "arrival_id, site_id, kind", SiteOnly),
             ("ai.protocol_question", "site_id, asked_at, outcome, refusal, cache_hit, retrieved, cited, duration_ms", SiteOnly),
             ("analytics.pilot", "site_id, starts_on, ends_on", SiteOnly),
@@ -41,6 +41,14 @@ namespace TriageHub.Modules.Ai.Internal.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // inputs holds free text (other complaint, drug allergy): the analyst never reads it, only whether all 5 vitals
+            // are numbers, kept in a stored column on the triage row ("not measured" counts as missing, as in ADR 0030).
+            migrationBuilder.Sql("""
+                alter table triage.triage add column vitals_complete boolean generated always as (
+                  coalesce(jsonb_typeof(inputs -> 'respiratoryRate') = 'number' and jsonb_typeof(inputs -> 'spo2') = 'number'
+                    and jsonb_typeof(inputs -> 'heartRate') = 'number' and jsonb_typeof(inputs -> 'systolicBp') = 'number'
+                    and jsonb_typeof(inputs -> 'temperatureC') = 'number', false)) stored;
+                """);
             migrationBuilder.Sql("create schema analytics;");
             migrationBuilder.GrantSchemaToRuntimeRoles("analytics");
             migrationBuilder.Sql("""
@@ -81,10 +89,7 @@ namespace TriageHub.Modules.Ai.Internal.Migrations
                        coalesce('paper_keyed' = any (t.validation_flags), false) as paper_keyed,
                        coalesce(not ('paper_keyed' = any (t.validation_flags)), false) as triaged_in_app,
                        t.confirmed_zone as zone,
-                       case when t.arrival_id is not null then
-                         coalesce(jsonb_typeof(t.inputs -> 'respiratoryRate') = 'number' and jsonb_typeof(t.inputs -> 'spo2') = 'number'
-                           and jsonb_typeof(t.inputs -> 'heartRate') = 'number' and jsonb_typeof(t.inputs -> 'systolicBp') = 'number'
-                           and jsonb_typeof(t.inputs -> 'temperatureC') = 'number', false) end as vitals_complete,
+                       t.vitals_complete,
                        round(extract(epoch from t.clinical_at - a.arrived_at) / 60, 2) as triage_minutes,
                        coalesce('late_entry' = any (t.validation_flags), false) as late_entry,
                        coalesce('triage_time_missing' = any (t.validation_flags), false) as triage_time_missing,
@@ -98,9 +103,10 @@ namespace TriageHub.Modules.Ai.Internal.Migrations
                   cross join lateral (select extract(hour from a.arrived_at at time zone {Ist})::int as hour,
                                              (a.arrived_at at time zone {Ist})::date as local_day) h
                   cross join lateral (select coalesce(extract(year from age(a.token_day, pt.birth_date))::int, pt.age_estimate_years) as age) g
-                  left join lateral (select tt.arrival_id, tt.clinical_at, tt.inputs, tt.validation_flags, tt.confirmed_zone, tt.offline
+                  left join lateral (select tt.arrival_id, tt.clinical_at, tt.vitals_complete, tt.validation_flags, tt.confirmed_zone, tt.offline
                                        from triage.triage tt where tt.site_id = a.site_id and tt.arrival_id = a.id order by tt.seq desc limit 1) t on true
-                  left join triage.disposition d on d.arrival_id = a.id;
+                  left join triage.disposition d on d.arrival_id = a.id
+                 where not a.is_training;
 
                 create view analytics.incident with (security_invoker = true) as
                 select {Week("(i.started_at at time zone " + Ist + ")::date")} as pilot_week,
@@ -152,15 +158,18 @@ namespace TriageHub.Modules.Ai.Internal.Migrations
             revokes.Add($"revoke usage on schema registration, triage, ai from {AnalystRole}");
             migrationBuilder.Sql(IfAnalystExists(revokes));
             migrationBuilder.Sql("drop schema analytics cascade;");
+            migrationBuilder.Sql("alter table triage.triage drop column vitals_complete;");
         }
 
         // A database made before the analyst role existed (an old local volume: the init script runs on first start only)
-        // migrates without the analyst's grants, so the data assistant cannot read anything there: it fails closed.
+        // migrates without the analyst's grants, so the data assistant cannot read anything there: it fails closed. To fix such
+        // a database: create the role, migrate the Ai module down to the migration before this one, then up again.
+        // (Locally it is simpler to reset the volume: docker compose down -v.)
         private static string IfAnalystExists(IEnumerable<string> statements) => $"""
             do $do$
             begin
               if not exists (select from pg_roles where rolname = '{AnalystRole}') then
-                raise warning 'Role {AnalystRole} is missing: the data assistant gets no access. Create it (deploy/db/init/10-roles.sh) and re-run this migration.';
+                raise warning 'Role {AnalystRole} is missing: the data assistant gets no access. Create the role, then migrate the Ai module down past DataAssistantViews and up again (or reset a local volume).';
                 return;
               end if;
             {string.Concat(statements.Select(s => $"  execute '{s.Replace("'", "''", StringComparison.Ordinal)}';\n"))}end
