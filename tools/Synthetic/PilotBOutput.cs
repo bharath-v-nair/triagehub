@@ -74,6 +74,30 @@ public static class PilotBOutput
         }
 
         yield return ProtocolLedger.Sql(data.Protocol);
+        yield return AnalyticsSql(data);
+    }
+
+    /// <summary>The pilot's dates and incidents for the data assistant's views (ADR 0032), as the engineer records them.</summary>
+    public static string AnalyticsSql(PilotBData data)
+    {
+        var site = Ids.Site(PilotB.Site);
+        var sql = new StringBuilder(SqlWriter.Begin).Append(CultureInfo.InvariantCulture, $"""
+            insert into analytics.pilot (site_id, starts_on, ends_on)
+            values ('{site}', date '{PilotB.Start:yyyy-MM-dd}', date '{PilotB.Start.AddDays(88):yyyy-MM-dd}')
+            on conflict (site_id) do nothing;
+
+            """);
+        foreach (var i in data.Incidents)
+        {
+            sql.Append(CultureInfo.InvariantCulture, $"""
+                insert into analytics.pilot_incident (site_id, kind, started_at, ended_at, summary)
+                values ('{site}', '{i.Kind}', timestamptz '{i.From:O}', timestamptz '{i.To:O}', '{i.Detail.Replace("'", "''", StringComparison.Ordinal)}')
+                on conflict do nothing;
+
+                """);
+        }
+
+        return sql.Append(SqlWriter.Commit).ToString();
     }
 
     /// <summary>The Trial module's periods at S01: paper (control) weeks 5-8, the app (TriageHub) weeks 9-13.</summary>

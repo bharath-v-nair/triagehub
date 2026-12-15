@@ -17,12 +17,14 @@ public sealed class PostgresFixture : IAsyncLifetime
     private const string OwnerPassword = "owner-test";
     private const string AppPassword = "app-test";
     private const string SystemPassword = "system-test";
+    private const string AnalystPassword = "analyst-test";
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("pgvector/pgvector:pg18")
         .WithDatabase(Database)
         .WithEnvironment("TRIAGEHUB_OWNER_PASSWORD", OwnerPassword)
         .WithEnvironment("TRIAGEHUB_APP_PASSWORD", AppPassword)
         .WithEnvironment("TRIAGEHUB_SYSTEM_PASSWORD", SystemPassword)
+        .WithEnvironment("TRIAGEHUB_ANALYST_PASSWORD", AnalystPassword)
         .WithResourceMapping(new DirectoryInfo(Repository.Path("deploy", "db", "init")), "/docker-entrypoint-initdb.d/")
         .WithResourceMapping(new DirectoryInfo(Repository.Path("deploy", "ops")), "/opt/ops/")
         .Build();
@@ -54,6 +56,8 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public string SystemConnectionString => As("triagehub_system", SystemPassword);
 
+    public string AnalystConnectionString => As("triagehub_analyst", AnalystPassword);
+
     public string As(string role, string password, string database = Database) =>
         new NpgsqlConnectionStringBuilder(SuperuserConnectionString) { Username = role, Password = password, Database = database }.ConnectionString;
 
@@ -74,7 +78,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         static string Unpooled(string connectionString) => new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString;
         var database = new TestDatabase(
             Unpooled(As("triagehub_owner", OwnerPassword, name)), Unpooled(As("triagehub_app", AppPassword, name)),
-            Unpooled(As("triagehub_system", SystemPassword, name)),
+            Unpooled(As("triagehub_system", SystemPassword, name)), Unpooled(As("triagehub_analyst", AnalystPassword, name)),
             Unpooled(new NpgsqlConnectionStringBuilder(SuperuserConnectionString) { Database = name }.ConnectionString));
         if (migrateAndSeed)
         {
@@ -96,4 +100,4 @@ public sealed class PostgresFixture : IAsyncLifetime
 }
 
 /// <param name="Superuser">Bypasses row-level security and grants: for test set-up and inspection only.</param>
-public sealed record TestDatabase(string Owner, string App, string System, string Superuser);
+public sealed record TestDatabase(string Owner, string App, string System, string Analyst, string Superuser);
