@@ -205,30 +205,30 @@ public static class ProtocolLedger
         switch (kind)
         {
             case "model_refused":
-            {
-                var call = Call(rng, callId, "suggested", 1);
-                return new(id, staff, at, "refused", "treatment", false, PromptVersion, retrieved, [], hash, call.DurationMs + rng.Between(90, 220), call);
-            }
+                {
+                    var call = Call(rng, callId, "suggested", 1);
+                    return new(id, staff, at, "refused", "treatment", false, PromptVersion, retrieved, [], hash, call.DurationMs + rng.Between(90, 220), call);
+                }
 
             case "unavailable":
-            {
-                // Rate-limited (429) through the retries, then the breaker opened: the total timeout, no tokens counted.
-                var call = new ProtocolCallRow(callId, "fallback", 1, 0, 0, 0m, rng.Between(7_800, 10_000), []);
-                return new(id, staff, at, "unavailable", null, false, PromptVersion, retrieved, [], hash, call.DurationMs + rng.Between(90, 220), call);
-            }
+                {
+                    // Rate-limited (429) through the retries, then the breaker opened: the total timeout, no tokens counted.
+                    var call = new ProtocolCallRow(callId, "fallback", 1, 0, 0, 0m, rng.Between(7_800, 10_000), []);
+                    return new(id, staff, at, "unavailable", null, false, PromptVersion, retrieved, [], hash, call.DurationMs + rng.Between(90, 220), call);
+                }
 
             case "no_verified":
-            {
-                var call = Call(rng, callId, "fallback", 2);
-                return new(id, staff, at, "no_verified_answer", null, false, PromptVersion, retrieved, [], hash, call.DurationMs + rng.Between(90, 220), call);
-            }
+                {
+                    var call = Call(rng, callId, "fallback", 2);
+                    return new(id, staff, at, "no_verified_answer", null, false, PromptVersion, retrieved, [], hash, call.DurationMs + rng.Between(90, 220), call);
+                }
 
             default:
-            {
-                answered.Add(chosen.Question);
-                var call = Call(rng, callId, "suggested", kind == "repaired" ? 2 : 1);
-                return new(id, staff, at, "answered", null, false, PromptVersion, retrieved, [chosen.Cited], hash, call.DurationMs + rng.Between(90, 220), call);
-            }
+                {
+                    answered.Add(chosen.Question);
+                    var call = Call(rng, callId, "suggested", kind == "repaired" ? 2 : 1);
+                    return new(id, staff, at, "answered", null, false, PromptVersion, retrieved, [chosen.Cited], hash, call.DurationMs + rng.Between(90, 220), call);
+                }
         }
     }
 
