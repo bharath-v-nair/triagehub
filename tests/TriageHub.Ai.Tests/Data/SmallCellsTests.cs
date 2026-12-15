@@ -1,0 +1,47 @@
+using TriageHub.Modules.Ai.Data;
+
+namespace TriageHub.Ai.Tests.Data;
+
+/// <summary>Small-number suppression (ADR 0032): a count of 1–4 patients, and every measure in a group that small, is hidden.</summary>
+public class SmallCellsTests
+{
+    private static readonly string[] Columns = ["shift", "pilot_week", "patients", "red", "median_minutes", "share"];
+
+    [Fact]
+    public void Drops_a_group_of_fewer_than_five_patients_whole()
+    {
+        object?[][] rows = [["night", 12, 4L, 0L, 6.5, 0.25m], ["day", 12, 40L, 9L, 4.5, 0.5m]];
+
+        var result = SmallCells.Suppress(Columns, rows, readsPatients: true);
+
+        Assert.Equal(["day", 12, 40L, 9L, 4.5, 0.5m], Assert.Single(result.Rows));
+        Assert.Equal(1, result.HiddenRows);
+    }
+
+    [Fact]
+    public void A_huge_whole_number_is_not_a_crash() =>
+        Assert.Equal(100000000000000000000000m, SmallCells.Suppress(["patients", "big"], [[9L, 100000000000000000000000m]], true).Rows[0][1]);
+
+    [Fact]
+    public void Hides_a_count_of_one_to_four_in_a_large_group_but_keeps_zero_and_labels()
+    {
+        object?[][] rows = [["day", 3, 120L, 3L, 4.5, 0.03m], ["evening", 2, 98L, 0L, 5.0, 3m]];
+
+        var result = SmallCells.Suppress(Columns, rows, readsPatients: true);
+
+        Assert.Equal(new object?[] { "day", 3, 120L, SmallCells.Hidden, 4.5, 0.03m }, result.Rows[0]);
+        Assert.Equal(new object?[] { "evening", 2, 98L, 0L, 5.0, SmallCells.Hidden }, result.Rows[1]); // 3 as a whole-number decimal is a count cast to numeric
+        Assert.Equal(2, result.HiddenCells);
+    }
+
+    [Fact]
+    public void Leaves_views_without_patients_alone()
+    {
+        object?[][] rows = [["wifi_outage", 1L]];
+
+        var result = SmallCells.Suppress(["kind", "incidents"], rows, readsPatients: false);
+
+        Assert.Equal(1L, result.Rows[0][1]);
+        Assert.Equal(0, result.HiddenCells);
+    }
+}
