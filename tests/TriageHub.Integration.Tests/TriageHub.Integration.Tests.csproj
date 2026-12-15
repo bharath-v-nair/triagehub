@@ -9,4 +9,8 @@
     <ProjectReference Include="../../tools/Synthetic/TriageHub.Synthetic.csproj" />
     <ProjectReference Include="../../tools/EhealthStandIn/TriageHub.EhealthStandIn.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The protocol assistant's eval set (ADR 0031) lives with the AI unit tests; the retrieval and answer scores run here, on pgvector. -->
+    <None Include="../TriageHub.Ai.Tests/Protocol/eval-set.json" Link="Protocol/eval-set.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
