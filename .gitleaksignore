@@ -3,3 +3,5 @@
 80979e039c9039cc2339accac18076338f4800de:tests/TriageHub.Integration.Tests/SessionTests.cs:generic-api-key:437
 # Local-stack test login (deploy/db/seed/dev-logins.sql): the PasswordHasher hash of the documented fake password "dev-only-pass".
 f789a882f70b6e05aa6aacb0a84f63543e707592:deploy/db/seed/dev-logins.sql:generic-api-key:9
+# Test-only gate password of the local cold-start test (deploy/hosted/cold-start-test.sh); used by no deployed site.
+559b58c16babef6b6265f462e526022f92f99455:deploy/hosted/cold-start-test.sh:curl-auth-user:42

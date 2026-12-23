@@ -9,6 +9,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { type Observable, firstValueFrom } from 'rxjs';
 import { API_BASE, type Schemas } from '../../core/api/api';
 import { Icon } from '../../ui/icon';
@@ -63,6 +64,9 @@ export class DataScreen {
   protected readonly cellText = cellText;
   protected readonly columnTitle = columnTitle;
 
+  /** The server's sentence when it cannot read the pilot data at all; the forms are then not drawn. */
+  protected readonly notAvailable = signal<string | null>(null);
+
   protected readonly question = signal('');
   /** The question the draft on show answers: the box may already hold the next one. */
   protected readonly asked = signal('');
@@ -100,6 +104,17 @@ export class DataScreen {
   protected readonly report = signal<Schemas['PilotWeekReport'] | null>(null);
   protected readonly reportMessage = signal<string | null>(null);
   protected readonly measures = computed(() => (this.report() ? reportRows(this.report()!) : []));
+
+  constructor() {
+    // No answer leaves the forms up: each request then says for itself what went wrong.
+    this.#http
+      .get<Schemas['DataStatus']>(`${API_BASE}/ai/data/status`)
+      .pipe(takeUntilDestroyed())
+      .subscribe({
+        next: (s) => this.notAvailable.set(s.available ? null : s.message),
+        error: () => undefined,
+      });
+  }
 
   protected value(e: Event): string {
     return (e.target as HTMLTextAreaElement | HTMLSelectElement).value;

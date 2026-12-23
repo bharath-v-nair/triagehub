@@ -2980,6 +2980,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/data/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether this server can read the pilot data (ADR 0032)
+         * @description Read when the screen opens. `available` is false when the server has no analyst connection: the screen then shows `message`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state to show */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataStatus"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/data/ask": {
         parameters: {
             query?: never;
@@ -3387,6 +3427,10 @@ export interface components {
             hiddenCells: number;
             /** @description Groups of fewer than 5 patients left out */
             hiddenRows: number;
+            message: string | null;
+        };
+        DataStatus: {
+            available: boolean;
             message: string | null;
         };
         DataReport: {
