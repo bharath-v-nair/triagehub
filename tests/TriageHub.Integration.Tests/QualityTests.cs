@@ -138,6 +138,21 @@ public sealed class QualityTests(QualityTests.Environment env, ITestOutputHelper
         Assert.Equal(HttpStatusCode.Forbidden, (await coordinator.GetAsync(Quality + "/findings?check=late_entry")).StatusCode);
     }
 
+    [Fact]
+    public async Task Without_the_read_only_connection_research_data_answers_not_available()
+    {
+        await using var api = env.Session.Create(new() { ["ConnectionStrings:Analyst"] = "" });
+        var staff = await env.Session.NewStaffAsync("Analyst", null, SessionEnvironment.TotpSecret);
+        var (browser, _) = await env.Session.DeviceBrowserAsync(SessionEnvironment.Site1, "laptop", api);
+        Assert.True((await browser.SignInAsync(SessionEnvironment.UserName(staff), totp: SessionEnvironment.TotpAt(env.Session.Clock.GetUtcNow()))).IsSuccessStatusCode);
+        foreach (var path in new[] { "/api/v1/research/copy", Quality, Quality + "/findings?check=late_entry" })
+        {
+            var response = await browser.GetAsync(path);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.Equal("not_available", (await Browser.JsonAsync(response)).GetProperty("code").GetString());
+        }
+    }
+
     private async Task<JsonElement> CountsAsync()
     {
         var response = await env.Analyst.GetAsync(Quality);

@@ -13,8 +13,11 @@ internal static class ResearchAccess
 {
     public static bool IsResearcher(this RequestSession session) => session.IsCentral && (session.InRole("Analyst") || session.InRole("Biostatistician"));
 
-    public static IResult Forbidden() =>
-        Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Research data is for the data analyst and the biostatistician");
+    /// <summary>The refusal for a person who is not a researcher, or on a server without the read-only role's connection; else null.</summary>
+    public static IResult? Refusal(this RequestSession session, DatabaseConnections connections) =>
+        !session.IsResearcher() ? Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Research data is for the data analyst and the biostatistician")
+        : !connections.HasAnalyst ? Problems.Result(StatusCodes.Status503ServiceUnavailable, "not_available", "Research data is not available on this server. The rest of TriageHub works as usual.")
+        : null;
 
     /// <summary>One read of the copy; see <see cref="ReadCopyAsync{T}(DatabaseConnections, Func{CopySnapshot, Task{T}}, CancellationToken)"/>.</summary>
     public static Task<List<T>> ReadCopyAsync<T>(this DatabaseConnections connections, string sql, Func<NpgsqlDataReader, T> row, CancellationToken cancel,
@@ -74,14 +77,14 @@ internal static class CopyEndpoints
     }
 
     private static async Task<IResult> StateAsync(RequestSession session, ReportingCopy copy, DatabaseConnections connections, CancellationToken cancel) =>
-        session.IsResearcher() ? TypedResults.Ok(await DescribeAsync(copy, connections, cancel)) : ResearchAccess.Forbidden();
+        session.Refusal(connections) ?? TypedResults.Ok(await DescribeAsync(copy, connections, cancel));
 
     private static async Task<IResult> RefreshAsync(RequestSession session, RequestActor actor, ReportingCopy copy, DatabaseConnections connections,
         CancellationToken cancel)
     {
-        if (!session.IsResearcher())
+        if (session.Refusal(connections) is { } refusal)
         {
-            return ResearchAccess.Forbidden();
+            return refusal;
         }
 
         // Most refreshes finish while the person waits. A longer one goes on, and the screen reads the state until it is done.

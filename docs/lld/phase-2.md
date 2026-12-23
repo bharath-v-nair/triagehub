@@ -45,7 +45,7 @@ The checks read values and never the validation flags. A patient who truly comes
 
 Limits are data-entry limits, not clinical ones. They never touch a zone.
 
-Score on the `study` demo data (default seed, 1 July to 24 October 2026, 6,511 arrivals; `QualityTests`, 24 Dec 2026): **226 errors planted, 226 found, 2 false alarms**. Both false alarms are patients who came back within 30 minutes. The four other missing vitals (194 records) are gaps the generator leaves on purpose for the fail-safe rules; the checks found those too.
+Score on the `study` demo data (default seed, 1 July to 24 October 2026, 6,638 arrivals; `QualityTests`, 24 Dec 2026): **245 errors planted, 245 found, 1 false alarm**, a patient who came back within 30 minutes. This score covers the six checks that have planted errors. The four other missing vitals (178 records) are gaps the generator leaves on purpose for the fail-safe rules; the checks found those too. Nothing is planted for the other five checks, so `QualityLimitTests` proves each of the 15 checks with hand-written rows just inside and just outside its limit.
 
 The `study` profile (`tools/Synthetic/parameters.yaml`) loads 1 in 20 arrivals of the whole trial at all seven sites, up to yesterday, each stay finished. The live `demo` profile holds 8 hours only, so it has no weeks or periods to check.
 
@@ -60,7 +60,7 @@ The `study` profile (`tools/Synthetic/parameters.yaml`) loads 1 in 20 arrivals o
 
 A refresh runs apart from the request: the answer is 200 when it ends within 15 seconds, else 202, and the screen reads the state until `refreshing` is false. Two people who ask at once share one refresh.
 
-Any other role gets 403. The analyst and biostatistician get 403 from every patient endpoint, tested both ways.
+Any other role gets 403. Without the setting `ConnectionStrings__Analyst` every read of the copy answers 503 `not_available`; the nightly refresh and the rest of the application go on. The analyst and biostatistician get 403 from every patient endpoint, tested both ways.
 
 ## 6. Build order
 1. Module, copy, pseudonyms, refresh. 2. Checks, the scoring test and the `study` demo profile (a small sample of every trial day). 3. Data queries. 4. S14 for the analyst and the site. 5. Freezes, dictionary, download log. 6. S15, demo sign-in for the analyst.

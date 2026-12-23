@@ -43,9 +43,9 @@ internal static class QualityEndpoints
 
     private static async Task<IResult> CountsAsync(RequestSession session, ReportingCopy copy, DatabaseConnections connections, CancellationToken cancel)
     {
-        if (!session.IsResearcher())
+        if (session.Refusal(connections) is { } refusal)
         {
-            return ResearchAccess.Forbidden();
+            return refusal;
         }
 
         // Read first: if a refresh ends in between, the time shown is too old, never too new.
@@ -68,9 +68,9 @@ internal static class QualityEndpoints
     private static async Task<IResult> FindingsAsync(string? check, Guid? siteId, DateOnly? week, int? page, RequestSession session,
         DatabaseConnections connections, AuditWriter audit, CancellationToken cancel)
     {
-        if (!session.IsResearcher())
+        if (session.Refusal(connections) is { } refusal)
         {
-            return ResearchAccess.Forbidden();
+            return refusal;
         }
 
         if (Checks.Find(check) is not { } found || page is < 1 or > 100_000)

@@ -3194,6 +3194,7 @@ export interface paths {
                     };
                 };
                 403: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
             };
         };
         put?: never;
@@ -3245,6 +3246,7 @@ export interface paths {
                     };
                 };
                 403: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
             };
         };
         delete?: never;
@@ -3283,6 +3285,7 @@ export interface paths {
                     };
                 };
                 403: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
             };
         };
         put?: never;
@@ -3330,6 +3333,7 @@ export interface paths {
                 };
                 400: components["responses"]["Problem"];
                 403: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
             };
         };
         put?: never;
