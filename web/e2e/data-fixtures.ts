@@ -45,11 +45,32 @@ export const ran = (o: Record<string, unknown> = {}) => ({
   ...o,
 });
 
+export const report = (week: number) => ({
+  outcome: 'ran',
+  message: null,
+  report: {
+    fromWeek: week,
+    toWeek: week,
+    arrivals: 2843,
+    coverage: 0.912,
+    nightCoverage: 0.805,
+    completeness: 0.94,
+    medianTriageMinutes: 8.5,
+    duplicateShare: 0.021,
+    rangeWarnings: null,
+    outages: 1,
+  },
+});
+
 /** Signs in and opens the screen from the rail, with the happy answers in place. */
 export async function openData(page: Page, role = 'Admin', deviceKind = 'laptop') {
   const api = new FakeApi({ ...sessionFor(role, `Test ${role}`), deviceKind });
   api.answers.set('POST /ai/data/ask', () => ({ status: 200, body: draft() }));
   api.answers.set('POST /ai/data/run', () => ({ status: 200, body: ran() }));
+  api.answers.set('GET /ai/data/report', (req) => ({
+    status: 200,
+    body: report(Number(new URL(req.url()).searchParams.get('week'))),
+  }));
   await api.attach(page);
   await new FakeHub().attach(page, api);
   await signIn(page);

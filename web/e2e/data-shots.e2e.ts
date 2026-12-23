@@ -34,6 +34,8 @@ for (const [size, role, device, width, height] of [
       await shoot(page, '2-query');
       await page.getByRole('button', { name: 'Run this query' }).click();
       await expect(page.getByRole('table')).toBeVisible();
+      await page.getByRole('button', { name: 'Show report' }).click();
+      await expect(page.getByText('2,843')).toBeVisible();
       await shoot(page, '3-result');
       await page.locator('th-data-screen').evaluate((e) => (e.scrollTop = e.scrollHeight));
       await shoot(page, '4-result-end');

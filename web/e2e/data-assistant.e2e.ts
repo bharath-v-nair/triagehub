@@ -65,7 +65,7 @@ test.describe('Ask the pilot data (ADR 0032)', () => {
     await expect(page.getByRole('region', { name: 'Result table' })).toBeFocused();
   });
 
-  test('AI off: the server says so, and there is nothing to run', async ({ page }) => {
+  test('AI off: the server says so, and the weekly report still works', async ({ page }) => {
     const api = await openData(page);
     const off = 'The data assistant is off at this site. The weekly report still works.';
     api.answers.set('POST /ai/data/ask', () => ({
@@ -75,6 +75,13 @@ test.describe('Ask the pilot data (ADR 0032)', () => {
     await askQuestion(page);
     await expect(page.locator('[data-message]')).toHaveText(off);
     await expect(page.getByRole('button', { name: 'Run this query' })).toHaveCount(0);
+    expect(await axe(page)).toEqual([]);
+
+    await page.getByLabel('Pilot week').selectOption('12');
+    await page.getByRole('button', { name: 'Show report' }).click();
+    await expect(page.getByRole('heading', { name: 'Week 12' })).toBeVisible();
+    await expect(page.getByText('2,843')).toBeVisible();
+    await expect(page.getByText('Fewer than 5')).toBeVisible();
     expect(await axe(page)).toEqual([]);
   });
 

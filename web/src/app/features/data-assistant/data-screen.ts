@@ -12,12 +12,14 @@ import {
 import { type Observable, firstValueFrom } from 'rxjs';
 import { API_BASE, type Schemas } from '../../core/api/api';
 import { Icon } from '../../ui/icon';
-import { cellText, columnTitle, numericColumns, resultNotes } from './data-view';
+import { cellText, columnTitle, numericColumns, reportRows, resultNotes } from './data-view';
 
 type Draft = Schemas['DataDraft'];
 type Run = Schemas['DataRun'];
+type Report = Schemas['DataReport'];
 
 const MAX_CHARS = 300;
+const WEEKS = Array.from({ length: 13 }, (_, i) => i + 1);
 
 const UNREACHABLE = 'The server did not answer. Check the connection and try again.';
 const NOT_RUN = 'Not run yet.';
@@ -42,7 +44,7 @@ function runWord(reply: Run | null): string {
 /**
  * "Ask the pilot data" (AI4, ADR 0032): question → the SQL and its explanation → a person approves → it runs. Nothing
  * runs before "Run this query", and only the draft's id is sent: the server runs the SQL it stored. Every other outcome
- * is the server's own sentence.
+ * is the server's own sentence. The weekly report beside it is fixed SQL, so it works with AI off.
  */
 @Component({
   selector: 'th-data-screen',
@@ -57,6 +59,7 @@ export class DataScreen {
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected readonly max = MAX_CHARS;
+  protected readonly weeks = WEEKS;
   protected readonly cellText = cellText;
   protected readonly columnTitle = columnTitle;
 
@@ -91,6 +94,12 @@ export class DataScreen {
     if (this.run()) return `Result ready: ${this.rowCount()}.`;
     return this.draft() ? 'The query is ready to read. It has not run.' : '';
   });
+
+  protected readonly week = signal(WEEKS.length);
+  protected readonly reportBusy = signal(false);
+  protected readonly report = signal<Schemas['PilotWeekReport'] | null>(null);
+  protected readonly reportMessage = signal<string | null>(null);
+  protected readonly measures = computed(() => (this.report() ? reportRows(this.report()!) : []));
 
   protected value(e: Event): string {
     return (e.target as HTMLTextAreaElement | HTMLSelectElement).value;
@@ -129,6 +138,25 @@ export class DataScreen {
       this.run.set(reply);
       this.#reveal('[data-result]');
     } else this.#say(reply.message, reply.outcome === 'empty');
+  }
+
+  protected async showReport(e: Event): Promise<void> {
+    e.preventDefault();
+    if (this.reportBusy()) return;
+    this.reportBusy.set(true);
+    this.report.set(null);
+    this.reportMessage.set(null);
+    try {
+      const reply = await firstValueFrom(
+        this.#http.get<Report>(`${API_BASE}/ai/data/report`, { params: { week: this.week() } }),
+      );
+      this.report.set(reply.report);
+      if (!reply.report) this.reportMessage.set(reply.message ?? UNREACHABLE);
+    } catch (err) {
+      this.reportMessage.set(failureText(err));
+    } finally {
+      this.reportBusy.set(false);
+    }
   }
 
   #say(text: string | null, calm: boolean): void {

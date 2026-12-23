@@ -1,6 +1,8 @@
+import { formatNumber } from '@angular/common';
 import type { Schemas } from '../../core/api/api';
 
 type Run = Schemas['DataRun'];
+type Week = Schemas['PilotWeekReport'];
 export type Cell = Run['rows'][number][number];
 
 /** What the server writes in place of a count from 1 to 4 (ADR 0032, small-number suppression). */
@@ -36,4 +38,40 @@ export function numericColumns(run: Run): boolean[] {
 
 export function columnTitle(name: string): string {
   return name.replaceAll('_', ' ');
+}
+
+const number = (n: number) => formatNumber(n, 'en-US', '1.0-1');
+const share = (n: number) => `${number(n * 100)}%`;
+
+/**
+ * The ADR 0030 measures of one week. Each label names what the figure is a share of, because none of them is a share of
+ * all arrivals. In a week with no app shift the app's figures say so: a 0 there would read as "no errors on paper".
+ */
+export function reportRows(w: Week): { label: string; value: string }[] {
+  const show = (n: number | null, format: (n: number) => string, missing = 'No data') =>
+    n === null ? missing : format(n);
+  const inApp = (n: number | null, format: (n: number) => string, missing?: string) =>
+    w.coverage === null ? 'App not in use' : show(n, format, missing);
+  return [
+    { label: 'Arrivals', value: show(w.arrivals, number) },
+    { label: 'Triaged in the app, live shifts', value: inApp(w.coverage, share) },
+    {
+      label: 'Triaged in the app, live nights',
+      value: inApp(w.nightCoverage, share, 'App not in use'),
+    },
+    { label: 'All 5 vitals, of triaged patients', value: show(w.completeness, share) },
+    {
+      label: 'Median time to triage',
+      value: show(w.medianTriageMinutes, (n) => `${number(n)} min`),
+    },
+    {
+      label: 'Duplicates per 100 app triages',
+      value: inApp(w.duplicateShare, (n) => number(n * 100)),
+    },
+    {
+      label: 'Out-of-range vitals corrected',
+      value: inApp(w.rangeWarnings, number, 'Fewer than 5'),
+    },
+    { label: 'Wi-Fi or power outages', value: number(w.outages) },
+  ];
 }

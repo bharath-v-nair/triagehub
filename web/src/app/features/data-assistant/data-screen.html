@@ -117,4 +117,36 @@
       </section>
     }
   </div>
+
+  <section class="panel report" aria-labelledby="dq-report">
+    <div class="panel-head">
+      <h2 id="dq-report" class="panel-title">Weekly report</h2>
+    </div>
+    <form class="report-form" data-report-form (submit)="showReport($event)">
+      <label class="sr-only" for="dq-week">Pilot week</label>
+      <select id="dq-week" class="input" (change)="week.set(+value($event))">
+        @for (w of weeks; track w) {
+          <option [value]="w" [selected]="w === week()">Week {{ w }}</option>
+        }
+      </select>
+      <button type="submit" class="btn btn-outline" [attr.aria-disabled]="reportBusy() || null">
+        {{ reportBusy() ? 'Loading…' : 'Show report' }}
+      </button>
+    </form>
+    <div data-report aria-live="polite">
+      @if (report(); as w) {
+        <h3>Week {{ w.fromWeek }}</h3>
+        <dl>
+          @for (m of measures(); track m.label) {
+            <div>
+              <dt>{{ m.label }}</dt>
+              <dd class="num">{{ m.value }}</dd>
+            </div>
+          }
+        </dl>
+      } @else if (reportMessage(); as text) {
+        <p class="report-message" data-report-message>{{ text }}</p>
+      }
+    </div>
+  </section>
 </div>

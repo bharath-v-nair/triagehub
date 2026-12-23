@@ -27,9 +27,14 @@ pre {
 }
 .cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 320px;
   gap: 16px;
   align-items: start;
+}
+@media (max-width: 1000px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .work {
   display: grid;
@@ -126,4 +131,33 @@ td {
 .n {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+.report-form {
+  display: flex;
+  gap: 8px;
+  padding: 16px;
+}
+.report-form select {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+}
+.report h3 {
+  padding: 0 16px 8px;
+  font-weight: 600;
+}
+.report dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+}
+.report dd {
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.report-message {
+  padding: 0 16px 16px;
 }
