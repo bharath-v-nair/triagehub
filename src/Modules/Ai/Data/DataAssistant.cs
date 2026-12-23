@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
@@ -62,9 +63,9 @@ internal static class DataMessages
 /// person who asked approves, and the stored SQL runs as the read-only analyst. Each step is one row in the append-only
 /// log <c>ai.data_query</c>, written before anything is shown: a result nobody can audit is not returned.
 /// </summary>
-internal sealed class DataAssistant(
+internal sealed partial class DataAssistant(
     IAiGateway gateway, IFeatureSwitches switches, PromptCatalog prompts, AiOptions options, AiStore store, DatabaseConnections connections,
-    IIdGenerator ids, TimeProvider time)
+    IIdGenerator ids, TimeProvider time, ILogger<DataAssistant> log)
 {
     public const int MaxQuestionChars = 300;
 
@@ -73,13 +74,24 @@ internal sealed class DataAssistant(
         var clock = Stopwatch.StartNew();
         var prompt = prompts.Active(AiFeatures.DataAssistant);
         var check = new DraftCheck(question, prompt.Text);
-        var result = await gateway.SuggestAsync(
-            new AiRequest(AiFeatures.DataAssistant, question, caller, Check: check.Problems)
-            {
-                InputLabel = "Question",
-                RepairHint = "Write a query that follows the rules, or answer cannot_answer.",
-            },
-            cancellationToken);
+        AiResult result;
+        try
+        {
+            result = await gateway.SuggestAsync(
+                new AiRequest(AiFeatures.DataAssistant, question, caller, Check: check.Problems)
+                {
+                    InputLabel = "Question",
+                    RepairHint = "Write a query that follows the rules, or answer cannot_answer.",
+                },
+                cancellationToken);
+        }
+        catch (Exception)
+        {
+            // The person left, or the call log is down: the question is still on record, as unavailable.
+            await LogAsync(caller, new LogRow("ask", DataOutcomes.Unavailable, clock) { PromptVersion = prompt.VersionLabel });
+            throw;
+        }
+
         var drafted = result.Outcome == AiOutcome.Suggested && result.Fields!["kind"]!.GetValue<string>() == "sql"
             ? SqlGuard.Check(result.Fields["sql"]!.GetValue<string>())
             : null;
@@ -168,21 +180,33 @@ internal sealed class DataAssistant(
             var measures = await PilotReport.RunAsync(new DataQueryRunner(connections.Analyst), caller.SiteId, week, week, cancellationToken);
             report = measures.Arrivals is null ? new(DataOutcomes.Empty, null, DataMessages.NoReport) : new(DataOutcomes.Ran, measures, null);
         }
-        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception e)
         {
             report = new(Failure(e).Outcome, null, DataMessages.ReportUnavailable);
         }
 
         await LogAsync(caller, new LogRow("report", report.Outcome, clock) { Views = ["analytics.incident", "analytics.visit"], Week = week });
+        cancellationToken.ThrowIfCancellationRequested();
         return report;
     }
 
-    private static (string Outcome, string Message) Failure(Exception e) => e switch
+    /// <summary>A fault becomes a message on the screen, so its kind goes to the server log; never its text, which can quote SQL.</summary>
+    public void LogFault(Exception e) => LogFault(log, e.GetType().Name, (e as PostgresException)?.SqlState);
+
+    private (string Outcome, string Message) Failure(Exception e)
     {
-        PostgresException { SqlState: PostgresErrorCodes.QueryCanceled } => (DataOutcomes.Timeout, DataMessages.Timeout),
-        PostgresException or InvalidCastException or OverflowException => (DataOutcomes.Failed, DataMessages.Failed),
-        _ => (DataOutcomes.Unavailable, DataMessages.Unavailable),
-    };
+        LogFault(e);
+        return e switch
+        {
+            PostgresException { SqlState: PostgresErrorCodes.QueryCanceled } => (DataOutcomes.Timeout, DataMessages.Timeout),
+            PostgresException { SqlState: PostgresErrorCodes.InsufficientPrivilege } => (DataOutcomes.Unavailable, DataMessages.Unavailable),
+            PostgresException or InvalidCastException or OverflowException => (DataOutcomes.Failed, DataMessages.Failed),
+            _ => (DataOutcomes.Unavailable, DataMessages.Unavailable),
+        };
+    }
+
+    [LoggerMessage(EventId = 7110, Level = LogLevel.Warning, Message = "Data assistant fault: {ErrorType}, SQLSTATE {SqlState}")]
+    private static partial void LogFault(ILogger log, string errorType, string? sqlState);
 
     /// <summary>A value as the screen shows it. The session's zone is India's, so a timestamp is given in India time.</summary>
     private static object? Cell(object? value) => value switch

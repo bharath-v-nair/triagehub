@@ -5,9 +5,9 @@ namespace TriageHub.Modules.Ai.Data;
 
 /// <summary>
 /// The gateway's check of a drafted query (ADR 0032): the SQL guard, then two rules about the question. A masked
-/// identifier must not come back in the SQL (the gateway would unmask it), and a text value must not copy a word of the
-/// question the prompt does not know, because a name typed without a title is not masked. So the stored SQL holds no
-/// name. The repair turn is told only <see cref="Code"/>.
+/// identifier must not come back in the SQL (the gateway would unmask it), and no value, label or number may copy a word
+/// of the question that neither the prompt nor SQL knows, because a name typed without a title is not masked. So the
+/// stored SQL holds no name. The repair turn is told only <see cref="Code"/>.
 /// </summary>
 internal sealed partial class DraftCheck(string question, string promptText)
 {
@@ -30,7 +30,7 @@ internal sealed partial class DraftCheck(string question, string promptText)
         var check = SqlGuard.Check(sql);
         return !check.Allowed ? check.Code
             : PlaceholderShape().IsMatch(sql) ? Placeholder
-            : Literal().Matches(sql).SelectMany(m => Words(m.Value)).Any(_typed.Contains) ? QuestionText
+            : Words(sql).Any(w => _typed.Contains(w) && !SqlGuard.IsSyntax(w)) ? QuestionText
             : check.Code;
     }
 
@@ -39,9 +39,6 @@ internal sealed partial class DraftCheck(string question, string promptText)
     // A run of 5 or more digits is an id or a phone, not a week, a year or a time.
     [GeneratedRegex(@"[\p{L}\p{M}]+|\d{5,}")]
     private static partial Regex Word();
-
-    [GeneratedRegex("'(?:[^']|'')*'")]
-    private static partial Regex Literal();
 
     [GeneratedRegex(@"\[[A-Z]+_\d+\]", RegexOptions.IgnoreCase)]
     private static partial Regex PlaceholderShape();

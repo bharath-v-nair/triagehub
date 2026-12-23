@@ -41,8 +41,9 @@ internal static class DataEndpoints
         {
             return TypedResults.Ok(await assistant.AskAsync(caller, question, cancel));
         }
-        catch (Exception) when (!cancel.IsCancellationRequested)
+        catch (Exception e) when (!cancel.IsCancellationRequested)
         {
+            assistant.LogFault(e);
             return TypedResults.Ok(new DataDraft(Guid.Empty, DataOutcomes.Unavailable, null, null, DataMessages.Unavailable));
         }
     }
@@ -60,8 +61,9 @@ internal static class DataEndpoints
                 ? TypedResults.Ok(run)
                 : Problems.Result(StatusCodes.Status404NotFound, "not_found", "No query of yours with this id. Ask the question again.");
         }
-        catch (Exception) when (!cancel.IsCancellationRequested)
+        catch (Exception e) when (!cancel.IsCancellationRequested)
         {
+            assistant.LogFault(e);
             return TypedResults.Ok(new DataRun(DataOutcomes.Unavailable, [], [], true, false, 0, 0, DataMessages.Unavailable));
         }
     }
@@ -82,8 +84,9 @@ internal static class DataEndpoints
         {
             return TypedResults.Ok(await assistant.ReportAsync(caller, week, cancel));
         }
-        catch (Exception) when (!cancel.IsCancellationRequested)
+        catch (Exception e) when (!cancel.IsCancellationRequested)
         {
+            assistant.LogFault(e);
             return TypedResults.Ok(new DataReport(DataOutcomes.Unavailable, null, DataMessages.ReportUnavailable));
         }
     }

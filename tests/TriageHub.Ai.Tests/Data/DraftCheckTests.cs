@@ -25,6 +25,8 @@ public class DraftCheckTests
         var (problems, code) = Check("How many ambulance patients per zone since 2026-09-01?", ByZone);
         Assert.Empty(problems);
         Assert.Equal("allowed", code);
+        Assert.Empty(Check("Average minutes between arrival and triage, by zone, in order?",
+            "select zone, avg(triage_minutes) as average_minutes, count(*) as patients from analytics.visit where pilot_week between 1 and 4 group by zone order by zone").Problems);
         Assert.Empty(Check("weekend against weekday?",
             "select case when extract(isodow from day) > 5 then 'weekend' else 'weekday' end as part, count(*) as patients from analytics.visit group by 1").Problems);
     }
@@ -35,6 +37,9 @@ public class DraftCheckTests
     [InlineData("visits by Plantedname", "select count(*) as patients from analytics.visit where zone = 'plantedname'", DraftCheck.QuestionText)]
     [InlineData("visits by രാജൻ", "select count(*) as patients from analytics.visit where zone like '%രാജൻ%'", DraftCheck.QuestionText)]
     [InlineData("visits of 7712345", "select count(*) as patients from analytics.visit where zone = '7712345'", DraftCheck.QuestionText)]
+    [InlineData("visits by Plantedname", "select count(*) as patients, 1 as plantedname from analytics.visit", DraftCheck.QuestionText)]
+    [InlineData("visits by Plantedname", "select count(*) as patients, 1 as v_plantedname from analytics.visit", DraftCheck.QuestionText)]
+    [InlineData("visits of 7712345", "select count(*) as patients from analytics.visit where arrival_hour = 7712345", DraftCheck.QuestionText)]
     public void A_blocked_draft_reports_only_its_code(string question, string sql, string code)
     {
         var (problems, actual) = Check(question, sql);

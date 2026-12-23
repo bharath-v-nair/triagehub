@@ -24,7 +24,8 @@ internal static class SmallCells
             return new(rows, 0, 0);
         }
 
-        var patients = columns.ToList().IndexOf(PatientsColumn);
+        // Exactly one column may claim to be the patients count; with two, neither is trusted and every row is hidden.
+        var patients = columns.Count(c => c == PatientsColumn) == 1 ? columns.ToList().IndexOf(PatientsColumn) : -1;
         var cells = 0;
         var shown = new List<object?[]>(rows.Count);
         foreach (var row in rows)

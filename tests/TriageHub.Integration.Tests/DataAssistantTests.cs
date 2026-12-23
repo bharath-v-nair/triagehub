@@ -135,6 +135,19 @@ public sealed class DataAssistantTests(PilotBDatabase pilot) : IClassFixture<Pil
     }
 
     [Fact]
+    public async Task A_person_who_leaves_mid_question_or_mid_run_is_still_logged()
+    {
+        using var left = new CancellationTokenSource();
+        await using var api = Api(new Model(Sql_(ByZone)) { BeforeAnswer = left.Cancel });
+        await using var good = Api(new Model(Sql_(ByZone)));
+        var caller = NewCaller();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => WithAsync(api, a => a.AskAsync(caller, "Zones?", left.Token)));
+        Assert.Equal(1, await LogAsync(caller, "step = 'ask' and outcome = 'unavailable'"));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => WithAsync(good, a => a.ReportAsync(caller, 12, left.Token)));
+        Assert.Equal(1, await LogAsync(caller, "step = 'report' and outcome <> 'ran'"));
+    }
+
+    [Fact]
     public async Task With_no_analyst_connection_a_run_is_unavailable_and_logged()
     {
         await using var api = Api(new Model(Sql_(ByZone)), analyst: "");
@@ -161,9 +174,13 @@ public sealed class DataAssistantTests(PilotBDatabase pilot) : IClassFixture<Pil
     {
         public List<List<ChatMessage>> Sent { get; } = [];
 
+        public Action? BeforeAnswer { get; init; }
+
         public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
         {
             Sent.Add([.. messages]);
+            BeforeAnswer?.Invoke();
+            cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, answers[Math.Min(Sent.Count, answers.Length) - 1])));
         }
 
