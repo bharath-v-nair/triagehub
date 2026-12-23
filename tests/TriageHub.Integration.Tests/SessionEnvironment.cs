@@ -60,7 +60,7 @@ public sealed class SessionEnvironment(PostgresFixture postgres) : IAsyncLifetim
             all[name] = value;
         }
 
-        return new ApiFactory(Database.App, Database.System, clock ?? Clock, all, logs ?? Logs, services);
+        return new ApiFactory(Database.App, Database.System, clock ?? Clock, all, logs ?? Logs, services, Database.Analyst);
     }
 
     internal Browser NewBrowser(ApiFactory? api = null) => new((api ?? Api).CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false }), Clock);

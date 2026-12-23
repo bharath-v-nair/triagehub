@@ -5,7 +5,11 @@ namespace TriageHub.Modules.Ai.Data;
 /// <param name="Sql">The query without its trailing semicolon; what runs, inside <see cref="SqlGuard.Wrap"/>.</param>
 /// <param name="Views">The allow-listed views it reads, schema-qualified and sorted.</param>
 /// <param name="Detail">A server-written reason for the screen (the offending word, never a guess at intent).</param>
-internal sealed record SqlCheck(bool Allowed, string Code, string? Detail, string Sql, IReadOnlyList<string> Views);
+internal sealed record SqlCheck(bool Allowed, string Code, string? Detail, string Sql, IReadOnlyList<string> Views)
+{
+    /// <summary>The outer query has an order by; without one, rows come in no fixed order and the screen says so.</summary>
+    public bool Ordered { get; init; }
+}
 
 /// <summary>
 /// The data assistant's deterministic gate (ADR 0032): one SELECT (or WITH … SELECT) over the allow-listed de-identified
@@ -172,7 +176,7 @@ internal static class SqlGuard
             }
         }
 
-        return new(true, "allowed", null, text, [.. views]);
+        return new(true, "allowed", null, text, [.. views]) { Ordered = OrdersRows(tokens) };
     }
 
     /// <summary>The query as it runs: inside a forced limit, one row over so the screen can say "first N rows".</summary>
@@ -319,6 +323,21 @@ internal static class SqlGuard
             }
 
             depth += tokens[i].Is("(") ? 1 : tokens[i].Is(")") ? -1 : 0;
+        }
+
+        return false;
+    }
+
+    private static bool OrdersRows(List<Token> tokens)
+    {
+        var depth = 0;
+        for (var i = 0; i + 1 < tokens.Count; i++)
+        {
+            depth += tokens[i].Is("(") ? 1 : tokens[i].Is(")") ? -1 : 0;
+            if (depth == 0 && tokens[i].Text == "order" && tokens[i + 1].Text == "by")
+            {
+                return true;
+            }
         }
 
         return false;

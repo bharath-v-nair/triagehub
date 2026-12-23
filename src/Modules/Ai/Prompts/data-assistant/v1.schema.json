@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "data-assistant v1",
+  "description": "One query over the de-identified views for a person to approve, or cannot_answer. The server's guard checks every query.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "sql",
+    "explanation"
+  ],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "sql",
+        "cannot_answer"
+      ]
+    },
+    "sql": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "explanation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    }
+  }
+}

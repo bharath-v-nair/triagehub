@@ -27,7 +27,14 @@ public interface IAiGateway
 /// server-written descriptions, never the model's text; they get the same single repair try as a schema error.</param>
 public sealed record AiRequest(
     string Feature, string Input, AiCaller Caller, KnownIdentifiers? Identifiers = null, IReadOnlyList<string>? Sources = null,
-    Func<JsonObject, IReadOnlyList<string>>? Check = null);
+    Func<JsonObject, IReadOnlyList<string>>? Check = null)
+{
+    /// <summary>What the input is, as the model is told: a transcript unless the feature says otherwise.</summary>
+    public string InputLabel { get; init; } = "Transcript";
+
+    /// <summary>The last sentence of the repair request after a failed <see cref="Check"/>.</summary>
+    public string RepairHint { get; init; } = "Copy each quote exactly from its source, or answer not_found.";
+}
 
 /// <summary>Texts to embed. Inputs are masked and length-checked unless the AI module itself marks them as its own documents.</summary>
 public sealed record AiEmbeddingRequest(string Feature, IReadOnlyList<string> Inputs, AiCaller Caller)
@@ -106,5 +113,8 @@ public static class AiFeatures
     /// <summary>AI2: answers about G.O. 998, the ED procedures and the app, each with a quote the server has checked.</summary>
     public const string ProtocolAssistant = "protocol-assistant";
 
-    public static IReadOnlyList<string> All { get; } = [VoiceVitals, ProtocolAssistant];
+    /// <summary>AI4: a question about the pilot to one read-only query over de-identified views, which a person approves.</summary>
+    public const string DataAssistant = "data-assistant";
+
+    public static IReadOnlyList<string> All { get; } = [VoiceVitals, ProtocolAssistant, DataAssistant];
 }
