@@ -201,10 +201,63 @@ describe('DataScreen', () => {
     expect(text('[data-message]')).toBe(title);
   });
 
+  it('a report request that fails is a message, and the button works again', async () => {
+    const { http, el, text, settle } = setup();
+    const form = el.querySelector<HTMLFormElement>('[data-report-form]')!;
+    form.dispatchEvent(new Event('submit'));
+    http
+      .expectOne((r) => r.url === '/api/v1/ai/data/report')
+      .flush(null, { status: 502, statusText: 'x' });
+    await settle();
+    expect(text('[data-report-message]')).toContain('The server did not answer');
+    form.dispatchEvent(new Event('submit'));
+    http.expectOne((r) => r.url === '/api/v1/ai/data/report');
+  });
+
   it('says in words when a question is too long, and does not send it', () => {
     const { http, text, ask } = setup();
     ask('x'.repeat(301));
     expect(text('#dq-count')).toContain('Shorten to 300 characters');
     http.expectNone(ASK);
+  });
+
+  it('the weekly report needs no question, offers weeks 1 to 13 and names the week it shows', async () => {
+    const { http, el, text, settle } = setup();
+    const weeks = el.querySelector<HTMLSelectElement>('select')!;
+    expect([...weeks.options].map((o) => o.value)).toEqual(
+      Array.from({ length: 13 }, (_, i) => String(i + 1)),
+    );
+    weeks.value = '12';
+    weeks.dispatchEvent(new Event('change'));
+    el.querySelector<HTMLFormElement>('[data-report-form]')!.dispatchEvent(new Event('submit'));
+    http.expectOne('/api/v1/ai/data/report?week=12').flush({
+      outcome: 'ran',
+      message: null,
+      report: {
+        fromWeek: 12,
+        toWeek: 12,
+        arrivals: 2843,
+        coverage: 0.91,
+        nightCoverage: 0.8,
+        completeness: 0.94,
+        medianTriageMinutes: 8,
+        duplicateShare: 0.02,
+        rangeWarnings: null,
+        outages: 1,
+      },
+    });
+    await settle();
+    expect(text('[data-report] h3')).toBe('Week 12');
+    expect(text('[data-report]')).toContain('2,843');
+  });
+
+  it('a report with no data shows the server’s sentence', async () => {
+    const { http, el, text, settle } = setup();
+    el.querySelector<HTMLFormElement>('[data-report-form]')!.dispatchEvent(new Event('submit'));
+    http
+      .expectOne((r) => r.url === '/api/v1/ai/data/report')
+      .flush({ outcome: 'empty', report: null, message: 'No pilot data for this week.' });
+    await settle();
+    expect(text('[data-report-message]')).toBe('No pilot data for this week.');
   });
 });

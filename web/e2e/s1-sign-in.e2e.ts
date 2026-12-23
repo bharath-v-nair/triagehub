@@ -206,6 +206,8 @@ test.describe('S1 sign-in and lock', () => {
     await page.goto('/signin');
     await expect(page.getByRole('banner').getByText('TriageHub')).toBeVisible();
     await expect(page.getByRole('banner').getByRole('listitem')).toHaveCount(0);
+    // The page can draw before it asks, so wait for the first request; a second one would still fail the count.
+    await expect.poll(() => api.sent('GET', '/pulse').length).toBeGreaterThan(0);
     expect(api.sent('GET', '/pulse')).toHaveLength(1);
   });
 

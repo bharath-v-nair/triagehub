@@ -1,7 +1,8 @@
 import type { Schemas } from '../../core/api/api';
-import { cellText, columnTitle, numericColumns, resultNotes } from './data-view';
+import { cellText, columnTitle, numericColumns, reportRows, resultNotes } from './data-view';
 
 type Run = Schemas['DataRun'];
+type Week = Schemas['PilotWeekReport'];
 
 const run: Run = {
   outcome: 'ran',
@@ -15,6 +16,19 @@ const run: Run = {
   hiddenCells: 0,
   hiddenRows: 0,
   message: null,
+};
+
+const week: Week = {
+  fromWeek: 12,
+  toWeek: 12,
+  arrivals: 2843,
+  coverage: 0.912,
+  nightCoverage: 0.8049,
+  completeness: 0.94,
+  medianTriageMinutes: 8.5,
+  duplicateShare: 0.021,
+  rangeWarnings: 14,
+  outages: 1,
 };
 
 describe('a query result in words', () => {
@@ -66,4 +80,42 @@ describe('a query result in words', () => {
   });
 
   it('reads a column name as words', () => expect(columnTitle('pilot_week')).toBe('pilot week'));
+});
+
+describe('the weekly report in words', () => {
+  const values = (w: Week) => Object.fromEntries(reportRows(w).map((r) => [r.label, r.value]));
+
+  it('names what each figure is a share of, and shows the median in minutes', () => {
+    expect(values(week)).toEqual({
+      Arrivals: '2,843',
+      'Triaged in the app, live shifts': '91.2%',
+      'Triaged in the app, live nights': '80.5%',
+      'All 5 vitals, of triaged patients': '94%',
+      'Median time to triage': '8.5 min',
+      'Duplicates per 100 app triages': '2.1',
+      'Out-of-range vitals corrected': '14',
+      'Wi-Fi or power outages': '1',
+    });
+  });
+
+  it('a paper week never reads as a week without errors: the app figures say the app was not in use', () => {
+    const paper = values({
+      ...week,
+      coverage: null,
+      nightCoverage: null,
+      duplicateShare: null,
+      rangeWarnings: 0,
+    });
+    expect(Object.values(paper).filter((v) => v === 'App not in use')).toHaveLength(4);
+    expect(paper['Out-of-range vitals corrected']).toBe('App not in use');
+    expect(paper['All 5 vitals, of triaged patients']).toBe('94%');
+  });
+
+  it('says why a figure is missing: no live night yet, 1 to 4 warnings hidden, or nothing measured', () => {
+    const early = values({ ...week, nightCoverage: null, rangeWarnings: null, completeness: null });
+    expect(early['Triaged in the app, live shifts']).toBe('91.2%');
+    expect(early['Triaged in the app, live nights']).toBe('App not in use');
+    expect(early['Out-of-range vitals corrected']).toBe('Fewer than 5');
+    expect(early['All 5 vitals, of triaged patients']).toBe('No data');
+  });
 });
