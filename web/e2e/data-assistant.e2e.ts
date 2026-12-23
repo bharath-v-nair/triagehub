@@ -86,15 +86,9 @@ test.describe('Ask the pilot data (ADR 0032)', () => {
   });
 
   test('a server without the pilot data says so instead of showing the forms', async ({ page }) => {
-    const api = await openData(page);
     const message =
       'Pilot data is not available on this server. The rest of TriageHub works as usual.';
-    api.answers.set('GET /ai/data/status', () => ({
-      status: 200,
-      body: { available: false, message },
-    }));
-    await page.getByRole('link', { name: 'Board' }).click();
-    await page.getByRole('link', { name: 'Pilot data' }).click();
+    await openData(page, 'Admin', 'laptop', { available: false, message });
     await expect(page.getByText(message)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Write the query' })).toHaveCount(0);
     expect(await axe(page)).toEqual([]);
