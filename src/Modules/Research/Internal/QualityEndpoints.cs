@@ -43,19 +43,22 @@ internal static class QualityEndpoints
 
     private static async Task<IResult> CountsAsync(RequestSession session, ReportingCopy copy, DatabaseConnections connections, CancellationToken cancel)
     {
-        if (!session.IsResearcher())
+        if (session.Refusal(connections) is { } refusal)
         {
-            return ResearchAccess.Forbidden();
+            return refusal;
         }
 
-        var totals = await connections.ReadCopyAsync(
-            "select site_id, week_start, count(*), count(triaged_at) from analytics.research_visit group by 1, 2 order by 1, 2",
-            r => new WeekTotal(r.GetGuid(0), r.GetFieldValue<DateOnly>(1), r.GetInt64(2), r.GetInt64(3)), cancel);
-        var counts = await connections.ReadCopyAsync(CountsSql,
-            r => new WeekCount(r.GetString(0), r.GetGuid(1), r.GetFieldValue<DateOnly>(2), r.GetInt64(3)), cancel);
+        // Read first: if a refresh ends in between, the time shown is too old, never too new.
+        var refreshedAt = (await copy.LastAsync(cancel))?.FinishedAt;
+        var (totals, counts) = await connections.ReadCopyAsync(async snapshot => (
+            await snapshot.RowsAsync(
+                "select site_id, week_start, count(*), count(triaged_at) from analytics.research_visit group by 1, 2 order by 1, 2",
+                r => new WeekTotal(r.GetGuid(0), r.GetFieldValue<DateOnly>(1), r.GetInt64(2), r.GetInt64(3)), cancel),
+            await snapshot.RowsAsync(CountsSql,
+                r => new WeekCount(r.GetString(0), r.GetGuid(1), r.GetFieldValue<DateOnly>(2), r.GetInt64(3)), cancel)), cancel);
         return TypedResults.Ok(new
         {
-            refreshedAt = (await copy.LastAsync(cancel))?.FinishedAt,
+            refreshedAt,
             checks = Checks.All.Select(c => new CheckInfo(c.Code, c.Kind, c.Field)),
             totals,
             counts,
@@ -65,9 +68,9 @@ internal static class QualityEndpoints
     private static async Task<IResult> FindingsAsync(string? check, Guid? siteId, DateOnly? week, int? page, RequestSession session,
         DatabaseConnections connections, AuditWriter audit, CancellationToken cancel)
     {
-        if (!session.IsResearcher())
+        if (session.Refusal(connections) is { } refusal)
         {
-            return ResearchAccess.Forbidden();
+            return refusal;
         }
 
         if (Checks.Find(check) is not { } found || page is < 1 or > 100_000)
@@ -82,12 +85,13 @@ internal static class QualityEndpoints
             new NpgsqlParameter { Value = (object?)siteId ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Uuid },
             new NpgsqlParameter { Value = (object?)week ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Date },
         ];
-        var total = (await connections.ReadCopyAsync($"select count(*) from analytics.research_visit v {where}", r => r.GetInt64(0), cancel, Filters()))[0];
-        var findings = await connections.ReadCopyAsync($"""
-            select v.research_id, v.site_id, v.arrived_at, {found.Value} from analytics.research_visit v {where}
-             order by v.arrived_at desc, v.research_id limit {PageSize} offset $3
-            """, r => new Finding(r.GetGuid(0), r.GetGuid(1), r.GetFieldValue<DateTimeOffset>(2), r.IsDBNull(3) ? null : r.GetString(3)),
-            cancel, [.. Filters(), (long)(number - 1) * PageSize]);
+        var (total, findings) = await connections.ReadCopyAsync(async snapshot => (
+            (await snapshot.RowsAsync($"select count(*) from analytics.research_visit v {where}", r => r.GetInt64(0), cancel, Filters()))[0],
+            await snapshot.RowsAsync($"""
+                select v.research_id, v.site_id, v.arrived_at, {found.Value} from analytics.research_visit v {where}
+                 order by v.arrived_at desc, v.research_id limit {PageSize} offset $3
+                """, r => new Finding(r.GetGuid(0), r.GetGuid(1), r.GetFieldValue<DateTimeOffset>(2), r.IsDBNull(3) ? null : r.GetString(3)),
+                cancel, [.. Filters(), (long)(number - 1) * PageSize])), cancel);
 
         await audit.WriteAsync([new AuditEntry("record.view", "research.finding", null, siteId, null,
             new JsonObject { ["check"] = found.Code, ["week"] = week?.ToString("O"), ["records"] = findings.Count })], cancel);
