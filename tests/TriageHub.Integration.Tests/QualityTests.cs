@@ -113,6 +113,7 @@ public sealed class QualityTests(QualityTests.Environment env, ITestOutputHelper
     public async Task The_counts_by_site_and_week_add_up_to_the_records_and_a_filter_narrows_them()
     {
         var body = await CountsAsync();
+        Assert.Equal(["S01", "S02", "S03", "S04", "S05", "S06", "S07"], body.GetProperty("sites").EnumerateArray().Select(s => s.GetProperty("code").GetString()!));
         Assert.Equal(env.Loaded.Count, body.GetProperty("totals").EnumerateArray().Sum(t => t.GetProperty("visits").GetInt32()));
         var late = body.GetProperty("counts").EnumerateArray().Where(c => c.GetProperty("check").GetString() == "late_entry").ToList();
         Assert.Equal((await FindingsAsync("late_entry")).Count, late.Sum(c => c.GetProperty("count").GetInt32()));

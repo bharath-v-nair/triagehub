@@ -75,6 +75,19 @@ export const routes: Routes = [
     loadComponent: () => import('./features/data-assistant/data-screen').then((m) => m.DataScreen),
   },
   {
+    path: 'quality',
+    title: 'Data quality',
+    canMatch: [roleGuard(ROUTE_ROLES.quality)],
+    loadComponent: () => import('./features/research/quality-screen').then((m) => m.QualityScreen),
+  },
+  {
+    path: 'queries',
+    title: 'Data queries',
+    canMatch: [roleGuard(ROUTE_ROLES.queries)],
+    loadComponent: () =>
+      import('./features/research/site-queries-screen').then((m) => m.SiteQueriesScreen),
+  },
+  {
     // The UI kit specimen (docs/design/DESIGN.md): no patient data, so no sign-in; full screen like a kiosk.
     path: 'kit',
     title: 'UI kit',

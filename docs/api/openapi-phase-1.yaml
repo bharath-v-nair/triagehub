@@ -1825,9 +1825,17 @@ components:
         value: { type: string, nullable: true, description: The right value; only with `corrected` }
     DataQuality:
       type: object
-      required: [refreshedAt, checks, totals, counts]
+      required: [refreshedAt, sites, checks, totals, counts]
       properties:
         refreshedAt: { type: string, format: date-time, nullable: true }
+        sites:
+          type: array
+          items:
+            type: object
+            required: [siteId, code]
+            properties:
+              siteId: { type: string, format: uuid }
+              code: { type: string }
         checks:
           type: array
           items:

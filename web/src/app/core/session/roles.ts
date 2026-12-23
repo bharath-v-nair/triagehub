@@ -94,6 +94,9 @@ export const ROUTE_ROLES = {
   ],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
   data: ['Doctor', 'Admin'],
+  // Research data (ADR 0033): the analyst's checks and questions, and the site office's answers.
+  quality: ['Analyst', 'Biostatistician'],
+  queries: ['DEO', 'HospitalManager'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** Device kinds that are a paired TV (no staff sign-in). */
@@ -156,7 +159,8 @@ export function rerouteAfterRefresh(
 export const RAIL: readonly {
   path: keyof typeof ROUTE_ROLES;
   label: string;
-  icon: 'register' | 'activity' | 'stethoscope' | 'gauge' | 'chart' | 'database';
+  icon:
+    'register' | 'activity' | 'stethoscope' | 'gauge' | 'chart' | 'database' | 'shield' | 'file';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
@@ -164,6 +168,8 @@ export const RAIL: readonly {
   { path: 'ops', label: 'Live ops', icon: 'gauge' },
   { path: 'overview', label: 'Overview', icon: 'chart' },
   { path: 'data', label: 'Pilot data', icon: 'database' },
+  { path: 'quality', label: 'Data checks', icon: 'shield' },
+  { path: 'queries', label: 'Data queries', icon: 'file' },
 ];
 
 const AREA: Record<string, string> = {

@@ -1,0 +1,133 @@
+<p class="done" role="status">{{ done() }}</p>
+@if (problem(); as text) {
+  <div class="alert" data-tone="warning" role="alert">
+    <svg thIcon="alert"></svg>
+    <p>{{ text }}</p>
+  </div>
+}
+@if (queries()) {
+  <section class="panel" aria-labelledby="sq-open">
+    <div class="panel-head">
+      <h2 id="sq-open" class="panel-title">To answer</h2>
+      <span class="hint num">{{ open().length }}</span>
+    </div>
+    <ul>
+      @for (q of open(); track q.query.id) {
+        <li [attr.data-query]="q.query.id">
+          <div class="visit">
+            <span class="token num">{{ q.token ?? '–' }}</span>
+            <span class="what">
+              <b>{{ q.query.question }}</b>
+              <span class="hint">
+                {{ checkLabel(q.query.check) }} · now
+                {{ doubtful(q.query.check, q.query.field, q.query.oldValue) }}
+                @if (q.arrivedAt) {
+                  · arrived {{ dayTime(q.arrivedAt) }}
+                }
+              </span>
+            </span>
+            @if (current() !== q.query.id) {
+              <button
+                type="button"
+                class="btn btn-outline"
+                [attr.aria-label]="'Answer for token ' + q.token"
+                (click)="start(q.query.id)"
+              >
+                Answer
+              </button>
+            }
+          </div>
+          @if (current() === q.query.id) {
+            <form (submit)="save($event, q)">
+              <fieldset>
+                <legend class="sr-only">Answer</legend>
+                @for (a of answersFor(q.query.check); track a.answer) {
+                  <div class="option">
+                    <label>
+                      <input
+                        type="radio"
+                        name="answer"
+                        [value]="a.answer"
+                        [checked]="answer() === a.answer"
+                        (change)="choose(a.answer)"
+                      />
+                      {{ a.label }}
+                    </label>
+                    @if (a.answer === 'corrected') {
+                      @let i = input();
+                      @if (i?.kind === 'code') {
+                        <select
+                          class="input"
+                          [attr.aria-label]="a.label"
+                          [value]="typed()"
+                          (change)="choose('corrected'); typed.set(value($event))"
+                        >
+                          <option value="">Choose…</option>
+                          @for (o of i.options; track o[0]) {
+                            <option [value]="o[0]" [selected]="typed() === o[0]">{{ o[1] }}</option>
+                          }
+                        </select>
+                      } @else if (i?.kind === 'number') {
+                        <input
+                          class="input num"
+                          inputmode="decimal"
+                          autocomplete="off"
+                          [attr.aria-label]="a.label"
+                          [value]="typed()"
+                          (input)="choose('corrected'); typed.set(value($event))"
+                        />
+                        <span>{{ i.unit }}</span>
+                      } @else if (i) {
+                        <input
+                          class="input"
+                          type="datetime-local"
+                          [attr.aria-label]="a.label"
+                          [value]="typed()"
+                          (input)="choose('corrected'); typed.set(value($event))"
+                        />
+                      }
+                    }
+                  </div>
+                }
+              </fieldset>
+              <div class="actions">
+                <button type="submit" class="btn btn-primary" [disabled]="busy() || !ready()">
+                  Send answer
+                </button>
+                <button type="button" class="btn btn-outline" (click)="current.set(null)">
+                  Cancel
+                </button>
+              </div>
+            </form>
+          }
+        </li>
+      } @empty {
+        <li class="hint">No questions to answer.</li>
+      }
+    </ul>
+  </section>
+
+  @if (sent().length) {
+    <section class="panel" aria-labelledby="sq-sent">
+      <div class="panel-head">
+        <h2 id="sq-sent" class="panel-title">Waiting for the study team</h2>
+        <span class="hint num">{{ sent().length }}</span>
+      </div>
+      <ul>
+        @for (q of sent(); track q.query.id) {
+          <li>
+            <div class="visit">
+              <span class="token num">{{ q.token ?? '–' }}</span>
+              <span class="what">
+                <span>{{ q.query.question }}</span>
+                <b>{{ answerText(q.query) }}</b>
+              </span>
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+} @else if (!problem()) {
+  <p class="hint">Loading…</p>
+}

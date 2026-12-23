@@ -3652,6 +3652,11 @@ export interface components {
         DataQuality: {
             /** Format: date-time */
             refreshedAt: string | null;
+            sites: {
+                /** Format: uuid */
+                siteId: string;
+                code: string;
+            }[];
             checks: {
                 code: string;
                 /** @enum {string} */
