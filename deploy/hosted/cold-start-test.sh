@@ -44,14 +44,16 @@ pilot_data() {
   xsrf="$(awk '$6 == "__Host-th_xsrf" { print $7 }' "$jar")"
   "${c[@]}" -o /dev/null -H "X-XSRF-TOKEN: $xsrf" -X POST -d '{"kind":"laptop"}' "$base/api/v1/try/device"
   "${c[@]}" -o /dev/null -H "X-XSRF-TOKEN: $xsrf" -X POST -d '{"role":"Doctor"}' "$base/api/v1/try/session"
+  # The report signs in to the database as the analyst, so a wrong password shows here; an empty week is a good answer.
   "${c[@]}" "$base/api/v1/ai/data/status" | jq -r .available
+  "${c[@]}" "$base/api/v1/ai/data/report?week=12" | jq -r .outcome | sed 's/^ran$/empty/'
   rm -f "$jar"
 }
 expect_pilot_data() {
   local got
-  got="$(pilot_data)"
-  [[ "$got" == "$1" ]] || { echo "FAIL: pilot data available is '$got', expected $1" >&2; exit 1; }
-  echo "ok  pilot data available: $got"
+  got="$(pilot_data | paste -sd ' ' -)"
+  [[ "$got" == "$1" ]] || { echo "FAIL: pilot data (available, report) is '$got', expected $1" >&2; exit 1; }
+  echo "ok  pilot data (available, report): $got"
 }
 
 echo "== Cold start on an empty database, without the optional analyst password"
@@ -60,7 +62,7 @@ if ! deploy/hosted/smoke.sh http://localhost:10080; then docker logs --tail 80 t
 logs="$(docker logs th-hosted-test-app 2>&1)"
 grep -E "^Database:|^Feature off:|Live feed:" <<<"$logs" || true
 grep -q "^Feature off: pilot data" <<<"$logs" || { echo "FAIL: no log line for the missing analyst password" >&2; exit 1; }
-expect_pilot_data false
+expect_pilot_data "false unavailable"
 
 echo "== Restart with the analyst password: the same commit skips migrations and seed, the live feed backfills without doubling"
 docker rm -f th-hosted-test-app > /dev/null
@@ -69,7 +71,7 @@ if ! deploy/hosted/smoke.sh http://localhost:10080; then docker logs --tail 80 t
 # Logs captured first: grep -q stops reading early, and under pipefail the SIGPIPE to docker logs would fail the check.
 logs="$(docker logs th-hosted-test-app 2>&1)"
 grep -q "already migrated and seeded" <<<"$logs" || { echo "FAIL: restart migrated again" >&2; exit 1; }
-expect_pilot_data true
+expect_pilot_data "true empty"
 # Each arrival registered once: the backfill after a restart rewrote nothing (a second write would add a second token).
 dupes="$(docker exec th-hosted-test-db psql -qtA -U postgres -d demo -c "select (select count(*) from registration.arrival) - (select count(*) from platform.outbox where type = 'ArrivalRegistered')")"
 [[ "$dupes" == "0" ]] || { echo "FAIL: arrivals and their registration events differ by $dupes after restart" >&2; exit 1; }

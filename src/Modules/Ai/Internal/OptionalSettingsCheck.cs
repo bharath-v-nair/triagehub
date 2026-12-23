@@ -19,7 +19,7 @@ internal sealed partial class OptionalSettingsCheck(DatabaseConnections connecti
 
         if (options.KeyMissing)
         {
-            FeatureOff(log, "AI suggestions", "Ai__ApiKey");
+            FeatureOff(log, "All AI features (voice vitals, protocol assistant, data questions)", "Ai__ApiKey");
         }
 
         return Task.CompletedTask;

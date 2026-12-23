@@ -40,6 +40,7 @@ internal static class DataOutcomes
     public const string Timeout = "timeout";
     public const string Failed = "failed";
     public const string Unavailable = "unavailable";
+    public const string NoModel = "The data assistant is not set up on this server. The weekly report still works.";
     public const string Off = "off";
     public const string OverBudget = "over_budget";
 }
@@ -75,6 +76,8 @@ internal sealed partial class DataAssistant(
 
     /// <summary>Whether this server can read the pilot data at all: without the analyst connection nothing here can work.</summary>
     public DataStatus Status => connections.HasAnalyst ? new(true, null) : new(false, DataMessages.NotAvailable);
+
+    private string OffMessage => options.KeyMissing ? DataMessages.NoModel : DataMessages.Off;
 
     public async Task<DataDraft> AskAsync(AiCaller caller, string question, CancellationToken cancellationToken)
     {
@@ -112,7 +115,7 @@ internal sealed partial class DataAssistant(
             : null;
         var (outcome, message) = result switch
         {
-            { Outcome: AiOutcome.Off } => (DataOutcomes.Off, DataMessages.Off),
+            { Outcome: AiOutcome.Off } => (DataOutcomes.Off, OffMessage),
             { Outcome: AiOutcome.OverBudget } => (DataOutcomes.OverBudget, DataMessages.OverBudget),
             { Outcome: AiOutcome.Fallback, Failure: AiFailure.Invalid } => (DataOutcomes.NoSafeQuery, DataMessages.NoSafeQuery),
             { Outcome: AiOutcome.Fallback } => (DataOutcomes.Unavailable, DataMessages.Unavailable),
@@ -150,7 +153,7 @@ internal sealed partial class DataAssistant(
         var check = SqlGuard.Check(sql);
         var on = options.Mode != AiMode.Off && await switches.IsOnAsync(caller.SiteId, AiFeatures.DataAssistant, cancellationToken);
         var run = !connections.HasAnalyst ? Nothing(DataOutcomes.Unavailable, DataMessages.NotAvailable)
-            : !on ? Nothing(DataOutcomes.Off, DataMessages.Off)
+            : !on ? Nothing(DataOutcomes.Off, OffMessage)
             : !check.Allowed ? Nothing(DataOutcomes.NoSafeQuery, DataMessages.NoSafeQuery)
             : null;
         if (run is null)

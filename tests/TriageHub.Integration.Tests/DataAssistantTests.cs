@@ -176,7 +176,8 @@ public sealed class DataAssistantTests(PilotBDatabase pilot) : IClassFixture<Pil
         var logs = new LogCapture();
         await using var api = new ApiFactory(pilot.Database.App, pilot.Database.System,
             settings: new Dictionary<string, string> { ["Ai:Mode"] = "Live", ["Ai:ApiKey"] = "" }, logs: logs, analystConnectionString: pilot.Database.Analyst);
-        Assert.Equal(DataOutcomes.Off, (await WithAsync(api, a => a.AskAsync(NewCaller(), "Zones?", Cancel))).Outcome);
+        var asked = await WithAsync(api, a => a.AskAsync(NewCaller(), "Zones?", Cancel));
+        Assert.Equal((DataOutcomes.Off, DataMessages.NoModel), (asked.Outcome, asked.Message));
         Assert.Single(logs.Lines, l => l.Contains("Feature off:", StringComparison.Ordinal) && l.Contains("Ai__ApiKey", StringComparison.Ordinal));
     }
 
