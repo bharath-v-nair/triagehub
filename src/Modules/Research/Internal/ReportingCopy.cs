@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
 using TriageHub.BuildingBlocks.Auditing;
 using TriageHub.BuildingBlocks.Persistence;
@@ -15,10 +16,28 @@ internal sealed record RefreshRun(string Reason, DateTimeOffset FinishedAt, int 
 /// see the old copy until the new one commits, and a failed refresh leaves the old copy in place. Pseudonyms are kept, so a
 /// record has the same research id in every refresh. It reads clinical tables and never writes one.
 /// </summary>
-internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider time)
+internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider time, IHostApplicationLifetime lifetime)
 {
+    private readonly Lock _gate = new();
+    private Task<RefreshRun>? _manual;
+
+    /// <summary>A refresh asked for by a person is still running.</summary>
+    public bool Refreshing => _manual is { IsCompleted: false };
+
+    /// <summary>
+    /// Starts a refresh that outlives the request, or joins the one already running: a request holds an idle transaction that
+    /// PostgreSQL ends after 30 s, so a long refresh must not depend on it.
+    /// </summary>
+    public Task<RefreshRun> StartAsync(RequestActor requestedBy)
+    {
+        lock (_gate)
+        {
+            return Refreshing ? _manual! : _manual = Task.Run(() => RefreshAsync("manual", requestedBy, lifetime.ApplicationStopping));
+        }
+    }
+
     // Two refreshes at once would insert the same rows twice: the second waits here, then rebuilds.
-    private const string Lock = "select pg_advisory_xact_lock(hashtext('research.refresh'))";
+    private const string OneAtATime = "select pg_advisory_xact_lock(hashtext('research.refresh'))";
 
     private const string Pseudonyms = """
         insert into research.pseudonym (source_id, kind)
@@ -28,7 +47,8 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
         on conflict (source_id) do nothing
         """;
 
-    // The first triage (seq 1): the trial measures arrival to first triage. A vital that is not a number is null. Age is in
+    // The first triage by clinical time, not by receipt (seq): an offline tablet's first triage can arrive after a re-triage. A
+    // reason is due only for a lowering, with "incomplete" as Yellow (ADR 0023; also written in LoweringCounts). A vital that is not a number is null. Age is in
     // whole years on the day, then a 5-year band. No name, phone, address, UHID, birth date, staff id, token or free text.
     private const string Rows = """
         insert into analytics.research_visit
@@ -41,15 +61,21 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
                research.vital(t.inputs, 'systolicBp'), research.vital(t.inputs, 'temperatureC'),
                coalesce(t.inputs -> 'temperatureNotMeasured' = 'true'::jsonb, false),
                t.suggested_zone, t.confirmed_zone,
-               coalesce(t.confirmed_zone <> t.suggested_zone and nullif(trim(t.override_reason), '') is null and t.override_reason_code is null, false),
+               coalesce(((t.suggested_zone = 'red' and t.confirmed_zone <> 'red')
+                         or (t.suggested_zone in ('yellow', 'incomplete') and t.confirmed_zone = 'green'))
+                        and nullif(trim(t.override_reason), '') is null and nullif(trim(t.override_note), '') is null
+                        and coalesce(t.override_reason_code, 'other') in ('other', 'clinical_judgement'), false),
                (select count(*) from triage.triage n where n.site_id = a.site_id and n.arrival_id = a.id)::int,
                s.first_doctor_at, d.kind, d.at
           from registration.arrival a
           join registration.patient pt on pt.id = a.patient_id
           join research.pseudonym v on v.source_id = a.id
           join research.pseudonym person on person.source_id = a.patient_id
-          left join trial.site_mode_period p on p.site_id = a.site_id and a.token_day between p.planned_starts_on and p.planned_ends_on
-          left join triage.triage t on t.site_id = a.site_id and t.arrival_id = a.id and t.seq = 1
+          left join lateral (select m.period_index, m.planned_mode from trial.site_mode_period m
+                              where m.site_id = a.site_id and a.token_day between m.planned_starts_on and m.planned_ends_on
+                              order by m.period_index desc limit 1) p on true
+          left join lateral (select f.* from triage.triage f where f.site_id = a.site_id and f.arrival_id = a.id
+                              order by f.clinical_at, f.seq limit 1) t on true
           left join triage.arrival_state s on s.arrival_id = a.id
           left join triage.disposition d on d.arrival_id = a.id
           cross join lateral (select coalesce(extract(year from age(a.token_day, pt.birth_date))::int, pt.age_estimate_years) as age) g
@@ -68,7 +94,7 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
         }
 
         var started = time.GetUtcNow();
-        await ExecuteAsync(transaction, Lock, cancel);
+        await ExecuteAsync(transaction, OneAtATime, cancel);
         await ExecuteAsync(transaction, Pseudonyms, cancel);
         await ExecuteAsync(transaction, "delete from analytics.research_visit", cancel);
         var rows = await ExecuteAsync(transaction, Rows, cancel);

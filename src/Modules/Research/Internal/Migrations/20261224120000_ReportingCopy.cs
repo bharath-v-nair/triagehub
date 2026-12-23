@@ -84,7 +84,9 @@ namespace TriageHub.Modules.Research.Internal.Migrations
             migrationBuilder.Sql($"""
                 do $do$
                 begin
-                  if exists (select from pg_roles where rolname = '{AnalystRole}') then
+                  if not exists (select from pg_roles where rolname = '{AnalystRole}') then
+                    raise warning 'Role {AnalystRole} is missing: nobody can read the reporting copy. Create the role, then migrate Research down, Ai down past DataAssistantViews, Ai up, Research up (or reset a local volume).';
+                  else
                     grant select on analytics.research_visit to {AnalystRole};
                     create policy analyst_read on analytics.research_visit for select to {AnalystRole}
                       using (current_setting('app.scope', true) = 'all');
@@ -97,7 +99,7 @@ namespace TriageHub.Modules.Research.Internal.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("drop table analytics.research_visit; drop table research.refresh_run; drop table research.pseudonym; drop function research.vital(jsonb, text);");
+            migrationBuilder.Sql("drop table if exists analytics.research_visit; drop table research.refresh_run; drop table research.pseudonym; drop function research.vital(jsonb, text);");
             migrationBuilder.RevokeSchemaFromRuntimeRoles("research");
         }
     }

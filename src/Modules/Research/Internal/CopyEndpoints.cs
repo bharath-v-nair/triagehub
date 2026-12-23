@@ -49,6 +49,8 @@ internal static class ResearchAccess
 /// <summary>The reporting copy's state (when, how many rows per site) and the refresh on demand.</summary>
 internal static class CopyEndpoints
 {
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(15);
+
     internal sealed record SiteRows(Guid SiteId, long Rows, DateOnly FirstDay, DateOnly LastDay);
 
     public static void Map(IEndpointRouteBuilder api)
@@ -68,7 +70,15 @@ internal static class CopyEndpoints
             return ResearchAccess.Forbidden();
         }
 
-        await copy.RefreshAsync("manual", actor, cancel);
+        // Most refreshes finish while the person waits. A longer one goes on, and the screen reads the state until it is done.
+        var refresh = copy.StartAsync(actor);
+        if (await Task.WhenAny(refresh, Task.Delay(Wait, cancel)) != refresh)
+        {
+            cancel.ThrowIfCancellationRequested();
+            return TypedResults.Accepted("/api/v1/research/copy", await DescribeAsync(copy, connections, cancel));
+        }
+
+        await refresh;
         return TypedResults.Ok(await DescribeAsync(copy, connections, cancel));
     }
 
@@ -78,6 +88,6 @@ internal static class CopyEndpoints
         var sites = await connections.ReadCopyAsync(
             "select site_id, count(*), min(day), max(day) from analytics.research_visit group by site_id order by site_id",
             r => new SiteRows(r.GetGuid(0), r.GetInt64(1), r.GetFieldValue<DateOnly>(2), r.GetFieldValue<DateOnly>(3)), cancel);
-        return new { refreshedAt = last?.FinishedAt, reason = last?.Reason, rows = last?.Rows ?? 0, sites };
+        return new { refreshedAt = last?.FinishedAt, reason = last?.Reason, rows = last?.Rows ?? 0, refreshing = copy.Refreshing, sites };
     }
 }

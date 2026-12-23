@@ -85,7 +85,8 @@ plantedErrors:
   impossible_vital: 0.005
   late_entry: 0.01
   phone_skip_reason_missing: 0.005
-  override_reason_missing: 0.005
+  # Only a Yellow suggestion can carry this one (about a third of arrivals), so about 0.5% of arrivals have it.
+  override_reason_missing: 0.015
 
 dispositionMix:
   label: example

@@ -108,10 +108,19 @@ Schema `ai`, owned by the Ai module (`AiDbContext`, migration bundle `29-ai`; AD
 | `suggestion_review` **[site]** | id, site_id, call_id (FK), feature, field, decision (accepted, edited, rejected), staff_id, reviewed_at; unique (call_id, field) | the suggestion ledger: what the person who asked did with each field the call suggested (`call.fields`); acceptance rate = accepted ÷ reviewed; append-only |
 | `feature_switch` **[site]** | site_id, feature (PK together), enabled, reason (code: incident, cost, evaluation, maintenance, other), changed_by, changed_at | per-site kill switch; no row = `Ai:FeaturesOnByDefault` (default false: a site opts in); history in the audit log; read on every call (no cache), so a change applies to the next call |
 
+### research (ADR 0033)
+Schema `research`, owned by the Research module (`ResearchDbContext`, migration bundle `29-research`); the copy itself is in schema `analytics`. Columns: `docs/lld/phase-2.md` §2 and §3.
+
+| Table | Columns | Notes |
+|---|---|---|
+| `analytics.research_visit` **[site]** | one de-identified row per arrival, all sites | rebuilt nightly and on demand by the system role; read only by `triagehub_analyst` under the all-sites scope; no grant for the app role |
+| `research.pseudonym` | source_id (PK), kind (visit, person), research_id (random, unique) | the linkage key: system role only; never updated or deleted |
+| `research.refresh_run` | id, reason (nightly, manual), requested_by, started_at, finished_at, row_count | append-only |
+
 ## Later phases (entity level)
 | Phase | Entities |
 |---|---|
-| 2 Trial & research | `data_query` (record, raised_by, status, answer); `data_freeze` (id, cutoff, criteria, schema/dictionary/SAP versions, row counts, manifest with SHA-256 per file, query status, locked_by, previous_freeze_id, unlock reason); `export_log`; `data_dictionary_field`; `report_run` (kind, period, file, sent_to); `training_case`; `site_readiness_item`; `safety_review_item` (override / under-triage / delay flags); reporting-copy views: `rpt.arrival`, `rpt.triage`, `rpt.disposition`, `rpt.site_period`, `rpt.consent` (pseudonymous ids, banded age; exact dates kept in the access-controlled trial release because shifting dates can move a record into the wrong period, R13) |
+| 2 Trial & research | `data_query` (record, raised_by, status, answer); `data_freeze` (id, cutoff, criteria, schema/dictionary/SAP versions, row counts, manifest with SHA-256 per file, query status, locked_by, previous_freeze_id, unlock reason); `export_log`; `data_dictionary_field`; `report_run` (kind, period, file, sent_to); `training_case`; `site_readiness_item`; `safety_review_item` (override / under-triage / delay flags); reporting copy: built, see research above |
 | 3 Resilience | conflict resolution screen on the Phase 1 `sync_conflict` table; `backup_run`; `incident` |
 | 4 AI | (`ai.call`, `ai.suggestion_review`, `ai.feature_switch` built in AI0, above); `eval_run`, `eval_case`; `kb_document`, `kb_chunk` (embeddings, pgvector) for the help assistant; `voice_intake` (audio ref, transcript, WER sample flag) |
 | 5 Story | none (content only) |

@@ -1493,6 +1493,36 @@ paths:
           description: The outcome to show
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /research/copy:
+    get:
+      tags: [Research]
+      summary: 'The reporting copy: when it was refreshed and how many rows each site has (ADR 0033)'
+      description: Data analyst or biostatistician (central roles). No other role.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportingCopy' }
+          description: The state of the copy; refreshedAt is null before the first refresh
+        '403': { $ref: '#/components/responses/Problem' }
+  /research/copy/refresh:
+    post:
+      tags: [Research]
+      summary: 'Rebuild the reporting copy now (ADR 0033)'
+      description: >
+        Data analyst or biostatistician. The old copy stays readable until the new one is complete. Also runs every night at 02:00 IST.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportingCopy' }
+          description: The state after the refresh
+        '202':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportingCopy' }
+          description: Still running after 15 seconds; read the state until refreshing is false
+        '403': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     session:
@@ -1595,6 +1625,24 @@ components:
       headers:
         Idempotent-Replayed: { schema: { type: boolean } }
   schemas:
+    ReportingCopy:
+      type: object
+      required: [refreshedAt, reason, rows, refreshing, sites]
+      properties:
+        refreshedAt: { type: [string, 'null'], format: date-time }
+        reason: { type: [string, 'null'], enum: [nightly, manual, null] }
+        rows: { type: integer }
+        refreshing: { type: boolean, description: A refresh asked for by a person is still running }
+        sites:
+          type: array
+          items:
+            type: object
+            required: [siteId, rows, firstDay, lastDay]
+            properties:
+              siteId: { type: string, format: uuid }
+              rows: { type: integer }
+              firstDay: { type: string, format: date }
+              lastDay: { type: string, format: date }
     DataDraft:
       type: object
       required: [draftId, outcome, sql, explanation, message]

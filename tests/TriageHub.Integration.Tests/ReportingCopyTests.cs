@@ -95,12 +95,97 @@ public sealed class ReportingCopyTests(ReportingCopyTests.Environment env) : ICl
               join analytics.research_visit v on v.research_id = p.research_id
               join registration.arrival a on a.id = p.source_id
               left join triage.triage t on t.arrival_id = a.id and t.seq = 1
+              join registration.patient pt on pt.id = a.patient_id
+              join research.pseudonym who on who.source_id = a.patient_id
+              left join trial.site_mode_period m on m.site_id = a.site_id and a.token_day between m.planned_starts_on and m.planned_ends_on
              where (v.site_id, v.arrived_at) is distinct from (a.site_id, a.arrived_at)
                 or (v.zone, v.suggested_zone, v.triaged_at) is distinct from (t.confirmed_zone, t.suggested_zone, t.clinical_at)
+                or v.person_id <> who.research_id or extract(isodow from v.week_start) <> 1 or v.day - v.week_start not between 0 and 6
+                or (v.period_index, v.site_mode) is distinct from (m.period_index, m.planned_mode)
+                or coalesce(extract(year from age(a.token_day, pt.birth_date))::int, pt.age_estimate_years)
+                     not between split_part(replace(v.age_band, '90+', '90-200'), '-', 1)::int and split_part(replace(v.age_band, '90+', '90-200'), '-', 2)::int
                 or v.spo2 is distinct from (t.inputs ->> 'spo2')::numeric or v.temperature_c is distinct from (t.inputs ->> 'temperatureC')::numeric
             """));
         Assert.Equal("0", await env.Session.ScalarAsync("select count(*) from analytics.research_visit where age_band !~ '^([0-9]+-[0-9]+|90\\+)$'"));
     }
+
+    [Fact]
+    public async Task Only_a_lowering_without_a_reason_is_a_missing_reason()
+    {
+        await RefreshAsync();
+        Assert.Equal(
+            await env.Session.ScalarAsync("select count(*) from triage.triage where seq = 1 and 'override_reason_missing' = any (validation_flags)"),
+            await env.Session.ScalarAsync("select count(*) from analytics.research_visit where override_reason_missing"));
+        Assert.NotEqual("0", await env.Session.ScalarAsync("select count(*) from analytics.research_visit where override_reason_missing"));
+        Assert.Equal("0", await env.Session.ScalarAsync(
+            "select count(*) from analytics.research_visit where override_reason_missing and suggested_zone = 'green'"));
+    }
+
+    [Fact]
+    public async Task An_offline_first_triage_received_after_a_re_triage_is_still_the_first_and_overlapping_periods_give_one_row()
+    {
+        await RefreshAsync();
+        var visit = await env.Session.ScalarAsync("""
+            select v.research_id from analytics.research_visit v join research.pseudonym p on p.research_id = v.research_id
+              join triage.triage t on t.arrival_id = p.source_id where v.triage_count = 1 and v.period_index is not null order by v.research_id limit 1
+            """);
+        await using var connection = new NpgsqlConnection(env.Session.Database.Superuser);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using (var command = new NpgsqlCommand($"""
+            create temp table late as select t.* from triage.triage t join research.pseudonym p on p.source_id = t.arrival_id where p.research_id = '{visit}';
+            update late set id = gen_random_uuid(), seq = 2, clinical_at = clinical_at - interval '1 minute', inputs = inputs || jsonb_build_object('spo2', 'not a number');
+            alter table late drop column vitals_complete;
+            """, connection))
+        {
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        var columns = await env.Session.ScalarAsync("""
+            select string_agg(quote_ident(column_name), ', ') from information_schema.columns
+             where table_schema = 'triage' and table_name = 'triage' and is_generated = 'NEVER' and is_identity = 'NO'
+            """);
+        await using (var command = new NpgsqlCommand($"""
+            insert into triage.triage ({columns}) select {columns} from late;
+            insert into trial.site_mode_period (site_id, period_index, planned_mode, planned_starts_on, planned_ends_on, is_synthetic)
+            select v.site_id, 99, 'training', v.day, v.day, true from analytics.research_visit v where v.research_id = '{visit}';
+            """, connection))
+        {
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        try
+        {
+            await RefreshAsync();
+            Assert.Equal("2|99|t|t", await env.Session.ScalarAsync($"""
+                select concat_ws('|', v.triage_count, v.period_index, v.spo2 is null,
+                         v.triaged_at = (select min(t.clinical_at) from triage.triage t join research.pseudonym p on p.source_id = t.arrival_id where p.research_id = v.research_id))
+                  from analytics.research_visit v where v.research_id = '{visit}'
+                """));
+        }
+        finally
+        {
+            await using var undo = new NpgsqlCommand("delete from triage.triage t using late where t.id = late.id; delete from trial.site_mode_period where period_index = 99", connection);
+            await undo.ExecuteNonQueryAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task Refreshes_asked_for_at_the_same_time_all_succeed_and_leave_one_row_per_arrival()
+    {
+        var browser = await SignedInAsync("Analyst", null);
+        var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => browser.PostAsync(Refresh)));
+        Assert.All(answers, a => Assert.True(a.IsSuccessStatusCode));
+        Assert.Equal(await env.Session.ScalarAsync("select count(*) from registration.arrival where not is_training"),
+            await env.Session.ScalarAsync("select count(*) from analytics.research_visit"));
+    }
+
+    [Theory]
+    [InlineData("Analyst", "/api/v1/board")]
+    [InlineData("Biostatistician", "/api/v1/board")]
+    [InlineData("Analyst", "/api/v1/patients/search?name=Anu")]
+    [InlineData("Biostatistician", "/api/v1/patients/search?name=Anu")]
+    public async Task A_researcher_cannot_open_a_patient_screen(string role, string path) =>
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await SignedInAsync(role, null)).GetAsync(path)).StatusCode);
 
     [Fact]
     public async Task The_read_only_role_reads_the_copy_for_all_sites_and_nothing_behind_it()

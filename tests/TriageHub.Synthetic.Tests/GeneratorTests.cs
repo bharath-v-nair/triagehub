@@ -99,7 +99,8 @@ public partial class GeneratorTests
         Assert.All(lowered, t => Assert.Equal(("yellow", "green"), (t.Suggested, t.Confirmed)));
         Assert.True(lowered.Select(t => t.OverrideReasonCode).Distinct().Count() >= 2, "only one reason used");
         // clinical_judgement and other need a note (ADR 0023 §4); the others carry none.
-        Assert.All(lowered, t => Assert.Equal(t.OverrideReasonCode is "clinical_judgement" or "other", t.OverrideNote is not null));
+        Assert.All(lowered.Where(t => !t.Flags.Contains("override_reason_missing")),
+            t => Assert.Equal(t.OverrideReasonCode is "clinical_judgement" or "other", t.OverrideNote is not null));
     }
 
     [Fact]
@@ -221,7 +222,9 @@ public partial class GeneratorTests
         var triages = arrivals.Where(a => a.Triage is not null).Select(a => a.Triage!).ToArray();
 
         Assert.Equal(["green", "incomplete", "red", "yellow"], triages.Select(t => t.Suggested).Distinct().Order());
-        Assert.Contains(arrivals, a => a.Zone == "black");
+        // A death is rare (about 1 in 100 arrivals), so one 8-hour window can have none: look at three.
+        Assert.Contains(Enumerable.Range(0, 3).SelectMany(n => new Generator(Parameters.Load(), SharedPool, Outputs.DefaultSeed + (ulong)n)
+            .Arrivals(Parameters.Load().Profile("demo"), Now)), a => a.Zone == "black");
         Assert.Contains(triages, t => t.Path == InputPath.MissingInput);
         Assert.Contains(triages, t => t.OverrideReason is not null && t.Confirmed != t.Suggested && t.Suggested != "incomplete");
         Assert.NotEmpty(generator.Manifest);
@@ -287,7 +290,7 @@ public partial class GeneratorTests
             yield return "late_entry";
         }
 
-        if (t.Confirmed != t.Suggested && t.OverrideReason is null && t.OverrideReasonCode is null)
+        if (t.Confirmed != t.Suggested && t.OverrideReason is null && t.OverrideNote is null && t.OverrideReasonCode is null or "other")
         {
             yield return "override_reason_missing";
         }

@@ -26,7 +26,7 @@
 ## 3. `analytics.research_visit`
 `research_id, person_id, site_id, day, week_start, arrived_at, period_index, site_mode, mode_of_arrival, sex, age_band, brought_dead, unknown_patient, phone_reason_missing, triaged_at, received_at, respiratory_rate, spo2, heart_rate, systolic_bp, temperature_c, temperature_not_measured, suggested_zone, zone, override_reason_missing, triage_count, first_doctor_at, disposition, disposition_at`.
 
-The triage columns are those of the **first** triage (`seq` = 1), because the trial measures arrival to first triage. Training arrivals are left out. A vital that is not a number in the source is null.
+The triage columns are those of the **first** triage by clinical time, because the trial measures arrival to first triage. `seq` counts in order of receipt, so an offline tablet's first triage can have a higher `seq` than a re-triage. The S8 overview still uses `seq` = 1; the two differ only for such a visit. Training arrivals are left out. A vital that is not a number in the source is null.
 
 ## 4. Check catalogue
 | Code | Kind | Rule |
@@ -34,7 +34,7 @@ The triage columns are those of the **first** triage (`seq` = 1), because the tr
 | `temperature_missing` | missing | triaged, no temperature, not marked "not measured" |
 | `respiratory_rate_missing`, `spo2_missing`, `heart_rate_missing`, `systolic_bp_missing` | missing | triaged, no value |
 | `phone_reason_missing` | missing | no phone and no reason for it |
-| `override_reason_missing` | missing | zone differs from the suggested zone, no reason |
+| `override_reason_missing` | missing | zone lowered with no reason: no code, or a code that needs a note and has none (ADR 0023; raising needs no reason) |
 | `spo2_impossible` | impossible | outside 0 to 100 |
 | `respiratory_rate_impossible`, `heart_rate_impossible`, `systolic_bp_impossible`, `temperature_impossible` | impossible | outside 0–100 /min, 0–300 /min, 0–300 mmHg, 25–45 °C |
 | `triage_before_arrival` | impossible | first triage before arrival |
@@ -51,6 +51,8 @@ Limits are data-entry limits, not clinical ones. They never touch a zone.
 | `GET /queries`, `POST /queries`, `POST /queries/{id}/close`, `POST /queries/{id}/return` | Analyst, Biostatistician |
 | `GET /site-queries`, `POST /site-queries/{id}/answer` | DEO, Nurse, Doctor, HospitalManager at the site |
 | `GET /freezes`, `POST /freezes`, `GET /freezes/{id}/files/{name}`, `GET /downloads` | Analyst, Biostatistician |
+
+A refresh runs apart from the request: the answer is 200 when it ends within 15 seconds, else 202, and the screen reads the state until `refreshing` is false. Two people who ask at once share one refresh.
 
 Any other role gets 403. The analyst and biostatistician get 403 from every patient endpoint, tested both ways.
 
