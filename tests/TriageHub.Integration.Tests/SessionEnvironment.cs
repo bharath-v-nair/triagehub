@@ -99,6 +99,15 @@ public sealed class SessionEnvironment(PostgresFixture postgres) : IAsyncLifetim
         return id;
     }
 
+    /// <summary>A new staff member with a central role, signed in on a laptop.</summary>
+    internal async Task<Browser> CentralAsync(string role)
+    {
+        var staff = await NewStaffAsync(role, null, TotpSecret);
+        var (browser, _) = await DeviceBrowserAsync(Site1, "laptop");
+        var signIn = await browser.SignInAsync(UserName(staff), totp: TotpAt(Clock.GetUtcNow()));
+        return signIn.IsSuccessStatusCode ? browser : throw new InvalidOperationException($"Sign-in as {role} failed: {signIn.StatusCode}");
+    }
+
     internal async Task<string> ScalarAsync(string sql) => Convert.ToString(await Sql.ScalarAsync<object>(Database.Superuser, sql)) ?? "";
 
     internal static string UserName(Guid staffId) => $"user.{staffId:N}";

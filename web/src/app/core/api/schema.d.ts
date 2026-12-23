@@ -3213,10 +3213,137 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/research/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data quality: how many records each check finds, by site and week (ADR 0033)
+         * @description Data analyst or biostatistician. Error counts are exact; they count data faults, not patients' characteristics.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The check catalogue, the records checked and the findings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataQuality"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/quality/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The records one check finds, newest first (ADR 0033)
+         * @description Data analyst or biostatistician. Pseudonymous ids only. Each read is audited.
+         */
+        get: {
+            parameters: {
+                query: {
+                    check: string;
+                    siteId?: string;
+                    /** @description Monday of the week */
+                    week?: string;
+                    page?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of up to 100 records */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QualityFindings"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DataQuality: {
+            /** Format: date-time */
+            refreshedAt: string | null;
+            checks: {
+                code: string;
+                /** @enum {string} */
+                kind: "missing" | "impossible" | "late" | "duplicate";
+                field: string;
+            }[];
+            totals: {
+                /** Format: uuid */
+                siteId: string;
+                /** Format: date */
+                weekStart: string;
+                visits: number;
+                triaged: number;
+            }[];
+            counts: {
+                check: string;
+                /** Format: uuid */
+                siteId: string;
+                /** Format: date */
+                weekStart: string;
+                count: number;
+            }[];
+        };
+        QualityFindings: {
+            total: number;
+            page: number;
+            findings: {
+                /** Format: uuid */
+                researchId: string;
+                /** Format: uuid */
+                siteId: string;
+                /** Format: date-time */
+                arrivedAt: string;
+                /** @description The doubtful value as text; null when it is missing */
+                value: string | null;
+            }[];
+        };
         ReportingCopy: {
             /** Format: date-time */
             refreshedAt: string | null;

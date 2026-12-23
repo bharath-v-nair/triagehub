@@ -41,7 +41,13 @@ The triage columns are those of the **first** triage by clinical time, because t
 | `late_entry` | late | received more than 60 minutes after the triage time |
 | `duplicate_registration` | duplicate | same person registered again at the site within 30 minutes |
 
+The checks read values and never the validation flags. A patient who truly comes back within 30 minutes is also found by `duplicate_registration`; the site answers "separate visits" (`confirmed`).
+
 Limits are data-entry limits, not clinical ones. They never touch a zone.
+
+Score on the `study` demo data (default seed, 1 July to 24 October 2026, 6,511 arrivals; `QualityTests`, 24 Dec 2026): **226 errors planted, 226 found, 2 false alarms**. Both false alarms are patients who came back within 30 minutes. The four other missing vitals (194 records) are gaps the generator leaves on purpose for the fail-safe rules; the checks found those too.
+
+The `study` profile (`tools/Synthetic/parameters.yaml`) loads 1 in 20 arrivals of the whole trial at all seven sites, up to yesterday, each stay finished. The live `demo` profile holds 8 hours only, so it has no weeks or periods to check.
 
 ## 5. API (`/api/v1/research`)
 | Method and path | Roles |
