@@ -29,6 +29,9 @@ What we do so that a known hole in a library, a base image or a header does not 
 4. If no fixed version exists: pin or exclude the vulnerable code path, record it in an ADR or the PR, and re-check weekly (the Monday scans do this).
 5. Transitive packages: the fix is a version bump in `Directory.Packages.props` or an npm `overrides` entry, with a test that still passes.
 
+**Overrides in force** (each hides later pins from npm, so remove it when its line says so):
+- `web`: `vite` 8.3.8 (GHSA-p4f5-76q4-ffq7) and `semver` 7.8.6 (GHSA-rfgr-cjwv-66j6), because `@angular/build` 22.2.x pins the vulnerable versions exactly. Remove both when `@angular/build` and `@angular/cli` move to 22.3.1 or later.
+
 Regular (non-security) Dependabot PRs follow the same path. Minor and patch updates are grouped to keep the count low. Major updates arrive alone and get a human read.
 
 ## Worm-style npm attacks
