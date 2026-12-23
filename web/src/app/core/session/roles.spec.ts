@@ -170,8 +170,8 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
   it.each([
     [['DEO'], ['Register']],
     [['Nurse'], ['Triage', 'Board']],
-    [['Doctor'], ['Triage', 'Board']],
-    [['Admin'], ['Live ops', 'Overview']],
+    [['Doctor'], ['Triage', 'Board', 'Pilot data']],
+    [['Admin'], ['Live ops', 'Overview', 'Pilot data']],
     [['HospitalManager'], ['Live ops']],
     [['Coordinator'], ['Overview']],
     [[], []],

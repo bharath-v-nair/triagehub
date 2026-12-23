@@ -92,6 +92,8 @@ export const ROUTE_ROLES = {
     'FieldCoordinator',
     'Admin',
   ],
+  // The data assistant (ADR 0032): de-identified pilot data, one site.
+  data: ['Doctor', 'Admin'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** Device kinds that are a paired TV (no staff sign-in). */
@@ -150,17 +152,18 @@ export function rerouteAfterRefresh(
   return path === '/' || path === '/signin' ? homeFor(fresh) : rerouteFor(url, fresh);
 }
 
-/** The screens a role may open, in rail order: only its own (ADR 0019 §6). Admin also sees the overview. */
+/** The screens a role may open, in rail order: only its own (ADR 0019 §6). Admin also sees the overview; ADR 0032 adds the pilot data. */
 export const RAIL: readonly {
   path: keyof typeof ROUTE_ROLES;
   label: string;
-  icon: 'register' | 'activity' | 'stethoscope' | 'gauge' | 'chart';
+  icon: 'register' | 'activity' | 'stethoscope' | 'gauge' | 'chart' | 'database';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
   { path: 'board', label: 'Board', icon: 'stethoscope' },
   { path: 'ops', label: 'Live ops', icon: 'gauge' },
   { path: 'overview', label: 'Overview', icon: 'chart' },
+  { path: 'data', label: 'Pilot data', icon: 'database' },
 ];
 
 const AREA: Record<string, string> = {

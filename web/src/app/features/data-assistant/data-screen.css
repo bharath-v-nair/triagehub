@@ -1,0 +1,129 @@
+/* "Ask the pilot data" in direction D: the SQL reads like a document to check, the one filled button is the next step.
+   No zone colours: a zone here is a word in a result, not a patient's state. */
+:host {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 24px 24px;
+}
+p,
+h2,
+h3,
+dl,
+dd,
+ul,
+pre {
+  margin: 0;
+}
+.source span {
+  padding: 2px 8px;
+  border: 1px dashed var(--input);
+  border-radius: var(--radius-sm);
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.ask,
+.query {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+}
+.ask-label {
+  font-weight: 600;
+}
+.ask-box {
+  padding: 8px 12px;
+  min-height: 4.5rem;
+  resize: vertical;
+}
+.ask-row,
+.approve {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.over {
+  color: var(--alert-warning-fg);
+  font-weight: 600;
+}
+.asked {
+  font-size: var(--text-section);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Exactly the stored text: wrapped, never reformatted, because this is what the person approves. */
+.sql {
+  max-height: 22rem;
+  overflow: auto;
+  padding: 12px 16px;
+  border-left: 3px solid var(--foreground);
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--density-small);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sql:focus-visible,
+.scroll:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.state {
+  font-weight: 600;
+}
+.notes {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  list-style: none;
+}
+.scroll {
+  max-height: 28rem;
+  overflow: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th {
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  box-shadow: inset 0 -1px 0 var(--border);
+  color: var(--muted-foreground);
+  font-size: var(--density-small);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+th,
+td {
+  padding: 8px 16px;
+}
+td {
+  height: var(--density-row);
+  border-top: 1px solid var(--border);
+}
+.n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
