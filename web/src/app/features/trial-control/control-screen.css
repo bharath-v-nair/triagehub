@@ -40,13 +40,13 @@ ul {
   letter-spacing: -0.01em;
   line-height: 1.15;
 }
-.rule {
+.promise {
   display: flex;
   align-items: center;
   gap: 8px;
   max-width: 46ch;
 }
-.rule svg {
+.promise svg {
   flex: none;
   width: 18px;
   height: 18px;
@@ -204,6 +204,7 @@ tbody tr {
 .today {
   width: 2px;
   background: var(--foreground);
+  outline: 1px solid var(--background);
 }
 .drift {
   font-size: var(--density-small);
@@ -223,32 +224,39 @@ tbody tr {
 .state[data-state='due'] {
   border: 2px solid var(--foreground);
 }
-.key {
+.marks {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
   font-size: var(--density-small);
 }
-.key li {
+.marks li {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.key i {
+.marks i {
   height: 12px;
   width: 16px;
   border: 1px solid var(--input);
   background: var(--muted);
 }
-.key .k-on {
+.marks .k-on {
   background: var(--primary);
 }
-.key .k-locked {
+.marks .k-planned {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--primary) 45%, transparent) 0 2px,
+    transparent 2px 5px
+  );
+}
+.marks .k-locked {
   width: 0;
   border: 0;
   border-left: 3px double var(--foreground);
 }
-.key .k-now {
+.marks .k-now {
   width: 2px;
   border: 0;
   background: var(--foreground);
