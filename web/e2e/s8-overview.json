@@ -150,7 +150,7 @@
           "arrivals": 3471,
           "doorToTriageMinutes": 9,
           "lowering": {
-            "triages": 589,
+            "triages": 583,
             "lowered": 19,
             "reasons": {
               "remeasured_normal": 8,
@@ -486,7 +486,7 @@
         "triaged": 74,
         "doorToTriageMinutes": 12,
         "seenByDoctor": 65,
-        "doorToDoctorMinutes": 48
+        "doorToDoctorMinutes": 46
       },
       "last7Days": {
         "days": 7,
@@ -579,7 +579,7 @@
           "arrivals": 1770,
           "doorToTriageMinutes": 12,
           "lowering": {
-            "triages": 371,
+            "triages": 354,
             "lowered": 12,
             "reasons": {
               "remeasured_normal": 2,
@@ -722,7 +722,7 @@
           "arrivals": 1626,
           "doorToTriageMinutes": 23,
           "lowering": {
-            "triages": 333,
+            "triages": 321,
             "lowered": 0,
             "reasons": {
               "remeasured_normal": 0,

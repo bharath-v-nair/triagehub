@@ -21,6 +21,7 @@
     <ProjectReference Include="../Modules/Integration/TriageHub.Modules.Integration.csproj" />
     <ProjectReference Include="../Modules/Ops/TriageHub.Modules.Ops.csproj" />
     <ProjectReference Include="../Modules/Registration/TriageHub.Modules.Registration.csproj" />
+    <ProjectReference Include="../Modules/Research/TriageHub.Modules.Research.csproj" />
     <ProjectReference Include="../Modules/Rules/TriageHub.Modules.Rules.csproj" />
     <ProjectReference Include="../Modules/Triage/TriageHub.Modules.Triage.csproj" />
     <ProjectReference Include="../Modules/Trial/TriageHub.Modules.Trial.csproj" />

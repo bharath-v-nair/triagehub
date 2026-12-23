@@ -68,7 +68,7 @@ container runs it (`deploy/hosted/`, ADR 0021); it stops when the container slee
   (brought dead, died in ED).
 - **Fail-safe paths:** a missing vital, an unexpected airway value or an impossible SpO2. None of them ever produces Green.
 - **Planted errors**, each listed in the manifest: `temperature_missing`, `impossible_vital`, `late_entry` (synced
-  2–6 h late, offline), `phone_skip_reason_missing`, `override_reason_missing`. Planted overrides only ever raise urgency.
+  2–6 h late, offline), `phone_skip_reason_missing`, `override_reason_missing`. The last one is a Yellow lowered to Green with no reason (raising needs none, ADR 0023); Red is never lowered.
 - **Lowered zones (ADR 0023):** a nurse sometimes lowers a Yellow suggestion to Green with a reason code
   (`remeasured_normal`, `normal_for_patient`, …; a note with `clinical_judgement` and `other`), so the overview's lowering
   rate is not zero. Never a Red suggestion (only a doctor may lower Red) and never on a fail-safe path.
