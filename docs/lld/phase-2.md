@@ -1,0 +1,58 @@
+# Phase 2 low-level design: research data (steps 2.6 to 2.8)
+
+24 Dec 2026. Decisions and reasons: ADR 0033. The rest of Phase 2 is added here when it is built.
+
+## 1. The analyst's work, step by step
+| Step | Screen | What the system does |
+|---|---|---|
+| Receive | S14 | Refreshes the reporting copy nightly and on demand; shows its time and rows per site |
+| Check | S14 | Runs the check catalogue; counts by site, week and field |
+| Query | S14 | Raises a data query on one record and field; the site answers; the analyst closes |
+| Clean | S14 | Applies answered corrections to the copy at the next refresh |
+| Freeze | S15 | Writes a locked, dated set of files with SHA-256 |
+| Hand over | S15 | CSV files, data dictionary, codebook, manifest; download log |
+
+## 2. Data
+| Table | Columns | Who |
+|---|---|---|
+| `analytics.research_visit` **[site]** | see §3 | system writes; `triagehub_analyst` reads all sites |
+| `research.pseudonym` | source_id (PK), kind (visit, person), research_id (unique) | system only |
+| `research.refresh_run` | id, reason (nightly, manual), requested_by, started_at, finished_at, rows | system writes |
+| `research.data_query` **[site]** | id, research_id, site_id, check_code, field, old_value, question, status, raised_by, raised_at, answer, new_value, answered_by, answered_at, closed_by, closed_at | system writes for central roles; the site's app scope answers |
+| `research.freeze` | id, number, label, cutoff, criteria jsonb, counts jsonb, open_queries, previous_id, created_by, created_at | insert only |
+| `research.freeze_file` | freeze_id, name, rows, bytes, sha256, content | insert only |
+| `research.download` | id, freeze_id, file, staff_id, at | insert only |
+
+## 3. `analytics.research_visit`
+`research_id, person_id, site_id, day, week_start, arrived_at, period_index, site_mode, mode_of_arrival, sex, age_band, brought_dead, unknown_patient, phone_reason_missing, triaged_at, received_at, respiratory_rate, spo2, heart_rate, systolic_bp, temperature_c, temperature_not_measured, suggested_zone, zone, override_reason_missing, triage_count, first_doctor_at, disposition, disposition_at`.
+
+The triage columns are those of the **first** triage (`seq` = 1), because the trial measures arrival to first triage. Training arrivals are left out. A vital that is not a number in the source is null.
+
+## 4. Check catalogue
+| Code | Kind | Rule |
+|---|---|---|
+| `temperature_missing` | missing | triaged, no temperature, not marked "not measured" |
+| `respiratory_rate_missing`, `spo2_missing`, `heart_rate_missing`, `systolic_bp_missing` | missing | triaged, no value |
+| `phone_reason_missing` | missing | no phone and no reason for it |
+| `override_reason_missing` | missing | zone differs from the suggested zone, no reason |
+| `spo2_impossible` | impossible | outside 0 to 100 |
+| `respiratory_rate_impossible`, `heart_rate_impossible`, `systolic_bp_impossible`, `temperature_impossible` | impossible | outside 0–100 /min, 0–300 /min, 0–300 mmHg, 25–45 °C |
+| `triage_before_arrival` | impossible | first triage before arrival |
+| `late_entry` | late | received more than 60 minutes after the triage time |
+| `duplicate_registration` | duplicate | same person registered again at the site within 30 minutes |
+
+Limits are data-entry limits, not clinical ones. They never touch a zone.
+
+## 5. API (`/api/v1/research`)
+| Method and path | Roles |
+|---|---|
+| `GET /copy`, `POST /copy/refresh` | Analyst, Biostatistician |
+| `GET /quality`, `GET /quality/findings` | Analyst, Biostatistician |
+| `GET /queries`, `POST /queries`, `POST /queries/{id}/close`, `POST /queries/{id}/return` | Analyst, Biostatistician |
+| `GET /site-queries`, `POST /site-queries/{id}/answer` | DEO, Nurse, Doctor, HospitalManager at the site |
+| `GET /freezes`, `POST /freezes`, `GET /freezes/{id}/files/{name}`, `GET /downloads` | Analyst, Biostatistician |
+
+Any other role gets 403. The analyst and biostatistician get 403 from every patient endpoint, tested both ways.
+
+## 6. Build order
+1. Module, copy, pseudonyms, refresh. 2. Checks, the scoring test and the `study` demo profile (a small sample of every trial day). 3. Data queries. 4. S14 for the analyst and the site. 5. Freezes, dictionary, download log. 6. S15, demo sign-in for the analyst.

@@ -1,0 +1,107 @@
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using TriageHub.BuildingBlocks.Auditing;
+using TriageHub.BuildingBlocks.Persistence;
+using TriageHub.BuildingBlocks.Platform;
+
+namespace TriageHub.Modules.Research.Internal;
+
+/// <summary>One finished refresh of the reporting copy.</summary>
+internal sealed record RefreshRun(string Reason, DateTimeOffset FinishedAt, int Rows);
+
+/// <summary>
+/// Rebuilds <c>analytics.research_visit</c> from the clinical tables (ADR 0033) in one transaction as the system role: readers
+/// see the old copy until the new one commits, and a failed refresh leaves the old copy in place. Pseudonyms are kept, so a
+/// record has the same research id in every refresh. It reads clinical tables and never writes one.
+/// </summary>
+internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider time)
+{
+    // Two refreshes at once would insert the same rows twice: the second waits here, then rebuilds.
+    private const string Lock = "select pg_advisory_xact_lock(hashtext('research.refresh'))";
+
+    private const string Pseudonyms = """
+        insert into research.pseudonym (source_id, kind)
+        select a.id, 'visit' from registration.arrival a where not a.is_training
+        union
+        select a.patient_id, 'person' from registration.arrival a where not a.is_training
+        on conflict (source_id) do nothing
+        """;
+
+    // The first triage (seq 1): the trial measures arrival to first triage. A vital that is not a number is null. Age is in
+    // whole years on the day, then a 5-year band. No name, phone, address, UHID, birth date, staff id, token or free text.
+    private const string Rows = """
+        insert into analytics.research_visit
+        select v.research_id, person.research_id, a.site_id, a.token_day, date_trunc('week', a.token_day)::date, a.arrived_at,
+               p.period_index, p.planned_mode, a.mode_of_arrival, pt.sex,
+               case when g.age is null then null when g.age >= 90 then '90+' else (g.age / 5 * 5) || '-' || (g.age / 5 * 5 + 4) end,
+               coalesce(a.brought_dead_flag, false), pt.is_unknown, pt.phone is null and a.phone_skip_reason is null,
+               t.clinical_at, t.received_at,
+               research.vital(t.inputs, 'respiratoryRate'), research.vital(t.inputs, 'spo2'), research.vital(t.inputs, 'heartRate'),
+               research.vital(t.inputs, 'systolicBp'), research.vital(t.inputs, 'temperatureC'),
+               coalesce(t.inputs -> 'temperatureNotMeasured' = 'true'::jsonb, false),
+               t.suggested_zone, t.confirmed_zone,
+               coalesce(t.confirmed_zone <> t.suggested_zone and nullif(trim(t.override_reason), '') is null and t.override_reason_code is null, false),
+               (select count(*) from triage.triage n where n.site_id = a.site_id and n.arrival_id = a.id)::int,
+               s.first_doctor_at, d.kind, d.at
+          from registration.arrival a
+          join registration.patient pt on pt.id = a.patient_id
+          join research.pseudonym v on v.source_id = a.id
+          join research.pseudonym person on person.source_id = a.patient_id
+          left join trial.site_mode_period p on p.site_id = a.site_id and a.token_day between p.planned_starts_on and p.planned_ends_on
+          left join triage.triage t on t.site_id = a.site_id and t.arrival_id = a.id and t.seq = 1
+          left join triage.arrival_state s on s.arrival_id = a.id
+          left join triage.disposition d on d.arrival_id = a.id
+          cross join lateral (select coalesce(extract(year from age(a.token_day, pt.birth_date))::int, pt.age_estimate_years) as age) g
+         where not a.is_training
+        """;
+
+    public async Task<RefreshRun> RefreshAsync(string reason, RequestActor? requestedBy, CancellationToken cancel)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var transaction = services.GetRequiredService<RequestTransaction>();
+        await transaction.BeginSystemAsync(cancel);
+        if (requestedBy?.StaffId is { } staffId)
+        {
+            services.GetRequiredService<RequestActor>().Set(staffId, requestedBy.Role ?? "", requestedBy.DeviceId);
+        }
+
+        var started = time.GetUtcNow();
+        await ExecuteAsync(transaction, Lock, cancel);
+        await ExecuteAsync(transaction, Pseudonyms, cancel);
+        await ExecuteAsync(transaction, "delete from analytics.research_visit", cancel);
+        var rows = await ExecuteAsync(transaction, Rows, cancel);
+        var finished = time.GetUtcNow();
+        await using (var log = transaction.CreateCommand(
+            "insert into research.refresh_run (id, reason, requested_by, started_at, finished_at, row_count) values ($1, $2, $3, $4, $5, $6)",
+            services.GetRequiredService<IIdGenerator>().NewId(), reason,
+            new NpgsqlParameter { Value = (object?)requestedBy?.StaffId ?? DBNull.Value, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Uuid }, started, finished, rows))
+        {
+            await log.ExecuteNonQueryAsync(cancel);
+        }
+
+        await services.GetRequiredService<AuditWriter>().WriteAsync(
+            [new AuditEntry("research.refresh", "analytics.research_visit", null, null, null, new JsonObject { ["reason"] = reason, ["rows"] = rows })], cancel);
+        await transaction.CommitAsync(cancel);
+        return new(reason, finished, rows);
+    }
+
+    /// <summary>The last finished refresh, or null before the first one.</summary>
+    public async Task<RefreshRun?> LastAsync(CancellationToken cancel)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var transaction = scope.ServiceProvider.GetRequiredService<RequestTransaction>();
+        await transaction.BeginSystemAsync(cancel);
+        await using var command = transaction.CreateCommand("select reason, finished_at, row_count from research.refresh_run order by finished_at desc limit 1");
+        await using var reader = await command.ExecuteReaderAsync(cancel);
+        return await reader.ReadAsync(cancel) ? new(reader.GetString(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt32(2)) : null;
+    }
+
+    private static async Task<int> ExecuteAsync(RequestTransaction transaction, string sql, CancellationToken cancel)
+    {
+        await using var command = transaction.CreateCommand(sql);
+        command.CommandTimeout = 300;
+        return await command.ExecuteNonQueryAsync(cancel);
+    }
+}
