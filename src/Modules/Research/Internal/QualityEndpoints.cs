@@ -29,7 +29,7 @@ internal static class QualityEndpoints
     private static readonly string CountsSql = $"""
         select c.code, v.site_id, v.week_start, count(*)
           from analytics.research_visit v
-          cross join lateral (values {string.Join(", ", Checks.All.Select(c => $"('{c.Code}', {c.Rule})"))}) c (code, hit)
+          cross join lateral (values {string.Join(", ", Checks.All.Select(c => $"('{c.Code}', {c.Found})"))}) c (code, hit)
          where c.hit
          group by 1, 2, 3
          order by 1, 2, 3
@@ -76,7 +76,7 @@ internal static class QualityEndpoints
         }
 
         var number = page ?? 1;
-        var where = $"where {found.Rule} and ($1 is null or v.site_id = $1) and ($2 is null or v.week_start = $2)";
+        var where = $"where {found.Found} and ($1 is null or v.site_id = $1) and ($2 is null or v.week_start = $2)";
         object[] Filters() =>
         [
             new NpgsqlParameter { Value = (object?)siteId ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Uuid },

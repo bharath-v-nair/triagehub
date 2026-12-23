@@ -1,0 +1,51 @@
+using TriageHub.BuildingBlocks.Persistence;
+
+namespace TriageHub.Modules.Research.Internal;
+
+/// <summary>
+/// Applies closed answers to the reporting copy (ADR 0033): after every rebuild, and at once when a query is closed. Running it
+/// twice changes nothing. The clinical record keeps its value; the query and the audit log hold both.
+/// </summary>
+internal static class Corrections
+{
+    // For one field asked about twice, the last answer counts. "not available" for an impossible value removes the value: it is
+    // known to be wrong. A corrected time for a late entry is the triage time.
+    private const string Sql = """
+        with last as (
+          select distinct on (q.research_id, q.field) q.research_id, q.field, q.check_code, q.answer, q.new_value
+            from research.data_query q where q.status = 'closed' order by q.research_id, q.field, q.answered_at desc),
+        fix as (
+          select research_id,
+                 max(new_value) filter (where field = 'temperature_c') as temperature_c,
+                 max(new_value) filter (where field = 'respiratory_rate') as respiratory_rate,
+                 max(new_value) filter (where field = 'spo2') as spo2,
+                 max(new_value) filter (where field = 'heart_rate') as heart_rate,
+                 max(new_value) filter (where field = 'systolic_bp') as systolic_bp,
+                 max(new_value) filter (where field in ('triaged_at', 'received_at')) as triaged_at,
+                 coalesce(array_agg(field) filter (where answer = 'not_available' and check_code like '%\_impossible'), '{}') as unknown,
+                 bool_or(field = 'phone_reason' and answer = 'corrected') as phone_reason,
+                 bool_or(field = 'override_reason' and answer = 'corrected') as override_reason,
+                 bool_or(answer = 'duplicate') as duplicate
+            from last group by research_id),
+        done as (select research_id, array_agg(distinct check_code) as checks from research.data_query where status = 'closed' group by research_id)
+        update analytics.research_visit v
+           set temperature_c = case when 'temperature_c' = any (f.unknown) then null else coalesce(f.temperature_c::numeric, v.temperature_c) end,
+               respiratory_rate = case when 'respiratory_rate' = any (f.unknown) then null else coalesce(f.respiratory_rate::numeric, v.respiratory_rate) end,
+               spo2 = case when 'spo2' = any (f.unknown) then null else coalesce(f.spo2::numeric, v.spo2) end,
+               heart_rate = case when 'heart_rate' = any (f.unknown) then null else coalesce(f.heart_rate::numeric, v.heart_rate) end,
+               systolic_bp = case when 'systolic_bp' = any (f.unknown) then null else coalesce(f.systolic_bp::numeric, v.systolic_bp) end,
+               triaged_at = coalesce(f.triaged_at::timestamptz, v.triaged_at),
+               phone_reason_missing = v.phone_reason_missing and not f.phone_reason,
+               override_reason_missing = v.override_reason_missing and not f.override_reason,
+               duplicate_confirmed = f.duplicate,
+               resolved_checks = d.checks
+          from fix f join done d using (research_id)
+         where v.research_id = f.research_id
+        """;
+
+    public static async Task ApplyAsync(RequestTransaction system, CancellationToken cancel)
+    {
+        await using var command = system.CreateCommand(Sql);
+        await command.ExecuteNonQueryAsync(cancel);
+    }
+}

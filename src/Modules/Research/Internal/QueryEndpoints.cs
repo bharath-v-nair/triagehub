@@ -1,0 +1,236 @@
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using TriageHub.BuildingBlocks.Auditing;
+using TriageHub.BuildingBlocks.Persistence;
+using TriageHub.BuildingBlocks.Platform;
+
+namespace TriageHub.Modules.Research.Internal;
+
+/// <summary>
+/// Data queries (ADR 0033): the analyst asks a site about one record that a check found; the site answers with a code or a checked
+/// value; the analyst closes it or sends it back. Every step is audited, an answer with the old and the new value.
+/// </summary>
+internal static class QueryEndpoints
+{
+    private const int MaxQuestion = 300;
+    private const int MaxRows = 500;
+
+    private static readonly string[] SiteRoles = ["DEO", "Nurse", "Doctor", "HospitalManager"];
+
+    internal sealed record RaiseBody(Guid ResearchId, string? Check, string? Question);
+
+    internal sealed record ReturnBody(string? Question);
+
+    internal sealed record AnswerBody(string? Answer, string? Value);
+
+    internal sealed record DataQuery(Guid Id, Guid SiteId, Guid ResearchId, string Check, string Field, string? OldValue, string Question, string Status,
+        DateTimeOffset RaisedAt, string? Answer, string? NewValue, DateTimeOffset? AnsweredAt, DateTimeOffset? ClosedAt);
+
+    /// <summary>What the site sees: the token and time that lead staff to the paper or the screen of that visit.</summary>
+    internal sealed record SiteQuery(DataQuery Query, string? Token, DateTimeOffset? ArrivedAt);
+
+    private const string Columns =
+        "q.id, q.site_id, q.research_id, q.check_code, q.field, q.old_value, q.question, q.status, q.raised_at, q.answer, q.new_value, q.answered_at, q.closed_at";
+
+    public static void Map(IEndpointRouteBuilder api)
+    {
+        api.MapGet("/research/queries", ListAsync);
+        api.MapPost("/research/queries", RaiseAsync).AllowWithoutIdempotencyKey();
+        api.MapPost("/research/queries/{id:guid}/close", CloseAsync).AllowWithoutIdempotencyKey();
+        api.MapPost("/research/queries/{id:guid}/return", ReturnAsync).AllowWithoutIdempotencyKey();
+        api.MapGet("/research/site-queries", SiteListAsync);
+        api.MapPost("/research/site-queries/{id:guid}/answer", AnswerAsync).AllowWithoutIdempotencyKey();
+    }
+
+    private static async Task<IResult> ListAsync(RequestSession session, RequestTransaction transaction, CancellationToken cancel) =>
+        session.IsResearcher() ? TypedResults.Ok(new { queries = await ReadAsync(transaction, "", cancel) }) : ResearchAccess.Forbidden();
+
+    private static async Task<IResult> RaiseAsync(RaiseBody body, RequestSession session, RequestActor actor, DatabaseConnections connections,
+        IServiceScopeFactory scopes, IIdGenerator ids, TimeProvider time, CancellationToken cancel)
+    {
+        if (!session.IsResearcher())
+        {
+            return ResearchAccess.Forbidden();
+        }
+
+        var question = (body.Question ?? "").Trim();
+        if (Checks.Find(body.Check) is not { } check || question.Length is 0 or > MaxQuestion)
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_query", "A check from the catalogue, and a question of 1 to 300 characters");
+        }
+
+        // Only a record the check finds now: the old value in the query is the one the copy holds, not one the browser sent.
+        var record = await connections.ReadCopyAsync($"select v.site_id, {check.Value} from analytics.research_visit v where v.research_id = $1 and {check.Found}",
+            r => (SiteId: r.GetGuid(0), Value: r.IsDBNull(1) ? null : r.GetString(1)), cancel, body.ResearchId);
+        if (record.Count == 0)
+        {
+            return Problems.Result(StatusCodes.Status404NotFound, "not_found", "This check does not find this record. Refresh the list.");
+        }
+
+        var id = ids.NewId();
+        var raised = await scopes.SystemWriteAsync(actor, async (system, audit) =>
+        {
+            await using var insert = system.CreateCommand("""
+                insert into research.data_query (id, site_id, research_id, check_code, field, old_value, question, status, raised_by, raised_at)
+                values ($1, $2, $3, $4, $5, $6, $7, 'open', $8, $9) on conflict do nothing
+                """, id, record[0].SiteId, body.ResearchId, check.Code, check.Field,
+                new NpgsqlParameter { Value = (object?)record[0].Value ?? DBNull.Value, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text },
+                question, session.StaffId!.Value, time.GetUtcNow());
+            if (await insert.ExecuteNonQueryAsync(cancel) == 0)
+            {
+                return false;
+            }
+
+            await audit.WriteAsync([Entry("research.query.raise", id, record[0].SiteId, null, new JsonObject { ["check"] = check.Code, ["value"] = record[0].Value })], cancel);
+            return true;
+        }, cancel);
+        return raised
+            ? TypedResults.Created($"/api/v1/research/queries/{id}", new { id })
+            : Problems.Result(StatusCodes.Status409Conflict, "already_asked", "The site already has an unfinished query about this");
+    }
+
+    private static Task<IResult> CloseAsync(Guid id, RequestSession session, RequestActor actor, IServiceScopeFactory scopes, TimeProvider time, CancellationToken cancel) =>
+        DecideAsync(id, "research.query.close", session, actor, scopes, async system =>
+        {
+            await using var close = system.CreateCommand("""
+                update research.data_query set status = 'closed', closed_by = $2, closed_at = $3 where id = $1 and status = 'answered' returning site_id
+                """, id, session.StaffId!.Value, time.GetUtcNow());
+            var site = (Guid?)await close.ExecuteScalarAsync(cancel);
+            if (site is not null)
+            {
+                await Corrections.ApplyAsync(system, cancel);
+            }
+
+            return site;
+        }, cancel);
+
+    private static async Task<IResult> ReturnAsync(Guid id, ReturnBody body, RequestSession session, RequestActor actor, IServiceScopeFactory scopes, CancellationToken cancel)
+    {
+        var question = (body.Question ?? "").Trim();
+        if (session.IsResearcher() && question.Length is 0 or > MaxQuestion)
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_query", "A question of 1 to 300 characters");
+        }
+
+        // The answer sent back stays in the audit log; the query is open again with the new question.
+        return await DecideAsync(id, "research.query.return", session, actor, scopes, async system =>
+        {
+            await using var command = system.CreateCommand("""
+                update research.data_query set status = 'open', question = $2, answer = null, new_value = null, answered_by = null, answered_at = null
+                 where id = $1 and status = 'answered' returning site_id
+                """, id, question);
+            return (Guid?)await command.ExecuteScalarAsync(cancel);
+        }, cancel);
+    }
+
+    private static async Task<IResult> DecideAsync(Guid id, string action, RequestSession session, RequestActor actor, IServiceScopeFactory scopes,
+        Func<RequestTransaction, Task<Guid?>> change, CancellationToken cancel)
+    {
+        if (!session.IsResearcher())
+        {
+            return ResearchAccess.Forbidden();
+        }
+
+        var done = await scopes.SystemWriteAsync(actor, async (system, audit) =>
+        {
+            if (await change(system) is not { } site)
+            {
+                return false;
+            }
+
+            await audit.WriteAsync([Entry(action, id, site, null, null)], cancel);
+            return true;
+        }, cancel);
+        return done ? TypedResults.NoContent() : Problems.Result(StatusCodes.Status409Conflict, "not_answered", "Only an answered query can be closed or sent back");
+    }
+
+    private static async Task<IResult> SiteListAsync(RequestSession session, RequestTransaction transaction, RequestActor actor, IServiceScopeFactory scopes, CancellationToken cancel)
+    {
+        if (!IsSiteStaff(session))
+        {
+            return SiteForbidden();
+        }
+
+        // Row-level security limits this to the site. The visit behind each query is found with the key, which only the system role reads.
+        var queries = await ReadAsync(transaction, "where q.status <> 'closed'", cancel);
+        var visits = queries.Count == 0 ? [] : await scopes.SystemWriteAsync(actor, async (system, _) =>
+        {
+            await using var command = system.CreateCommand("""
+                select p.research_id, a.token, a.arrived_at from research.pseudonym p join registration.arrival a on a.id = p.source_id
+                 where p.research_id = any ($1) and a.site_id = $2
+                """, queries.Select(q => q.ResearchId).ToArray(), session.SiteId!.Value);
+            await using var reader = await command.ExecuteReaderAsync(cancel);
+            var found = new Dictionary<Guid, (string Token, DateTimeOffset ArrivedAt)>();
+            while (await reader.ReadAsync(cancel))
+            {
+                found[reader.GetGuid(0)] = (reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2));
+            }
+
+            return found;
+        }, cancel);
+        return TypedResults.Ok(new
+        {
+            queries = queries.Select(q => visits.TryGetValue(q.ResearchId, out var v) ? new SiteQuery(q, v.Token, v.ArrivedAt) : new SiteQuery(q, null, null)),
+        });
+    }
+
+    private static async Task<IResult> AnswerAsync(Guid id, AnswerBody body, RequestSession session, RequestTransaction transaction, AuditWriter audit, TimeProvider time,
+        CancellationToken cancel)
+    {
+        if (!IsSiteStaff(session))
+        {
+            return SiteForbidden();
+        }
+
+        var query = (await ReadAsync(transaction, "where q.id = $1", cancel, id)).SingleOrDefault();
+        if (query is null)
+        {
+            return Problems.Result(StatusCodes.Status404NotFound, "not_found", "No data query with this id at this site");
+        }
+
+        if (Answers.Accept(query.Check, query.Field, body.Answer, body.Value, time.GetUtcNow()) is not { } accepted)
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_answer", "This answer or value is not possible for this question");
+        }
+
+        await using var update = transaction.CreateCommand("""
+            update research.data_query set status = 'answered', answer = $2, new_value = $3, answered_by = $4, answered_at = $5 where id = $1 and status = 'open'
+            """, id, accepted.Answer, new NpgsqlParameter { Value = (object?)accepted.NewValue ?? DBNull.Value, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text },
+            session.StaffId!.Value, time.GetUtcNow());
+        if (await update.ExecuteNonQueryAsync(cancel) == 0)
+        {
+            return Problems.Result(StatusCodes.Status409Conflict, "not_open", "Someone has already answered this query");
+        }
+
+        await audit.WriteAsync([Entry("research.query.answer", id, query.SiteId, new JsonObject { ["field"] = query.Field, ["value"] = query.OldValue },
+            new JsonObject { ["answer"] = accepted.Answer, ["value"] = accepted.NewValue })], cancel);
+        return TypedResults.NoContent();
+    }
+
+    private static bool IsSiteStaff(RequestSession session) => !session.IsCentral && session.Roles.Any(SiteRoles.Contains);
+
+    private static IResult SiteForbidden() => Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Site staff answer the data queries of their own site");
+
+    private static AuditEntry Entry(string action, Guid id, Guid site, JsonObject? before, JsonObject? after) => new(action, "research.data_query", id.ToString(), site, before, after);
+
+    private static async Task<List<DataQuery>> ReadAsync(RequestTransaction transaction, string where, CancellationToken cancel, params object?[] values)
+    {
+        await using var command = transaction.CreateCommand(
+            $"select {Columns} from research.data_query q {where} order by array_position(array['answered', 'open', 'closed'], q.status), q.raised_at desc, q.id limit {MaxRows}", values);
+        await using var reader = await command.ExecuteReaderAsync(cancel);
+        var rows = new List<DataQuery>();
+        while (await reader.ReadAsync(cancel))
+        {
+            string? Text(int i) => reader.IsDBNull(i) ? null : reader.GetString(i);
+            DateTimeOffset? Time(int i) => reader.IsDBNull(i) ? null : reader.GetFieldValue<DateTimeOffset>(i);
+            rows.Add(new(reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2), reader.GetString(3), reader.GetString(4), Text(5), reader.GetString(6), reader.GetString(7),
+                reader.GetFieldValue<DateTimeOffset>(8), Text(9), Text(10), Time(11), Time(12)));
+        }
+
+        return rows;
+    }
+}

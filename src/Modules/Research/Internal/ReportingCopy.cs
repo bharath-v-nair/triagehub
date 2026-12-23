@@ -98,6 +98,7 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
         await ExecuteAsync(transaction, Pseudonyms, cancel);
         await ExecuteAsync(transaction, "delete from analytics.research_visit", cancel);
         var rows = await ExecuteAsync(transaction, Rows, cancel);
+        await Corrections.ApplyAsync(transaction, cancel);
         var finished = time.GetUtcNow();
         await using (var log = transaction.CreateCommand(
             "insert into research.refresh_run (id, reason, requested_by, started_at, finished_at, row_count) values ($1, $2, $3, $4, $5, $6)",

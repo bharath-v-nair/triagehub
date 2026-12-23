@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using TriageHub.BuildingBlocks.Auditing;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
 
@@ -11,6 +13,21 @@ namespace TriageHub.Modules.Research.Internal;
 internal static class ResearchAccess
 {
     public static bool IsResearcher(this RequestSession session) => session.IsCentral && (session.InRole("Analyst") || session.InRole("Biostatistician"));
+
+    /// <summary>
+    /// One write (or one look-up with the pseudonym key) as the system role, in its own transaction, with this person as the audit
+    /// actor. The all-sites scope is read only (ADR 0006); the caller has checked the role first.
+    /// </summary>
+    public static async Task<T> SystemWriteAsync<T>(this IServiceScopeFactory scopes, RequestActor person, Func<RequestTransaction, AuditWriter, Task<T>> work, CancellationToken cancel)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var transaction = scope.ServiceProvider.GetRequiredService<RequestTransaction>();
+        await transaction.BeginSystemAsync(cancel);
+        scope.ServiceProvider.GetRequiredService<RequestActor>().Set(person.StaffId!.Value, person.Role ?? "", person.DeviceId);
+        var result = await work(transaction, scope.ServiceProvider.GetRequiredService<AuditWriter>());
+        await transaction.CommitAsync(cancel);
+        return result;
+    }
 
     public static IResult Forbidden() =>
         Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Research data is for the data analyst and the biostatistician");
