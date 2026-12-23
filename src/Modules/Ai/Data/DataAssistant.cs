@@ -24,6 +24,9 @@ internal sealed record DataDraft(Guid DraftId, string Outcome, string? Sql, stri
 internal sealed record DataRun(
     string Outcome, IReadOnlyList<string> Columns, IReadOnlyList<object?[]> Rows, bool Ordered, bool More, int HiddenCells, int HiddenRows, string? Message);
 
+/// <param name="Message">Why it is not available; null when it is.</param>
+internal sealed record DataStatus(bool Available, string? Message);
+
 /// <param name="Report">Null unless the outcome is <c>ran</c>.</param>
 internal sealed record DataReport(string Outcome, PilotWeekReport? Report, string? Message);
 
@@ -47,6 +50,7 @@ internal static class DataMessages
     public const string CannotAnswer = "The pilot data cannot answer this. Ask about arrivals, zones, times, incidents or protocol questions.";
     public const string NoSafeQuery = "No safe query for this question. Ask it in other words.";
     public const string Unavailable = "The data assistant is unavailable. The weekly report may still work.";
+    public const string NotAvailable = "Pilot data is not available on this server. The rest of TriageHub works as usual.";
     public const string Off = "The data assistant is off at this site. The weekly report still works.";
     public const string OverBudget = "The data assistant has reached today's limit. The weekly report still works.";
     public const string Empty = "No rows to show.";
@@ -69,10 +73,21 @@ internal sealed partial class DataAssistant(
 {
     public const int MaxQuestionChars = 300;
 
+    /// <summary>Whether this server can read the pilot data at all: without the analyst connection nothing here can work.</summary>
+    public DataStatus Status => connections.HasAnalyst ? new(true, null) : new(false, DataMessages.NotAvailable);
+
     public async Task<DataDraft> AskAsync(AiCaller caller, string question, CancellationToken cancellationToken)
     {
         var clock = Stopwatch.StartNew();
         var prompt = prompts.Active(AiFeatures.DataAssistant);
+        if (!connections.HasAnalyst)
+        {
+            // No draft could ever run, so no model call is paid for.
+            var refused = new LogRow("ask", DataOutcomes.Unavailable, clock) { PromptVersion = prompt.VersionLabel };
+            await LogAsync(caller, refused);
+            return new(refused.Id, DataOutcomes.Unavailable, null, null, DataMessages.NotAvailable);
+        }
+
         var check = new DraftCheck(question, prompt.Text);
         AiResult result;
         try
@@ -134,7 +149,8 @@ internal sealed partial class DataAssistant(
         // Checked again: the switch or the guard may have changed since the draft was written.
         var check = SqlGuard.Check(sql);
         var on = options.Mode != AiMode.Off && await switches.IsOnAsync(caller.SiteId, AiFeatures.DataAssistant, cancellationToken);
-        var run = !on ? Nothing(DataOutcomes.Off, DataMessages.Off)
+        var run = !connections.HasAnalyst ? Nothing(DataOutcomes.Unavailable, DataMessages.NotAvailable)
+            : !on ? Nothing(DataOutcomes.Off, DataMessages.Off)
             : !check.Allowed ? Nothing(DataOutcomes.NoSafeQuery, DataMessages.NoSafeQuery)
             : null;
         if (run is null)
@@ -175,6 +191,13 @@ internal sealed partial class DataAssistant(
     {
         var clock = Stopwatch.StartNew();
         DataReport report;
+        if (!connections.HasAnalyst)
+        {
+            report = new(DataOutcomes.Unavailable, null, DataMessages.NotAvailable);
+            await LogAsync(caller, new LogRow("report", report.Outcome, clock) { Week = week });
+            return report;
+        }
+
         try
         {
             var measures = await PilotReport.RunAsync(new DataQueryRunner(connections.Analyst), caller.SiteId, week, week, cancellationToken);

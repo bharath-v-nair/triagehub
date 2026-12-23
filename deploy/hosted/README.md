@@ -52,6 +52,12 @@ Never paste a password or connection string into a chat: it goes only into the p
 6. Turn on **Notify me when it fails** (email). Click **Create**.
 7. On a demo morning it starts pinging at 08:00, so the service is warm by 10:00. For an earlier demo, open the address yourself an hour before.
 
+### 4. A new setting on a service that already runs
+A variable added to `render.yaml` may not reach a service that already runs. Before the merge, add it by hand: `triagehub-demo` →
+**Environment** → **Add Environment Variable** (**Generate** for a password) → **Save**. An optional feature's setting must also be
+safe to miss: `start.sh` logs `Feature off: …`, the feature's screen says it is not available, and everything else starts.
+Today that is `TRIAGEHUB_ANALYST_PASSWORD` (Pilot data). Only the settings triage needs stop the start.
+
 ## Cold-start smoke (after a forced sleep)
 
 Force a cold start: Render → `triagehub-demo` → **Manual Deploy** → **Restart service** (or leave it unpinged for 20 minutes). Then:
