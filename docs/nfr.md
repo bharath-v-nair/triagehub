@@ -1,6 +1,6 @@
 # Non-functional requirements
 
-25 Oct 2026. Each requirement is a number with the test or monitor that proves it. "Prod" = KSDC production shape; "demo" = Mac / free link. Load figures assume **500 arrivals/day per site** (safe margin over the ~260/day estimate for TVM, `internal research notes`).
+25 Oct 2026. Each requirement is a number with the test or monitor that proves it. "Prod" = KSDC production shape; "demo" = Mac / free link. Load figures assume **500 arrivals/day per site** (safe margin over the ~260/day estimate for the largest site, `internal research notes`).
 
 ## Load model
 | Input | Value | Source |
@@ -10,7 +10,7 @@
 | Busiest hour | 2.5× the average hour, mornings | Kannur study, North India 09:00–12:00 |
 | Requests per arrival | ~60 (registration, 1–4 triages, board/list reads, display, sync) | estimate; replaced by measured value after Phase 1 |
 | **Planned peak** | **25 req/s** across all sites | 3,500/day × 2.5 ÷ 24 h × 60 ÷ 3,600 ≈ 6, ×4 safety for bursts |
-| Devices | ~8 per site (~56) + ~10 central; ~300 staff accounts | estimate, ask in meeting |
+| Devices | ~8 per site (~56) + ~10 central; ~300 staff accounts | estimate |
 | Data volume | 2 years × 7 sites ≈ 2.6 M arrivals, ~6 M triages | 3,500 × 730 |
 
 ## Requirements

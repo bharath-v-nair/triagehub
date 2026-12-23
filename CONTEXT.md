@@ -1,6 +1,6 @@
 # TriageHub glossary
 
-TriageHub records emergency-department (ED) triage at seven Kerala government medical colleges for an ICMR stepped-wedge trial. Clinical terms follow Kerala G.O.(Rt) No. 998/2020/H&FWD; trial terms follow the funded posts. No implementation details here: decisions live in `docs/adr/`.
+TriageHub records emergency-department (ED) triage at seven Kerala medical colleges in a stepped-wedge trial. Clinical terms follow Kerala G.O.(Rt) No. 998/2020/H&FWD; trial terms follow common research practice. No implementation details here: decisions live in `docs/adr/`.
 
 ## Patient journey
 
@@ -189,7 +189,7 @@ A complaint or finding (e.g. ongoing seizure, active bleeding) that raises the z
 ## Trial
 
 **Site**:
-One participating hospital's ED. Seven sites; the lead site is GMC Thiruvananthapuram.
+One participating hospital's ED. Seven sites; S01 is the lead site.
 _Avoid_: Hospital (when meaning the trial unit), centre, tenant
 
 **Site mode**:

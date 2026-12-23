@@ -23,7 +23,7 @@ flowchart LR
   EH[eHealth Kerala<br/>UHID directory<br/><i>fake adapter</i>]
   ABDM[ABDM / FHIR R4<br/><i>export only</i>]
   AI[AI providers<br/>DeepSeek, speech-to-text<br/><i>Phase 4, de-identified only</i>]
-  REP[DHS / DME, ICMR,<br/>ethics committee]
+  REP[DHS / DME, funder,<br/>ethics committee]
   DEO & NUR & DOC & MGR -->|HTTPS, own site only| TH
   TV -->|tokens only| TH
   PI & CSA & BIO & FC & ADM -->|HTTPS, cross-site by role| TH

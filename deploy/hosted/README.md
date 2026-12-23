@@ -50,7 +50,7 @@ Never paste a password or connection string into a chat: it goes only into the p
 5. Execution schedule: **Custom** → Minutes: every **10** (0, 10, 20, 30, 40, 50); Hours: **8 to 20**; every day, every month.
    (Wider hours run Neon's free compute out before the month ends: see the table above.)
 6. Turn on **Notify me when it fails** (email). Click **Create**.
-7. On a demo morning it starts pinging at 08:00, so the service is warm well before a 10:00 meeting. For an earlier demo, open the address yourself an hour before.
+7. On a demo morning it starts pinging at 08:00, so the service is warm by 10:00. For an earlier demo, open the address yourself an hour before.
 
 ## Cold-start smoke (after a forced sleep)
 

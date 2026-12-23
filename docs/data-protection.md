@@ -9,8 +9,8 @@
 ## 2. Roles
 | Role | Who (to confirm) |
 |---|---|
-| Data Fiduciary (care data) | Each hospital (GMC) under DME Kerala |
-| Data Fiduciary (research data) | Trial sponsor / PI's institution, per the ICMR agreement |
+| Data Fiduciary (care data) | Each hospital |
+| Data Fiduciary (research data) | Trial sponsor / PI's institution, per the research agreement |
 | Data Processors | KSDC (hosting), the software team, any AI or speech provider (Phase 4, de-identified data only) |
 | Approvals | Institutional Ethics Committee (IEC) for consent, export fields and sharing |
 Significant Data Fiduciary status is decided by government notification; none assumed.

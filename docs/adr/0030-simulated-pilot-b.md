@@ -8,7 +8,7 @@ date: 2026-12-13
 Adds a dataset; re-decides nothing. ADR 0008 (seeded synthetic data, labelled parameters) and the Trial module's periods stand unchanged. Every row is synthetic (`is_synthetic`), and everything this ADR adds is labelled **simulated pilot**.
 
 ## Context
-TriageHub needs a history that reads like a real trial run, so the pilot review screen, the data assistant and the protocol assistant have something true to the story to show. The story is a quality-improvement trial run at the lead site's ED (S01, the Thiruvananthapuram site), Mon 3 Aug – Fri 30 Oct 2026, with a paper baseline and a staged app roll-out. Its numbers come from published studies where they exist and are labelled assumptions where they do not. None of it is a finding.
+TriageHub needs a history that reads like a real trial run, so the pilot review screen, the data assistant and the protocol assistant have something true to the story to show. The story is a quality-improvement trial run at the lead site's ED (S01), Mon 3 Aug – Fri 30 Oct 2026, with a paper baseline and a staged app roll-out. Its numbers come from published studies where they exist and are labelled assumptions where they do not. None of it is a finding.
 
 ## Decision
 - **One mode, `pilot-b`, in `tools/Synthetic`** (`dotnet run --project tools/Synthetic -- pilot-b`). Same seed → the same rows. Parameters live under `pilotB` in `parameters.yaml`; every label starts with "simulated pilot".
