@@ -36,3 +36,5 @@ services:
         generateValue: true
       - key: TRIAGEHUB_SYSTEM_PASSWORD
         generateValue: true
+      - key: TRIAGEHUB_ANALYST_PASSWORD
+        generateValue: true

@@ -5,7 +5,8 @@ namespace TriageHub.BuildingBlocks.Persistence;
 
 /// <summary>
 /// The pooled data sources (LLD §6): <c>Live</c> connects as the app role for site-scoped requests,
-/// <c>System</c> as the system role for pre-scope lookups and background jobs.
+/// <c>System</c> as the system role for pre-scope lookups and background jobs, <c>Analyst</c> as the read-only role
+/// for the data assistant's approved queries (ADR 0032).
 /// Each pool is capped by <c>Database__MaxPoolSize</c>; each is created on first use.
 /// </summary>
 public sealed class DatabaseConnections(IConfiguration configuration) : IAsyncDisposable
@@ -14,10 +15,13 @@ public sealed class DatabaseConnections(IConfiguration configuration) : IAsyncDi
 
     private readonly Lazy<NpgsqlDataSource> _live = new(() => Create(configuration, "Live"));
     private readonly Lazy<NpgsqlDataSource> _system = new(() => Create(configuration, "System"));
+    private readonly Lazy<NpgsqlDataSource> _analyst = new(() => Create(configuration, "Analyst"));
 
     public NpgsqlDataSource Live => _live.Value;
 
     public NpgsqlDataSource System => _system.Value;
+
+    public NpgsqlDataSource Analyst => _analyst.Value;
 
     public async ValueTask DisposeAsync()
     {
@@ -29,6 +33,11 @@ public sealed class DatabaseConnections(IConfiguration configuration) : IAsyncDi
         if (_system.IsValueCreated)
         {
             await _system.Value.DisposeAsync();
+        }
+
+        if (_analyst.IsValueCreated)
+        {
+            await _analyst.Value.DisposeAsync();
         }
     }
 

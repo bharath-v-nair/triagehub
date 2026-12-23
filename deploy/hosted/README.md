@@ -76,7 +76,7 @@ each hour is generated from the seed and the hour, and every write skips rows al
 ```bash
 docker build -f deploy/hosted/Dockerfile -t th-hosted .
 docker run --rm -p 10000:10000 -e DB_SSL_MODE=Disable -e DATABASE_URL=postgresql://admin:admin@host.docker.internal:5433/demo \
-  -e TRIAGEHUB_OWNER_PASSWORD=o -e TRIAGEHUB_APP_PASSWORD=a -e TRIAGEHUB_SYSTEM_PASSWORD=s th-hosted
+  -e TRIAGEHUB_OWNER_PASSWORD=o -e TRIAGEHUB_APP_PASSWORD=a -e TRIAGEHUB_SYSTEM_PASSWORD=s -e TRIAGEHUB_ANALYST_PASSWORD=n th-hosted
 # then http://localhost:10000/api/v1/try (no gate unless DEMO_GATE_PASSWORD is set)
 ```
 

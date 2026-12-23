@@ -14,6 +14,7 @@ services:
       TRIAGEHUB_OWNER_PASSWORD: ${TRIAGEHUB_OWNER_PASSWORD:-owner-local}
       TRIAGEHUB_APP_PASSWORD: ${TRIAGEHUB_APP_PASSWORD:-app-local}
       TRIAGEHUB_SYSTEM_PASSWORD: ${TRIAGEHUB_SYSTEM_PASSWORD:-system-local}
+      TRIAGEHUB_ANALYST_PASSWORD: ${TRIAGEHUB_ANALYST_PASSWORD:-analyst-local}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -72,6 +73,7 @@ services:
     environment:
       ConnectionStrings__Live: Host=postgres;Database=triagehub;Username=triagehub_app;Password=${TRIAGEHUB_APP_PASSWORD:-app-local}
       ConnectionStrings__System: Host=postgres;Database=triagehub;Username=triagehub_system;Password=${TRIAGEHUB_SYSTEM_PASSWORD:-system-local}
+      ConnectionStrings__Analyst: Host=postgres;Database=triagehub;Username=triagehub_analyst;Password=${TRIAGEHUB_ANALYST_PASSWORD:-analyst-local}
       Database__MaxPoolSize: 20
       Telemetry__OtlpEndpoint: ${OTLP_ENDPOINT:-}
       # Development only: maps the /api/v1/dev sign-in shortcuts (quick sign-in page, seeded device codes). The API ignores Dev:Enrolment in any other environment.
