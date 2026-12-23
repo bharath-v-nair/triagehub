@@ -1,0 +1,120 @@
+<p class="source"><span data-source>Simulated pilot data</span></p>
+
+<div class="cols">
+  <div class="work">
+    <form class="panel ask" data-ask-form (submit)="ask($event)">
+      <label class="ask-label" for="dq-q">Your question</label>
+      <textarea
+        id="dq-q"
+        class="input ask-box"
+        rows="2"
+        placeholder="How many Red patients came by ambulance at night in week 12?"
+        aria-describedby="dq-count"
+        [attr.aria-invalid]="tooLong() ? 'true' : null"
+        [value]="question()"
+        (input)="question.set(value($event))"
+      ></textarea>
+      <div class="ask-row">
+        <span id="dq-count" class="hint num" [class.over]="tooLong()">
+          @if (tooLong()) {
+            Shorten to {{ max }} characters ·
+          }
+          {{ length() }} / {{ max }}
+        </span>
+        <!-- aria-disabled, not disabled: the button keeps keyboard focus while it works. -->
+        <button
+          type="submit"
+          class="btn"
+          [class.btn-primary]="!runNext()"
+          [class.btn-outline]="runNext()"
+          [attr.aria-disabled]="canAsk() ? null : 'true'"
+        >
+          {{ busy() === 'ask' ? 'Writing the query…' : 'Write the query' }}
+        </button>
+      </div>
+    </form>
+
+    <p class="sr-only" role="status">{{ status() }}</p>
+
+    @if (draft(); as d) {
+      <section class="panel" data-query aria-labelledby="dq-query">
+        <div class="panel-head">
+          <h2 id="dq-query" class="panel-title">Read the query</h2>
+          <span class="hint">Written by AI</span>
+        </div>
+        <div class="query">
+          <p class="asked" data-asked>{{ asked() }}</p>
+          <p data-explanation>{{ d.explanation }}</p>
+          <pre
+            class="sql"
+            tabindex="0"
+            role="region"
+            aria-label="SQL"
+          ><code data-sql>{{ d.sql }}</code></pre>
+          <div class="approve">
+            <p class="state">
+              <span data-run-state>{{ busy() === 'run' ? 'Running…' : runState() }}</span>
+              @if (runNext()) {
+                Check that the SQL asks what you asked.
+              }
+            </p>
+            <button
+              type="button"
+              class="btn"
+              data-run
+              [class.btn-primary]="runNext()"
+              [class.btn-outline]="!runNext()"
+              [attr.aria-disabled]="busy() ? 'true' : null"
+              (click)="approve()"
+            >
+              {{ ranOnce() ? 'Run again' : 'Run this query' }}
+            </button>
+          </div>
+        </div>
+      </section>
+    }
+
+    @if (message(); as m) {
+      <div class="alert" [attr.data-tone]="m.tone" data-message>
+        <svg [thIcon]="m.tone === 'info' ? 'info' : 'alert'"></svg>
+        <p>{{ m.text }}</p>
+      </div>
+    }
+
+    @if (run(); as r) {
+      <section class="panel" data-result aria-labelledby="dq-result">
+        <div class="panel-head">
+          <h2 id="dq-result" class="panel-title">Result</h2>
+          <span class="hint num">{{ rowCount() }}</span>
+        </div>
+        @if (notes().length) {
+          <ul class="notes" data-notes>
+            @for (n of notes(); track n) {
+              <li>{{ n }}</li>
+            }
+          </ul>
+        }
+        <div class="scroll" tabindex="0" role="region" aria-label="Result table">
+          <table>
+            <thead>
+              <tr>
+                @for (c of r.columns; track $index) {
+                  <th scope="col" [class.n]="numeric()[$index]">{{ columnTitle(c) }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of r.rows; track $index) {
+                <tr>
+                  @for (v of row; track $index) {
+                    <td [class.n]="numeric()[$index]">{{ cellText(v) }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  </div>
+</div>

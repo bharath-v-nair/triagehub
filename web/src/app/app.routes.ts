@@ -68,6 +68,13 @@ export const routes: Routes = [
       import('./features/overview/overview-screen').then((m) => m.OverviewScreen),
   },
   {
+    // The data assistant (ADR 0032): a question becomes SQL that a person reads and approves before it runs.
+    path: 'data',
+    title: 'Ask the pilot data',
+    canMatch: [roleGuard(ROUTE_ROLES.data)],
+    loadComponent: () => import('./features/data-assistant/data-screen').then((m) => m.DataScreen),
+  },
+  {
     // The UI kit specimen (docs/design/DESIGN.md): no patient data, so no sign-in; full screen like a kiosk.
     path: 'kit',
     title: 'UI kit',
