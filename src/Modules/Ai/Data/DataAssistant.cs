@@ -40,7 +40,6 @@ internal static class DataOutcomes
     public const string Timeout = "timeout";
     public const string Failed = "failed";
     public const string Unavailable = "unavailable";
-    public const string NoModel = "The data assistant is not set up on this server. The weekly report still works.";
     public const string Off = "off";
     public const string OverBudget = "over_budget";
 }
@@ -52,6 +51,7 @@ internal static class DataMessages
     public const string NoSafeQuery = "No safe query for this question. Ask it in other words.";
     public const string Unavailable = "The data assistant is unavailable. The weekly report may still work.";
     public const string NotAvailable = "Pilot data is not available on this server. The rest of TriageHub works as usual.";
+    public const string NoModel = "The data assistant is not set up on this server. The weekly report still works.";
     public const string Off = "The data assistant is off at this site. The weekly report still works.";
     public const string OverBudget = "The data assistant has reached today's limit. The weekly report still works.";
     public const string Empty = "No rows to show.";
