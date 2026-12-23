@@ -51,6 +51,8 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
         var cutOff = asOf ?? to;
         var sites = parameters.Sites.Take(profile.Sites ?? int.MaxValue).ToArray();
         var weights = parameters.Numbers("hourWeights");
+        // The study data is loaded beside the live demo data: its own streams, or the two would share patients' UHIDs and arrival ids.
+        var stream = profile.StartDate is null ? "" : "study:";
         for (var n = 1; n <= sites.Length; n++)
         {
             var tokens = new Dictionary<DateOnly, int>();
@@ -59,7 +61,7 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
                 var (start, end) = (hour < from ? from : hour, hour.AddHours(1) > to ? to : hour.AddHours(1));
                 var sunday = hour.DayOfWeek == DayOfWeek.Sunday ? parameters.Number("sundayFactor") : 1;
                 var expected = sites[n - 1].PerDay * profile.Scale * sunday * weights[hour.Hour] / weights.Sum() * (end - start).TotalHours;
-                var rng = Rng.For(seed, FormattableString.Invariant($"S{n:00}:{start:yyyy-MM-ddTHH:mm}"));
+                var rng = Rng.For(seed, FormattableString.Invariant($"{stream}S{n:00}:{start:yyyy-MM-ddTHH:mm}"));
                 var times = Enumerable.Range(0, rng.Poisson(expected))
                     .Select(_ => start.AddSeconds(Math.Floor(rng.NextDouble() * (end - start).TotalSeconds)))
                     .Order()

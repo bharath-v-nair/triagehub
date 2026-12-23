@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -15,20 +16,33 @@ internal static class ResearchAccess
     public static IResult Forbidden() =>
         Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Research data is for the data analyst and the biostatistician");
 
+    /// <summary>One read of the copy; see <see cref="ReadCopyAsync{T}(DatabaseConnections, Func{CopySnapshot, Task{T}}, CancellationToken)"/>.</summary>
+    public static Task<List<T>> ReadCopyAsync<T>(this DatabaseConnections connections, string sql, Func<NpgsqlDataReader, T> row, CancellationToken cancel,
+        params object[] values) => connections.ReadCopyAsync(copy => copy.RowsAsync(sql, row, cancel, values), cancel);
+
     /// <summary>
-    /// A read of the copy as the read-only role of ADR 0032, for all sites. That role has no right to a name or a clinical
-    /// table under this scope, so a mistake in a query cannot show one.
+    /// Reads of the copy as the read-only role of ADR 0032, for all sites. That role has no right to a name or a clinical
+    /// table under this scope, so a mistake in a query cannot show one. All reads see one state of the copy, also when a refresh
+    /// commits between them.
     /// </summary>
-    public static async Task<List<T>> ReadCopyAsync<T>(this DatabaseConnections connections, string sql, Func<NpgsqlDataReader, T> row, CancellationToken cancel,
-        params object[] values)
+    public static async Task<T> ReadCopyAsync<T>(this DatabaseConnections connections, Func<CopySnapshot, Task<T>> read, CancellationToken cancel)
     {
         await using var connection = await connections.Analyst.OpenConnectionAsync(cancel);
-        await using var transaction = await connection.BeginTransactionAsync(cancel);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancel);
         await using (var scope = new NpgsqlCommand("select set_config('app.scope', 'all', true)", connection, transaction))
         {
             await scope.ExecuteNonQueryAsync(cancel);
         }
 
+        return await read(new CopySnapshot(connection, transaction));
+    }
+}
+
+/// <summary>One state of the reporting copy, open for several reads.</summary>
+internal sealed class CopySnapshot(NpgsqlConnection connection, NpgsqlTransaction transaction)
+{
+    public async Task<List<T>> RowsAsync<T>(string sql, Func<NpgsqlDataReader, T> row, CancellationToken cancel, params object[] values)
+    {
         await using var command = new NpgsqlCommand(sql, connection, transaction);
         foreach (var value in values)
         {
