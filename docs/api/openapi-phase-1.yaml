@@ -1426,6 +1426,19 @@ paths:
           description: The reply to show
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /ai/data/status:
+    get:
+      tags: [AI]
+      summary: 'Whether this server can read the pilot data (ADR 0032)'
+      description: >
+        Read when the screen opens. `available` is false when the server has no analyst connection: the screen then shows `message`.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataStatus' }
+          description: The state to show
+        '403': { $ref: '#/components/responses/Problem' }
   /ai/data/ask:
     post:
       tags: [AI]
@@ -1666,6 +1679,12 @@ components:
         more: { type: boolean, description: There were more than 200 rows }
         hiddenCells: { type: integer, description: 'Counts of 1-4 shown as "<5"' }
         hiddenRows: { type: integer, description: Groups of fewer than 5 patients left out }
+        message: { type: string, nullable: true }
+    DataStatus:
+      type: object
+      required: [available, message]
+      properties:
+        available: { type: boolean }
         message: { type: string, nullable: true }
     DataReport:
       type: object

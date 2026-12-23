@@ -85,6 +85,15 @@ test.describe('Ask the pilot data (ADR 0032)', () => {
     expect(await axe(page)).toEqual([]);
   });
 
+  test('a server without the pilot data says so instead of showing the forms', async ({ page }) => {
+    const message =
+      'Pilot data is not available on this server. The rest of TriageHub works as usual.';
+    await openData(page, 'Admin', 'laptop', { available: false, message });
+    await expect(page.getByText(message)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Write the query' })).toHaveCount(0);
+    expect(await axe(page)).toEqual([]);
+  });
+
   test('a wide, long result scrolls inside its panel, never the page sideways', async ({
     page,
   }) => {
