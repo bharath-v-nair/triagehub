@@ -1,0 +1,93 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Npgsql;
+using TriageHub.BuildingBlocks.Persistence;
+using TriageHub.BuildingBlocks.Platform;
+
+namespace TriageHub.Modules.Research.Internal;
+
+/// <summary>Who does the research data work (ADR 0033): the central data analyst and biostatistician.</summary>
+internal static class ResearchAccess
+{
+    public static bool IsResearcher(this RequestSession session) => session.IsCentral && (session.InRole("Analyst") || session.InRole("Biostatistician"));
+
+    public static IResult Forbidden() =>
+        Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Research data is for the data analyst and the biostatistician");
+
+    /// <summary>
+    /// A read of the copy as the read-only role of ADR 0032, for all sites. That role has no right to a name or a clinical
+    /// table under this scope, so a mistake in a query cannot show one.
+    /// </summary>
+    public static async Task<List<T>> ReadCopyAsync<T>(this DatabaseConnections connections, string sql, Func<NpgsqlDataReader, T> row, CancellationToken cancel,
+        params object[] values)
+    {
+        await using var connection = await connections.Analyst.OpenConnectionAsync(cancel);
+        await using var transaction = await connection.BeginTransactionAsync(cancel);
+        await using (var scope = new NpgsqlCommand("select set_config('app.scope', 'all', true)", connection, transaction))
+        {
+            await scope.ExecuteNonQueryAsync(cancel);
+        }
+
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        foreach (var value in values)
+        {
+            command.Parameters.Add(value as NpgsqlParameter ?? new NpgsqlParameter { Value = value });
+        }
+
+        await using var reader = await command.ExecuteReaderAsync(cancel);
+        var rows = new List<T>();
+        while (await reader.ReadAsync(cancel))
+        {
+            rows.Add(row(reader));
+        }
+
+        return rows;
+    }
+}
+
+/// <summary>The reporting copy's state (when, how many rows per site) and the refresh on demand.</summary>
+internal static class CopyEndpoints
+{
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(15);
+
+    internal sealed record SiteRows(Guid SiteId, long Rows, DateOnly FirstDay, DateOnly LastDay);
+
+    public static void Map(IEndpointRouteBuilder api)
+    {
+        api.MapGet("/research/copy", StateAsync);
+        api.MapPost("/research/copy/refresh", RefreshAsync).AllowWithoutIdempotencyKey();
+    }
+
+    private static async Task<IResult> StateAsync(RequestSession session, ReportingCopy copy, DatabaseConnections connections, CancellationToken cancel) =>
+        session.IsResearcher() ? TypedResults.Ok(await DescribeAsync(copy, connections, cancel)) : ResearchAccess.Forbidden();
+
+    private static async Task<IResult> RefreshAsync(RequestSession session, RequestActor actor, ReportingCopy copy, DatabaseConnections connections,
+        CancellationToken cancel)
+    {
+        if (!session.IsResearcher())
+        {
+            return ResearchAccess.Forbidden();
+        }
+
+        // Most refreshes finish while the person waits. A longer one goes on, and the screen reads the state until it is done.
+        var refresh = copy.StartAsync(actor);
+        if (await Task.WhenAny(refresh, Task.Delay(Wait, cancel)) != refresh)
+        {
+            cancel.ThrowIfCancellationRequested();
+            return TypedResults.Accepted("/api/v1/research/copy", await DescribeAsync(copy, connections, cancel));
+        }
+
+        await refresh;
+        return TypedResults.Ok(await DescribeAsync(copy, connections, cancel));
+    }
+
+    private static async Task<object> DescribeAsync(ReportingCopy copy, DatabaseConnections connections, CancellationToken cancel)
+    {
+        var last = await copy.LastAsync(cancel);
+        var sites = await connections.ReadCopyAsync(
+            "select site_id, count(*), min(day), max(day) from analytics.research_visit group by site_id order by site_id",
+            r => new SiteRows(r.GetGuid(0), r.GetInt64(1), r.GetFieldValue<DateOnly>(2), r.GetFieldValue<DateOnly>(3)), cancel);
+        return new { refreshedAt = last?.FinishedAt, reason = last?.Reason, rows = last?.Rows ?? 0, refreshing = copy.Refreshing, sites };
+    }
+}

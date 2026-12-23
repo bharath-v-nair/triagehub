@@ -219,12 +219,14 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
             (confirmed, reason) = (confirmed == "green" ? "yellow" : "red", "Clinical concern: up-triaged by the nurse");
         }
 
-        if (planted == "override_reason_missing" && confirmed != "red")
+        // Raising needs no reason (ADR 0023), so the error is a Yellow lowered to Green with none. The API keeps such a triage
+        // as "other" with no note, flagged. Never Red, and never on a fail-safe path.
+        var unexplained = planted == "override_reason_missing" && path == InputPath.Normal && suggested == "yellow";
+        if (unexplained)
         {
-            // Over-triage only: a planted override never makes a patient less urgent.
-            (confirmed, reason) = (confirmed == "green" ? "yellow" : "red", null);
+            (confirmed, reason) = ("green", null);
             flags.Add("override_reason_missing");
-            Manifest.Add(new(planted, arrivalId, id, $"confirmed {confirmed} over suggested {suggested} with no reason"));
+            Manifest.Add(new(planted!, arrivalId, id, "yellow lowered to green with no reason"));
         }
 
         // Lowering draws from its own stream (deterministic per triage). A lowered arrival is Green from here on (doctor wait,
@@ -255,7 +257,7 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
 
         return new(id, performedAt, receivedAt, Ids.Nurse(site), inputs.ToJsonString(), [.. flags], suggested, entry.Result.FiredRules,
             confirmed, reason, entry.Result.Json, late, path)
-        { OverrideReasonCode = lowered?.Code, OverrideNote = lowered?.Note };
+        { OverrideReasonCode = unexplained ? "other" : lowered?.Code, OverrideNote = lowered?.Note };
     }
 
     /// <summary>
