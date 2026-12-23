@@ -39,7 +39,7 @@ run() {
 pilot_data() {
   local jar xsrf base=http://localhost:10080
   jar="$(mktemp)"
-  local c=(curl -s -u demo:gate-test-only -c "$jar" -b "$jar" -H 'Content-Type: application/json')
+  local c=(curl -s -u "demo:$SMOKE_GATE_PASSWORD" -c "$jar" -b "$jar" -H 'Content-Type: application/json')
   "${c[@]}" -o /dev/null -X POST -d '{}' "$base/api/v1/try/device"
   xsrf="$(awk '$6 == "__Host-th_xsrf" { print $7 }' "$jar")"
   "${c[@]}" -o /dev/null -H "X-XSRF-TOKEN: $xsrf" -X POST -d '{"kind":"laptop"}' "$base/api/v1/try/device"
