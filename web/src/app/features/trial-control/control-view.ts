@@ -43,15 +43,20 @@ export const dayText = (day: string | null): string =>
 export const addDays = (day: string, n: number): string =>
   new Date(utc(day) + n * DAY).toISOString().slice(0, 10);
 
+const daysText = (n: number): string => `${n} ${n === 1 ? 'day' : 'days'}`;
+
 /** How the site stands against the locked plan, in words. */
-export function driftText(s: SiteSwitch): string {
+export function driftText(s: SiteSwitch, today: string): string {
   const n = s.daysFromPlan;
   if (n === null) return '';
-  const days = `${Math.abs(n)} ${Math.abs(n) === 1 ? 'day' : 'days'}`;
-  if (s.state === 'due')
-    return n > 0 ? `${days} past the locked plan, not recorded` : 'Planned for today, not recorded';
+  if (s.state === 'due') {
+    const late = (utc(today) - utc(s.planNow!)) / DAY;
+    return late > 0
+      ? `${daysText(late)} past the planned day, not recorded`
+      : 'Planned for today, not recorded';
+  }
   if (n === 0) return 'On the locked plan';
-  return `${days} ${n > 0 ? 'after' : 'before'} the locked plan`;
+  return `${daysText(Math.abs(n))} ${n > 0 ? 'after' : 'before'} the locked plan`;
 }
 
 export interface Timeline {

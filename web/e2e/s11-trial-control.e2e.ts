@@ -86,7 +86,7 @@ test('locked plan, actual switch and a switch nobody recorded are three differen
   await expect(page.getByRole('heading', { name: '4 of 7 sites have switched' })).toBeVisible();
   await expect(row(page, 'S02')).toContainText('2 days after the locked plan');
   await expect(row(page, 'S05')).toContainText('Switch due');
-  await expect(row(page, 'S05')).toContainText('12 days past the locked plan, not recorded');
+  await expect(row(page, 'S05')).toContainText('12 days past the planned day, not recorded');
   await expect(row(page, 'S05').getByRole('cell').last()).toBeVisible();
   expect(await smallText(page.locator('th-control-screen'))).toEqual([]);
   expect(await axe(page)).toEqual([]);
@@ -131,7 +131,7 @@ test('recording a switch by keyboard sends a request, and the site does not chan
     status: 201,
     body: { id: crypto.randomUUID(), status: 'pending' },
   }));
-  await page.getByRole('button', { name: 'Change S05' }).press('Enter');
+  await page.getByRole('button', { name: 'Record switch of S05' }).press('Enter');
   await expect(page.getByRole('heading', { name: 'Change S05' })).toBeFocused();
   await expect(page.getByRole('radio', { name: 'The site has switched' })).toBeChecked();
   const send = page.getByRole('button', { name: 'Send for approval' });

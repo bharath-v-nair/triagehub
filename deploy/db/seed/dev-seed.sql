@@ -55,18 +55,18 @@ select ('01930000-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, '01930000-0
   from generate_series(1, 7) as n
 on conflict do nothing;
 
--- Trial control (ADR 0034): the actual switch at each site whose planned day has passed (S02 two days late), and one move
+-- Trial control (ADR 0034): the actual switch at S01 to S05 (S02 two days late), and one move
 -- that waits for a second person: the PI asked for it, so the coordinator can decide it. The planned periods come from
--- the generated history: site n switches 30 * n days after 1 Jul 2026.
+-- the generated history: site n switches 30 * n days after 1 Jul 2026. The list is fixed, not "every day that has passed":
+-- this file runs again at each start, and a switch that no person recorded must stay "due".
 insert into trial.schedule_change (id, site_id, kind, from_date, to_date, reason_code, requested_by, requested_by_name, requested_at,
                                    status, decided_by, decided_by_name, decided_at)
 select ('01930000-0020-7000-8000-' || lpad(n::text, 12, '0'))::uuid, ('01930000-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid,
        'actual', null, d.day, case n when 2 then 'training_incomplete' else 'as_planned' end,
        '01930000-0001-7000-8000-000000000001', 'Coordinator central', d.day + time '18:00' at time zone 'Asia/Kolkata',
        'approved', '01930000-0001-7000-8000-000000000005', 'PI central', d.day + time '19:00' at time zone 'Asia/Kolkata'
-  from generate_series(1, 6) as n
+  from generate_series(1, 5) as n
  cross join lateral (select date '2026-07-01' + 30 * n + case n when 2 then 2 else 0 end as day) as d
- where d.day <= (now() at time zone 'Asia/Kolkata')::date
 on conflict do nothing;
 
 insert into trial.schedule_change (id, site_id, kind, from_date, to_date, reason_code, requested_by, requested_by_name, requested_at, status)

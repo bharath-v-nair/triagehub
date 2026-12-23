@@ -24,10 +24,15 @@ describe('trial control view', () => {
     [{ daysFromPlan: 0 }, 'On the locked plan'],
     [{ daysFromPlan: 1 }, '1 day after the locked plan'],
     [{ daysFromPlan: -3 }, '3 days before the locked plan'],
-    [{ state: 'due', daysFromPlan: 4 }, '4 days past the locked plan, not recorded'],
-    [{ state: 'due', daysFromPlan: 0 }, 'Planned for today, not recorded'],
+    [
+      { state: 'due', planNow: '2026-08-04', daysFromPlan: 7 },
+      '4 days past the planned day, not recorded',
+    ],
+    [{ state: 'due', planNow: '2026-08-08', daysFromPlan: 7 }, 'Planned for today, not recorded'],
     [{ daysFromPlan: null }, ''],
-  ] as const)('drift %j reads "%s"', (patch, text) => expect(driftText(site(patch))).toBe(text));
+  ] as const)('drift %j reads "%s"', (patch, text) =>
+    expect(driftText(site(patch), '2026-08-08')).toBe(text),
+  );
 
   it('a day is shown as written, in any time zone', () =>
     expect(dayText('2026-12-28')).toBe('28 Dec 2026'));

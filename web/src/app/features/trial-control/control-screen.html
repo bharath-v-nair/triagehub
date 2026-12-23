@@ -87,86 +87,6 @@
       </section>
     }
 
-    @if (site(); as s) {
-      <section class="panel" aria-labelledby="tc-form-title">
-        <div class="panel-head">
-          <h3 id="tc-form-title" class="panel-title" tabindex="-1">Change {{ s.code }}</h3>
-          <span class="hint">Locked plan {{ dayText(s.lockedPlan) }}</span>
-        </div>
-        <form class="form" (submit)="submit($event)">
-          <fieldset>
-            <legend>What happened?</legend>
-            @if (s.state !== 'triagehub') {
-              <label class="choice">
-                <input
-                  type="radio"
-                  name="tc-kind"
-                  [checked]="kind() === 'plan'"
-                  (change)="choose('plan')"
-                />
-                The planned date moves
-              </label>
-            }
-            <label class="choice">
-              <input
-                type="radio"
-                name="tc-kind"
-                [checked]="kind() === 'actual'"
-                (change)="choose('actual')"
-              />
-              {{ s.switchedOn ? 'The recorded switch date is wrong' : 'The site has switched' }}
-            </label>
-          </fieldset>
-          <label class="field">
-            <span>{{ kind() === 'plan' ? 'New planned date' : 'Date of the switch' }}</span>
-            <input
-              type="date"
-              class="input"
-              [min]="minDate() ?? ''"
-              [max]="maxDate() ?? ''"
-              [value]="date()"
-              (input)="date.set(value($event))"
-            />
-          </label>
-          <label class="field">
-            <span>Reason</span>
-            <select class="input" (change)="reason.set($any(value($event)))">
-              <option value="" [selected]="!reason()">Choose…</option>
-              @for (r of reasons(); track r.code) {
-                <option [value]="r.code" [selected]="r.code === reason()">{{ r.label }}</option>
-              }
-            </select>
-          </label>
-          <label class="field wide">
-            <span
-              >Note{{ reason() === 'other' ? '' : ' (optional)' }}. No names of patients or
-              staff.</span
-            >
-            <input
-              class="input"
-              maxlength="300"
-              [value]="note()"
-              (input)="note.set(value($event))"
-            />
-          </label>
-          <div class="send">
-            <span id="tc-missing" class="hint">{{
-              missing() ?? 'A second person must approve it.'
-            }}</span>
-            <button type="button" class="btn btn-outline" (click)="close()">Cancel</button>
-            <button
-              type="submit"
-              class="btn btn-primary"
-              aria-describedby="tc-missing"
-              [attr.aria-disabled]="missing() || busy() ? 'true' : null"
-            >
-              Send for approval
-            </button>
-          </div>
-        </form>
-      </section>
-    }
-
     <section class="panel" aria-labelledby="tc-sites">
       <div class="panel-head">
         <h3 id="tc-sites" class="panel-title">Switch dates</h3>
@@ -186,6 +106,7 @@
               <th scope="col">Now</th>
               <th scope="col" class="wedge">
                 <span class="axis" aria-hidden="true">
+                  <b [style.left.%]="line()!.today">Today</b>
                   @for (m of line()!.months; track $index) {
                     <span [style.left.%]="m.at">{{ m.label }}</span>
                   }
@@ -219,29 +140,123 @@
                       <i class="today" [style.left.%]="line()!.today"></i>
                     </span>
                   }
-                  <span class="drift">{{ driftText(s) }}</span>
+                  <span class="drift">{{ driftText(s, c.today) }}</span>
                 </td>
                 <td class="num">{{ dayText(s.lockedPlan) }}</td>
                 <td class="num" [class.moved]="s.planNow !== s.lockedPlan">
                   {{ dayText(s.planNow) }}
                 </td>
-                <td class="num">{{ dayText(s.switchedOn) }}</td>
+                <td class="num" [class.moved]="s.switchedOn && s.switchedOn !== s.lockedPlan">
+                  {{ dayText(s.switchedOn) }}
+                </td>
                 @if (c.canChange) {
                   <td>
                     @if (s.lockedPlan) {
                       <button
                         type="button"
-                        class="btn btn-outline"
+                        class="btn"
+                        [class.btn-primary]="s.state === 'due'"
+                        [class.btn-quiet]="s.state !== 'due'"
                         [attr.data-change]="s.code"
-                        [attr.aria-label]="'Change ' + s.code"
+                        [attr.aria-label]="
+                          (s.state === 'due' ? 'Record switch of ' : 'Change ') + s.code
+                        "
                         (click)="open(s)"
                       >
-                        Change
+                        {{ s.state === 'due' ? 'Record switch' : 'Change' }}
                       </button>
                     }
                   </td>
                 }
               </tr>
+              @if (site()?.siteId === s.siteId) {
+                <tr class="edit">
+                  <td [attr.colspan]="7">
+                    <h4 id="tc-form-title" tabindex="-1">Change {{ s.code }}</h4>
+                    <form class="form" aria-labelledby="tc-form-title" (submit)="submit($event)">
+                      <fieldset>
+                        <legend>What happened?</legend>
+                        @if (s.state !== 'triagehub') {
+                          <label class="choice">
+                            <input
+                              type="radio"
+                              name="tc-kind"
+                              [checked]="kind() === 'plan'"
+                              (change)="choose('plan')"
+                            />
+                            The planned date moves
+                          </label>
+                        }
+                        <label class="choice">
+                          <input
+                            type="radio"
+                            name="tc-kind"
+                            [checked]="kind() === 'actual'"
+                            (change)="choose('actual')"
+                          />
+                          {{
+                            s.switchedOn
+                              ? 'The recorded switch date is wrong'
+                              : 'The site has switched'
+                          }}
+                        </label>
+                      </fieldset>
+                      <label class="field">
+                        <span>{{
+                          kind() === 'plan' ? 'New planned date' : 'Date of the switch'
+                        }}</span>
+                        <input
+                          type="date"
+                          class="input"
+                          [min]="minDate() ?? ''"
+                          [max]="maxDate() ?? ''"
+                          [value]="date()"
+                          (input)="date.set(value($event))"
+                        />
+                      </label>
+                      <label class="field">
+                        <span>Reason</span>
+                        <select class="input" (change)="reason.set($any(value($event)))">
+                          <option value="" [selected]="!reason()">Choose…</option>
+                          @for (r of reasons(); track r.code) {
+                            <option [value]="r.code" [selected]="r.code === reason()">
+                              {{ r.label }}
+                            </option>
+                          }
+                        </select>
+                      </label>
+                      <label class="field wide">
+                        <span
+                          >Note{{ reason() === 'other' ? '' : ' (optional)' }}. No names of patients
+                          or staff.</span
+                        >
+                        <input
+                          class="input"
+                          maxlength="300"
+                          [value]="note()"
+                          (input)="note.set(value($event))"
+                        />
+                      </label>
+                      <div class="send">
+                        <span id="tc-missing" class="hint">{{
+                          missing() ?? 'A second person must approve it.'
+                        }}</span>
+                        <button type="button" class="btn btn-outline" (click)="close()">
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          class="btn btn-primary"
+                          aria-describedby="tc-missing"
+                          [attr.aria-disabled]="missing() || busy() ? 'true' : null"
+                        >
+                          Send for approval
+                        </button>
+                      </div>
+                    </form>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>
