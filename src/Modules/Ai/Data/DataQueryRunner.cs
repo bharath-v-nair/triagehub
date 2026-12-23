@@ -50,6 +50,7 @@ internal sealed class DataQueryRunner(NpgsqlDataSource analyst)
             {
                 new("set transaction read only"),
                 new("set local statement_timeout = '5s'"),
+                new("set local timezone = 'Asia/Kolkata'"), // a day or an hour in a query is the hospital's, not UTC's
                 new("select set_config('app.scope', 'site', true), set_config('app.site_id', $1, true)") { Parameters = { new() { Value = siteId.ToString() } } },
             },
         };

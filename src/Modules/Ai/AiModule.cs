@@ -30,7 +30,8 @@ public static class AiModule
             .AddScoped<IAiGateway, AiGateway>()
             .AddSingleton(_ => Protocol.ProtocolCorpus.Embedded) // loaded on first use: a bad corpus never stops triage starting
             .AddScoped<Protocol.ProtocolSearch>()
-            .AddScoped<Protocol.ProtocolAssistant>();
+            .AddScoped<Protocol.ProtocolAssistant>()
+            .AddScoped<Data.DataAssistant>();
         return services;
     }
 
@@ -39,6 +40,7 @@ public static class AiModule
     {
         AiEndpoints.Map(api);
         Protocol.ProtocolEndpoints.Map(api);
+        Data.DataEndpoints.Map(api);
         return api;
     }
 }

@@ -5,7 +5,11 @@ namespace TriageHub.Modules.Ai.Data;
 /// <param name="Sql">The query without its trailing semicolon; what runs, inside <see cref="SqlGuard.Wrap"/>.</param>
 /// <param name="Views">The allow-listed views it reads, schema-qualified and sorted.</param>
 /// <param name="Detail">A server-written reason for the screen (the offending word, never a guess at intent).</param>
-internal sealed record SqlCheck(bool Allowed, string Code, string? Detail, string Sql, IReadOnlyList<string> Views);
+internal sealed record SqlCheck(bool Allowed, string Code, string? Detail, string Sql, IReadOnlyList<string> Views)
+{
+    /// <summary>The outer query has an order by; without one, rows come in no fixed order and the screen says so.</summary>
+    public bool Ordered { get; init; }
+}
 
 /// <summary>
 /// The data assistant's deterministic gate (ADR 0032): one SELECT (or WITH … SELECT) over the allow-listed de-identified
@@ -70,6 +74,26 @@ internal static class SqlGuard
     {
         "where", "group", "having", "order", "limit", "offset", "union", "intersect", "except", "window", "fetch",
     };
+
+    // Other words of an allowed query; with the lists above, what IsSyntax knows.
+    private static readonly HashSet<string> OtherSyntax = new(StringComparer.Ordinal)
+    {
+        "with", "case", "end", "order", "asc", "desc", "nulls", "first", "last", "within", "partition", "rows", "true", "false",
+        "null", "left", "right", "inner", "outer", "full", "cross", "row", "next", "ties", "epoch",
+    };
+
+    // PostgreSQL takes a reserved word as a label after "as" or a dot ("1 as distinct from t" selects from t). The guard
+    // reads these words as syntax, so as a name they are blocked.
+    private static readonly HashSet<string> NeverNames = new(StringComparer.Ordinal)
+    {
+        "is", "not", "distinct", "from", "select", "with", "join", "on", "using", "as", "by", "in", "exists", "filter", "within",
+        "over", "where", "group", "having", "order", "limit", "offset", "union", "intersect", "except", "window", "fetch",
+    };
+
+    /// <summary>A word of the SQL language the guard allows, not a name someone chose.</summary>
+    public static bool IsSyntax(string word) =>
+        BeforeParen.Contains(word) || EndFrom.Contains(word) || BeforeLiteral.Contains(word) || Functions.Contains(word)
+        || Casts.Contains(word) || OtherSyntax.Contains(word);
 
     public static SqlCheck Check(string? sql)
     {
@@ -142,6 +166,14 @@ internal static class SqlGuard
             }
         }
 
+        for (var i = 1; i < tokens.Count; i++)
+        {
+            if (tokens[i].Word && NeverNames.Contains(tokens[i].Text) && (tokens[i - 1].Is(".") || tokens[i - 1] is { Word: true, Text: "as" }))
+            {
+                return Block("forbidden_name", tokens[i].Text, text);
+            }
+        }
+
         var views = new SortedSet<string>(StringComparer.Ordinal);
         if (Relations(tokens, Ctes(tokens), views, out var severalItems) is { } relation)
         {
@@ -157,6 +189,11 @@ internal static class SqlGuard
             }
         }
 
+        if (views.Count == 0)
+        {
+            return Block("no_view", "a query reads one of the views", text);
+        }
+
         if (views.Contains($"{Schema}.{PatientView}"))
         {
             // One count(*) per patient row: a set operation can add rows with no count, and a join or a second FROM
@@ -170,9 +207,20 @@ internal static class SqlGuard
             {
                 return Block("visit_join", "one view per query when it reads visits", text);
             }
+
+            // A subquery used as a value can be one patient's row, and the outer count says nothing about it. Allowed: a
+            // subquery in FROM, IN or EXISTS, and a CTE.
+            for (var i = 1; i < tokens.Count; i++)
+            {
+                if (tokens[i].Word && tokens[i].Text is "select" or "with" && tokens[i - 1].Is("(")
+                    && !(i > 1 && tokens[i - 2] is { Word: true, Text: "from" or "in" or "exists" or "as" }))
+                {
+                    return Block("scalar_subquery", "a subquery as a value", text);
+                }
+            }
         }
 
-        return new(true, "allowed", null, text, [.. views]);
+        return new(true, "allowed", null, text, [.. views]) { Ordered = OrdersRows(tokens) };
     }
 
     /// <summary>The query as it runs: inside a forced limit, one row over so the screen can say "first N rows".</summary>
@@ -277,7 +325,7 @@ internal static class SqlGuard
                 continue;
             }
 
-            if (t.Word && t.Text == "from" && !(i > 0 && tokens[i - 1].Text == "distinct")) // not "is distinct from"
+            if (t.Word && t.Text == "from" && !IsDistinctFrom(tokens, i))
             {
                 frame.State = FromState.Expect;
             }
@@ -319,6 +367,26 @@ internal static class SqlGuard
             }
 
             depth += tokens[i].Is("(") ? 1 : tokens[i].Is(")") ? -1 : 0;
+        }
+
+        return false;
+    }
+
+    // "is [not] distinct from" compares two values; any other "distinct from" starts a FROM list.
+    private static bool IsDistinctFrom(List<Token> tokens, int from) =>
+        from > 1 && tokens[from - 1].Text == "distinct"
+        && (tokens[from - 2].Text == "is" || tokens[from - 2].Text == "not" && from > 2 && tokens[from - 3].Text == "is");
+
+    private static bool OrdersRows(List<Token> tokens)
+    {
+        var depth = 0;
+        for (var i = 0; i + 1 < tokens.Count; i++)
+        {
+            depth += tokens[i].Is("(") ? 1 : tokens[i].Is(")") ? -1 : 0;
+            if (depth == 0 && tokens[i].Text == "order" && tokens[i + 1].Text == "by")
+            {
+                return true;
+            }
         }
 
         return false;

@@ -55,7 +55,7 @@ internal sealed partial class AiGateway(
         try
         {
             answer = await StructuredOutput.GetAsync(
-                chat, prompt, masked.Text, options.ChatOptions(prompt), log, cancellationToken, request.Sources, request.Check);
+                chat, prompt, masked.Text, options.ChatOptions(prompt), log, cancellationToken, request.Sources, request.Check, request.InputLabel, request.RepairHint);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

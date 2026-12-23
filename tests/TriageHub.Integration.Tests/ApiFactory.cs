@@ -12,7 +12,8 @@ namespace TriageHub.Integration.Tests;
 /// </summary>
 internal sealed class ApiFactory(
     string liveConnectionString, string systemConnectionString = "", TestClock? clock = null,
-    IReadOnlyDictionary<string, string>? settings = null, LogCapture? logs = null, Action<IServiceCollection>? services = null)
+    IReadOnlyDictionary<string, string>? settings = null, LogCapture? logs = null, Action<IServiceCollection>? services = null,
+    string analystConnectionString = "")
     : WebApplicationFactory<Program>
 {
     /// <summary>Nothing listens on port 1, so connections are refused at once.</summary>
@@ -23,6 +24,7 @@ internal sealed class ApiFactory(
         builder
             .UseSetting("ConnectionStrings:Live", liveConnectionString)
             .UseSetting("ConnectionStrings:System", systemConnectionString)
+            .UseSetting("ConnectionStrings:Analyst", analystConnectionString)
             .UseSetting("Outbox:Enabled", "false")
             .UseSetting("RetriageChecker:Enabled", "false")
             .UseSetting("EhealthSender:Enabled", "false")

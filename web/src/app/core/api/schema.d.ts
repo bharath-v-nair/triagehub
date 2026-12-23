@@ -2785,7 +2785,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    feature: "voice-vitals" | "protocol-assistant";
+                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant";
                     days?: number;
                 };
                 header?: never;
@@ -2890,7 +2890,7 @@ export interface paths {
                     "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
                 };
                 path: {
-                    feature: "voice-vitals" | "protocol-assistant";
+                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant";
                 };
                 cookie?: never;
             };
@@ -2980,10 +2980,201 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/data/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the pilot data: the model drafts one read-only query, which is stored and shown, not run (ADR 0032)
+         * @description A doctor or admin of the site. No Idempotency-Key. Every outcome is a 200 with the server's text in `message`; only a missing or over-long question is 400 invalid_question. The question text is never stored.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        question: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The outcome to show */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataDraft"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/data/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve and run a drafted query (ADR 0032)
+         * @description The server runs the SQL it stored for this person at this site, never SQL from the request, as a read-only role over de-identified views, for at most 5 seconds and 200 rows. Groups of fewer than 5 patients are left out. 404 when the draft is not the caller's.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        draftId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The outcome to show */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataRun"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/data/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The weekly pilot report: fixed SQL, no model (ADR 0032)
+         * @description Works with AI off or over budget. A doctor or admin of the site.
+         */
+        get: {
+            parameters: {
+                query: {
+                    week: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The outcome to show */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataReport"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DataDraft: {
+            /** Format: uuid */
+            draftId: string;
+            /** @enum {string} */
+            outcome: "drafted" | "cannot_answer" | "no_safe_query" | "unavailable" | "off" | "over_budget";
+            /** @description Set only when drafted */
+            sql: string | null;
+            /** @description The model's sentence about the query */
+            explanation: string | null;
+            /** @description The server's text for every other outcome */
+            message: string | null;
+        };
+        DataRun: {
+            /** @enum {string} */
+            outcome: "ran" | "empty" | "timeout" | "failed" | "no_safe_query" | "unavailable" | "off";
+            columns: string[];
+            rows: ((string | null) | number | boolean)[][];
+            /** @description False when the query has no order by */
+            ordered: boolean;
+            /** @description There were more than 200 rows */
+            more: boolean;
+            /** @description Counts of 1-4 shown as "<5" */
+            hiddenCells: number;
+            /** @description Groups of fewer than 5 patients left out */
+            hiddenRows: number;
+            message: string | null;
+        };
+        DataReport: {
+            /** @enum {string} */
+            outcome: "ran" | "empty" | "timeout" | "failed" | "unavailable";
+            report: components["schemas"]["PilotWeekReport"] | null;
+            message: string | null;
+        };
+        /** @description The ADR 0030 measures; shares are 0 to 1 */
+        PilotWeekReport: {
+            fromWeek: number;
+            toWeek: number;
+            arrivals: number | null;
+            coverage: number | null;
+            nightCoverage: number | null;
+            completeness: number | null;
+            medianTriageMinutes: number | null;
+            duplicateShare: number | null;
+            /** @description Null when 1-4 (hidden) */
+            rangeWarnings: number | null;
+            outages: number;
+        };
         ProtocolReply: {
             /** Format: uuid */
             questionId: string;
