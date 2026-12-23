@@ -34,8 +34,8 @@ async function device(
 const tag = () => `Chaos${randomInt(100_000, 999_999)}`;
 const nameOf = (t: string, i: number) => `${t} Patient${i}`;
 
-/** Fills the desk form for one synthetic patient and presses "Register and print". */
-async function register(desk: Page, name: string): Promise<void> {
+/** Registers one synthetic patient and moves on. `beforeNext` checks the "Registered" panel: "Next patient" closes it. */
+async function register(desk: Page, name: string, beforeNext?: () => Promise<void>): Promise<void> {
   await desk.getByLabel('Search name, UHID or phone').fill(name);
   await desk.getByRole('button', { name: 'New patient' }).click();
   await desk.getByLabel('Age (years)').fill('47');
@@ -45,6 +45,7 @@ async function register(desk: Page, name: string): Promise<void> {
   await desk.getByRole('button', { name: /^Register and print/ }).click();
   // The arrival is saved on the device at once; the token comes only from the server.
   await expect(desk.getByText(name).first()).toBeVisible();
+  await beforeNext?.();
   await desk.getByRole('button', { name: /^Next patient/ }).click();
 }
 
@@ -96,9 +97,21 @@ test.describe('offline chaos', () => {
     const doctor = await device(browser, 'laptop', 'Doctor', { width: 1536, height: 864 });
 
     await desk.context.setOffline(true);
-    for (const n of names) await register(desk.page, n);
-    // The last one is shown as saved on the device, with no token yet.
-    await expect(desk.page.getByText('Saved on this device')).toBeVisible();
+    const panel = desk.page.getByRole('region', { name: 'Registered', exact: true });
+    for (const n of names)
+      await register(desk.page, n, async () => {
+        // The operator is told at once: saved on this device, no token yet.
+        await expect(panel).toContainText(n);
+        await expect(panel.getByRole('status')).toHaveText(/^\s*Saved on this device\. The token/);
+        await expect(panel.getByTestId('issued-token')).toHaveCount(0);
+      });
+    // And it stays on screen after "Next patient": every one is listed with no token, as not sent.
+    const today = desk.page.getByRole('region', { name: 'Registered today' });
+    for (const n of names) {
+      const row = today.getByRole('row').filter({ hasText: n });
+      await expect(row).toContainText('On this device, not sent yet');
+      await expect(row.getByRole('cell').first()).toHaveText('—');
+    }
     // Nothing reached the server while offline.
     expect(await serverArrivals(doctor.page, t)).toHaveLength(0);
 
