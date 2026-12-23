@@ -72,6 +72,9 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
 
     public AiResilience Resilience { get; init; } = new();
 
+    /// <summary>Live mode was asked for without a key, so the mode is Off.</summary>
+    public bool KeyMissing { get; init; }
+
     public decimal EstimateCostUsd(long inputTokens, long outputTokens) =>
         Math.Round((inputTokens * InputUsdPerMillion + outputTokens * OutputUsdPerMillion) / 1_000_000m, 6);
 
@@ -108,6 +111,10 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
 
         return options;
     }
+
+    /// <summary>Live with no key: AI is optional, so its features are off instead of failing on the first request.</summary>
+    public AiOptions OffWithoutKey(IConfiguration configuration) =>
+        Mode == AiMode.Live && string.IsNullOrWhiteSpace(ApiKey(configuration, Mode)) ? this with { Mode = AiMode.Off, KeyMissing = true } : this;
 
     private static AiResilience ReadResilience(IConfigurationSection section)
     {

@@ -16,7 +16,7 @@ public static class AiModule
 {
     public static IServiceCollection AddAiModule(this IServiceCollection services, IConfiguration configuration)
     {
-        var options = AiOptions.From(configuration);
+        var options = AiOptions.From(configuration).OffWithoutKey(configuration);
         services.AddSingleton(options)
             .AddSingleton(PromptCatalog.Embedded)
             .AddKeyedSingleton(AiGateway.ClientKey, (services, _) => ModelClients.Create(
@@ -31,7 +31,8 @@ public static class AiModule
             .AddSingleton(_ => Protocol.ProtocolCorpus.Embedded) // loaded on first use: a bad corpus never stops triage starting
             .AddScoped<Protocol.ProtocolSearch>()
             .AddScoped<Protocol.ProtocolAssistant>()
-            .AddScoped<Data.DataAssistant>();
+            .AddScoped<Data.DataAssistant>()
+            .AddHostedService<OptionalSettingsCheck>();
         return services;
     }
 

@@ -9,6 +9,7 @@ using TriageHub.Modules.Identity.Contracts;
 using TriageHub.Modules.Integration;
 using TriageHub.Modules.Ops;
 using TriageHub.Modules.Registration;
+using TriageHub.Modules.Research;
 using TriageHub.Modules.Rules;
 using TriageHub.Modules.Triage;
 using TriageHub.Modules.Trial;
@@ -31,7 +32,8 @@ internal static class ModuleRegistration
         .AddAuditModule(configuration)
         .AddIntegrationModule(configuration)
         .AddOpsModule(configuration)
-        .AddAiModule(configuration);
+        .AddAiModule(configuration)
+        .AddResearchModule(configuration);
 
     public static IServiceCollection AddLiveHub(this IServiceCollection services) => services.AddSignalR().Services
         .AddSingleton<LiveConnections>()
@@ -57,7 +59,8 @@ internal static class ModuleRegistration
             .MapAuditModule()
             .MapIntegrationModule()
             .MapOpsModule()
-            .MapAiModule();
+            .MapAiModule()
+            .MapResearchModule();
 
         // The hub is outside the group: no request transaction for a long-lived connection (see LiveHub).
         app.MapHub<LiveHub>("/api/v1/hubs/live").RequireSession().AllowDisplay().RequireCsrf().AllowHubFrames();

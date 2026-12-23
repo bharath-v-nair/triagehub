@@ -19,10 +19,15 @@ internal static class DataEndpoints
     public static void Map(IEndpointRouteBuilder api)
     {
         var data = api.MapGroup("/ai/data");
+        data.MapGet("/status", Status);
         data.MapPost("/ask", AskAsync).AllowWithoutIdempotencyKey();
         data.MapPost("/run", RunAsync).AllowWithoutIdempotencyKey();
         data.MapGet("/report", ReportAsync);
     }
+
+    /// <summary>Read when the screen opens, so a server without the analyst connection says so before anyone types.</summary>
+    private static IResult Status(HttpContext http, ICommandAuthor authors, DataAssistant assistant) =>
+        Caller(http, authors) is null ? Forbidden() : TypedResults.Ok(assistant.Status);
 
     private static async Task<IResult> AskAsync(AskBody body, HttpContext http, ICommandAuthor authors, DataAssistant assistant, CancellationToken cancel)
     {

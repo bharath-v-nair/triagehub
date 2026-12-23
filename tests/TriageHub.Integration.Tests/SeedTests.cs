@@ -51,6 +51,7 @@ public class SeedTests(PostgresFixture postgres)
             union all select (st.id, st.user_name, st.display_name, st.is_active)::text from identity.staff st
             union all select (r.id, r.staff_id, r.role, r.site_id)::text from identity.staff_role r
             union all select (d.id, d.site_id, d.kind, d.label)::text from identity.device d
+            union all select c::text from trial.schedule_change c
         ) as rows
         """, System);
 }

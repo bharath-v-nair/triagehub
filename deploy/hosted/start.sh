@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Starts the hosted demo (deploy/hosted/Dockerfile, ADR 0021). Needs:
 #   DATABASE_URL                 the Neon connection string of the database's admin role (pasted in the Render dashboard)
-#   TRIAGEHUB_{OWNER,APP,SYSTEM,ANALYST}_PASSWORD   the four role passwords (render.yaml has Render generate them)
+#   TRIAGEHUB_{OWNER,APP,SYSTEM}_PASSWORD   the core role passwords (render.yaml has Render generate them)
+# Optional features: a missing setting turns the feature off with a log line, and the rest starts. A new setting is optional
+# unless triage cannot run without it: render.yaml does not add variables to a service that already runs.
+#   TRIAGEHUB_ANALYST_PASSWORD   pilot data: the data assistant and its weekly report
 #   DEMO_GATE_PASSWORD           optional: a shared password for the whole site (user name "demo"); unset = open demo
 # Optional: DB_SSL_MODE (VerifyFull; Disable for a local test database), PORT (Render sets it), RENDER_GIT_COMMIT and
 # RENDER_EXTERNAL_URL (Render sets them).
@@ -10,7 +13,12 @@
 set -euo pipefail
 
 : "${DATABASE_URL:?DATABASE_URL is not set: paste the Neon connection string in the Render dashboard}"
-: "${TRIAGEHUB_OWNER_PASSWORD:?}" "${TRIAGEHUB_APP_PASSWORD:?}" "${TRIAGEHUB_SYSTEM_PASSWORD:?}" "${TRIAGEHUB_ANALYST_PASSWORD:?}"
+: "${TRIAGEHUB_OWNER_PASSWORD:?}" "${TRIAGEHUB_APP_PASSWORD:?}" "${TRIAGEHUB_SYSTEM_PASSWORD:?}"
+# Empty means missing, also for roles.sql, which reads the environment.
+if [[ -z "${TRIAGEHUB_ANALYST_PASSWORD:-}" ]]; then
+  unset TRIAGEHUB_ANALYST_PASSWORD
+  echo "Feature off: pilot data. TRIAGEHUB_ANALYST_PASSWORD is not set; everything else starts"
+fi
 cd /opt/triagehub
 
 # postgresql://user:password@host[:port]/database?options
@@ -36,7 +44,8 @@ cs() { echo "Host=$host;Port=$port;Database=$db;Username=$1;Password=$2;SSL Mode
 owner_cs="$(cs triagehub_owner "$TRIAGEHUB_OWNER_PASSWORD" 2)"
 app_cs="$(cs triagehub_app "$TRIAGEHUB_APP_PASSWORD" 10)"
 system_cs="$(cs triagehub_system "$TRIAGEHUB_SYSTEM_PASSWORD" 5)"
-analyst_cs="$(cs triagehub_analyst "$TRIAGEHUB_ANALYST_PASSWORD" 2)"
+analyst_cs=""
+[[ -n "${TRIAGEHUB_ANALYST_PASSWORD:-}" ]] && analyst_cs="$(cs triagehub_analyst "$TRIAGEHUB_ANALYST_PASSWORD" 2)"
 
 echo "Database: roles"
 # roles.sql reads the passwords from the environment (\getenv), so they never appear on a command line.

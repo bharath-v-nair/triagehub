@@ -68,6 +68,22 @@ describe('DataScreen', () => {
   it('labels the data as a simulated pilot from the start', () =>
     expect(setup().text('[data-source]')).toBe('Simulated pilot data'));
 
+  it('a server without the pilot data says so and offers nothing to type or run', async () => {
+    const { http, el, text, settle } = setup();
+    const message = 'Pilot data is not available on this server.';
+    http.expectOne('/api/v1/ai/data/status').flush({ available: false, message });
+    await settle();
+    expect(text('[data-not-available]')).toBe(message);
+    expect(el.querySelector('form')).toBeNull();
+  });
+
+  it('no answer about the status leaves the forms up', async () => {
+    const { http, el, settle } = setup();
+    http.expectOne('/api/v1/ai/data/status').error(new ProgressEvent('error'));
+    await settle();
+    expect(el.querySelectorAll('form')).toHaveLength(2);
+  });
+
   it('shows the SQL and its explanation, and runs nothing before the person approves it', async () => {
     const { http, el, text, drafted } = setup();
     await drafted();

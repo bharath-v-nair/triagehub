@@ -66,8 +66,8 @@ namespace TriageHub.Modules.Trial.Internal.Migrations
                 revoke delete on trial.schedule_change from {SiteIsolationMigrations.SystemRole};
                 create function trial.keep_decided_change() returns trigger language plpgsql as $$
                 begin
-                  if old.status <> 'pending' or (old.site_id, old.kind, old.to_date, old.reason_code, old.requested_by, old.requested_at)
-                     is distinct from (new.site_id, new.kind, new.to_date, new.reason_code, new.requested_by, new.requested_at) then
+                  if old.status <> 'pending' or to_jsonb(old) - array['status', 'decided_by', 'decided_by_name', 'decided_at']
+                     is distinct from to_jsonb(new) - array['status', 'decided_by', 'decided_by_name', 'decided_at'] then
                     raise exception 'A schedule change is decided once and never edited' using errcode = 'restrict_violation';
                   end if;
                   return new;

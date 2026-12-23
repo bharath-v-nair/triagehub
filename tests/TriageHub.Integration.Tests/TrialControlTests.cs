@@ -55,14 +55,55 @@ public sealed class TrialControlTests(SessionEnvironment env) : IClassFixture<Se
     [InlineData("plan", "2026-12-10", "site_not_ready", null)] // today is not after today
     [InlineData("plan", "2027-01-04", "as_planned", null)] // a move needs its reason
     [InlineData("plan", "2026-12-28", "site_not_ready", null)] // the date already in force
+    [InlineData("plan", "2027-07-01", "site_not_ready", null)] // after the trial ends
+    [InlineData("actual", "2026-06-30", "as_planned", null)] // before it started
+    [InlineData("plan", null, "site_not_ready", null)]
+    [InlineData("actual", null, "as_planned", null)]
     [InlineData("actual", "2026-12-11", "as_planned", null)] // a switch cannot have happened tomorrow
     [InlineData("actual", "2026-12-09", "other", " ")] // other needs words
     [InlineData("actual", "2026-12-09", "because", null)]
     [InlineData("mode", "2026-12-09", "as_planned", null)]
-    public async Task A_change_that_makes_no_sense_is_refused(string kind, string date, string reason, string? note)
+    public async Task A_change_that_makes_no_sense_is_refused(string kind, string? date, string reason, string? note)
     {
         var site = await SiteAsync(switchOn: "2026-12-28");
         Assert.Equal("invalid_change", await CodeAsync(await PostChangeAsync(await CentralAsync("PI"), site, kind, date, reason, note), HttpStatusCode.BadRequest));
+    }
+
+    [Fact]
+    public async Task A_plan_move_and_the_actual_switch_approved_at_the_same_moment_never_both_count()
+    {
+        var (coordinator, pi) = (await CentralAsync("Coordinator"), await CentralAsync("PI"));
+        for (var round = 0; round < 5; round++)
+        {
+            var site = await SiteAsync(switchOn: "2026-12-07");
+            var move = await AskAsync(coordinator, site, "plan", "2026-12-20", "technical_problem");
+            var actual = await AskAsync(pi, site, "actual", "2026-12-09", "technical_problem");
+            await Task.WhenAll(DecideAsync(pi, move, "approve"), DecideAsync(coordinator, actual, "approve"));
+            // Whichever came first, the plan never moved after the switch was on record.
+            Assert.Equal(0L, await ScalarAsync<long>($"""
+                select count(*) from trial.schedule_change p join trial.schedule_change a using (site_id)
+                 where site_id = '{site}' and p.kind = 'plan' and a.kind = 'actual' and p.status = 'approved' and a.status = 'approved' and p.decided_at > a.decided_at
+                """));
+            Assert.Equal("triagehub", (await DatesAsync(pi, site)).State);
+        }
+    }
+
+    [Fact]
+    public async Task Today_is_the_day_in_India_and_the_transition_moves_with_the_plan()
+    {
+        var site = await SiteAsync(switchOn: "2026-12-28");
+        await Sql.ExecuteAsync(env.Database.Superuser, $"""
+            update trial.site_mode_period set planned_ends_on = '2026-12-13' where site_id = '{site}' and period_index = 0;
+            update trial.site_mode_period set period_index = 2 where site_id = '{site}' and period_index = 1;
+            insert into trial.site_mode_period (site_id, period_index, planned_mode, planned_starts_on, planned_ends_on, is_synthetic) values ('{site}', 1, 'transition', '2026-12-14', '2026-12-27', true);
+            """);
+        var night = new DateTimeOffset(2026, 12, 14, 0, 30, 0, TimeSpan.FromHours(5.5)); // still 13 Dec in UTC
+        var (coordinator, pi) = (await CentralAsync("Coordinator", night), await CentralAsync("PI", night));
+        Assert.Equal("transition", (await DatesAsync(pi, site)).State);
+        Assert.Equal("invalid_change", await CodeAsync(await PostChangeAsync(pi, site, "plan", "2026-12-14", "site_not_ready"), HttpStatusCode.BadRequest));
+        Assert.Equal(HttpStatusCode.OK, (await DecideAsync(pi, await AskAsync(coordinator, site, "plan", "2027-01-27", "site_not_ready"), "approve")).StatusCode);
+        Assert.Equal("control", (await DatesAsync(pi, site)).State);
+        await AskAsync(pi, site, "actual", "2026-12-14", "as_planned");
     }
 
     [Theory]
@@ -87,6 +128,7 @@ public sealed class TrialControlTests(SessionEnvironment env) : IClassFixture<Se
         const string decide = "decided_at = now(), decided_by_name = 'x'";
         await RefusedAsync(PostgresErrorCodes.CheckViolation, $"update trial.schedule_change set status = 'approved', {decide}, decided_by = requested_by where id = '{id}'");
         await RefusedAsync(PostgresErrorCodes.RestrictViolation, $"update trial.schedule_change set to_date = '2027-02-01' where id = '{id}'");
+        await RefusedAsync(PostgresErrorCodes.RestrictViolation, $"update trial.schedule_change set note = 'x', status = 'rejected', {decide}, decided_by = gen_random_uuid() where id = '{id}'");
         await RefusedAsync(PostgresErrorCodes.InsufficientPrivilege, $"delete from trial.schedule_change where id = '{id}'");
         await Sql.ExecuteAsync(env.Database.Superuser, $"update trial.schedule_change set status = 'rejected', {decide}, decided_by = gen_random_uuid() where id = '{id}'");
         await RefusedAsync(PostgresErrorCodes.RestrictViolation, $"update trial.schedule_change set status = 'approved' where id = '{id}'");
@@ -110,16 +152,17 @@ public sealed class TrialControlTests(SessionEnvironment env) : IClassFixture<Se
         return id;
     }
 
-    private async Task<Browser> CentralAsync(string role)
+    private async Task<Browser> CentralAsync(string role, DateTimeOffset? at = null)
     {
-        env.Clock.Now = Now.ToUniversalTime();
+        var now = at ?? Now;
+        env.Clock.Now = now.ToUniversalTime();
         var (browser, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "laptop");
         var staff = await env.NewStaffAsync(role, null, SessionEnvironment.TotpSecret);
-        Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync(SessionEnvironment.UserName(staff), totp: SessionEnvironment.TotpAt(Now))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync(SessionEnvironment.UserName(staff), totp: SessionEnvironment.TotpAt(now))).StatusCode);
         return browser;
     }
 
-    private static Task<HttpResponseMessage> PostChangeAsync(Browser browser, Guid siteId, string kind, string date, string reason, string? note = null) =>
+    private static Task<HttpResponseMessage> PostChangeAsync(Browser browser, Guid siteId, string kind, string? date, string reason, string? note = null) =>
         browser.PostAsync("/api/v1/trial/changes", new { siteId, kind, date, reason, note });
 
     private static async Task<Guid> AskAsync(Browser browser, Guid site, string kind, string date, string reason)

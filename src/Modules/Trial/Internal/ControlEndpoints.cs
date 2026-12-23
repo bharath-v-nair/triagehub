@@ -25,7 +25,7 @@ internal static class ControlEndpoints
 
     private static readonly TimeSpan Ist = new(5, 30, 0);
 
-    internal sealed record ChangeBody(Guid SiteId, string? Kind, DateOnly Date, string? Reason, string? Note);
+    internal sealed record ChangeBody(Guid SiteId, string? Kind, DateOnly? Date, string? Reason, string? Note);
 
     /// <param name="Decision">approve, reject, or withdraw (by the person who asked).</param>
     internal sealed record DecisionBody(string? Decision);
@@ -104,7 +104,12 @@ internal static class ControlEndpoints
             return Invalid("A change needs a kind, a reason from the list, and a note of up to 300 characters when the reason is other");
         }
 
-        if (body.Kind == ScheduleChange.Plan ? body.Date <= today || body.Reason == "as_planned" : body.Date > today)
+        if (body.Date is not { } date)
+        {
+            return Invalid("A change needs a date");
+        }
+
+        if (body.Kind == ScheduleChange.Plan ? date <= today || body.Reason == "as_planned" : date > today)
         {
             return Invalid(body.Kind == ScheduleChange.Plan ? "A new planned date is after today, with a reason for the move" : "A switch that happened is dated today or earlier");
         }
@@ -119,13 +124,18 @@ internal static class ControlEndpoints
             return Problems.Result(StatusCodes.Status404NotFound, "not_found", "No site with a planned switch and this id");
         }
 
+        if (date < periods.Min(p => p.PlannedStartsOn) || date > periods.Max(p => p.PlannedEndsOn))
+        {
+            return Invalid("The date is outside the trial period of this site");
+        }
+
         if (body.Kind == ScheduleChange.Plan && dates.Actual is not null)
         {
             return Problems.Result(StatusCodes.Status409Conflict, "already_switched", "This site has switched, so its plan can no longer move");
         }
 
         var from = body.Kind == ScheduleChange.Plan ? dates.PlanNow : dates.Actual;
-        if (from == body.Date)
+        if (from == date)
         {
             return Invalid("This is the date already in force");
         }
@@ -136,7 +146,7 @@ internal static class ControlEndpoints
             SiteId = body.SiteId,
             Kind = body.Kind,
             FromDate = from,
-            ToDate = body.Date,
+            ToDate = date,
             ReasonCode = body.Reason!,
             Note = note,
             RequestedBy = session.StaffId!.Value,
@@ -173,8 +183,10 @@ internal static class ControlEndpoints
 
         await using var scope = scopes.CreateAsyncScope();
         var db = await SystemAsync(scope.ServiceProvider, actor, cancel);
-        // The row lock puts two decisions on one change in order, so the second finds it decided.
-        var change = await db.Changes.FromSql($"select * from trial.schedule_change where id = {id} for update").AsNoTracking().SingleOrDefaultAsync(cancel);
+        // Decisions run one at a time: two on one change, or a plan move beside the actual switch of the same site, each see
+        // what the other decided. They are rare, so one lock for all sites costs nothing.
+        await db.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended('trial.schedule_change', 0))", cancel);
+        var change = await db.Changes.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancel);
         if (change is null)
         {
             return Problems.Result(StatusCodes.Status404NotFound, "not_found", "No change with this id");
@@ -242,9 +254,11 @@ internal sealed record SwitchDates(DateOnly? Locked, DateOnly? PlanNow, DateOnly
         var plan = periods.OrderBy(p => p.PlannedStartsOn).ToList();
         var locked = plan.FirstOrDefault(p => p.PlannedMode == "triagehub")?.PlannedStartsOn;
         var approved = changes.Where(c => c.Status == ScheduleChange.Approved).OrderByDescending(c => c.DecidedAt).ToList();
-        return new(locked, approved.FirstOrDefault(c => c.Kind == ScheduleChange.Plan)?.ToDate ?? locked,
-            approved.FirstOrDefault(c => c.Kind == ScheduleChange.Actual)?.ToDate,
-            plan.FirstOrDefault(p => p.PlannedMode == "transition")?.PlannedStartsOn);
+        var now = approved.FirstOrDefault(c => c.Kind == ScheduleChange.Plan)?.ToDate ?? locked;
+        // The transition keeps its length before the switch, so it moves with the plan.
+        var moved = now is { } n && locked is { } l ? n.DayNumber - l.DayNumber : 0;
+        return new(locked, now, approved.FirstOrDefault(c => c.Kind == ScheduleChange.Actual)?.ToDate,
+            plan.FirstOrDefault(p => p.PlannedMode == "transition")?.PlannedStartsOn.AddDays(moved));
     }
 
     /// <summary><c>due</c>: the planned day has come and nobody has recorded the switch. It is never shown as switched.</summary>

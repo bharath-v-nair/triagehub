@@ -197,7 +197,7 @@ Whether a site is currently in the control period (paper triage, keyed in later)
 _Avoid_: Arm, phase
 
 **Switch date**:
-The locked date a site moves from control to TriageHub, set by the stepped-wedge schedule.
+The day a site moves from control to TriageHub. Three dates that are never mixed: the **locked plan** (set by the stepped-wedge schedule, never edited), the **plan now** (after approved moves) and the **actual switch** (the day it happened, recorded by one person and approved by a second).
 
 **Stepped-wedge schedule**:
 The plan that moves sites from control to TriageHub one group at a time on fixed switch dates.

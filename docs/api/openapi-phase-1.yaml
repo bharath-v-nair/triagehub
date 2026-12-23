@@ -22,6 +22,7 @@ tags:
   - name: Display
   - name: Ops
   - name: AI
+  - name: Research
   - name: Trial
   - name: Sync
   - name: Doctor
@@ -1495,6 +1496,19 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /ai/data/status:
+    get:
+      tags: [AI]
+      summary: 'Whether this server can read the pilot data (ADR 0032)'
+      description: >
+        Read when the screen opens. `available` is false when the server has no analyst connection: the screen then shows `message`.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataStatus' }
+          description: The state to show
+        '403': { $ref: '#/components/responses/Problem' }
   /ai/data/ask:
     post:
       tags: [AI]
@@ -1562,6 +1576,36 @@ paths:
               schema: { $ref: '#/components/schemas/DataReport' }
           description: The outcome to show
         '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /research/copy:
+    get:
+      tags: [Research]
+      summary: 'The reporting copy: when it was refreshed and how many rows each site has (ADR 0033)'
+      description: Data analyst or biostatistician (central roles). No other role.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportingCopy' }
+          description: The state of the copy; refreshedAt is null before the first refresh
+        '403': { $ref: '#/components/responses/Problem' }
+  /research/copy/refresh:
+    post:
+      tags: [Research]
+      summary: 'Rebuild the reporting copy now (ADR 0033)'
+      description: >
+        Data analyst or biostatistician. The old copy stays readable until the new one is complete. Also runs every night at 02:00 IST.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportingCopy' }
+          description: The state after the refresh
+        '202':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportingCopy' }
+          description: Still running after 15 seconds; read the state until refreshing is false
         '403': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
@@ -1665,6 +1709,24 @@ components:
       headers:
         Idempotent-Replayed: { schema: { type: boolean } }
   schemas:
+    ReportingCopy:
+      type: object
+      required: [refreshedAt, reason, rows, refreshing, sites]
+      properties:
+        refreshedAt: { type: string, format: date-time, nullable: true }
+        reason: { type: string, nullable: true, enum: [nightly, manual, null] }
+        rows: { type: integer }
+        refreshing: { type: boolean, description: A refresh asked for by a person is still running }
+        sites:
+          type: array
+          items:
+            type: object
+            required: [siteId, rows, firstDay, lastDay]
+            properties:
+              siteId: { type: string, format: uuid }
+              rows: { type: integer }
+              firstDay: { type: string, format: date }
+              lastDay: { type: string, format: date }
     DataDraft:
       type: object
       required: [draftId, outcome, sql, explanation, message]
@@ -1742,6 +1804,12 @@ components:
         decidedBy: { type: string, nullable: true }
         decidedAt: { type: string, format: date-time, nullable: true }
         mine: { type: boolean, description: The signed-in person asked for it }
+    DataStatus:
+      type: object
+      required: [available, message]
+      properties:
+        available: { type: boolean }
+        message: { type: string, nullable: true }
     DataReport:
       type: object
       required: [outcome, report, message]

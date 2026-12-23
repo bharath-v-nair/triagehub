@@ -3134,6 +3134,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/data/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether this server can read the pilot data (ADR 0032)
+         * @description Read when the screen opens. `available` is false when the server has no analyst connection: the screen then shows `message`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state to show */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataStatus"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/data/ask": {
         parameters: {
             query?: never;
@@ -3278,10 +3318,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/research/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reporting copy: when it was refreshed and how many rows each site has (ADR 0033)
+         * @description Data analyst or biostatistician (central roles). No other role.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state of the copy; refreshedAt is null before the first refresh */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportingCopy"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/copy/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rebuild the reporting copy now (ADR 0033)
+         * @description Data analyst or biostatistician. The old copy stays readable until the new one is complete. Also runs every night at 02:00 IST.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state after the refresh */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportingCopy"];
+                    };
+                };
+                /** @description Still running after 15 seconds; read the state until refreshing is false */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportingCopy"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ReportingCopy: {
+            /** Format: date-time */
+            refreshedAt: string | null;
+            /** @enum {string|null} */
+            reason: "nightly" | "manual" | null;
+            rows: number;
+            /** @description A refresh asked for by a person is still running */
+            refreshing: boolean;
+            sites: {
+                /** Format: uuid */
+                siteId: string;
+                rows: number;
+                /** Format: date */
+                firstDay: string;
+                /** Format: date */
+                lastDay: string;
+            }[];
+        };
         DataDraft: {
             /** Format: uuid */
             draftId: string;
@@ -3373,6 +3520,10 @@ export interface components {
             decidedAt: string | null;
             /** @description The signed-in person asked for it */
             mine: boolean;
+        };
+        DataStatus: {
+            available: boolean;
+            message: string | null;
         };
         DataReport: {
             /** @enum {string} */

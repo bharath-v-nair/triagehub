@@ -90,7 +90,6 @@ ul {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  padding: 16px;
 }
 fieldset {
   margin: 0;
@@ -152,8 +151,28 @@ tbody tr {
 .num {
   font-variant-numeric: tabular-nums;
 }
-.moved {
+/* Only a date that left the locked plan stands out. */
+td.num {
+  color: var(--muted-foreground);
+}
+td.moved {
   font-weight: 700;
+  color: var(--foreground);
+}
+.btn-quiet {
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.edit td {
+  padding: 12px 16px 16px;
+  background: var(--muted);
+  white-space: normal;
+}
+.edit h4 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
 }
 .wedge {
   width: 40%;
@@ -163,10 +182,15 @@ tbody tr {
 .bar {
   position: relative;
   display: block;
-  overflow: hidden;
 }
 .axis {
-  height: 1.4em;
+  height: 2.8em;
+}
+.axis b {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  color: var(--foreground);
 }
 .axis span {
   position: absolute;
@@ -175,6 +199,7 @@ tbody tr {
 }
 .bar {
   height: 16px;
+  margin-top: 8px;
   border: 1px solid var(--input);
   border-radius: 3px;
   background: var(--muted);
@@ -193,13 +218,22 @@ tbody tr {
   border-left: 2px solid var(--primary);
   background: repeating-linear-gradient(
     135deg,
-    color-mix(in srgb, var(--primary) 45%, transparent) 0 2px,
+    color-mix(in srgb, var(--primary) 75%, transparent) 0 2px,
     transparent 2px 7px
   );
 }
-.locked {
-  width: 0;
-  border-left: 3px double var(--foreground);
+/* The locked plan is a marker above the bar, so a late or early switch leaves a visible gap to it. */
+.bar .locked {
+  top: -9px;
+  bottom: auto;
+}
+.locked,
+.marks .k-locked {
+  width: 12px;
+  height: 8px;
+  margin-left: -6px;
+  background: var(--foreground);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 .today {
   width: 2px;
@@ -247,14 +281,13 @@ tbody tr {
 .marks .k-planned {
   background: repeating-linear-gradient(
     135deg,
-    color-mix(in srgb, var(--primary) 45%, transparent) 0 2px,
+    color-mix(in srgb, var(--primary) 75%, transparent) 0 2px,
     transparent 2px 5px
   );
 }
 .marks .k-locked {
-  width: 0;
+  margin-left: 0;
   border: 0;
-  border-left: 3px double var(--foreground);
 }
 .marks .k-now {
   width: 2px;

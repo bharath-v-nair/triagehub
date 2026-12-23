@@ -63,8 +63,17 @@ export const report = (week: number) => ({
 });
 
 /** Signs in and opens the screen from the rail, with the happy answers in place. */
-export async function openData(page: Page, role = 'Admin', deviceKind = 'laptop') {
+export async function openData(
+  page: Page,
+  role = 'Admin',
+  deviceKind = 'laptop',
+  status: { available: boolean; message: string | null } = { available: true, message: null },
+) {
   const api = new FakeApi({ ...sessionFor(role, `Test ${role}`), deviceKind });
+  api.answers.set('GET /ai/data/status', () => ({
+    status: 200,
+    body: status,
+  }));
   api.answers.set('POST /ai/data/ask', () => ({ status: 200, body: draft() }));
   api.answers.set('POST /ai/data/run', () => ({ status: 200, body: ran() }));
   api.answers.set('GET /ai/data/report', (req) => ({

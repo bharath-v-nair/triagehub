@@ -23,6 +23,12 @@ public sealed class DatabaseConnections(IConfiguration configuration) : IAsyncDi
 
     public NpgsqlDataSource Analyst => _analyst.Value;
 
+    /// <summary>
+    /// False when <c>ConnectionStrings__Analyst</c> is missing. It serves optional features only, so they turn themselves
+    /// off and the rest of the app runs; <c>Live</c> and <c>System</c> are core settings and have no such check.
+    /// </summary>
+    public bool HasAnalyst => !string.IsNullOrWhiteSpace(configuration.GetConnectionString("Analyst"));
+
     public async ValueTask DisposeAsync()
     {
         if (_live.IsValueCreated)
