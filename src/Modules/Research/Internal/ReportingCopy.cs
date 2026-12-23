@@ -39,6 +39,9 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
     // Two refreshes at once would insert the same rows twice: the second waits here, then rebuilds.
     private const string OneAtATime = "select pg_advisory_xact_lock(hashtext('research.refresh'))";
 
+    /// <summary>True when no refresh is running, and then none starts before this transaction ends.</summary>
+    public const string TryAlone = "select pg_try_advisory_xact_lock(hashtext('research.refresh'))";
+
     private const string Pseudonyms = """
         insert into research.pseudonym (source_id, kind)
         select a.id, 'visit' from registration.arrival a where not a.is_training

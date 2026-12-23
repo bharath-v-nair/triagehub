@@ -9,11 +9,14 @@ namespace TriageHub.Modules.Research.Internal;
 internal static class Corrections
 {
     // For one field asked about twice, the last answer counts. "not available" for an impossible value removes the value: it is
-    // known to be wrong. A corrected time for a late entry is the triage time.
+    // known to be wrong, and the gap it leaves is not asked about again. A corrected time for a late entry is the triage time.
     private const string Sql = """
         with last as (
-          select distinct on (q.research_id, q.field) q.research_id, q.field, q.check_code, q.answer, q.new_value
-            from research.data_query q where q.status = 'closed' order by q.research_id, q.field, q.answered_at desc),
+          select distinct on (q.research_id, f.field) q.research_id, q.answer, q.new_value, f.field
+            from research.data_query q
+            cross join lateral (values (case q.field when 'received_at' then 'triaged_at' else q.field end)) f (field)
+           where q.status = 'closed' and (q.answer in ('corrected', 'duplicate') or q.answer = 'not_available' and q.check_code like '%\_impossible')
+           order by q.research_id, f.field, q.answered_at desc),
         fix as (
           select research_id,
                  max(new_value) filter (where field = 'temperature_c') as temperature_c,
@@ -21,13 +24,17 @@ internal static class Corrections
                  max(new_value) filter (where field = 'spo2') as spo2,
                  max(new_value) filter (where field = 'heart_rate') as heart_rate,
                  max(new_value) filter (where field = 'systolic_bp') as systolic_bp,
-                 max(new_value) filter (where field in ('triaged_at', 'received_at')) as triaged_at,
-                 coalesce(array_agg(field) filter (where answer = 'not_available' and check_code like '%\_impossible'), '{}') as unknown,
-                 bool_or(field = 'phone_reason' and answer = 'corrected') as phone_reason,
-                 bool_or(field = 'override_reason' and answer = 'corrected') as override_reason,
+                 max(new_value) filter (where field = 'triaged_at') as triaged_at,
+                 array_agg(field) filter (where answer = 'not_available') as unknown,
+                 bool_or(field = 'phone_reason') as phone_reason,
+                 bool_or(field = 'override_reason') as override_reason,
                  bool_or(answer = 'duplicate') as duplicate
             from last group by research_id),
-        done as (select research_id, array_agg(distinct check_code) as checks from research.data_query where status = 'closed' group by research_id)
+        done as (
+          select research_id, array_agg(distinct code) as checks
+            from research.data_query q
+            cross join lateral (values (q.check_code), (case when q.answer = 'not_available' then replace(q.check_code, '_impossible', '_missing') end)) c (code)
+           where q.status = 'closed' and code is not null group by research_id)
         update analytics.research_visit v
            set temperature_c = case when 'temperature_c' = any (f.unknown) then null else coalesce(f.temperature_c::numeric, v.temperature_c) end,
                respiratory_rate = case when 'respiratory_rate' = any (f.unknown) then null else coalesce(f.respiratory_rate::numeric, v.respiratory_rate) end,
@@ -35,12 +42,12 @@ internal static class Corrections
                heart_rate = case when 'heart_rate' = any (f.unknown) then null else coalesce(f.heart_rate::numeric, v.heart_rate) end,
                systolic_bp = case when 'systolic_bp' = any (f.unknown) then null else coalesce(f.systolic_bp::numeric, v.systolic_bp) end,
                triaged_at = coalesce(f.triaged_at::timestamptz, v.triaged_at),
-               phone_reason_missing = v.phone_reason_missing and not f.phone_reason,
-               override_reason_missing = v.override_reason_missing and not f.override_reason,
-               duplicate_confirmed = f.duplicate,
+               phone_reason_missing = v.phone_reason_missing and not coalesce(f.phone_reason, false),
+               override_reason_missing = v.override_reason_missing and not coalesce(f.override_reason, false),
+               duplicate_confirmed = coalesce(f.duplicate, false),
                resolved_checks = d.checks
-          from fix f join done d using (research_id)
-         where v.research_id = f.research_id
+          from done d left join fix f using (research_id)
+         where v.research_id = d.research_id
         """;
 
     public static async Task ApplyAsync(RequestTransaction system, CancellationToken cancel)

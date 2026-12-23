@@ -19,7 +19,8 @@ internal static class QueryEndpoints
     private const int MaxQuestion = 300;
     private const int MaxRows = 500;
 
-    private static readonly string[] SiteRoles = ["DEO", "Nurse", "Doctor", "HospitalManager"];
+    /// <summary>Office staff, who can look a visit up; nurses and doctors are not interrupted for research data.</summary>
+    private static readonly string[] SiteRoles = ["DEO", "HospitalManager"];
 
     internal sealed record RaiseBody(Guid ResearchId, string? Check, string? Question);
 
@@ -46,15 +47,15 @@ internal static class QueryEndpoints
         api.MapPost("/research/site-queries/{id:guid}/answer", AnswerAsync).AllowWithoutIdempotencyKey();
     }
 
-    private static async Task<IResult> ListAsync(RequestSession session, RequestTransaction transaction, CancellationToken cancel) =>
-        session.IsResearcher() ? TypedResults.Ok(new { queries = await ReadAsync(transaction, "", cancel) }) : ResearchAccess.Forbidden();
+    private static async Task<IResult> ListAsync(RequestSession session, RequestTransaction transaction, DatabaseConnections connections, CancellationToken cancel) =>
+        session.Refusal(connections) ?? TypedResults.Ok(new { queries = await ReadAsync(transaction, "", cancel) });
 
     private static async Task<IResult> RaiseAsync(RaiseBody body, RequestSession session, RequestActor actor, DatabaseConnections connections,
         IServiceScopeFactory scopes, IIdGenerator ids, TimeProvider time, CancellationToken cancel)
     {
-        if (!session.IsResearcher())
+        if (session.Refusal(connections) is { } refusal)
         {
-            return ResearchAccess.Forbidden();
+            return refusal;
         }
 
         var question = (body.Question ?? "").Trim();
@@ -93,9 +94,20 @@ internal static class QueryEndpoints
             : Problems.Result(StatusCodes.Status409Conflict, "already_asked", "The site already has an unfinished query about this");
     }
 
-    private static Task<IResult> CloseAsync(Guid id, RequestSession session, RequestActor actor, IServiceScopeFactory scopes, TimeProvider time, CancellationToken cancel) =>
-        DecideAsync(id, "research.query.close", session, actor, scopes, async system =>
+    private static async Task<IResult> CloseAsync(Guid id, RequestSession session, RequestActor actor, DatabaseConnections connections, IServiceScopeFactory scopes,
+        TimeProvider time, CancellationToken cancel)
+    {
+        // A refresh that runs now would write over the correction without having seen it.
+        var refreshing = false;
+        var result = await DecideAsync(id, "research.query.close", session, actor, connections, scopes, async system =>
         {
+            await using var alone = system.CreateCommand(ReportingCopy.TryAlone);
+            if (await alone.ExecuteScalarAsync(cancel) is not true)
+            {
+                refreshing = true;
+                return null;
+            }
+
             await using var close = system.CreateCommand("""
                 update research.data_query set status = 'closed', closed_by = $2, closed_at = $3 where id = $1 and status = 'answered' returning site_id
                 """, id, session.StaffId!.Value, time.GetUtcNow());
@@ -107,8 +119,11 @@ internal static class QueryEndpoints
 
             return site;
         }, cancel);
+        return refreshing ? Problems.Result(StatusCodes.Status409Conflict, "copy_refreshing", "The reporting copy is being refreshed. Try again in a minute.") : result;
+    }
 
-    private static async Task<IResult> ReturnAsync(Guid id, ReturnBody body, RequestSession session, RequestActor actor, IServiceScopeFactory scopes, CancellationToken cancel)
+    private static async Task<IResult> ReturnAsync(Guid id, ReturnBody body, RequestSession session, RequestActor actor, DatabaseConnections connections,
+        IServiceScopeFactory scopes, CancellationToken cancel)
     {
         var question = (body.Question ?? "").Trim();
         if (session.IsResearcher() && question.Length is 0 or > MaxQuestion)
@@ -117,7 +132,7 @@ internal static class QueryEndpoints
         }
 
         // The answer sent back stays in the audit log; the query is open again with the new question.
-        return await DecideAsync(id, "research.query.return", session, actor, scopes, async system =>
+        return await DecideAsync(id, "research.query.return", session, actor, connections, scopes, async system =>
         {
             await using var command = system.CreateCommand("""
                 update research.data_query set status = 'open', question = $2, answer = null, new_value = null, answered_by = null, answered_at = null
@@ -127,12 +142,12 @@ internal static class QueryEndpoints
         }, cancel);
     }
 
-    private static async Task<IResult> DecideAsync(Guid id, string action, RequestSession session, RequestActor actor, IServiceScopeFactory scopes,
+    private static async Task<IResult> DecideAsync(Guid id, string action, RequestSession session, RequestActor actor, DatabaseConnections connections, IServiceScopeFactory scopes,
         Func<RequestTransaction, Task<Guid?>> change, CancellationToken cancel)
     {
-        if (!session.IsResearcher())
+        if (session.Refusal(connections) is { } refusal)
         {
-            return ResearchAccess.Forbidden();
+            return refusal;
         }
 
         var done = await scopes.SystemWriteAsync(actor, async (system, audit) =>
@@ -213,7 +228,7 @@ internal static class QueryEndpoints
 
     private static bool IsSiteStaff(RequestSession session) => !session.IsCentral && session.Roles.Any(SiteRoles.Contains);
 
-    private static IResult SiteForbidden() => Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Site staff answer the data queries of their own site");
+    private static IResult SiteForbidden() => Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "The data entry operator and the hospital manager answer the data queries of their site");
 
     private static AuditEntry Entry(string action, Guid id, Guid site, JsonObject? before, JsonObject? after) => new(action, "research.data_query", id.ToString(), site, before, after);
 
