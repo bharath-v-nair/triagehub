@@ -6,7 +6,7 @@ date: 2026-10-25
 # 0014 Testing: real dependencies, clinical scenarios first, evidence published
 
 ## Context
-A triage system is safety-relevant, and this one must prove quality to a hiring team who may only see a link. Tests must catch wrong zones, cross-site leaks, lost offline records and slow screens, and the results must be visible. Detail lives in `docs/testing-strategy.md`.
+A triage system is safety-relevant, and this one must prove quality to a reviewer who may only see a link. Tests must catch wrong zones, cross-site leaks, lost offline records and slow screens, and the results must be visible. Detail lives in `docs/testing-strategy.md`.
 
 ## Decision
 - **Clinical scenarios first:** G.O. 998/2020 cases → expected zone, as golden cases run in both the .NET and Angular suites (ADR 0007).

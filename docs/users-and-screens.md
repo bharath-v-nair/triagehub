@@ -1,6 +1,6 @@
 # TriageHub users, screens, dashboards and data pipelines
 
-Draft 25 Oct 2026 (chat "Main: TriageHub ADRs"). Input to the HLD, the data model and `build plan (not published)`. Roles come from the funded posts (`private/01-grant-and-role-facts.md`, explainer §"Who they are") plus hospital staff named in G.O. 998/2020. Anything marked *(ask)* is a meeting question. One web app: each login has a role and a hospital, and the role decides which screens appear.
+Input to the HLD and the data model. Roles are the usual ones of a multi-hospital trial, plus the hospital staff named in G.O. 998/2020. Anything marked *(ask)* depends on the hospital. One web app: each login sees only its own screens.
 
 ## 1. User types (12) and outside recipients
 
@@ -11,15 +11,15 @@ Draft 25 Oct 2026 (chat "Main: TriageHub ADRs"). Input to the HLD, the data mode
 | 3 | ED doctor / casualty medical officer | each site | workstation | See who is waiting and how long; confirm or override zones with a reason; open the full patient view: assessment and provisional diagnosis, treatment in the ED, previous ED visits, MLC confirm / clear, disposition (ADR 0017); often triages and re-triages too, on a tablet or a workstation (ADR 0022) |
 | 4 | ED in-charge / nodal officer / superintendent ("hospital manager") | each site | laptop / workstation | Run today's ED: crowding, delays, staffing pressure; receive daily report |
 | 5 | Waiting-room display (not a person) | each site | 43" TV *(ask: smart TV? else Android TV stick or HDMI from the desk PC)* | Token numbers and zone queue only, no names |
-| 6 | Principal Investigator (the DME) | central | laptop / phone | Is the trial on track at all 7 sites? Any safety signal? |
-| 7 | Project coordinator | central | laptop | Runs the trial day to day: site modes, switch dates, milestones, reports to ICMR and the ethics committee |
+| 6 | Principal Investigator | central | laptop / phone | Is the trial on track at all 7 sites? Any safety signal? |
+| 7 | Project coordinator | central | laptop | Runs the trial day to day: site modes, switch dates, milestones, reports to the funder and the ethics committee |
 | 8 | Clinical systems architect (a doctor) | central | laptop | Owns the triage rules and clinical safety: rule versions, overrides, mis-triage review, training content |
-| 9 | Biostatistician / research associate | central, from month 7 | laptop | Gets analysis-ready, de-identified data; checks completeness; runs the trial analysis in R/Stata |
-| 10 | Data analyst | central, from month 7 | laptop | Cleans data, builds reports, chases data queries with sites |
-| 11 | Field coordinator (4, from year 2) | travelling between sites | laptop / phone | Site readiness, training, data completeness, device health on the ground |
-| 12 | System admin (you, Senior Software Engineer) | central | laptop | Users, devices, sites, releases, system health, audit search |
+| 9 | Biostatistician / research associate | central | laptop | Gets analysis-ready, de-identified data; checks completeness; runs the trial analysis in R/Stata |
+| 10 | Data analyst | central | laptop | Cleans data, builds reports, chases data queries with sites |
+| 11 | Field coordinator | travelling between sites | laptop / phone | Site readiness, training, data completeness, device health on the ground |
+| 12 | System admin | central | laptop | Users, devices, sites, releases, system health, audit search |
 
-Outside recipients (no login; receive reports): DHS / DME (monthly triage report required by the G.O.), ICMR (progress reports), institutional ethics committee / safety board (safety reports). *(ask: exact recipients, format, frequency)*
+Outside recipients (no login; receive reports): DHS / DME (monthly triage report required by the G.O.), research funder (progress reports), institutional ethics committee / safety board (safety reports). *(ask: exact recipients, format, frequency)*
 
 ## 2. Screens by user type (about 20 in total)
 
@@ -76,7 +76,7 @@ The mockups are not redone; build steps 1.8 and 1.9 implement these screens from
 - Board filter "my zone"; no doctor grade is tied to a zone.
 - Out of scope: orders and prescriptions, lab and imaging, the full case sheet, discharge summaries, wound certificates, police intimation forms.
 
-Open questions for the team (ADR 0017 was validated publicly, not with a site): the exact eHealth fields and APIs, the trial protocol's data items, and each GMC's casualty documentation.
+Open questions (ADR 0017 was validated publicly, not with a site): the exact eHealth fields and APIs, the trial protocol's data items, and each hospital's casualty documentation.
 
 ## 3. Dashboards (all synthetic data, "synthetic" banner, a "data sources" page)
 - **Hospital ED (S9)** answers "how is my ED right now and today?"
@@ -96,5 +96,5 @@ Chart rules: zone colours only for zones; site palette elsewhere; text + icon, n
 6. Analyst self-service: Metabase/Superset on the reporting copy (adopt open source rather than build).
 No inferential statistics in the app; the analysis plan is theirs.
 
-## 5. Meeting questions this adds
+## 5. Questions for each hospital
 Exact roles at each site (who is the ED nodal officer?); devices per site and whether the TV is smart; report recipients/format/frequency; target re-triage times per zone; preferred export format (CSV, Stata, REDCap?); whether they already use REDCap or another research database.

@@ -23,7 +23,7 @@ Phase 4 adds AI features. Health data in India falls under the DPDP Act; identif
 | Option | Why not |
 |---|---|
 | AI-suggested zones | Unsafe and unvalidated; the trial tests the rule-based system. |
-| Azure OpenAI / Foundry live | Costs money (previous ₹490 surprise); kept as written code only. |
+| Azure OpenAI / Foundry live | Costs money; kept as written code only. |
 | Our own provider interface | Microsoft.Extensions.AI already is that interface, with middleware for logging and caching. |
 
 ## Defending it (likely drill-downs)

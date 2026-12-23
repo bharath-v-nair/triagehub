@@ -8,10 +8,10 @@ date: 2026-11-10
 Amends ADR 0017 (screens per role) and the role → screen map in `web/src/app/core/session/roles.ts`. ADR 0020 (care areas, "doctor seen" on behalf) stands.
 
 ## Context
-At GMC Thiruvananthapuram on 10 Nov 2026 the ED team said:
+How emergency departments work in practice:
 - Doctors **often do triage** themselves (nurses are supposed to), and doctors use **tablets** too.
 - Nurses would use the zone board as much as doctors.
-- How many tablets and workstations each ED gets, and who uses which, is not decided.
+- The number of tablets and workstations differs per ED, so the design must not depend on it.
 
 The app tied screens to roles and, by habit, roles to devices: Nurse → triage tablet, Doctor → board on a workstation. The API already lets Nurse and Doctor record a triage (`TriageEndpoints.ClinicalRoles`) and keeps disposition, doctor assessment and MLC confirm/clear doctor-only. The UI routes (`ROUTE_ROLES`) do not: triage is Nurse-only, board and patient page are Doctor-only. A triage row stores the author as `NurseId` and does not store the author's role.
 
@@ -26,7 +26,7 @@ The app tied screens to roles and, by habit, roles to devices: Nurse → triage 
 
 ## Consequences
 - Step **R1** (roles change): `ROUTE_ROLES` (triage and board open to Nurse and Doctor), triage author + role (migration), API tests for each doctor-only action as a Nurse (403) and each shared action as both, e2e: a Doctor triages on a tablet-sized viewport; a Nurse opens the board and patient page and sees no disposition control.
-- Board and patient page sessions (10 Nov) already gate doctor-only controls by role in their own files.
+- Board and patient page already gate doctor-only controls by role in their own files.
 - Labels: "Triage nurse" in the header stays for the Nurse role; screens say "Triaged by Dr X" or "Triaged by Nurse Y".
 
 ## Considered options

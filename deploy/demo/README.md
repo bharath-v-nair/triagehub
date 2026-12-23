@@ -2,7 +2,7 @@
 
 A real emergency department has separate devices: the registration desk, the nurse's tablet, the doctor's workstation and
 the TV at the nurses' station. TriageHub knows each device by its browser, so two windows of the same Chrome profile are
-the same device, and the demo breaks (this is what went wrong on 10 Nov). **One browser window is one device.**
+the same device, and the demo breaks. **One browser window is one device.**
 
 There are two ways in:
 
@@ -27,7 +27,7 @@ top of the middle. The two TVs are separate kinds of device: the waiting-room TV
 Everything is synthetic. The data folders are in `~/Library/Application Support/TriageHub demo/` and never touch your own
 Chrome profile.
 
-## Before the meeting (about 15 minutes before)
+## Before a demo (about 15 minutes before)
 
 1. Open **Docker Desktop** and wait until it says "Engine running".
 2. Open **Terminal** (press Cmd+Space, type `Terminal`, press Enter) and go to the project folder:

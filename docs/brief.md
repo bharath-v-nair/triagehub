@@ -3,13 +3,13 @@
 Version 2, 25 Oct 2026 (replaces `BRIEF.md`, kept for history). Terms as in `CONTEXT.md`.
 
 ## Problem
-Since G.O.(Rt) 998/2020, every Kerala government ED must triage every patient on a paper Triage Format into Red / Yellow / Green / Black zones, give Green patients tokens, re-triage waiting patients periodically and send a monthly report to the DHS/DME. On paper, re-triage depends on someone remembering, waiting times are invisible, and the monthly report is compiled by hand. The ICMR TriageHub trial (seven GMCs, lead GMC Thiruvananthapuram) tests whether a digital triage system improves this, in a stepped-wedge design: sites switch from paper to TriageHub one group at a time.
+Since G.O.(Rt) 998/2020, every Kerala government ED must triage every patient on a paper Triage Format into Red / Yellow / Green / Black zones, give Green patients tokens, re-triage waiting patients periodically and send a monthly report to the DHS/DME. On paper, re-triage depends on someone remembering, waiting times are invisible, and the monthly report is compiled by hand. The product is designed for a seven-hospital trial (seven medical colleges) tests whether a digital triage system improves this, in a stepped-wedge design: sites switch from paper to TriageHub one group at a time.
 
 ## What TriageHub is
-A portfolio product built to full scope (Phases 0–5), not the system ICMR will use. It shows the hiring team the system can be built, and is the author's main .NET + Angular project. All data is synthetic.
+A full product (Phases 0–5) for emergency departments that triage by the public G.O. 998/2020. It is an independent project. All data is synthetic.
 
 ## Users
-Twelve user types (`docs/users-and-screens.md`): DEO, triage nurse, ED doctor, hospital manager, waiting-room display, PI, project coordinator, clinical systems architect, biostatistician, data analyst, field coordinators, system admin. Outside recipients: DHS/DME, ICMR, ethics committee.
+Twelve user types (`docs/users-and-screens.md`): DEO, triage nurse, ED doctor, hospital manager, waiting-room display, PI, project coordinator, clinical systems architect, biostatistician, data analyst, field coordinators, system admin. Outside recipients: DHS/DME, research funder, ethics committee.
 
 ## Version 1 (Phase 1): the core journey, 8 screens
 Sign-in (shared devices, ADR 0009) → registration with token → triage with suggested zone and override reason → re-triage list (due / overdue) → zone board and patient view with disposition → waiting-room display → live ops view → seven-site overview. Offline on the tablet, live updates, site isolation, audit, synthetic data with replay.

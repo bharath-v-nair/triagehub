@@ -9,13 +9,13 @@ Revises ADR 0004 §2 (shareable link) for step 1.14. ADR 0004's cost rule, Neon 
 
 ## Context
 ADR 0004 put the Angular app on Cloudflare Pages with a Pages Function proxying `/api/*` to the API on Render. Since then:
-- The demo for the GMC meeting (10 Nov) must look **busy**: patients arriving at all seven sites all day, with the eHealth
+- The demo must look **busy**: patients arriving at all seven sites all day, with the eHealth
   stand-in reachable. ADR 0004 had only the API on Render and a bounded per-visitor replay.
 - The hosted demo polls the change feed every second (ADR 0015 S6). Through a Pages Function every poll is a Function
   request: one open board is ~86,000 a day against a free limit of 100,000, so two doctors' tabs would exhaust it by noon.
 - Render's free hours (750 a month) are per **workspace**, so a second or third free service (stand-in, replay worker) halves
   or thirds the awake time. Render has no free background workers.
-- He must do every sign-up himself, at night, before the meeting: each extra provider is another place to get wrong.
+- Each extra provider is another account to set up and another place to get wrong.
 
 ## Decision
 - **One free Render web service** builds `deploy/hosted/Dockerfile` from `main` on every merge (`render.yaml`, build filter
@@ -37,7 +37,7 @@ ADR 0004 put the Angular app on Cloudflare Pages with a Pages Function proxying 
   except `/health/`. An `onrender.com` name is guessable; "not shared" is not access control.
 
 ## Consequences
-- No static snapshot on a CDN: a visitor at night waits ~1 minute for the wake-up. Accepted for the meeting week.
+- No static snapshot on a CDN: a visitor at night waits ~1 minute for the wake-up. Accepted.
 - 0.1 CPU and 512 MB for four processes: ReadyToRun builds, workstation GC and heap limits per process; the live feed runs
   at low priority. Load is never tested here (ADR 0004).
 - If his other free Render service is kept awake in the same workspace, the 750 hours run out mid-month; the README says
