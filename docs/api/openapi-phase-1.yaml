@@ -1601,9 +1601,9 @@ components:
       properties:
         draftId: { type: string, format: uuid }
         outcome: { type: string, enum: [drafted, cannot_answer, no_safe_query, unavailable, 'off', over_budget] }
-        sql: { type: [string, 'null'], description: Set only when drafted }
-        explanation: { type: [string, 'null'], description: The model's sentence about the query }
-        message: { type: [string, 'null'], description: The server's text for every other outcome }
+        sql: { type: string, nullable: true, description: Set only when drafted }
+        explanation: { type: string, nullable: true, description: The model's sentence about the query }
+        message: { type: string, nullable: true, description: The server's text for every other outcome }
     DataRun:
       type: object
       required: [outcome, columns, rows, ordered, more, hiddenCells, hiddenRows, message]
@@ -1612,22 +1612,22 @@ components:
         columns: { type: array, items: { type: string } }
         rows:
           type: array
-          items: { type: array, items: { type: [string, number, boolean, 'null'] } }
+          items: { type: array, items: { oneOf: [{ type: string, nullable: true }, { type: number }, { type: boolean }] } }
         ordered: { type: boolean, description: False when the query has no order by }
         more: { type: boolean, description: There were more than 200 rows }
         hiddenCells: { type: integer, description: 'Counts of 1-4 shown as "<5"' }
         hiddenRows: { type: integer, description: Groups of fewer than 5 patients left out }
-        message: { type: [string, 'null'] }
+        message: { type: string, nullable: true }
     DataReport:
       type: object
       required: [outcome, report, message]
       properties:
         outcome: { type: string, enum: [ran, empty, timeout, failed, unavailable] }
         report:
-          anyOf:
-            - { $ref: '#/components/schemas/PilotWeekReport' }
-            - { type: 'null' }
-        message: { type: [string, 'null'] }
+          type: object
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/PilotWeekReport' }]
+        message: { type: string, nullable: true }
     PilotWeekReport:
       type: object
       description: The ADR 0030 measures; shares are 0 to 1
@@ -1635,13 +1635,13 @@ components:
       properties:
         fromWeek: { type: integer }
         toWeek: { type: integer }
-        arrivals: { type: [number, 'null'] }
-        coverage: { type: [number, 'null'] }
-        nightCoverage: { type: [number, 'null'] }
-        completeness: { type: [number, 'null'] }
-        medianTriageMinutes: { type: [number, 'null'] }
-        duplicateShare: { type: [number, 'null'] }
-        rangeWarnings: { type: [integer, 'null'], description: Null when 1-4 (hidden) }
+        arrivals: { type: number, nullable: true }
+        coverage: { type: number, nullable: true }
+        nightCoverage: { type: number, nullable: true }
+        completeness: { type: number, nullable: true }
+        medianTriageMinutes: { type: number, nullable: true }
+        duplicateShare: { type: number, nullable: true }
+        rangeWarnings: { type: integer, nullable: true, description: Null when 1-4 (hidden) }
         outages: { type: integer }
     ProtocolReply:
       type: object

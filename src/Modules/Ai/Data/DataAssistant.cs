@@ -144,8 +144,13 @@ internal sealed class DataAssistant(
 
         await LogAsync(caller, new LogRow("run", run.Outcome, clock)
         {
-            DraftId = draftId, GuardCode = check.Code, Sql = check.Sql, Views = check.Views,
-            Rows = run.Rows.Count, HiddenCells = run.HiddenCells, HiddenRows = run.HiddenRows,
+            DraftId = draftId,
+            GuardCode = check.Code,
+            Sql = check.Sql,
+            Views = check.Views,
+            Rows = run.Rows.Count,
+            HiddenCells = run.HiddenCells,
+            HiddenRows = run.HiddenRows,
         });
         cancellationToken.ThrowIfCancellationRequested(); // the person left mid-query: logged, nothing to show
         return run;

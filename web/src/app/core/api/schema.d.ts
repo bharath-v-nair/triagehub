@@ -3144,7 +3144,7 @@ export interface components {
             /** @enum {string} */
             outcome: "ran" | "empty" | "timeout" | "failed" | "no_safe_query" | "unavailable" | "off";
             columns: string[];
-            rows: (string | number | boolean | null)[][];
+            rows: ((string | null) | number | boolean)[][];
             /** @description False when the query has no order by */
             ordered: boolean;
             /** @description There were more than 200 rows */
