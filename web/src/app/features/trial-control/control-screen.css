@@ -1,0 +1,276 @@
+/* S11 trial control in direction D: the wedge as a staircase of bars, petrol for TriageHub as on the overview. No zone
+   colours and no violet: those mean zones and urgency (ADR 0019 §4). */
+:host {
+  display: block;
+}
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 24px 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+p,
+ul,
+h2,
+h3 {
+  margin: 0;
+}
+ul {
+  padding: 0;
+  list-style: none;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px 32px;
+}
+.eyebrow {
+  margin-bottom: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.head h2 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+.rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 46ch;
+}
+.rule svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.said:empty {
+  display: none;
+}
+.said:focus {
+  outline: none;
+}
+.code {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.queue li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+}
+.queue li + li {
+  border-top: 1px solid var(--border);
+}
+.ask {
+  flex: 1 1 320px;
+}
+.what {
+  font-weight: 600;
+}
+.note {
+  display: block;
+  color: var(--muted-foreground);
+}
+.acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 16px;
+}
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+legend,
+.field span {
+  display: block;
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 600;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.field .input {
+  width: 100%;
+}
+.wide,
+.send {
+  grid-column: 1 / -1;
+}
+.send {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.send .hint {
+  margin-right: auto;
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+thead th {
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--muted-foreground);
+  vertical-align: bottom;
+}
+tbody tr {
+  border-top: 1px solid var(--border);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.moved {
+  font-weight: 700;
+}
+.wedge {
+  width: 40%;
+  min-width: 300px;
+}
+.axis,
+.bar {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+.axis {
+  height: 1.4em;
+}
+.axis span {
+  position: absolute;
+  padding-left: 4px;
+  border-left: 1px solid var(--border);
+}
+.bar {
+  height: 16px;
+  border: 1px solid var(--input);
+  border-radius: 3px;
+  background: var(--muted);
+}
+.bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.on {
+  right: 0;
+  background: var(--primary);
+}
+/* Planned, not yet real: hatched, so it never reads as switched. */
+.on.planned {
+  border-left: 2px solid var(--primary);
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--primary) 45%, transparent) 0 2px,
+    transparent 2px 7px
+  );
+}
+.locked {
+  width: 0;
+  border-left: 3px double var(--foreground);
+}
+.today {
+  width: 2px;
+  background: var(--foreground);
+}
+.drift {
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+.state {
+  padding: 2px 8px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+.state[data-state='triagehub'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.state[data-state='due'] {
+  border: 2px solid var(--foreground);
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: var(--density-small);
+}
+.key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.key i {
+  height: 12px;
+  width: 16px;
+  border: 1px solid var(--input);
+  background: var(--muted);
+}
+.key .k-on {
+  background: var(--primary);
+}
+.key .k-locked {
+  width: 0;
+  border: 0;
+  border-left: 3px double var(--foreground);
+}
+.key .k-now {
+  width: 2px;
+  border: 0;
+  background: var(--foreground);
+}
+.history td {
+  white-space: normal;
+}
+.decision::first-letter {
+  text-transform: uppercase;
+}
+.decision {
+  display: inline-block;
+  font-weight: 600;
+}
+.empty {
+  padding: 16px;
+}
+.retry {
+  justify-self: start;
+}
+@media (max-width: 800px) {
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using TriageHub.BuildingBlocks.Auditing;
 using TriageHub.BuildingBlocks.Persistence;
 
 namespace TriageHub.Modules.Trial.Internal;
@@ -12,6 +13,8 @@ internal sealed class TrialDbContext(DbContextOptions<TrialDbContext> options, R
     public DbSet<Site> Sites => Set<Site>();
 
     public DbSet<SiteModePeriod> Periods => Set<SiteModePeriod>();
+
+    public DbSet<ScheduleChange> Changes => Set<ScheduleChange>();
 
     /// <summary>Daily rollups (CONTEXT.md): one closed day at one site.</summary>
     public DbSet<SiteDaySummary> Rollups => Set<SiteDaySummary>();
@@ -46,6 +49,23 @@ internal sealed class TrialDbContext(DbContextOptions<TrialDbContext> options, R
             day.HasKey(d => new { d.SiteId, d.Day });
             day.HasOne<Site>().WithMany().HasForeignKey(d => d.SiteId);
             day.Property(d => d.CreatedAt).HasDefaultValueSql("now()");
+        });
+        modelBuilder.Entity<ScheduleChange>(change =>
+        {
+            change.ToTable("schedule_change", t =>
+            {
+                t.HasCheckConstraint("ck_schedule_change_kind", "kind in ('plan', 'actual')");
+                t.HasCheckConstraint("ck_schedule_change_status", "status in ('pending', 'approved', 'rejected', 'withdrawn')");
+                t.HasCheckConstraint("ck_schedule_change_reason",
+                    "reason_code in ('as_planned', 'site_not_ready', 'training_incomplete', 'staff_shortage', 'technical_problem', 'approval_delay', 'date_correction', 'other')");
+                t.HasCheckConstraint("ck_schedule_change_note", "char_length(note) <= 300 and (reason_code <> 'other' or note is not null)");
+                t.HasCheckConstraint("ck_schedule_change_decided", "(status = 'pending') = (decided_at is null) and (decided_at is null) = (decided_by is null)");
+                t.HasCheckConstraint("ck_schedule_change_second_person",
+                    "case status when 'pending' then true when 'withdrawn' then decided_by = requested_by else decided_by <> requested_by end");
+            });
+            change.Property(c => c.Note).IsIdentifying(); // free text: the audit row says that it is there, not what it says
+            change.HasOne<Site>().WithMany().HasForeignKey(c => c.SiteId);
+            change.HasIndex(c => new { c.SiteId, c.Kind }).IsUnique().HasFilter("status = 'pending'").HasDatabaseName("ux_schedule_change_pending");
         });
         base.OnModelCreating(modelBuilder);
         modelBuilder.Entity<Site>().Property(s => s.OpVolume2023).HasColumnName("op_volume_2023");
