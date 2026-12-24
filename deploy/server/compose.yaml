@@ -36,7 +36,9 @@ services:
     volumes:
       - ./deploy/server/real-ip.conf:/etc/nginx/conf.d/real-ip.conf:ro
     depends_on:
-      - api
+      api: # nginx looks the API's address up once, at its start
+        condition: service_started
+        restart: true
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health/ready | grep -q Healthy"]
       interval: 10s

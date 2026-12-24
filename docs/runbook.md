@@ -3,6 +3,8 @@
 Who this is for: whoever is on call (today: one engineer). Each section is a checklist. Scope: the hosted demo (Render free + Neon free,
 ADR 0021, 0028) and, where it differs, what a real hospital deployment would do. The demo holds synthetic data only.
 
+On your own server ([server-guide.md](server-guide.md)): start with `deploy/server/check.sh`, then `deploy/server/th logs --since 1h api`.
+
 Terms. **RPO** (recovery point objective): how much recent data we may lose. **RTO** (recovery time objective): how long we may be down.
 **Expand/contract**: a way to change the database in two safe steps (see § 3).
 

@@ -1,4 +1,4 @@
-# HTTPS in front of the web container. SERVER_NAME and TLS come from server.env (docs/server-guide.md, "The certificate").
+# HTTPS in front of the web container. SERVER_NAME and TLS come from .env (docs/server-guide.md, "The certificate").
 # Caddy speaks TLS 1.2 and 1.3 only and sends plain HTTP to HTTPS by itself.
 {
 	admin off
