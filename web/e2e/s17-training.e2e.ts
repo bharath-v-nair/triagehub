@@ -95,7 +95,8 @@ function answerWith(api: FakeApi, id: string, body: Record<string, unknown>): vo
 
 async function save(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^Confirm/ }).click();
-  await page.getByRole('button', { name: /^Yes, save triage/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('this is not a real patient');
+  await page.getByRole('button', { name: /^Yes, check my answer/ }).click();
 }
 
 test.describe('S17 training mode', () => {
@@ -122,7 +123,7 @@ test.describe('S17 training mode', () => {
     });
     await save(page);
 
-    await expect(page.getByRole('heading', { name: 'Correct' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Correct' })).toBeFocused();
     await expect(page.getByText('Because of: Chest Pain.')).toBeVisible();
     await expect(page.getByText('1 of 6 passed')).toBeVisible();
     await shot(page, 'correct');
@@ -176,6 +177,7 @@ test.describe('S17 training mode', () => {
     await save(page);
 
     await expect(page.getByRole('heading', { name: 'Not yet' })).toBeVisible();
+    await expect(page.getByText('The zone is different.')).toBeVisible();
     await expect(page.getByText('Pulse: the patient has 84, you entered 48')).toBeVisible();
     await shot(page, 'not-yet');
     const axe = await new AxeBuilder({ page })
@@ -193,8 +195,30 @@ test.describe('S17 training mode', () => {
     await fill(page, 'chest-pain');
     api.answers.set('POST /training/practice/chest-pain', () => ({ status: 0 }));
     await save(page);
-    await expect(page.getByText('Practice needs the network: try again.')).toBeVisible();
+    // On the confirm step itself: the form behind it is dimmed.
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
+      'Practice needs the network: try again.',
+    );
     expect(await outbox(page)).toEqual([]);
+  });
+
+  test('a half-filled form is not lost by a tap on another patient, and a portrait tablet has a way back', async ({
+    page,
+  }) => {
+    await training(page, 'Nurse');
+    const pulse = page.getByLabel('Pulse (/min)', { exact: true });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole('button', { name: /P1/ }).first().click();
+    await pulse.fill('84');
+    await page.getByRole('button', { name: /^P2/ }).click();
+    await expect(page.getByText('Readings for token P1 are not saved.')).toBeVisible();
+    await page.getByRole('button', { name: 'Stay' }).click();
+    await expect(pulse).toHaveValue('84');
+
+    await page.setViewportSize({ width: 800, height: 1280 });
+    await page.getByRole('button', { name: 'Back to list' }).click();
+    await page.getByRole('button', { name: 'Leave without saving' }).click();
+    await expect(page.getByRole('button', { name: /^P1/ })).toBeFocused();
   });
 
   test('fits a phone without sideways scrolling', async ({ page }) => {
@@ -224,11 +248,13 @@ test.describe('S17 training mode', () => {
   }) => {
     const api = await training(page, 'DEO');
     await expect(page.getByRole('heading', { name: 'Practice patients' })).toHaveCount(0);
+    await expect(page.getByRole('note')).toHaveCount(0);
     api.answers.set('POST /training/network-check', () => ({
       status: 200,
       body: { at: new Date().toISOString(), sent: 20, failed: 0, p95Ms: 42, passed: true },
     }));
     await page.getByRole('button', { name: 'Check the connection' }).click();
+    await expect(page.getByText('Fast enough for TriageHub.')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('No request lost, 95% answered within 42 ms.')).toBeVisible({
       timeout: 15_000,
     });

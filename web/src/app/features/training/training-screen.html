@@ -1,12 +1,14 @@
-<div class="banner" role="note">
-  <svg thIcon="training"></svg>
-  <p>
-    <strong>Practice.</strong> These patients are made up. Nothing here reaches the board or the
-    study.
-  </p>
-</div>
+@if (triager) {
+  <div class="banner" role="note">
+    <svg thIcon="training"></svg>
+    <p>
+      <strong>Practice.</strong> These patients are made up. Nothing here reaches the board or the
+      study.
+    </p>
+  </div>
+}
 
-<div class="panes" [attr.data-open]="open() ? 'true' : null">
+<div class="panes" [attr.data-open]="open() ? 'true' : null" [class.solo]="!triager">
   <section class="side" aria-labelledby="tr-title">
     @if (triager) {
       <header class="head">
@@ -26,6 +28,7 @@
             <button
               type="button"
               class="case"
+              [attr.data-case]="c.id"
               [attr.aria-current]="open()?.id === c.id ? 'true' : null"
               (click)="start(c)"
             >
@@ -43,7 +46,7 @@
         }
       </ul>
     } @else {
-      <header class="head"><h2 id="tr-title">Training</h2></header>
+      <header class="head"><h2 id="tr-title">This device's connection</h2></header>
     }
 
     @if (state() === 'error') {
@@ -60,8 +63,10 @@
     }
 
     @if (canCheck()) {
-      <div class="net" aria-labelledby="tr-net" role="group">
-        <h3 id="tr-net">This device's connection</h3>
+      <div class="net" [attr.aria-labelledby]="triager ? 'tr-net' : 'tr-title'" role="group">
+        @if (triager) {
+          <h3 id="tr-net">This device's connection</h3>
+        }
         @if (checking() !== null) {
           <p role="status">Checking: {{ checking() }} of {{ requests }} requests</p>
           <progress [value]="checking()" [max]="requests" aria-label="Requests sent"></progress>
@@ -72,12 +77,19 @@
               ><strong>{{ c.passed ? 'Good' : 'Not good enough' }}</strong>
               @if (c.failed > 0) {
                 {{ c.failed }} of {{ c.sent }} requests were lost.
+              } @else if (c.passed) {
+                Fast enough for TriageHub.
               } @else {
-                No request lost, 95% answered within {{ c.p95Ms }} ms.
+                The answers came too slowly.
               }
             </span>
           </p>
-          <p class="hint">Checked {{ c.at | date: 'd MMM, HH:mm' : '+0530' }}</p>
+          <p class="hint">
+            @if (c.failed === 0) {
+              No request lost, 95% answered within {{ c.p95Ms }} ms.
+            }
+            Checked {{ c.at | date: 'd MMM, HH:mm' : '+0530' }}
+          </p>
         } @else {
           <p class="hint">Not checked yet. Do it where this device is used.</p>
         }
@@ -101,7 +113,16 @@
       @if (open(); as c) {
         @if (result(); as r) {
           <div class="result" role="status">
-            <h2>{{ r.passed ? 'Correct' : 'Not yet' }}</h2>
+            <h2 id="tr-result" tabindex="-1">{{ r.passed ? 'Correct' : 'Not yet' }}</h2>
+            @if (!r.passed) {
+              <p>
+                {{
+                  r.chosenZone === r.expectedZone
+                    ? 'The zone is right, but something was entered differently.'
+                    : 'The zone is different.'
+                }}
+              </p>
+            }
             <dl class="zones">
               <div>
                 <dt>Your zone</dt>
@@ -171,6 +192,7 @@
             [patient]="patient()!"
             [ruleVersion]="rules()"
             [unit]="unit()"
+            [practice]="true"
             (saved)="scored()"
             (closed)="close()"
           />
