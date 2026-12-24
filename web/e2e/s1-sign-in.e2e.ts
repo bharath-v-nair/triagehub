@@ -40,8 +40,26 @@ test.describe('S1 sign-in and lock', () => {
 
     await page.getByLabel('Device code').fill('01234 56789');
     await page.getByRole('button', { name: 'Connect' }).click();
-    await expect(page.getByLabel('Username')).toBeVisible();
+    await expect(page.getByLabel('Username')).toBeFocused();
     expect(api.sent('POST', '/devices/enrol').at(-1)?.body).toEqual({ code: '0123456789' });
+  });
+
+  test('a device removed while locked asks for a code, not for a PIN again', async ({ page }) => {
+    const api = await fakeApiFor(page, 'DEO', 'Test Desk Operator');
+    await signIn(page);
+    await page.getByRole('button', { name: 'Lock / Switch user' }).click();
+    api.deviceCode = '0123456789';
+    api.signedIn = null;
+    await page.getByRole('button', { name: /Test Desk Operator/ }).click();
+    await page.getByLabel('PIN', { exact: true }).fill(TEST_PIN);
+    await page.getByRole('button', { name: 'Resume' }).click();
+    await expect(page.getByRole('heading', { name: 'Connect this device' })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Connect this device' })).toBeVisible();
+    await page.getByLabel('Device code').fill('0123456789');
+    await page.getByLabel('Device code').press('Enter');
+    await expect(page.getByRole('heading', { name: 'Locked · patient data hidden' })).toBeVisible();
   });
 
   test('Show password reveals what was typed', async ({ page }) => {

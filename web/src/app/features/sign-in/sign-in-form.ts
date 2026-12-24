@@ -339,6 +339,7 @@ export class SignInForm {
       this.pin.set('');
       this.signedIn.emit(session);
     } catch (err) {
+      this.#session.noteRefusal(err);
       this.problem.set(signInProblem(err instanceof HttpErrorResponse ? err.status : 0));
       this.pin.set('');
       this.step.set('credentials');

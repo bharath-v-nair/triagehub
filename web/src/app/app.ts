@@ -26,6 +26,7 @@ import {
 } from './core/session/roles';
 import { SessionService } from './core/session/session.service';
 import { SyncWorker } from './core/sync/sync-worker';
+import { DeviceCode } from './features/sign-in/device-code';
 import { LockScreen } from './features/sign-in/lock-screen';
 import { Icon } from './ui/icon';
 import { TipButton } from './ui/tip-button';
@@ -46,6 +47,7 @@ import { LiveStatus } from './ui/live-status';
     DatePipe,
     LiveStatus,
     TipButton,
+    DeviceCode,
     LockScreen,
     Icon,
   ],

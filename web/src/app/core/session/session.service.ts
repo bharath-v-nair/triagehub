@@ -55,6 +55,21 @@ export class SessionService {
     );
   }
 
+  /** Any refusal can be the first news that an admin removed this device, so sign-in and resume pass theirs here too. */
+  noteRefusal(e: unknown): boolean {
+    const code =
+      e instanceof HttpErrorResponse && e.status === 401 ? (e.error?.code as unknown) : null;
+    const unknown = code === 'device_required' || code === 'device_revoked';
+    if (unknown) this.#unknownDevice.set(true);
+    return unknown;
+  }
+
+  /** The code was accepted: the sign-in form may show, even if the check that follows gets no answer. */
+  deviceConnected(): void {
+    this.#unknownDevice.set(false);
+    void this.refresh();
+  }
+
   /** 401 clears the session; no response keeps the cached one (offline). */
   async refresh(): Promise<void> {
     try {
@@ -77,11 +92,9 @@ export class SessionService {
         await this.#db.setMeta(ROSTER_KEY, [...roster, { session: fresh, signedInAt: Date.now() }]);
     } catch (e) {
       if (e instanceof HttpErrorResponse && e.status === 401) {
-        const problem = e.error as { deviceKind?: string; code?: string } | null;
+        const problem = e.error as { deviceKind?: string } | null;
         this.#signedOutKind.set(problem?.deviceKind ?? null);
-        this.#unknownDevice.set(
-          problem?.code === 'device_required' || problem?.code === 'device_revoked',
-        );
+        if (!this.noteRefusal(e)) this.#unknownDevice.set(false);
         this.session.set(null);
         await this.#db.meta.delete(CACHE_KEY);
       }

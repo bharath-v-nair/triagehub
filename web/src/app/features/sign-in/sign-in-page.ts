@@ -1,6 +1,14 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE, type Session } from '../../core/api/api';
@@ -147,6 +155,7 @@ export class SignInPage {
   readonly #session = inject(SessionService);
   readonly #demo = inject(DemoInfoService);
   readonly #document = inject(DOCUMENT);
+  readonly #injector = inject(Injector);
   protected readonly pulse = signal<PulseCounts | null>(null);
   protected readonly device = signal('');
   protected readonly unknownDevice = this.#session.unknownDevice;
@@ -176,9 +185,13 @@ export class SignInPage {
     });
   }
 
-  /** The server knows this browser now, so the next check answers 'nobody signed in' and the sign-in form shows. */
   protected deviceConnected(): void {
-    void this.#session.refresh();
+    this.#session.deviceConnected();
+    // The focused code field is gone: go on in the form that takes its place.
+    afterNextRender(
+      () => this.#document.querySelector<HTMLElement>('th-sign-in-form input')?.focus(),
+      { injector: this.#injector },
+    );
   }
 
   protected go(session: Session): void {

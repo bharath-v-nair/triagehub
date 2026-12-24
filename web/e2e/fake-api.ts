@@ -155,6 +155,8 @@ export class FakeApi {
       this.signedIn = this.account;
       return { status: 201, body: this.account };
     }
+    if (method === 'POST' && path === '/session/resume' && this.deviceCode)
+      return problem(401, 'device_revoked');
     if (method === 'POST' && path === '/session/resume')
       return body.pin === TEST_PIN
         ? { status: 200, body: this.account }
