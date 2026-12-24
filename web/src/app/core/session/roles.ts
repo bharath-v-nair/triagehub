@@ -82,6 +82,8 @@ export const ROUTE_ROLES = {
   registration: ['DEO'],
   triage: ['Nurse', 'Doctor'],
   board: ['Nurse', 'Doctor'],
+  // Sync status and conflicts (S19, ADR 0037): everyone whose device keeps work.
+  sync: ['DEO', 'Nurse', 'Doctor'],
   ops: ['Admin', 'HospitalManager'],
   overview: [
     'PI',
@@ -176,11 +178,13 @@ export const RAIL: readonly {
     | 'database'
     | 'columns'
     | 'rules'
-    | 'users';
+    | 'users'
+    | 'sync';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
   { path: 'board', label: 'Board', icon: 'stethoscope' },
+  { path: 'sync', label: 'Sync', icon: 'sync' },
   { path: 'ops', label: 'Live ops', icon: 'gauge' },
   { path: 'overview', label: 'Overview', icon: 'chart' },
   { path: 'trial', label: 'Trial control', icon: 'columns' },

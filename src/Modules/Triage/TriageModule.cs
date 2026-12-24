@@ -14,7 +14,7 @@ public static class TriageModule
 {
     public static IServiceCollection AddTriageModule(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddModuleDbContext<TriageDbContext>(TriageDbContext.Schema).AddScoped<IOutboxHandler, StubMergeHandler>()
+        services.AddModuleDbContext<TriageDbContext>(TriageDbContext.Schema).AddScoped<StubMerge>().AddScoped<IOutboxHandler, StubMergeHandler>()
             .AddScoped<IOutboxHandler, MlcRaisedAtRegistrationHandler>()
             .AddScoped<IOutboxHandler, VisitSummaryHandler>()
             .AddSingleton<IRetriageDueChecker, RetriageDueChecker>()

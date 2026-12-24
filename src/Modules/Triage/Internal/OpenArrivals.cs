@@ -20,7 +20,8 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
                    s.next_retriage_due_at, s.current_zone_at, s.latest_triage_id,
                    t.id, t.inputs::text, t.validation_flags, t.confirmed_zone, t.server_zone, t.mismatch_flag,
                    s.first_doctor_at, s.responsible_doctor_id, t.triaged_by, t.triaged_by_role, d.kind, d.at,
-                   coalesce(s.unanswered_calls, 0), s.last_called_at, d.doctor_id, coalesce(s.mlc_status, 'none')
+                   coalesce(s.unanswered_calls, 0), s.last_called_at, d.doctor_id, coalesce(s.mlc_status, 'none'),
+                   exists (select 1 from platform.sync_conflict c where c.arrival_id = a.id and c.site_id = a.site_id and c.kind = 'zone_conflict' and c.status = 'open')
               from registration.arrival a
               left join triage.arrival_state s on s.arrival_id = a.id
               left join triage.triage t on t.id = s.latest_triage_id
@@ -44,7 +45,9 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
                 complaint = MainComplaint(reader.GetString(8));
                 var confirmed = reader.GetString(10);
                 var server = reader.IsDBNull(11) ? null : reader.GetString(11);
-                var reasons = TriageEndpoints.AlertReasons(reader.GetBoolean(12), server, confirmed, reader.GetFieldValue<string[]>(9));
+                var reasons = TriageEndpoints.AlertReasons(reader.GetBoolean(12), server, confirmed,
+                    // A zone conflict alerts while it is open, whichever of its triages is the latest (ADR 0037).
+                    [.. reader.GetFieldValue<string[]>(9).Where(f => f != ZoneConflicts.Kind), .. reader.GetBoolean(23) ? [ZoneConflicts.Kind] : Array.Empty<string>()]);
                 alert = reasons.Length == 0 ? null : new TriageAlertRef(reader.GetGuid(7), reasons, confirmed, server);
             }
 

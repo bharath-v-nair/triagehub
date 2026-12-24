@@ -32,6 +32,9 @@ public sealed record MlcChangedChange(Guid ArrivalId, string? Action, string? St
 
 public sealed record ArrivalPatientLinkedChange(Guid ArrivalId, Guid PatientId);
 
+/// <summary>A person ended a sync conflict of this arrival (ADR 0037); the board reloads it.</summary>
+public sealed record ConflictResolvedChange(Guid ArrivalId, string? Kind);
+
 public sealed record RetriageDueChange(Guid ArrivalId, DateTimeOffset DueAt, string TimerState, string? Zone);
 
 /// <summary>
@@ -77,6 +80,7 @@ public static class Changes
         ["MlcChanged"] = typeof(MlcChangedChange),
         ["ArrivalPatientLinked"] = typeof(ArrivalPatientLinkedChange),
         ["RetriageDue"] = typeof(RetriageDueChange),
+        ["ConflictResolved"] = typeof(ConflictResolvedChange),
     };
 
     public static bool IsDisplay(string type) => type == DisplayType;

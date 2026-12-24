@@ -12,7 +12,8 @@ namespace TriageHub.Modules.Triage.Internal;
 
 internal sealed record RecordTriageRequest(
     DateTimeOffset? PerformedAt, Guid? RuleVersionId, JsonElement? Inputs, string? SuggestedZone, string[]? FiredRules, string? ConfirmedZone,
-    string? OverrideReason, Guid? DraftAuthorId, string? StubToken, string? Remark = null, string? OverrideReasonCode = null, string? OverrideNote = null);
+    string? OverrideReason, Guid? DraftAuthorId, string? StubToken, string? Remark = null, string? OverrideReasonCode = null, string? OverrideNote = null,
+    DateTimeOffset? DataAsOf = null);
 
 /// <summary>Recording a triage or re-triage (LLD §4.2): append-only, re-evaluated by the server, never rejected for its content.</summary>
 internal static class TriageEndpoints
@@ -29,6 +30,7 @@ internal static class TriageEndpoints
         api.MapPost("/arrivals/{arrivalId:guid}/triages", RecordAsync);
         DispositionEndpoints.Map(api);
         LwbsEndpoints.Map(api);
+        ConflictEndpoints.Map(api);
         DoctorEndpoints.Map(api);
         ArrivalDetailEndpoints.Map(api);
     }
@@ -36,7 +38,7 @@ internal static class TriageEndpoints
     private static async Task<IResult> RecordAsync(
         Guid arrivalId, RecordTriageRequest body, HttpContext http, TriageDbContext db, RequestTransaction transaction, ICommandAuthor authors,
         IArrivals arrivals, IRuleVersions versions, IRuleEvaluator evaluator, TimeProvider time, IIdGenerator ids, Outbox outbox, SyncConflicts conflicts,
-        CancellationToken cancel)
+        RequestSession session, CancellationToken cancel)
     {
         if (authors.Resolve(http) is not { } author || !author.InRole(ClinicalRoles))
         {
@@ -132,20 +134,31 @@ internal static class TriageEndpoints
             MismatchFlag = mismatch,
             Offline = now - clinicalAt > TimeSpan.FromMinutes(2),
             StubArrivalId = stubId,
+            DeviceId = session.DeviceId,
             Remark = remark,
             Signature = author.Signature,
         };
-        db.Triages.Add(triage);
         if (arrival is not null && !finished)
         {
-            await ApplyAsync(db, arrival, triage, verdict.Zone, verdict.RetriageMinutes, cancel);
+            // The device's clock error is in both times, so the same correction applies to both.
+            var knownAt = body.DataAsOf is { } asOf && asOf < performedAt ? asOf + (clinicalAt - performedAt) : clinicalAt;
+            var hold = await ZoneConflicts.HoldAsync(db, conflicts, triage, triage.Offline, knownAt, cancel);
+            if (hold)
+            {
+                flags.Add(ZoneConflicts.Kind);
+                triage.ValidationFlags = [.. flags];
+            }
+
+            await ApplyAsync(db, arrival, triage, verdict.Zone, verdict.RetriageMinutes, cancel, hold);
         }
+
+        db.Triages.Add(triage);
 
         await db.SaveChangesAsync(cancel);
 
         var site = author.SiteId;
         await outbox.EnqueueAsync(new OutboxEvent(site, "TriageRecorded", "arrival", targetId.ToString(),
-            new { arrivalId = targetId, triageId = triage.Id, triage.Seq, zone = ZoneLowering.BoardZone(triage) }), cancel);
+            new { arrivalId = targetId, triageId = triage.Id, triage.Seq, zone = flags.Contains(ZoneConflicts.Kind) ? (await db.States.FirstAsync(s => s.ArrivalId == targetId, cancel)).CurrentZone : ZoneLowering.BoardZone(triage) }), cancel);
         if (arrival is not null)
         {
             await DisplayEndpoints.EnqueueAsync(outbox, db, arrival, cancel);
@@ -193,23 +206,32 @@ internal static class TriageEndpoints
     }
 
     /// <summary>The latest triage by clinical time sets the zone and the next due time; an older one arriving late changes nothing.</summary>
+    /// <param name="hold">A zone conflict (ADR 0037): the more urgent zone and the earlier due time stay, whichever triage is the latest.</param>
     internal static async Task ApplyAsync(
-        TriageDbContext db, ArrivalRef arrival, TriageRecord triage, string? serverZone, IReadOnlyDictionary<string, int> minutes, CancellationToken cancel)
+        TriageDbContext db, ArrivalRef arrival, TriageRecord triage, string? serverZone, IReadOnlyDictionary<string, int> minutes, CancellationToken cancel,
+        bool hold = false)
     {
         var state = await StateAsync(db, arrival, cancel);
-        if (state.CurrentZoneAt is { } latest && triage.ClinicalAt < latest)
+        var older = state.CurrentZoneAt is { } latest && triage.ClinicalAt < latest;
+        if (older && !hold)
         {
             return;
         }
 
         // A Nurse's lowering of Red keeps the board Red (ADR 0023); every other triage sets the confirmed zone.
         var zone = ZoneLowering.BoardZone(triage);
-        state.CurrentZone = zone;
-        state.CurrentZoneAt = triage.ClinicalAt;
         // A more urgent server zone never changes the zone, but brings the next re-triage forward; with no server result, the shortest interval (fail safe).
         var interval = serverZone is null ? minutes.Values.DefaultIfEmpty(15).Min()
             : minutes.GetValueOrDefault(ServerEvaluation.Rank(serverZone) > ServerEvaluation.Rank(zone) && serverZone != "incomplete" ? serverZone : zone, 15);
-        state.NextRetriageDueAt = triage.ClinicalAt.AddMinutes(interval);
+        var due = triage.ClinicalAt.AddMinutes(interval);
+        state.NextRetriageDueAt = hold && state.NextRetriageDueAt < due ? state.NextRetriageDueAt : due;
+        state.CurrentZone = hold && state.CurrentZone is { } held ? ZoneConflicts.MoreUrgent(held, zone) : zone;
+        if (older)
+        {
+            return;
+        }
+
+        state.CurrentZoneAt = triage.ClinicalAt;
         state.LatestTriageId = triage.Id;
         // A triage means the patient is here: unanswered calls no longer count (ADR 0026 §4).
         LwbsEndpoints.Present(state, triage.PerformedAt);
@@ -223,7 +245,7 @@ internal static class TriageEndpoints
         }
     }
 
-    private static readonly string[] AlertFlags = ["stale_rule_version", "unknown_rule_version", "no_rule_version_in_effect", "server_evaluation_failed", "stub_unmatched", "after_disposition", ZoneLowering.RedLoweredWithoutDoctor];
+    private static readonly string[] AlertFlags = ["stale_rule_version", "unknown_rule_version", "no_rule_version_in_effect", "server_evaluation_failed", "stub_unmatched", "after_disposition", ZoneLowering.RedLoweredWithoutDoctor, ZoneConflicts.Kind];
 
     /// <summary>Server zone Red or Yellow and above the confirmed zone, also after a nurse's override (LLD §4.2).</summary>
     internal static bool MoreUrgent(string? serverZone, string confirmedZone) =>

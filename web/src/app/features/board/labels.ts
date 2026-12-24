@@ -115,6 +115,7 @@ const ALERT_REASONS: Record<string, string> = {
   more_urgent: 'rules more urgent than the zone given',
   mismatch: 'rules differ from the zone given',
   stub_unmatched: 'triage on a tablet matched no arrival',
+  zone_conflict: 'two triages written apart gave different zones; see the patient',
   after_disposition: 'triaged after the disposition',
   stale_rule_version: 'old rule version',
   unknown_rule_version: 'unknown rule version',

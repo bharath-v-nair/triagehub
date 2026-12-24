@@ -108,6 +108,27 @@ export class SyncWorker {
     return this.#pass;
   }
 
+  /** Everything on this device that is not simply stored: waiting, refused, or kept by the server as a conflict. */
+  unsettled(): Promise<OutboxEntry[]> {
+    return this.db.outbox.where('status').anyOf('pending', 'rejected', 'conflict').sortBy('seq');
+  }
+
+  /** A refused command, sent once more as it is (for example after an update of the app). */
+  async sendAgain(seq: number): Promise<void> {
+    await this.db.outbox
+      .where({ seq, status: 'rejected' })
+      .modify({ status: 'pending', problem: undefined });
+    await this.drain();
+  }
+
+  /** The person has read a conflict: the server keeps it, so this device no longer has to show it. */
+  async conflictSeen(seq: number): Promise<void> {
+    await this.db.outbox
+      .where({ seq, status: 'conflict' })
+      .modify({ status: 'synced', syncedAt: this.now() });
+    await this.refresh();
+  }
+
   /** Recounts the outbox and re-arms the alarm. */
   async refresh(): Promise<void> {
     const entries = await this.db.outbox.toArray();

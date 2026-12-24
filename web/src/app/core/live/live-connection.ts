@@ -57,6 +57,16 @@ export class LiveConnection {
     }
   }
 
+  /**
+   * Until when this device knew what the server knew (ADR 0037): null while it is in contact, the last contact after that, and
+   * the start of time when there never was one, so a triage by someone else is not taken as seen.
+   */
+  dataAsOf(): string | null {
+    return this.state() === 'offline' || !this.online()
+      ? new Date(this.lastDataAt() ?? 0).toISOString()
+      : null;
+  }
+
   /** A screen's handler for hub pushes ("change", "displayChanged", "wallChanged"); returns the unsubscribe. */
   listen(listener: (name: string, payload: unknown) => void): () => void {
     this.#listeners.add(listener);

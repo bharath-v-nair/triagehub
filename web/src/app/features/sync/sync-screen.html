@@ -1,0 +1,194 @@
+<div class="page">
+  <div id="sy-message" class="said" tabindex="-1" role="status">
+    @if (message(); as m) {
+      <div class="alert" [attr.data-tone]="m.tone">
+        <svg [thIcon]="m.tone === 'info' ? 'info' : 'alert'"></svg>
+        <p>{{ m.text }}</p>
+      </div>
+    }
+  </div>
+
+  <section aria-labelledby="sy-decide">
+    <h3 id="sy-decide">To decide{{ toDecide().length ? ' (' + toDecide().length + ')' : '' }}</h3>
+    @if (error(); as text) {
+      <div class="alert" data-tone="warning">
+        <svg thIcon="alert"></svg>
+        <p>{{ text }}{{ data() ? ' What you see below may be old.' : '' }}</p>
+      </div>
+    }
+    @if (data()) {
+      @for (c of toDecide(); track c.id) {
+        <article class="panel conflict" [attr.data-conflict]="c.id">
+          <header>
+            <h4>{{ story(c).title }}</h4>
+            <p class="who">
+              <span class="num">{{ c.token }}</span>
+              @if (c.patient) {
+                · {{ c.patient }}
+              }
+            </p>
+          </header>
+          <p>{{ story(c).text }}</p>
+          <div class="sides">
+            @for (s of [c.first, c.second]; track $index) {
+              @if (s) {
+                <div class="side">
+                  @if (s.disposition) {
+                    <strong>{{ dispositionName(s.disposition) }}</strong>
+                  } @else {
+                    <th-zone-chip [zone]="s.zone" />
+                  }
+                  <span
+                    ><span class="num">{{ s.at | date: 'd MMM, HH:mm' : '+0530' }}</span>
+                    @if (s.by) {
+                      · {{ s.by }}
+                    }
+                  </span>
+                  @if (s.receivedAt && late(s.at, s.receivedAt)) {
+                    <span class="hint"
+                      >Reached the server at
+                      <span class="num">{{ s.receivedAt | date: 'HH:mm' : '+0530' }}</span></span
+                    >
+                  }
+                </div>
+              }
+            }
+          </div>
+          @if (open()?.id === c.id) {
+            <form class="fill" (submit)="save($event)">
+              @if (open()!.outcome === 'linked') {
+                <label class="field">
+                  <span>Patient without a triage</span>
+                  <select
+                    class="input"
+                    [attr.data-fill]="c.id"
+                    (change)="patient.set(value($event))"
+                  >
+                    <option value="">Choose…</option>
+                    @for (w of data()!.waiting; track w.arrivalId) {
+                      <option [value]="w.arrivalId">
+                        {{ w.token }} · {{ w.patient }}, {{ w.ageYears }} ·
+                        {{ w.arrivedAt | date: 'HH:mm' : '+0530' }}
+                      </option>
+                    }
+                  </select>
+                </label>
+              } @else {
+                <label class="field">
+                  <span>Why?</span>
+                  <input
+                    class="input"
+                    maxlength="300"
+                    [attr.data-fill]="c.id"
+                    [value]="note()"
+                    (input)="note.set(value($event))"
+                  />
+                </label>
+              }
+              <div class="actions">
+                <span class="hint" id="sy-missing">{{
+                  missing() ??
+                    (open()!.outcome === 'second_right'
+                      ? 'The record keeps the first decision; your note stays with it for the data team.'
+                      : '')
+                }}</span>
+                <button type="button" class="btn btn-outline" (click)="cancel()">Cancel</button>
+                <button
+                  type="submit"
+                  class="btn btn-primary"
+                  aria-describedby="sy-missing"
+                  [attr.aria-disabled]="missing() || busy() ? 'true' : null"
+                >
+                  {{ choiceName[open()!.outcome] }}
+                </button>
+              </div>
+            </form>
+          } @else {
+            <div class="actions">
+              @if (c.kind === 'zone_conflict') {
+                <span class="hint">To change the zone, triage the patient again.</span>
+              }
+              @for (o of c.choices; track o) {
+                <button
+                  type="button"
+                  class="btn btn-outline"
+                  [attr.aria-disabled]="busy() || null"
+                  (click)="choose(c, o)"
+                >
+                  {{ choiceName[o] }}
+                </button>
+              } @empty {
+                <span class="hint">{{
+                  c.kind === 'second_disposition'
+                    ? 'A doctor decides this.'
+                    : 'A nurse or a doctor decides this.'
+                }}</span>
+              }
+            </div>
+          }
+        </article>
+      } @empty {
+        <p class="none">Nothing to decide. All records agree.</p>
+      }
+    } @else if (!error()) {
+      <p role="status">Loading…</p>
+    }
+  </section>
+
+  <section aria-labelledby="sy-device">
+    <h3 id="sy-device">On this device</h3>
+    @if (device().length) {
+      <ul class="panel list">
+        @for (e of device(); track e.id) {
+          <li>
+            <div>
+              <strong>{{ workName(e.kind) }}</strong>
+              <span class="num"> {{ e.createdAt | date: 'd MMM, HH:mm' : '+0530' }}</span>
+              <p>{{ deviceState(e) }}</p>
+              @if (ownNote(e); as n) {
+                <p>Your note is only here: “{{ n }}”</p>
+              }
+            </div>
+            @if (e.status === 'rejected') {
+              <button type="button" class="btn btn-outline" (click)="worker.sendAgain(e.seq!)">
+                Send again
+              </button>
+            } @else if (e.status === 'conflict') {
+              <button type="button" class="btn btn-outline" (click)="worker.conflictSeen(e.seq!)">
+                Take off this list
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="none">Everything written on this device has reached the server.</p>
+    }
+  </section>
+
+  @if (decided().length) {
+    <section aria-labelledby="sy-decided">
+      <h3 id="sy-decided">Decided in the last 7 days</h3>
+      <ul class="panel list">
+        @for (c of decided(); track c.id) {
+          <li>
+            <div>
+              <strong>{{ ending(c) }}</strong>
+              <span class="num"> {{ c.token }}</span>
+              @if (c.patient) {
+                · {{ c.patient }}
+              }
+              <p>
+                {{ story(c).title }} · {{ c.resolvedBy ?? 'by itself' }},
+                <span class="num">{{ c.resolvedAt | date: 'd MMM, HH:mm' : '+0530' }}</span>
+              </p>
+              @if (c.note) {
+                <p>“{{ c.note }}”</p>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</div>
