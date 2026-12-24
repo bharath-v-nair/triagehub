@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../../BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
+    <ProjectReference Include="../Trial/TriageHub.Modules.Trial.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- The study results (S21): what analysis/ made from its data freeze, shown as it is. -->

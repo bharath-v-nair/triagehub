@@ -23,6 +23,8 @@ def study_set(visits: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
     v = visits.copy()
     for column in ("arrived_at", "triaged_at", "received_at"):
         v[column] = pd.to_datetime(v[column])
+    if "source" not in v:  # a freeze from before the paper forms
+        v["source"] = "app"
     # Once the hospital has answered, the visit is a confirmed double (left out below) or a real second visit.
     answered = v["resolved_checks"].fillna("").str.split(";").map(lambda checks: "duplicate_registration" in checks)
     v["suspected_duplicate"] = _suspected_duplicates(v) & ~answered
@@ -43,10 +45,13 @@ def study_set(visits: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
         step(code, title, keep & leave_out)
         keep &= ~leave_out
     step("study", "Study set", keep)
-    untriaged, impossible = v["triaged_at"].isna(), v["triaged_at"] < v["arrived_at"]
+    no_arrival = v["arrived_at"].isna()  # only a paper form can leave it blank
+    untriaged, impossible = v["triaged_at"].isna() & ~no_arrival, v["triaged_at"] < v["arrived_at"]
+    if (keep & no_arrival).any():
+        step("no_arrival_time", "No arrival time", keep & no_arrival)
     step("no_time", "No triage time", keep & untriaged)
     step("impossible_time", "Triage time before the arrival", keep & impossible)
-    step("main", "Main outcome set", keep & ~untriaged & ~impossible)
+    step("main", "Main outcome set", keep & ~no_arrival & ~untriaged & ~impossible)
 
     v = v[keep].copy()
     v["period"] = v["period_index"].astype(int)
@@ -59,11 +64,12 @@ def study_set(visits: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
     v["complete"] = np.logical_and.reduce(possible)
     v["left_unseen"] = (v["disposition"] == "absconded") & v["first_doctor_at"].isna()
     v["lowered_no_reason"] = v["override_reason_missing"] == 1
-    v["late"] = _minutes(v["received_at"], v["triaged_at"]) > LATE_MINUTES
+    v["late"] = (v["source"] == "app") & (_minutes(v["received_at"], v["triaged_at"]) > LATE_MINUTES)  # a paper form is always keyed in later
     v["settling"] = _settling(v)
     v["age_group"] = v["age_band"].map(_age_group, na_action="ignore")
     v["arrival_way"] = v["mode_of_arrival"].map({"walk_in": "walk-in", "ambulance": "ambulance"}).fillna("other")
     v["time_of_day"] = np.where(v["arrived_at"].dt.hour.between(8, 19), "day", "night")
+    v["time_of_day"] = v["time_of_day"].where(v["arrived_at"].notna())
     return v, flow
 
 

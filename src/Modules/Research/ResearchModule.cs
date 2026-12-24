@@ -8,7 +8,7 @@ namespace TriageHub.Modules.Research;
 
 /// <summary>
 /// Research data (ADR 0033): the de-identified copy of all seven sites that the data analyst and the biostatistician work on.
-/// No other module depends on this one, and it never writes a clinical table.
+/// No other module depends on this one, and it never writes a clinical table. From trial control it asks only the paper periods.
 /// </summary>
 /// <remarks>Everything stays <c>internal</c> under <c>Internal</c>.</remarks>
 public static class ResearchModule

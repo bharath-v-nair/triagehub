@@ -24,22 +24,32 @@ internal static class Checks
     /// <summary>The same person registered again at the site within this time is one visit entered twice.</summary>
     public const int DuplicateMinutes = 30;
 
+    /// <summary>Two entries of one paper form that nobody has settled. Settling the form ends the finding; an answer does not.</summary>
+    public const string EntriesDiffer = "paper_entries_differ";
+
+    // A paper form can show a triage without its time.
+    private const string Triaged = "(v.triaged_at is not null or v.source = 'paper' and v.triage_count > 0)";
+
     public static readonly IReadOnlyList<Check> All =
     [
-        new("temperature_missing", "missing", "temperature_c", "v.triaged_at is not null and v.temperature_c is null and not v.temperature_not_measured"),
+        new("temperature_missing", "missing", "temperature_c", $"{Triaged} and v.temperature_c is null and not v.temperature_not_measured"),
         MissingVital("respiratory_rate"),
         MissingVital("spo2"),
         MissingVital("heart_rate"),
         MissingVital("systolic_bp"),
         new("phone_reason_missing", "missing", "phone_reason", "v.phone_reason_missing"),
-        new("override_reason_missing", "missing", "override_reason", "v.override_reason_missing"),
+        new("override_reason_missing", "missing", "override_reason", "v.override_reason_missing and v.source = 'app'"),
+        // A paper form can leave a time blank, and its two entries can differ (ADR 0045).
+        new("arrival_time_missing", "missing", "arrived_at", "v.source = 'paper' and v.arrived_at is null"),
+        new("triage_time_missing", "missing", "triaged_at", "v.source = 'paper' and v.triage_count > 0 and v.triaged_at is null"),
+        new(EntriesDiffer, "missing", "paper_form", "v.entries_differ"),
         Impossible("temperature", "temperature_c", 25, 45),
         Impossible("respiratory_rate", "respiratory_rate", 0, 100),
         Impossible("spo2", "spo2", 0, 100),
         Impossible("heart_rate", "heart_rate", 0, 300),
         Impossible("systolic_bp", "systolic_bp", 0, 300),
         new("triage_before_arrival", "impossible", "triaged_at", "v.triaged_at < v.arrived_at", Minutes("v.arrived_at - v.triaged_at")),
-        new("late_entry", "late", "received_at", $"v.received_at - v.triaged_at > interval '{LateMinutes} minutes'", Minutes("v.received_at - v.triaged_at")),
+        new("late_entry", "late", "received_at", $"v.source = 'app' and v.received_at - v.triaged_at > interval '{LateMinutes} minutes'", Minutes("v.received_at - v.triaged_at")),
         new("duplicate_registration", "duplicate", "arrived_at", $"""
             exists (select 1 from analytics.research_visit e
                      where e.person_id = v.person_id and e.site_id = v.site_id and (e.arrived_at, e.research_id) < (v.arrived_at, v.research_id)
@@ -49,7 +59,7 @@ internal static class Checks
 
     public static Check? Find(string? code) => All.FirstOrDefault(c => c.Code == code);
 
-    private static Check MissingVital(string column) => new($"{column}_missing", "missing", column, $"v.triaged_at is not null and v.{column} is null");
+    private static Check MissingVital(string column) => new($"{column}_missing", "missing", column, $"{Triaged} and v.{column} is null");
 
     private static Check Impossible(string name, string column, int low, int high) =>
         new($"{name}_impossible", "impossible", column, $"v.{column} not between {low} and {high}", $"v.{column}::text");
