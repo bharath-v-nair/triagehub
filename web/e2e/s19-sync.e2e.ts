@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Page, expect, test } from '@playwright/test';
 import { FakeApi, FakeHub, sessionFor, signIn } from './fake-api';
 import { smallText } from './text-size';
+import { setDark } from './theme';
 
 /** S19 sync (ADR 0037): conflicts that wait for a person, and what this device has not sent. */
 const side = (o: object) => ({
@@ -178,7 +179,7 @@ for (const dark of [false, true])
     page,
   }) => {
     await open(page);
-    await page.evaluate((d) => document.documentElement.classList.toggle('dark', d), dark);
+    await setDark(page, dark);
     expect(await axe(page)).toEqual([]);
     expect(await smallText(page.locator('th-sync-screen'))).toEqual([]);
     await page.setViewportSize({ width: 375, height: 812 });

@@ -1,0 +1,123 @@
+# TriageHub on a plain server: docs/server-guide.md. Not the development stack (compose.yaml in the root folder): no test
+# logins, no demo pages, no default passwords. A missing setting stops the start with its name.
+#   deploy/server/th up -d --build --wait      (th = docker compose with the right files and settings)
+name: triagehub
+
+x-restart: &always
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: "10" }
+
+services:
+  # The only door: HTTPS on 443; port 80 only sends the browser there.
+  proxy:
+    <<: *always
+    image: caddy:2.10.2-alpine
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?the name people type, such as triage.example.org}
+      TLS: ${TLS:?see "The certificate" in docs/server-guide.md}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/server/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CERT_DIR:-./deploy/server/certs}:/certs:ro
+      - proxy-data:/data
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck: # so that "up --wait" ends only when the door is open
+      test: ["CMD", "nc", "-z", "127.0.0.1", "443"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
+
+  web:
+    <<: *always
+    build:
+      context: .
+      dockerfile: deploy/web/Dockerfile
+    volumes:
+      - ./deploy/server/real-ip.conf:/etc/nginx/conf.d/real-ip.conf:ro
+    depends_on:
+      api: # nginx looks the API's address up once, at its start
+        condition: service_started
+        restart: true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health/ready | grep -q Healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+      start_interval: 2s
+
+  api:
+    <<: *always
+    build:
+      context: .
+      dockerfile: deploy/api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Live: Host=postgres;Database=triagehub;Username=triagehub_app;Password=${TRIAGEHUB_APP_PASSWORD:?}
+      ConnectionStrings__System: Host=postgres;Database=triagehub;Username=triagehub_system;Password=${TRIAGEHUB_SYSTEM_PASSWORD:?}
+      ConnectionStrings__Analyst: Host=postgres;Database=triagehub;Username=triagehub_analyst;Password=${TRIAGEHUB_ANALYST_PASSWORD:?}
+      Database__MaxPoolSize: 20
+      # The web container passes the visitor's own address on, so the sign-in limit counts each device by itself.
+      Proxies__KnownNetworks__0: ${INTERNAL_SUBNET:-172.30.0.0/24}
+      Telemetry__OtlpEndpoint: ${OTLP_ENDPOINT:-}
+      # No eHealth system is connected: the built-in stand-in answers inside the API. See "What is not ready" in the guide.
+      Ehealth__Adapter: ${EHEALTH_ADAPTER:-Fake}
+      Ehealth__BaseUrl: ${EHEALTH_BASE_URL:-}
+      Ehealth__PublicBaseUrl: ${EHEALTH_PUBLIC_URL:-}
+      EhealthSender__Enabled: ${EHEALTH_SENDER:-false}
+      Ai__Mode: "Off"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  migrate:
+    build:
+      context: .
+      dockerfile: deploy/migrate/Dockerfile
+    environment:
+      ConnectionStrings__Owner: Host=postgres;Database=triagehub;Username=triagehub_owner;Password=${TRIAGEHUB_OWNER_PASSWORD:?};GSS Encryption Mode=Disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # No port: only the containers here reach it. The roles script runs once, on a new volume.
+  postgres:
+    <<: *always
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_DB: triagehub
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      TRIAGEHUB_OWNER_PASSWORD: ${TRIAGEHUB_OWNER_PASSWORD:?}
+      TRIAGEHUB_APP_PASSWORD: ${TRIAGEHUB_APP_PASSWORD:?}
+      TRIAGEHUB_SYSTEM_PASSWORD: ${TRIAGEHUB_SYSTEM_PASSWORD:?}
+      TRIAGEHUB_ANALYST_PASSWORD: ${TRIAGEHUB_ANALYST_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./deploy/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d triagehub"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
+      start_interval: 1s
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${INTERNAL_SUBNET:-172.30.0.0/24}
+
+volumes:
+  postgres-data:
+    name: ${POSTGRES_VOLUME:-triagehub_postgres-data}
+  proxy-data:

@@ -66,7 +66,7 @@ This part is a plan, **not tried**. It needs an Azure subscription with a paymen
    az containerapp job start --resource-group triagehub --name triagehub-migrate
    ```
 6. Set `stage` to `apps` and deploy again. The deployment prints the web address. `/health/ready` must answer `Healthy`.
-7. The database is empty: no hospital and no administrator. These files do not make the first ones.
+7. The database is empty: no hospital and no administrator. These files do not make the first ones. `deploy/server/setup.sh` makes them on a server of your own ([guide, step 5](../../docs/server-guide.md)); on Azure its SQL would need a job of its own.
 
 **A new version:** push the images with the new commit id, deploy with `stage` = `jobs`, run `triagehub-migrate`, then deploy with `stage` = `apps`. A deployment with a smaller stage does not remove what is there.
 
