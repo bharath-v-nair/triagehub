@@ -88,7 +88,7 @@ internal static class PracticeEndpoints
         var answer = rules.Evaluate(version.Definition, practice.Inputs.ToJsonString());
         if (!Zones.Contains(answer.Suggestion))
         {
-            // A newer rule version may ask for something the made-up patient does not have; a test asks this of every version.
+            // A newer rule version may ask for something the made-up patient does not have; PracticeCaseTests asks this of every version in rules/.
             return Problems.Result(StatusCodes.Status409Conflict, "case_outdated", "The rules in effect cannot score this practice patient yet");
         }
 

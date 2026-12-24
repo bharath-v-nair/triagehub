@@ -79,6 +79,8 @@ describe('PracticeCommands', () => {
     });
     const req = http.expectOne('/api/v1/training/practice/chest-pain');
     expect(req.request.body).toEqual({ inputs: { heartRate: 96 }, confirmedZone: 'red' });
+    // Without it the server counts practice as an idle device and ends the session (ADR 0015 B5).
+    expect(req.request.headers.get('X-User-Activity')).toBe('1');
     req.flush({ passed: true });
     await done;
     expect(commands.result()?.passed).toBe(true);
@@ -96,9 +98,30 @@ describe('PracticeCommands', () => {
       kind: 'RecordTriage',
       body: { inputs: {}, confirmedZone: 'red' },
     });
-    http
-      .expectOne('/api/v1/training/practice/chest-pain')
-      .flush(null, { status: 503, statusText: 'x' });
+    http.expectOne('/api/v1/training/practice/chest-pain').error(new ProgressEvent('error'));
     await expect(done).rejects.toThrow('Practice needs the network');
   });
+
+  it.each([
+    [401, 'unauthenticated', 'Signed out', 'Sign in again to go on.'],
+    [
+      409,
+      'no_rule_version',
+      'No rule version is in effect at this hospital',
+      'No rule version is in effect at this hospital.',
+    ],
+  ])(
+    'says why the server refused (%i), not that the network failed',
+    async (status, code, title, text) => {
+      const { commands, http } = setup();
+      const done = commands.send({
+        kind: 'RecordTriage',
+        body: { inputs: {}, confirmedZone: 'red' },
+      });
+      http
+        .expectOne('/api/v1/training/practice/chest-pain')
+        .flush({ code, title }, { status, statusText: 'x' });
+      await expect(done).rejects.toThrow(`The answer was not checked. ${text}`);
+    },
+  );
 });

@@ -11,6 +11,7 @@ import { Icon } from '../../ui/icon';
 import { ZoneChip } from '../../ui/zone-chip';
 import { TriageForm } from '../triage/triage-form';
 import {
+  BY_PERSON,
   CHECK_REQUESTS,
   type NetworkCheck,
   type PracticeCase,
@@ -18,6 +19,7 @@ import {
   asPatient,
   differenceLines,
   measure,
+  whyNot,
 } from './practice';
 
 type RuleVersion = Schemas['RuleVersion'] & Record<string, unknown>;
@@ -48,7 +50,8 @@ export class TrainingScreen {
   protected readonly canCheck = signal(false);
   protected readonly lastCheck = signal<NetworkCheck | null>(null);
   protected readonly checking = signal<number | null>(null);
-  protected readonly checkError = signal(false);
+  protected readonly checkError = signal<string | null>(null);
+  protected readonly loadError = signal('');
 
   protected readonly open = signal<PracticeCase | null>(null);
   protected readonly patient = computed(() => {
@@ -94,7 +97,9 @@ export class TrainingScreen {
     this.state.set('loading');
     try {
       const [practice, rules] = await Promise.all([
-        firstValueFrom(this.#http.get<Schemas['Practice']>(`${API_BASE}/training/practice`)),
+        firstValueFrom(
+          this.#http.get<Schemas['Practice']>(`${API_BASE}/training/practice`, BY_PERSON),
+        ),
         this.triager
           ? firstValueFrom(this.#http.get<RuleVersion>(`${API_BASE}/rules/active`))
           : Promise.resolve(null),
@@ -104,7 +109,8 @@ export class TrainingScreen {
       this.lastCheck.set(practice.lastCheck);
       this.rules.set(rules);
       this.state.set('ok');
-    } catch {
+    } catch (err) {
+      this.loadError.set(whyNot(err, 'Practice needs the network.'));
       this.state.set('error');
     }
   }
@@ -136,7 +142,7 @@ export class TrainingScreen {
   protected async check(): Promise<void> {
     if (this.checking() !== null) return;
     this.checking.set(0);
-    this.checkError.set(false);
+    this.checkError.set(null);
     try {
       const measured = await measure(
         (abort) =>
@@ -147,11 +153,11 @@ export class TrainingScreen {
       );
       this.lastCheck.set(
         await firstValueFrom(
-          this.#http.post<NetworkCheck>(`${API_BASE}/training/network-check`, measured),
+          this.#http.post<NetworkCheck>(`${API_BASE}/training/network-check`, measured, BY_PERSON),
         ),
       );
-    } catch {
-      this.checkError.set(true);
+    } catch (err) {
+      this.checkError.set(whyNot(err, 'Check again when the network is back.'));
     } finally {
       this.checking.set(null);
     }

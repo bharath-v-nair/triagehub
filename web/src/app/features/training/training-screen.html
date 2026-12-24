@@ -51,7 +51,7 @@
         <svg thIcon="alert"></svg>
         <div>
           <p class="alert-title">Training did not load</p>
-          <p>Practice needs the network.</p>
+          <p>{{ loadError() }}</p>
           <button type="button" class="btn btn-outline mt" (click)="load()">Try again</button>
         </div>
       </div>
@@ -81,10 +81,8 @@
         } @else {
           <p class="hint">Not checked yet. Do it where this device is used.</p>
         }
-        @if (checkError()) {
-          <p class="net-error" role="alert">
-            The result was not saved. Check again when the network is back.
-          </p>
+        @if (checkError(); as why) {
+          <p class="net-error" role="alert">The result was not saved. {{ why }}</p>
         }
         <button
           type="button"

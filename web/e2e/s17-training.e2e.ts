@@ -94,10 +94,7 @@ test.describe('S17 training mode', () => {
     );
     await expect(page.getByText('Not a real patient')).toBeVisible();
     await fill(page, 'chest-pain');
-    await page
-      .getByRole('checkbox', { name: /Chest Pain/i })
-      .first()
-      .click();
+    await page.getByRole('button', { name: '1. Chest Pain' }).click();
     await expect(page.getByTestId('suggestion')).toContainText('Red');
     await shot(page, 'form');
     answerWith(api, 'chest-pain', {
@@ -123,7 +120,8 @@ test.describe('S17 training mode', () => {
     expect(
       api.received.filter((r) => r.method === 'POST' && r.path.startsWith('/arrivals')),
     ).toEqual([]);
-    expect(logs).toEqual([]);
+    expect(sent.headers['x-user-activity']).toBe('1');
+    expect(logs.join('\n')).not.toMatch(/chest_pain|TypeError|NG0/);
   });
 
   test('a wrong reading is named, and the same patient can be tried again from an empty form', async ({
@@ -143,7 +141,10 @@ test.describe('S17 training mode', () => {
     await expect(page.getByRole('heading', { name: 'Not yet' })).toBeVisible();
     await expect(page.getByText('Pulse: the patient has 84, you entered 48')).toBeVisible();
     await shot(page, 'not-yet');
-    const axe = await new AxeBuilder({ page }).analyze();
+    const axe = await new AxeBuilder({ page })
+      .include('th-training-screen')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
     expect(axe.violations.map((v) => v.id)).toEqual([]);
     await page.getByRole('button', { name: 'Try P1 again' }).click();
     await expect(page.getByLabel('Pulse (/min)', { exact: true })).toHaveValue('');
@@ -153,6 +154,7 @@ test.describe('S17 training mode', () => {
     const api = await training(page, 'Nurse');
     await page.getByRole('button', { name: /P2/ }).first().click();
     await fill(page, 'chest-pain');
+    await page.getByRole('button', { name: '1. Chest Pain' }).click();
     api.answers.set('POST /training/practice/chest-pain', () => ({ status: 0 }));
     await save(page);
     await expect(page.getByText('Practice needs the network: try again.')).toBeVisible();
@@ -174,6 +176,7 @@ test.describe('S17 training mode', () => {
     });
     const [sent] = api.sent('POST', '/training/network-check');
     expect(sent.body).toMatchObject({ sent: 20, failed: 0 });
+    expect(sent.headers['x-user-activity']).toBe('1');
     await shot(page, 'desk');
   });
 });

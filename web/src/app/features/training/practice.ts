@@ -1,13 +1,23 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../../core/api/api';
 import type { Schemas } from '../../core/api/api';
+import { failureText } from '../../core/api/failure';
 import type { TriagePatient } from '../triage/triage-form';
 
 export type PracticeCase = Schemas['PracticeCase'];
 export type PracticeResult = Schemas['PracticeResult'];
 export type NetworkCheck = Schemas['NetworkCheck'];
+
+/** Practice is work: without this header the server ends the session after 15 minutes of it (ADR 0015 B5). */
+export const BY_PERSON = { headers: { 'X-User-Activity': '1' } };
+
+/** Why a request failed: only a request that got no answer is the network's fault. */
+export function whyNot(err: unknown, offline: string): string {
+  if (!(err instanceof HttpErrorResponse) || err.status === 0) return offline;
+  return failureText(err).replace(/[^.]$/, '$&.');
+}
 
 /** The practice patient as the triage form takes one: age and sex known from the desk, as for most real patients. */
 export function asPatient(c: PracticeCase): TriagePatient {
@@ -41,14 +51,16 @@ export class PracticeCommands {
     try {
       this.result.set(
         await firstValueFrom(
-          this.#http.post<PracticeResult>(`${API_BASE}/training/practice/${this.caseId()}`, {
-            inputs,
-            confirmedZone,
-          }),
+          this.#http.post<PracticeResult>(
+            `${API_BASE}/training/practice/${this.caseId()}`,
+            { inputs, confirmedZone },
+            BY_PERSON,
+          ),
         ),
       );
-    } catch {
-      throw new Error('The answer was not checked. Practice needs the network: try again.');
+    } catch (err) {
+      const why = whyNot(err, 'Practice needs the network: try again.');
+      throw new Error(`The answer was not checked. ${why}`, { cause: err });
     }
   }
 }
