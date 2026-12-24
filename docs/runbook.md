@@ -93,7 +93,7 @@ If the incident may involve personal data or a security breach: CERT-In Directio
 
 | | Claimed (`docs/nfr.md` N17) | Measured / true today |
 |---|---|---|
-| Production RPO | 15 min (WAL archiving) | Built (ADR 0047), for a deployment on our own servers. Drill: **@LOST@ s** lost when the machine is gone |
+| Production RPO | 15 min (WAL archiving) | Built (ADR 0047), for a deployment on our own servers. Drill: **41 to 43 s** lost when the machine is gone |
 | Production RTO | 1 h | Restore steps measured below; the rest (VM, DNS, people) not measured |
 | Demo RPO | 24 h | In practice: 6 h of Neon history, otherwise the last manual dump (none scheduled). Honest answer: demo data is synthetic and regenerates, so RPO is not needed |
 | Demo RTO | n/a | Rollback in Render: minutes; empty-database rebuild: one redeploy (`start.sh` migrates and seeds) |
@@ -111,7 +111,11 @@ The Mac was still busy from the load test before it (load average 17 on 10 cores
 
 **Restore to a chosen time** (`deploy/backup/drill.sh`, in CI on every build; the job summary shows the numbers). The drill writes a mark every second, deletes all devices "by mistake", goes on writing for 90 seconds, kills the database and deletes its volume. Then it restores. Measured on 24 Dec 2026 on the same MacBook Air, both volumes on one disk:
 
-@TABLE@
+| Database | Lost with the machine | Restore to a time | Restore to the newest state |
+|---|---|---|---|
+| 14 MB | 43 s | 6 s | 10 s |
+| 462 MB, first run | 42 s | 3 s | 4 s |
+| 462 MB, second run | 41 s | 4 s | 4 s |
 
 What this does not show: a backup folder on another machine over a network, a database under full load, and the time that people need to decide. The drill's backup folder is a volume on the same machine; a real deployment must set `BACKUP_PATH` to another machine, or a lost disk takes both.
 

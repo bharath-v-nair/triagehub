@@ -76,11 +76,11 @@ if restore $newest_volume latest > "$log" 2>&1; then fail "it restored over a vo
 grep -q "not empty" "$log" || fail "wrong reason: $(tail -3 "$log")"
 if restore triagehub-drill-other "2026-12-24 10:42:00" > "$log" 2>&1; then fail "it took a time without an offset"; fi
 grep -q "must look like" "$log" || fail "wrong reason: $(tail -3 "$log")"
-if restore triagehub-drill-future "2099-01-01 00:00:00+05:30" > "$log" 2>&1; then fail "it accepted a time that the log files do not reach"; fi
+if restore triagehub-drill-future "$last" > "$log" 2>&1; then fail "it accepted a time that the log files do not reach"; fi
 grep -q "do not reach that time" "$log" || fail "wrong reason: $(tail -3 "$log")"
 if BACKUP_PASSPHRASE=wrong restore triagehub-drill-other latest > "$log" 2>&1; then fail "the backup opened with a wrong passphrase"; fi
 restore triagehub-drill-other latest > "$log" 2>&1 || { cat "$log" >&2; fail "the same restore with the right passphrase"; }
-echo "ok  a volume with data, a time without an offset, a time in the future, a wrong passphrase"
+echo "ok  a volume with data, a time without an offset, a time lost with the machine, a wrong passphrase"
 
 echo "== Go live on the restored volume"
 export POSTGRES_VOLUME=$at_volume

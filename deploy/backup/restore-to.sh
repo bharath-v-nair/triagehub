@@ -19,13 +19,19 @@ fi
 [[ ! -e "$data" || -z "$(ls -A "$data")" ]] || { echo "The volume is not empty: refusing to restore over it" >&2; exit 3; }
 mkdir -p "$data" && chmod 700 "$data"
 
+stopped() { # the server gave up, during the start or later
+  tail -20 /tmp/restore.log >&2
+  if grep -q "before configured recovery target was reached" /tmp/restore.log; then echo "FAIL  the log files do not reach that time" >&2; else echo "FAIL  the copy did not start" >&2; fi
+  exit 1
+}
+
 start=$SECONDS
 pgbackrest --stanza=triagehub "${how[@]}" restore
 # Replays the log files up to the target, and only then accepts writes. If it never reaches the target, the server stops by itself.
-pg_ctl -D "$data" -w -t 3600 -l /tmp/restore.log -o "-c archive_mode=on -c archive_command=/bin/false -c listen_addresses=''" start > /dev/null || { tail -20 /tmp/restore.log >&2; exit 1; }
+pg_ctl -D "$data" -w -t 3600 -l /tmp/restore.log -o "-c archive_mode=on -c archive_command=/bin/false -c listen_addresses=''" start > /dev/null || { stopped; }
 export PGUSER=postgres PGDATABASE=triagehub PGHOST=/var/run/postgresql
 for _ in $(seq 3600); do [[ "$(psql -qtA -c 'select pg_is_in_recovery()')" == f ]] && break
-  pg_ctl -D "$data" status > /dev/null || { tail -20 /tmp/restore.log >&2; echo "FAIL  the log files do not reach that time" >&2; exit 1; }
+  pg_ctl -D "$data" status > /dev/null || { stopped; }
   sleep 1
 done
 [[ "$(psql -qtA -c 'select pg_is_in_recovery()')" == f ]] || { echo "FAIL  the copy is still replaying after an hour" >&2; exit 1; }
