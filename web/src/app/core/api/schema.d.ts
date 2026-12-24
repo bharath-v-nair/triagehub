@@ -7541,11 +7541,11 @@ export interface components {
         Practice: {
             cases: components["schemas"]["PracticeCase"][];
             lastCheck: components["schemas"]["NetworkCheck"] | null;
-            /** @description This is a desk */
+            /** @description This is a desk, tablet or workstation */
             canCheck: boolean;
         };
         PracticeResult: {
-            /** @description The expected zone */
+            /** @description The expected zone, and every reading and finding as given */
             passed: boolean;
             /** @enum {string} */
             chosenZone: "red" | "yellow" | "green";
