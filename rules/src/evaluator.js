@@ -229,11 +229,25 @@
    * Highest zone wins; Black is never suggested. Yellow if any Yellow item fires, Green only when Green items alone fire,
    * no item → "incomplete"; a missing required input or an invalid value makes the result "incomplete" unless a Red or Yellow rule fires.
    */
-  function evaluate(definitionJson, inputsJson) {
+  function linted(definitionJson) {
     var def = JSON.parse(definitionJson);
     var problems = lintDefinition(def);
     if (problems.length > 0) throw new Error("Rule version fails lint: " + problems.join("; "));
-    var input = normalise(def, JSON.parse(inputsJson));
+    return def;
+  }
+
+  function evaluate(definitionJson, inputsJson) {
+    return JSON.stringify(run(linted(definitionJson), JSON.parse(inputsJson)));
+  }
+
+  // Many inputs against one version, for the golden cases: the version is linted once, not once per case.
+  function evaluateAll(definitionJson, inputsListJson) {
+    var def = linted(definitionJson);
+    return JSON.stringify(JSON.parse(inputsListJson).map(function (inputs) { return run(def, inputs); }));
+  }
+
+  function run(def, inputs) {
+    var input = normalise(def, inputs);
     var data = input.data;
 
     var missing = [];
@@ -256,7 +270,7 @@
     else if (missing.length === 0 && input.invalid.length === 0 && zones.green) suggestion = "green";
     else suggestion = "incomplete";
 
-    return JSON.stringify({
+    return {
       ruleSet: def.ruleSet,
       versionNo: def.versionNo,
       suggestion: suggestion,
@@ -265,10 +279,10 @@
       alerts: alerts,
       missingInputs: missing,
       invalidInputs: input.invalid
-    });
+    };
   }
 
   function lint(definitionJson) { return JSON.stringify(lintDefinition(JSON.parse(definitionJson))); }
 
-  root.triageRules = { evaluate: evaluate, lint: lint };
+  root.triageRules = { evaluate: evaluate, evaluateAll: evaluateAll, lint: lint };
 })(typeof globalThis !== "undefined" ? globalThis : this);

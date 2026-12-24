@@ -20,6 +20,7 @@ public static class RulesModule
     public static IEndpointRouteBuilder MapRulesModule(this IEndpointRouteBuilder api)
     {
         ActiveRuleEndpoint.Map(api);
+        WorkbenchEndpoints.Map(api);
         return api;
     }
 }

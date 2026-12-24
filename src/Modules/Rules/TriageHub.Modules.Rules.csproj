@@ -13,6 +13,7 @@
     <!-- Version 1, inserted as a published rule version by the first Rules migration. -->
     <EmbeddedResource Include="../../../rules/v1/rule-set.json" LogicalName="rules/v1/rule-set.json" />
     <!-- Version 2 (step R1), inserted by the RuleVersion2 migration. -->
+    <EmbeddedResource Include="../../../rules/golden/v2-cases.json" LogicalName="rules/golden/v2-cases.json" />
     <EmbeddedResource Include="../../../rules/v2/rule-set.json" LogicalName="rules/v2/rule-set.json" />
   </ItemGroup>
 </Project>

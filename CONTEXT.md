@@ -192,6 +192,14 @@ A complaint or finding (e.g. ongoing seizure, active bleeding) that raises the z
 One participating hospital's ED. Seven sites; S01 is the lead site.
 _Avoid_: Hospital (when meaning the trial unit), centre, tenant
 
+**Rule draft**:
+A rule version being written in the rules workbench. No device suggests from it. It becomes a rule version only with every golden case green and the sign-off of a second person.
+_Avoid_: Unpublished version
+
+**Golden case**:
+One made-up patient with the suggestion and the fired rules that are expected for it. All of them must pass before a rule version is published.
+_Avoid_: Test patient, sample
+
 **Site mode**:
 Whether a site is currently in the control period (paper triage, keyed in later) or the TriageHub period (live use).
 _Avoid_: Arm, phase

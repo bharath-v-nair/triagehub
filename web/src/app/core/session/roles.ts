@@ -94,6 +94,8 @@ export const ROUTE_ROLES = {
   ],
   // Trial control (ADR 0034): the coordinator and the PI change it, the others read it.
   trial: ['PI', 'Coordinator', 'FieldCoordinator', 'Biostatistician'],
+  // The rules workbench (ADR 0035): the architect writes, a second architect or the PI signs off.
+  rules: ['ClinicalArchitect', 'PI'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
   data: ['Doctor', 'Admin'],
   // Research data (ADR 0033): the analyst's checks and questions, and the site office's answers.
@@ -170,7 +172,8 @@ export const RAIL: readonly {
     | 'columns'
     | 'database'
     | 'shield'
-    | 'paper';
+    | 'paper'
+    | 'rules';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
@@ -178,6 +181,7 @@ export const RAIL: readonly {
   { path: 'ops', label: 'Live ops', icon: 'gauge' },
   { path: 'overview', label: 'Overview', icon: 'chart' },
   { path: 'trial', label: 'Trial control', icon: 'columns' },
+  { path: 'rules', label: 'Rules', icon: 'rules' },
   { path: 'data', label: 'Pilot data', icon: 'database' },
   { path: 'quality', label: 'Data checks', icon: 'shield' },
   { path: 'queries', label: 'Data queries', icon: 'paper' },

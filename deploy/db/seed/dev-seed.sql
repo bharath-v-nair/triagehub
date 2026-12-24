@@ -13,7 +13,7 @@ select ('01930000-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid,
   from generate_series(1, 7) as n
 on conflict (id) do nothing;
 
--- Four site roles per site (staff n = site * 10 + k) and three central roles (n = 1, 2, 5).
+-- Four site roles per site (staff n = site * 10 + k) and four central roles (n = 1, 2, 5, 6).
 with seed_staff as (
     select s.n * 10 + r.k as n, ('01930000-0000-7000-8000-' || lpad(s.n::text, 12, '0'))::uuid as site_id,
            'S' || lpad(s.n::text, 2, '0') as code, r.role, r.title
@@ -21,7 +21,7 @@ with seed_staff as (
      cross join (values (1, 'DEO', 'DEO'), (2, 'Nurse', 'Nurse'), (3, 'Doctor', 'Doctor'), (4, 'HospitalManager', 'Manager')) as r (k, role, title)
     union all
     select k, null, 'central', role, title
-      from (values (1, 'Coordinator', 'Coordinator'), (2, 'Admin', 'Admin'), (5, 'PI', 'PI')) as c (k, role, title)
+      from (values (1, 'Coordinator', 'Coordinator'), (2, 'Admin', 'Admin'), (5, 'PI', 'PI'), (6, 'ClinicalArchitect', 'Architect')) as c (k, role, title)
 ), staff as (
     insert into identity.staff (id, user_name, display_name, is_active)
     select ('01930000-0001-7000-8000-' || lpad(n::text, 12, '0'))::uuid, lower(code || '.' || title), title || ' ' || code, true
