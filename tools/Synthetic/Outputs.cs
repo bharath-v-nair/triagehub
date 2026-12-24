@@ -16,6 +16,12 @@ public static class Outputs
 
     private const int ArrivalsPerTransaction = 200;
 
+    /// <summary>
+    /// A study arrival brings all its re-triages, about six triages in place of one, and the hosted demo loads the study with a heap of
+    /// 64 MB: the text of 200 arrivals does not fit there.
+    /// </summary>
+    private const int StudyArrivalsPerTransaction = 20;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true, NewLine = "\n" };
 
     public static void Generate(Parameters parameters, string profileName, ulong seed, DateTimeOffset now, string directory, int poolSize = 4)
@@ -86,7 +92,7 @@ public static class Outputs
             await schedule.ExecuteNonQueryAsync();
         }
 
-        foreach (var batch in Arrivals(generator, profile, now).Chunk(ArrivalsPerTransaction))
+        foreach (var batch in Arrivals(generator, profile, now).Chunk(profileName == "study" ? StudyArrivalsPerTransaction : ArrivalsPerTransaction))
         {
             loaded?.AddRange(batch);
             await using var command = new NpgsqlCommand(Batch(batch, profile.Hours is not null, now, profileName == "study" ? parameters : null), connection);

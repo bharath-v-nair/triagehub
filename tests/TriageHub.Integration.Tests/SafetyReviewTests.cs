@@ -233,6 +233,7 @@ public sealed class SafetyReviewTests(SessionEnvironment env) : IClassFixture<Se
         {
             await Outputs.LoadAsync(Parameters.Load(), "study", Outputs.DefaultSeed, Now, env.Database.System, poolSize: 2);
             // The generator lowers no Red, sends no Green patient to intensive care and lets nobody leave unseen, so one visit is planted for each of these signs.
+            // Yellow patients are triaged again every 15 minutes, so a planted Yellow visit is one whose every triage is Yellow, and gives no other sign.
             await Sql.ExecuteAsync(env.Database.Superuser, $"""
                 create table public.planted as
                   select a.id, row_number() over (order by a.id) as n from registration.arrival a join triage.triage t on t.arrival_id = a.id join triage.disposition d on d.arrival_id = a.id
@@ -241,11 +242,11 @@ public sealed class SafetyReviewTests(SessionEnvironment env) : IClassFixture<Se
                 insert into public.planted
                   select a.id, 5 from registration.arrival a join triage.triage t on t.arrival_id = a.id join triage.disposition d on d.arrival_id = a.id
                    where a.arrived_at between '2026-10-01' and '2026-10-20' and not a.is_training and t.confirmed_zone = 'yellow' and t.suggested_zone = 'yellow' and d.kind = 'discharged'
-                     and (select count(*) from triage.triage o where o.arrival_id = a.id) = 1 order by a.id limit 1;
+                     and t.seq = 1 and not exists (select 1 from triage.triage o where o.arrival_id = a.id and (o.confirmed_zone <> 'yellow' or o.suggested_zone <> 'yellow')) order by a.id limit 1;
                 insert into public.planted
                   select a.id, 6 from registration.arrival a join triage.triage t on t.arrival_id = a.id join triage.disposition d on d.arrival_id = a.id join triage.arrival_state s on s.arrival_id = a.id
                    where a.arrived_at between '2026-10-01' and '2026-10-20' and not a.is_training and t.confirmed_zone = 'yellow' and t.suggested_zone = 'yellow' and d.kind = 'discharged'
-                     and (select count(*) from triage.triage o where o.arrival_id = a.id) = 1 and s.first_doctor_at > a.arrived_at + interval '70 minutes'
+                     and t.seq = 1 and not exists (select 1 from triage.triage o where o.arrival_id = a.id and (o.confirmed_zone <> 'yellow' or o.suggested_zone <> 'yellow')) and s.first_doctor_at > a.arrived_at + interval '70 minutes'
                      and a.id not in (select id from public.planted) order by a.id limit 1;
                 set session_replication_role = replica;
                 update triage.disposition set kind = 'admitted_icu' where arrival_id = (select id from public.planted where n = 1);

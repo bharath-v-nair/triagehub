@@ -9,6 +9,7 @@ import { SessionService } from '../../core/session/session.service';
 import { Icon } from '../../ui/icon';
 import { ZoneChip } from '../../ui/zone-chip';
 import { dayTime } from '../research/research-view';
+import { RecordViews } from './record-views';
 import {
   by,
   changeText,
@@ -33,7 +34,7 @@ const TIME = new Intl.DateTimeFormat('en-GB', {
 @Component({
   selector: 'th-timeline-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, ZoneChip],
+  imports: [Icon, RecordViews, ZoneChip],
   templateUrl: './timeline-screen.html',
   styleUrl: './timeline-screen.css',
 })

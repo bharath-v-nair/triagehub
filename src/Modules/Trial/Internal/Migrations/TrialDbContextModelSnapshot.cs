@@ -23,6 +23,114 @@ namespace TriageHub.Modules.Trial.Internal.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("TriageHub.Modules.Trial.Internal.Practice.NetworkCheck", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<int>("Failed")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed");
+
+                    b.Property<int?>("P95Ms")
+                        .HasColumnType("integer")
+                        .HasColumnName("p95_ms");
+
+                    b.Property<bool>("Passed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("passed");
+
+                    b.Property<int>("Sent")
+                        .HasColumnType("integer")
+                        .HasColumnName("sent");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<Guid>("StaffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("staff_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SiteId", "DeviceId", "At");
+
+                    b.ToTable("network_check", "trial", t =>
+                        {
+                            t.HasCheckConstraint("ck_network_check_counts", "sent > 0 and failed between 0 and sent and p95_ms >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("TriageHub.Modules.Trial.Internal.Practice.PracticeAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("CaseId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("case_id");
+
+                    b.Property<string>("ChosenZone")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("chosen_zone");
+
+                    b.Property<string>("ExpectedZone")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("expected_zone");
+
+                    b.Property<bool>("Passed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("passed");
+
+                    b.Property<Guid>("RuleVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rule_version_id");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<Guid>("StaffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("staff_id");
+
+                    b.PrimitiveCollection<string[]>("WrongFields")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("wrong_fields");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SiteId", "StaffId");
+
+                    b.ToTable("practice_attempt", "trial", t =>
+                        {
+                            t.HasCheckConstraint("ck_practice_attempt_passed", "passed = (chosen_zone = expected_zone and cardinality(wrong_fields) = 0)");
+
+                            t.HasCheckConstraint("ck_practice_attempt_zones", "expected_zone in ('red', 'yellow', 'green') and chosen_zone in ('red', 'yellow', 'green')");
+                        });
+                });
+
             modelBuilder.Entity("TriageHub.Modules.Trial.Internal.ScheduleChange", b =>
                 {
                     b.Property<Guid>("Id")
@@ -260,6 +368,24 @@ namespace TriageHub.Modules.Trial.Internal.Migrations
 
                             t.HasCheckConstraint("ck_site_mode_period_mode", "planned_mode in ('control', 'transition', 'triagehub', 'training')");
                         });
+                });
+
+            modelBuilder.Entity("TriageHub.Modules.Trial.Internal.Practice.NetworkCheck", b =>
+                {
+                    b.HasOne("TriageHub.Modules.Trial.Internal.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TriageHub.Modules.Trial.Internal.Practice.PracticeAttempt", b =>
+                {
+                    b.HasOne("TriageHub.Modules.Trial.Internal.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TriageHub.Modules.Trial.Internal.ScheduleChange", b =>

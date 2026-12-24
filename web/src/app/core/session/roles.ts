@@ -85,6 +85,8 @@ export const ROUTE_ROLES = {
   board: ['Nurse', 'Doctor'],
   // Sync status and conflicts (S19, ADR 0037): everyone whose device keeps work.
   sync: ['DEO', 'Nurse', 'Doctor'],
+  // Training mode (S17, ADR 0043): practice patients for those who triage, the connection check for every ED device.
+  training: ['Nurse', 'Doctor', 'DEO'],
   // The hospital dashboard (S9, ADR 0039): the manager's own hospital.
   hospital: ['HospitalManager'],
   // The stored reports (S16, ADR 0040): the own hospital's for the manager, all for the study's coordinator and PI.
@@ -107,6 +109,8 @@ export const ROUTE_ROLES = {
   safety: ['ClinicalArchitect', 'PI'],
   // One visit, event by event, with its audit rows (S10, ADR 0042).
   timeline: ['Doctor', 'Admin', 'ClinicalArchitect'],
+  // The audit search beside it (ADR 0046): who did what, over days.
+  auditLog: ['Admin', 'ClinicalArchitect'],
   // Users, devices and sites (ADR 0036): the API asks for the central admin.
   setup: ['CentralAdmin'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
@@ -200,12 +204,14 @@ export const RAIL: readonly {
     | 'users'
     | 'sync'
     | 'table'
+    | 'training'
     | 'clock';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
   { path: 'board', label: 'Board', icon: 'stethoscope' },
   { path: 'sync', label: 'Sync', icon: 'sync' },
+  { path: 'training', label: 'Training', icon: 'training' },
   { path: 'hospital', label: 'Hospital', icon: 'chart' },
   { path: 'ops', label: 'Live ops', icon: 'gauge' },
   { path: 'overview', label: 'Overview', icon: 'chart' },

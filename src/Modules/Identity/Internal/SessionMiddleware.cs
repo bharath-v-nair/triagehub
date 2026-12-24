@@ -52,7 +52,7 @@ internal static class SessionMiddleware
                 "device_revoked" => "This device is no longer registered",
                 "device_required" => "This device is not registered",
                 _ => "Sign in first",
-            });
+            }, failure == "device_revoked" ? null : outcome.Device?.Kind);
             return;
         }
 

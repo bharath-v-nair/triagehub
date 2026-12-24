@@ -1,0 +1,38 @@
+[
+  {
+    "id": "fever-adult", "token": "P1", "age": 34, "ageUnit": "years", "sex": "male",
+    "story": "Walks in and talks normally. Fever for two days, no other complaint. Not diabetic.",
+    "found": ["Airway patent", "Resp. rate 16", "SpO₂ 98%", "Pulse 84", "BP 122/78", "Alert, GCS 15", "Temperature 99.6 °F (37.6 °C)", "No neck injury"],
+    "inputs": { "ageMonths": 408, "sex": "male", "pregnancy": "not_applicable", "airway": "patent", "stridor": false, "respiratoryRate": 16, "spo2": 98, "heartRate": 84, "systolicBp": 122, "diastolicBp": 78, "avpu": "alert", "gcs": 15, "cervicalSpine": "no", "cervicalSpineInjury": false, "temperatureC": 37.56, "complaints": ["fever"], "injuries": [], "mechanism": [] }
+  },
+  {
+    "id": "chest-pain", "token": "P2", "age": 58, "ageUnit": "years", "sex": "male",
+    "story": "Chest pain for one hour, spreading to the left arm. Sits up and answers clearly.",
+    "found": ["Airway patent", "Resp. rate 22", "SpO₂ 97%", "Pulse 96", "BP 138/86", "Alert, GCS 15", "Temperature 98.4 °F (36.9 °C)", "No neck injury"],
+    "inputs": { "ageMonths": 696, "sex": "male", "pregnancy": "not_applicable", "airway": "patent", "stridor": false, "respiratoryRate": 22, "spo2": 97, "heartRate": 96, "systolicBp": 138, "diastolicBp": 86, "avpu": "alert", "gcs": 15, "cervicalSpine": "no", "cervicalSpineInjury": false, "temperatureC": 36.89, "complaints": ["chest_pain"], "injuries": [], "mechanism": [] }
+  },
+  {
+    "id": "abdominal-pain", "token": "P3", "age": 61, "ageUnit": "years", "sex": "female",
+    "story": "Severe pain in the abdomen since the morning, vomited twice. Holds her side, talks normally.",
+    "found": ["Airway patent", "Resp. rate 20", "SpO₂ 98%", "Pulse 92", "BP 132/80", "Alert, GCS 15", "Temperature 98.8 °F (37.1 °C)", "No neck injury"],
+    "inputs": { "ageMonths": 732, "sex": "female", "pregnancy": "not_applicable", "airway": "patent", "stridor": false, "respiratoryRate": 20, "spo2": 98, "heartRate": 92, "systolicBp": 132, "diastolicBp": 80, "avpu": "alert", "gcs": 15, "cervicalSpine": "no", "cervicalSpineInjury": false, "temperatureC": 37.11, "complaints": ["acute_pain_abdomen_gastroenteritis"], "injuries": [], "mechanism": [] }
+  },
+  {
+    "id": "child-fast-breathing", "token": "P4", "age": 3, "ageUnit": "years", "sex": "male",
+    "story": "Carried in by his mother. Fever for three days, breathing fast since last night. Awake, watches you.",
+    "found": ["Airway patent", "Resp. rate 46", "SpO₂ 94%", "Pulse 138", "BP 94/58", "Alert, GCS 15", "Temperature 101.2 °F (38.4 °C)", "No neck injury"],
+    "inputs": { "ageMonths": 36, "sex": "male", "pregnancy": "not_applicable", "airway": "patent", "stridor": false, "respiratoryRate": 46, "spo2": 94, "heartRate": 138, "systolicBp": 94, "diastolicBp": 58, "avpu": "alert", "gcs": 15, "cervicalSpine": "no", "cervicalSpineInjury": false, "temperatureC": 38.44, "complaints": ["fever"], "injuries": [], "mechanism": [] }
+  },
+  {
+    "id": "pregnant-high-bp", "token": "P5", "age": 27, "ageUnit": "years", "sex": "female",
+    "story": "Pregnant, 34 weeks, second pregnancy. Headache since the morning. Walks in with her sister.",
+    "found": ["Airway patent", "Resp. rate 18", "SpO₂ 98%", "Pulse 94", "BP 168/104", "Alert, GCS 15", "Fetal heart rate 146", "Temperature 98.6 °F (37.0 °C)", "No neck injury"],
+    "inputs": { "ageMonths": 324, "sex": "female", "pregnancy": "pregnant", "fetalHeartRate": 146, "airway": "patent", "stridor": false, "respiratoryRate": 18, "spo2": 98, "heartRate": 94, "systolicBp": 168, "diastolicBp": 104, "avpu": "alert", "gcs": 15, "cervicalSpine": "no", "cervicalSpineInjury": false, "temperatureC": 37.0, "complaints": ["headache"], "injuries": [], "mechanism": [] }
+  },
+  {
+    "id": "minor-head-injury", "token": "P6", "age": 41, "ageUnit": "years", "sex": "male",
+    "story": "Hit his head on a low door frame an hour ago. Did not pass out, remembers everything.",
+    "found": ["Airway patent", "Resp. rate 16", "SpO₂ 99%", "Pulse 82", "BP 128/82", "Alert, GCS 15", "Temperature 98.2 °F (36.8 °C)", "No neck pain, neck moves freely"],
+    "inputs": { "ageMonths": 492, "sex": "male", "pregnancy": "not_applicable", "airway": "patent", "stridor": false, "respiratoryRate": 16, "spo2": 99, "heartRate": 82, "systolicBp": 128, "diastolicBp": 82, "avpu": "alert", "gcs": 15, "cervicalSpine": "no", "cervicalSpineInjury": false, "temperatureC": 36.78, "complaints": [], "injuries": ["minor_head_injury"], "mechanism": [] }
+  }
+]

@@ -5,7 +5,7 @@
 namespace TriageHub.Modules.Trial.Internal.Migrations
 {
     /// <inheritdoc />
-    public partial class DailyTotals : Migration
+    internal partial class DailyTotals : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
