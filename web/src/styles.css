@@ -23,3 +23,22 @@ body {
   font-family: var(--font-sans);
 }
 /* Font size comes from the density tokens (kit base: body uses --density-body; app.ts sets data-density). */
+
+/* Printing (S16 reports): the page alone, black on white also when the screen is dark. */
+@media print {
+  :root.dark {
+    --background: #fff;
+    --card: #fff;
+    --foreground: #000;
+    --muted-foreground: #333;
+    --border: #999;
+    --primary: #155e75;
+  }
+  header.bar,
+  nav.rail {
+    display: none !important;
+  }
+  @page {
+    margin: 16mm;
+  }
+}

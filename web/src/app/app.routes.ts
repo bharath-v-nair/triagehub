@@ -99,6 +99,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/sync/sync-screen').then((m) => m.SyncScreen),
   },
   {
+    path: 'reports',
+    title: 'Reports',
+    canMatch: [roleGuard(ROUTE_ROLES.reports)],
+    loadComponent: () => import('./features/reports/reports-screen').then((m) => m.ReportsScreen),
+  },
+  {
     path: 'setup',
     title: 'People, devices, hospitals',
     canMatch: [roleGuard(ROUTE_ROLES.setup)],

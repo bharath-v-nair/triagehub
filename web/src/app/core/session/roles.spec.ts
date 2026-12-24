@@ -174,14 +174,14 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
     [['Nurse'], ['Triage', 'Board', 'Sync']],
     [['Doctor'], ['Triage', 'Board', 'Sync', 'Pilot data']],
     [['Admin'], ['Live ops', 'Overview', 'Setup', 'Pilot data']],
-    [['HospitalManager'], ['Hospital', 'Live ops', 'Data queries']],
-    [['Coordinator'], ['Overview', 'Trial control']],
+    [['HospitalManager'], ['Hospital', 'Live ops', 'Reports', 'Data queries']],
+    [['Coordinator'], ['Overview', 'Trial control', 'Reports']],
     [['Analyst'], ['Overview', 'Data checks', 'Data freezes', 'Study results']],
     [
       ['Biostatistician'],
       ['Overview', 'Trial control', 'Data checks', 'Data freezes', 'Study results'],
     ],
-    [['PI'], ['Overview', 'Trial control', 'Rules', 'Study results']],
+    [['PI'], ['Overview', 'Trial control', 'Reports', 'Rules', 'Study results']],
     [[], []],
   ])('%j sees %j', (roles, labels) =>
     // Every admin here is the central one; the admin of one site has no Setup (ADR 0036).

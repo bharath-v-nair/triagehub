@@ -125,10 +125,19 @@ Schema `research`, owned by the Research module (`ResearchDbContext`, migration 
 | `research.freeze_file` | freeze_id, name, rows, bytes, sha256, content (compressed) | insert only, same trigger |
 | `research.download` | freeze_id, file, staff_id, at | insert only, same trigger |
 
+### reporting (ADR 0039, ADR 0040)
+Schema `reporting`, owned by the Reporting module (`ReportingDbContext`, migration bundle `29-reporting`). The hospital dashboard has no tables; it reads.
+
+| Table | Columns | Notes |
+|---|---|---|
+| `reporting.report` **[site]** | id, kind (daily, weekly, monthly, funder), site_id (null for the funder report), period_from, period_to, revision, content (jsonb), sha256, created_at; unique (kind, site_id, period_from, revision) | insert only, for the system role; a trigger refuses a change by anyone; late data makes a new revision |
+| `reporting.report_event` **[site]** | report_id, site_id, kind (opened, forwarded), recipient (dhs, dme, institution, funder), staff_id, staff_name, at | insert only, same trigger; once per person and recipient |
+| `reporting.run` | finished_at, made | one row per finished look; system role only |
+
 ## Later phases (entity level)
 | Phase | Entities |
 |---|---|
-| 2 Trial & research | `report_run` (kind, period, file, sent_to); `training_case`; `site_readiness_item`; `safety_review_item` (override / under-triage / delay flags); reporting copy, data queries and freezes: built, see research above |
+| 2 Trial & research | `training_case`; `site_readiness_item`; `safety_review_item` (override / under-triage / delay flags); reporting copy, data queries and freezes: built, see research above |
 | 3 Resilience | conflict resolution screen on the Phase 1 `sync_conflict` table; `backup_run`; `incident` |
 | 4 AI | (`ai.call`, `ai.suggestion_review`, `ai.feature_switch` built in AI0, above); `eval_run`, `eval_case`; `kb_document`, `kb_chunk` (embeddings, pgvector) for the help assistant; `voice_intake` (audio ref, transcript, WER sample flag) |
 | 5 Story | none (content only) |
