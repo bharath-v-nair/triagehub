@@ -96,6 +96,8 @@ export const ROUTE_ROLES = {
   trial: ['PI', 'Coordinator', 'FieldCoordinator', 'Biostatistician'],
   // The rules workbench (ADR 0035): the architect writes, a second architect or the PI signs off.
   rules: ['ClinicalArchitect', 'PI'],
+  // Users, devices and sites (ADR 0036): the API asks for the central admin.
+  setup: ['CentralAdmin'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
   data: ['Doctor', 'Admin'],
   // Research data (ADR 0033): the analyst's checks and questions, and the site office's answers.
@@ -116,7 +118,12 @@ export function homeFor(session: Session | null): string {
 }
 
 export function hasAnyRole(session: Session | null, roles: readonly string[]): boolean {
-  return !!session?.staffId && (session.roles ?? []).some((r) => roles.includes(r));
+  if (!session?.staffId) return false;
+  // The role Admin also exists for one site; "CentralAdmin" is the one with no site.
+  const own = session.roles ?? [];
+  return [...own, ...(session.central && own.includes('Admin') ? ['CentralAdmin'] : [])].some((r) =>
+    roles.includes(r),
+  );
 }
 
 /**
@@ -172,10 +179,11 @@ export const RAIL: readonly {
     | 'chart'
     | 'columns'
     | 'database'
+    | 'rules'
     | 'shield'
     | 'paper'
     | 'lock'
-    | 'rules';
+    | 'users';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
@@ -184,6 +192,7 @@ export const RAIL: readonly {
   { path: 'overview', label: 'Overview', icon: 'chart' },
   { path: 'trial', label: 'Trial control', icon: 'columns' },
   { path: 'rules', label: 'Rules', icon: 'rules' },
+  { path: 'setup', label: 'Setup', icon: 'users' },
   { path: 'data', label: 'Pilot data', icon: 'database' },
   { path: 'quality', label: 'Data checks', icon: 'shield' },
   { path: 'freezes', label: 'Data freezes', icon: 'lock' },

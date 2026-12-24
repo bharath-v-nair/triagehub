@@ -86,6 +86,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/rules/workbench-screen').then((m) => m.WorkbenchScreen),
   },
   {
+    path: 'setup',
+    title: 'People, devices, hospitals',
+    canMatch: [roleGuard(ROUTE_ROLES.setup)],
+    loadComponent: () => import('./features/setup/setup-screen').then((m) => m.SetupScreen),
+  },
+  {
     // The data assistant (ADR 0032): a question becomes SQL that a person reads and approves before it runs.
     path: 'data',
     title: 'Ask the pilot data',

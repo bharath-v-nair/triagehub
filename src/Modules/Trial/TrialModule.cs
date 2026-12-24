@@ -18,6 +18,7 @@ public static class TrialModule
     {
         OverviewEndpoints.Map(api);
         ControlEndpoints.Map(api);
+        SiteEndpoints.Map(api);
         return api;
     }
 }
