@@ -128,7 +128,8 @@ export const routes: Routes = [
     path: 'timeline',
     title: 'Patient timeline',
     canMatch: [roleGuard(ROUTE_ROLES.timeline)],
-    loadComponent: () => import('./features/timeline/timeline-screen').then((m) => m.TimelineScreen),
+    loadComponent: () =>
+      import('./features/timeline/timeline-screen').then((m) => m.TimelineScreen),
   },
   {
     path: 'setup',
