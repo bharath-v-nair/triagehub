@@ -31,8 +31,11 @@ internal static class QueryEndpoints
     internal sealed record DataQuery(Guid Id, Guid SiteId, Guid ResearchId, string Check, string Field, string? OldValue, string Question, string Status,
         DateTimeOffset RaisedAt, string? Answer, string? NewValue, DateTimeOffset? AnsweredAt, DateTimeOffset? ClosedAt);
 
-    /// <summary>What the site sees: the token and time that lead staff to the paper of that visit, and the saved triage time when the question is about it.</summary>
-    internal sealed record SiteQuery(DataQuery Query, string? Token, DateTimeOffset? ArrivedAt, DateTimeOffset? TriagedAt);
+    /// <summary>
+    /// What the site sees: what leads staff to the paper of that visit (the token and arrival time, or the number and day of a paper
+    /// form), and the saved triage time when the question is about it.
+    /// </summary>
+    internal sealed record SiteQuery(DataQuery Query, string? Token, string? FormNo, DateOnly? Day, DateTimeOffset? ArrivedAt, DateTimeOffset? TriagedAt);
 
     private const string Columns =
         "q.id, q.site_id, q.research_id, q.check_code, q.field, q.old_value, q.question, q.status, q.raised_at, q.answer, q.new_value, q.answered_at, q.closed_at";
@@ -83,8 +86,19 @@ internal static class QueryEndpoints
         }
 
         var id = ids.NewId();
+        var waiting = false;
         var raised = await scopes.SystemWriteAsync(actor, async (system, audit) =>
         {
+            // The question would show the first entry to the person who must key the second one without seeing it (ADR 0045).
+            await using var form = system.CreateCommand("""
+                select exists (select 1 from paper.current_form f join research.pseudonym p on p.source_id = f.id where p.research_id = $1 and f.status = 'waiting')
+                """, body.ResearchId);
+            if (await form.ExecuteScalarAsync(cancel) is true)
+            {
+                waiting = true;
+                return false;
+            }
+
             await using var insert = system.CreateCommand("""
                 insert into research.data_query (id, site_id, research_id, check_code, field, old_value, question, status, raised_by, raised_at, triage_id)
                 values ($1, $2, $3, $4, $5, $6, $7, 'open', $8, $9,
@@ -101,6 +115,11 @@ internal static class QueryEndpoints
             await audit.WriteAsync([Entry("research.query.raise", id, record[0].SiteId, null, new JsonObject { ["check"] = check.Code, ["value"] = record[0].Value, ["question"] = question })], cancel);
             return true;
         }, cancel);
+        if (waiting)
+        {
+            return Problems.Result(StatusCodes.Status409Conflict, "second_entry_waiting", "This paper form waits for its second entry. Ask when it is in.");
+        }
+
         return raised
             ? TypedResults.Created($"/api/v1/research/queries/{id}", new { id })
             : Problems.Result(StatusCodes.Status409Conflict, "already_asked", "The site already has an unfinished query about this");
@@ -188,18 +207,22 @@ internal static class QueryEndpoints
         var visits = queries.Count == 0 ? [] : await scopes.SystemWriteAsync(actor, async (system, _) =>
         {
             await using var command = system.CreateCommand("""
-                select q.id, a.token, a.arrived_at, t.clinical_at
+                select q.id, a.token, f.form_no, coalesce(a.token_day, f.day), coalesce(a.arrived_at, (f.content ->> 'arrivedAt')::timestamptz),
+                       case when q.check_code in ('late_entry', 'triage_before_arrival') then coalesce(t.clinical_at, (f.content ->> 'examinedAt')::timestamptz) end
                   from research.data_query q
                   join research.pseudonym p on p.research_id = q.research_id
-                  join registration.arrival a on a.id = p.source_id
-                  left join triage.triage t on t.site_id = a.site_id and t.id = q.triage_id and q.check_code in ('late_entry', 'triage_before_arrival')
-                 where q.id = any ($1) and a.site_id = $2
+                  left join registration.arrival a on a.id = p.source_id
+                  left join paper.current_form f on f.id = p.source_id
+                  left join triage.triage t on t.site_id = a.site_id and t.id = q.triage_id
+                 where q.id = any ($1) and coalesce(a.site_id, f.site_id) = $2
                 """, queries.Select(q => q.Id).ToArray(), session.SiteId!.Value);
             await using var reader = await command.ExecuteReaderAsync(cancel);
-            var found = new Dictionary<Guid, (string Token, DateTimeOffset ArrivedAt, DateTimeOffset? TriagedAt)>();
+            DateTimeOffset? Time(int i) => reader.IsDBNull(i) ? null : reader.GetFieldValue<DateTimeOffset>(i);
+            var found = new Dictionary<Guid, (string? Token, string? FormNo, DateOnly Day, DateTimeOffset? ArrivedAt, DateTimeOffset? TriagedAt)>();
             while (await reader.ReadAsync(cancel))
             {
-                found[reader.GetGuid(0)] = (reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2), reader.IsDBNull(3) ? null : reader.GetFieldValue<DateTimeOffset>(3));
+                found[reader.GetGuid(0)] = (reader.IsDBNull(1) ? null : reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2),
+                    reader.GetFieldValue<DateOnly>(3), Time(4), Time(5));
             }
 
             return found;
@@ -207,7 +230,8 @@ internal static class QueryEndpoints
         await audit.WriteAsync([Viewed(queries, session.SiteId)], cancel);
         return TypedResults.Ok(new
         {
-            queries = queries.Select(q => visits.TryGetValue(q.Id, out var v) ? new SiteQuery(q, v.Token, v.ArrivedAt, v.TriagedAt) : new SiteQuery(q, null, null, null)),
+            queries = queries.Select(q => visits.TryGetValue(q.Id, out var v) ? new SiteQuery(q, v.Token, v.FormNo, v.Day, v.ArrivedAt, v.TriagedAt)
+                : new SiteQuery(q, null, null, null, null, null)),
         });
     }
 

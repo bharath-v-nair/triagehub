@@ -199,9 +199,13 @@
                   <th scope="row">{{ f.title }}</th>
                   @for (g of [f.control, f.triagehub]; track $index) {
                     <td class="n">
-                      {{ ((100 * g.faults) / g.base).toFixed(1) }}%<small>{{
-                        view.count(g.faults)
-                      }}</small>
+                      @if (g.base) {
+                        {{ ((100 * g.faults) / g.base).toFixed(1) }}%<small>{{
+                          view.count(g.faults)
+                        }}</small>
+                      } @else {
+                        not known
+                      }
                     </td>
                   }
                 </tr>

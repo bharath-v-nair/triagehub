@@ -3,7 +3,13 @@
 import math
 from html import escape
 
+from study import PAPER_PLAN_VERSION
+
 BANNER = "Demonstration on demo data"
+PAPER_CHANGE = (
+    "\n<li><b>1.5</b> adds rules for keyed-in paper forms. The form has no place for the reason of a lowered zone, so a missing reason is not known on paper. "
+    "Paper forms are left out of that comparison, and of the counts of late entries and of times of the next triage. No main analysis changed.</li>"
+)
 TICKS = (0.4, 0.5, 0.7, 1.0)
 GROUP = {"control": "Paper", "triagehub": "TriageHub"}
 ENDINGS = {
@@ -198,7 +204,7 @@ def build(results: dict, method: dict) -> str:
     people = [(c["group"], c["level"], c) for c in results["characteristics"]] + [("How the visit ended", ENDINGS.get(e["level"], e["level"]), e) for e in results["endings"]]
     people_table = table(["", "Patients", "Paper", "TriageHub"], [[escape(g) if i == 0 or people[i - 1][0] != g else "", escape(level), n(c["control"]), n(c["triagehub"])] for i, (g, level, c) in enumerate(people)],
                          "Patients in each group. “Hidden” stands for 1 to 4 people, or for the next smallest count when the total would give those away. How the visit ended: patients with a triage only", numbers_from=2).replace("<table>", '<table class="long">', 1)
-    fault_table = table(["Fault", "Paper", "TriageHub"], [[escape(f["title"]), *(f"{100 * f[g]['faults'] / max(f[g]['base'], 1):.1f}% ({n(f[g]['faults'])})" for g in GROUP)] for f in quality["faults"]], "Share of visits with each fault")
+    fault_table = table(["Fault", "Paper", "TriageHub"], [[escape(f["title"]), *(f"{100 * f[g]['faults'] / f[g]['base']:.1f}% ({n(f[g]['faults'])})" if f[g]["base"] else "not known" for g in GROUP)] for f in quality["faults"]], "Share of visits with each fault")
     method_table = table(["Generated trials", "True ratio", "Found, main model", "Found, check S1", "Intervals that hold it", "Significant"],
                          [[f"{t}, {s['trials']} trials", f"{s['plantedRatio']:.3f}", f"{s['meanRatio']:.3f}", f"{s['s1']['meanRatio']:.3f}", f"{s['coverage']['percent']:.1f}%", f"{s['significant']['percent']:.1f}%"]
                           for t, s in (("With the effect", effect), ("With the effect, second set", fresh), ("With no effect", none))], "The method on trials with a known answer")
@@ -254,7 +260,7 @@ def build(results: dict, method: dict) -> str:
 <li><b>1.1</b> says which tables hide small counts. No analysis changed.</li>
 <li><b>1.2</b> states the degrees of freedom of check S7, and one hidden count now also hides a second one. The program fits the same main model in a safer way, because the general routine could stop at a wrong answer in small groups.</li>
 <li><b>1.3</b> adds a second set of 400 generated trials and the score of check S1, to explain a small error seen in the first set. The simulations of carry-over and power are analysed as check S1. No analysis of the data freeze changed.</li>
-<li><b>1.4</b> adds the analysis of re-triage on time, after the first results were seen. The outcome was named from the start, but the data freeze did not hold the due times. Its exact definition was written with this version. A new freeze of the same generated visits, with their re-triages added, holds the due times. The size of this effect in the demo data was already public.</li>
+<li><b>1.4</b> adds the analysis of re-triage on time, after the first results were seen. The outcome was named from the start, but the data freeze did not hold the due times. Its exact definition was written with this version. A new freeze of the same generated visits, with their re-triages added, holds the due times. The size of this effect in the demo data was already public.</li>{PAPER_CHANGE if results["plan"] == PAPER_PLAN_VERSION else ""}
 </ul>
 </section>
 

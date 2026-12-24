@@ -28,7 +28,8 @@ internal static partial class Answers
     {
         if (answer is "corrected")
         {
-            return Value(field, value?.Trim(), now) is { } clean ? (answer, clean) : null;
+            // The question about a second registration is not about its time.
+            return checkCode != "duplicate_registration" && Value(field, value?.Trim(), now) is { } clean ? (answer, clean) : null;
         }
 
         var allowed = answer switch

@@ -24,11 +24,13 @@
 | `research.download` | id, freeze_id, file, staff_id, at | insert only |
 
 ## 3. `analytics.research_visit`
-`research_id, person_id, site_id, day, week_start, arrived_at, period_index, site_mode, mode_of_arrival, sex, age_band, brought_dead, unknown_patient, phone_reason_missing, triaged_at, received_at, respiratory_rate, spo2, heart_rate, systolic_bp, temperature_c, temperature_not_measured, suggested_zone, zone, override_reason_missing, triage_count, first_doctor_at, disposition, disposition_at, retriage_due, retriage_on_time`.
+`research_id, person_id, site_id, day, week_start, arrived_at, period_index, site_mode, mode_of_arrival, sex, age_band, brought_dead, unknown_patient, phone_reason_missing, triaged_at, received_at, respiratory_rate, spo2, heart_rate, systolic_bp, temperature_c, temperature_not_measured, suggested_zone, zone, override_reason_missing, triage_count, first_doctor_at, disposition, disposition_at, retriage_due, retriage_on_time, source, entries_differ`.
 
 `retriage_due` counts the re-triages whose due time came while the patient was in the department, up to the refresh; `retriage_on_time` counts those done by then. The due time is the one stored with each triage (`triage.retriage_due_at`). If one triage of a visit has none (saved before 24 Dec 2026), or the site corrected the time of the first triage, both counts are empty: unknown, never zero.
 
 The triage columns are those of the **first** triage by clinical time, because the trial measures arrival to first triage. `seq` counts in order of receipt, so an offline tablet's first triage can have a higher `seq` than a re-triage. The S8 overview still uses `seq` = 1; the two differ only for such a visit. Training arrivals are left out. A vital that is not a number in the source is null.
+
+**Paper forms (ADR 0045).** A form of the site's paper period gives the same row with `source` = `paper`: the settled entry, else the first. Its day must be in the paper period now, so a recorded switch can take a form out. What the paper does not say is null: `arrived_at` or `triaged_at` when left blank, `retriage_due`, `retriage_on_time`, and `override_reason_missing`, because the form has no place for a reason. `received_at` is the time it was keyed in. `triage_count` is 1 when the form shows a zone, a time of examination or any finding. `entries_differ` is true until the form is settled. Each form is a person of its own. No form number and no staff id is in the row.
 
 ## 4. Check catalogue
 | Code | Kind | Rule |
@@ -36,18 +38,20 @@ The triage columns are those of the **first** triage by clinical time, because t
 | `temperature_missing` | missing | triaged, no temperature, not marked "not measured" |
 | `respiratory_rate_missing`, `spo2_missing`, `heart_rate_missing`, `systolic_bp_missing` | missing | triaged, no value |
 | `phone_reason_missing` | missing | no phone and no reason for it |
-| `override_reason_missing` | missing | zone lowered with no reason: no code, or a code that needs a note and has none (ADR 0023; raising needs no reason) |
+| `override_reason_missing` | missing | zone lowered with no reason: no code, or a code that needs a note and has none (ADR 0023; raising needs no reason). Never a paper form |
+| `arrival_time_missing`, `triage_time_missing` | missing | paper only: no arrival time; a triage without its time |
+| `paper_entries_differ` | missing | paper only: the two entries differ and nobody has settled them. Settling the form ends it, an answer does not |
 | `spo2_impossible` | impossible | outside 0 to 100 |
 | `respiratory_rate_impossible`, `heart_rate_impossible`, `systolic_bp_impossible`, `temperature_impossible` | impossible | outside 0–100 /min, 0–300 /min, 0–300 mmHg, 25–45 °C |
 | `triage_before_arrival` | impossible | first triage before arrival |
-| `late_entry` | late | received more than 60 minutes after the triage time |
+| `late_entry` | late | received more than 60 minutes after the triage time. Never a paper form |
 | `duplicate_registration` | duplicate | same person registered again at the site within 30 minutes |
 
 The checks read values and never the validation flags. A patient who truly comes back within 30 minutes is also found by `duplicate_registration`; the site answers "separate visits" (`confirmed`).
 
 Limits are data-entry limits, not clinical ones. They never touch a zone.
 
-Score on the `study` demo data (default seed, 1 July to 24 October 2026, 6,638 arrivals; `QualityTests`, 24 Dec 2026): **245 errors planted, 245 found, 1 false alarm**, a patient who came back within 30 minutes. This score covers the six checks that have planted errors. The four other missing vitals (178 records) are gaps the generator leaves on purpose for the fail-safe rules; the checks found those too. Nothing is planted for the other five checks, so `QualityLimitTests` proves each of the 15 checks with hand-written rows just inside and just outside its limit.
+Score on the `study` demo data (default seed, 1 July to 24 October 2026, 6,638 arrivals; `QualityTests`, 24 Dec 2026): **245 errors planted, 245 found, 1 false alarm**, a patient who came back within 30 minutes. This score covers the six checks that have planted errors. The four other missing vitals (178 records) are gaps the generator leaves on purpose for the fail-safe rules; the checks found those too. Nothing is planted for the other eight checks, so `QualityLimitTests` proves each of the 18 checks with hand-written rows just inside and just outside its limit.
 
 The `study` profile (`tools/Synthetic/parameters.yaml`) loads 1 in 20 arrivals of the whole trial at all seven sites, up to yesterday, each stay finished. The live `demo` profile holds 8 hours only, so it has no weeks or periods to check.
 

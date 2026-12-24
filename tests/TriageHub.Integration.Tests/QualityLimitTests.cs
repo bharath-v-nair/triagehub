@@ -20,6 +20,7 @@ public sealed class QualityLimitTests(SessionEnvironment env) : IClassFixture<Se
             ("systolic_bp_missing", "systolic_bp", "120", "null"),
             ("phone_reason_missing", "phone_reason_missing", "false", "true"),
             ("override_reason_missing", "override_reason_missing", "false", "true"),
+            ("paper_entries_differ", "entries_differ", "false", "true"),
             ("temperature_impossible", "temperature_c", "25", "24.9"),
             ("temperature_impossible", "temperature_c", "45", "45.1"),
             ("respiratory_rate_impossible", "respiratory_rate", "0", "-1"),
@@ -44,6 +45,15 @@ public sealed class QualityLimitTests(SessionEnvironment env) : IClassFixture<Se
         // Not a gap: not triaged at all, or a temperature marked as not measured.
         await AddAsync(Guid.NewGuid(), ("triaged_at", "null"), ("received_at", "null"), ("spo2", "null"), ("temperature_c", "null"));
         await AddAsync(Guid.NewGuid(), ("temperature_c", "null"), ("temperature_not_measured", "true"));
+
+        // Only a paper form can leave a time blank. One that shows no triage has no triage time to miss.
+        (string, string)[] paper = [("source", "'paper'"), ("override_reason_missing", "null")];
+        expected["arrival_time_missing"] = [await AddAsync(Guid.NewGuid(), [.. paper, ("arrived_at", "null")])];
+        expected["triage_time_missing"] = [await AddAsync(Guid.NewGuid(), [.. paper, ("triaged_at", "null")])];
+        var blank = await AddAsync(Guid.NewGuid(), [.. paper, ("triaged_at", "null"), ("spo2", "null"), ("resolved_checks", "array['triage_before_arrival']")]);
+        expected["spo2_missing"].Add(blank); // the time was wrong and is gone; the triage still counts
+        await AddAsync(Guid.NewGuid(), [.. paper, ("triaged_at", "null"), ("received_at", "null"), ("triage_count", "0"), ("spo2", "null")]);
+        await AddAsync(Guid.NewGuid(), [.. paper, ("received_at", $"{Clean} + interval '9 days'")]);
 
         // The same person: 30 minutes later is one visit entered twice; a second more, or another site, is a new visit.
         var (twice, back, elsewhere) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());

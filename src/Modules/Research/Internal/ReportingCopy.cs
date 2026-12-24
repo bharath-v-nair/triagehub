@@ -120,7 +120,7 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
 
     // The paper forms of the control period (ADR 0045), the settled entry of a form or else the first. $1 to $3 are the sites and the
     // first and last day of their paper periods: a form outside them does not count. A blank field stays empty, and what a form cannot
-    // say (re-triages, the reason for a lowering, a phone number) is unknown or not asked. Each form is a person of its own.
+    // say (re-triages, the reason for a lowering) is null: unknown, never zero or "missing". Each form is a person of its own.
     private const string PaperRows = $"""
         insert into analytics.research_visit
                (research_id, person_id, site_id, day, week_start, arrived_at, period_index, site_mode, mode_of_arrival, sex, age_band,
@@ -133,7 +133,7 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
                (a.content ->> 'examinedAt')::timestamptz, case when t.triaged then a.entered_at end,
                research.vital(a.content, 'respiratoryRate'), research.vital(a.content, 'spo2'), research.vital(a.content, 'heartRate'),
                research.vital(a.content, 'systolicBp'), research.vital(a.content, 'temperatureC'), false,
-               t.suggested_zone, t.confirmed_zone, coalesce({Lowered}, false), case when t.triaged then 1 else 0 end,
+               t.suggested_zone, t.confirmed_zone, null, case when t.triaged then 1 else 0 end,
                (a.content ->> 'firstDoctorAt')::timestamptz, a.content ->> 'disposition', (a.content ->> 'dispositionAt')::timestamptz,
                'paper', a.status = 'differs'
           from paper.current_form a

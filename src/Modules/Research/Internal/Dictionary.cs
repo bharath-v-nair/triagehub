@@ -44,7 +44,7 @@ internal static class Dictionary
         Flag("temperature_not_measured", "The nurse marked the temperature as not measured"),
         Code("suggested_zone", $"{Zones}, incomplete", "Zone the rules gave at first triage"),
         Code("zone", Zones, "Zone the nurse or doctor confirmed at first triage"),
-        Flag("override_reason_missing", "The zone was lowered and no reason was given. A paper form has no place for the reason"),
+        Flag("override_reason_missing", "The zone was lowered and no reason was given. Empty for a paper form: it has no place for a reason, so it is not known if there was one. Leave paper out of any count or comparison of missing reasons"),
         Number("triage_count", "count", "Triages of this visit, the first one included. 0 = not triaged"),
         Number("retriage_due", "count", "Re-triages whose due time came while the patient was in the department. Empty when a due time was not stored, or the site corrected the time of the first triage"),
         Number("retriage_on_time", "count", "Of those, the ones done by the due time"),
@@ -59,7 +59,7 @@ internal static class Dictionary
     private static Variable At(string name, string meaning) =>
         new(name, $"to_char(f.{name} at time zone 'Asia/Kolkata', 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'", Time, TimeFormat, meaning);
 
-    private static Variable Flag(string name, string meaning) => new(name, $"case when f.{name} then '1' else '0' end", "yes or no", "1 = yes, 0 = no", meaning);
+    private static Variable Flag(string name, string meaning) => new(name, $"case f.{name} when true then '1' when false then '0' end", "yes or no", "1 = yes, 0 = no", meaning);
 
     private static Variable Number(string name, string unit, string meaning) => new(name, $"f.{name}::text", "number", unit, meaning);
 

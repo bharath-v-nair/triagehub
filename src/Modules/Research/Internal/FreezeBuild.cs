@@ -27,7 +27,7 @@ internal static class FreezeBuild
         select f.person_id, s.code, {string.Join(", ", Dictionary.Visits.Select(v => v.Sql))}
           from analytics.research_visit f cross join lateral (select $2::jsonb ->> f.site_id::text as code) s
          where f.day <= $1
-         order by f.arrived_at, f.research_id
+         order by f.arrived_at nulls last, f.research_id
         """;
 
     private static readonly string[] QueryHeader =
@@ -75,12 +75,13 @@ internal static class FreezeBuild
         }, cancel);
 
         // "applied" reads the copy itself: a closed answer about a triage that an earlier one replaced later is not in it. A corrected
-        // time that is still before the arrival is in the copy, but does not settle the check.
+        // time that is still before the arrival is in the copy, but does not settle the check. Two paper entries are settled on the form itself.
         const string At = "'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'";
         await using var read = system.CreateCommand($"""
             select q.id::text, q.research_id::text, s.code, q.check_code, q.field, q.old_value, q.status, q.answer, q.new_value,
                    case when q.status = 'closed' and (q.check_code = any (v.resolved_checks)
-                          or q.check_code = 'triage_before_arrival' and q.answer = 'corrected' and v.triaged_at = q.new_value::timestamptz) then '1' else '0' end,
+                          or q.check_code = 'triage_before_arrival' and q.answer = 'corrected' and v.triaged_at = q.new_value::timestamptz
+                          or q.check_code = '{Checks.EntriesDiffer}' and not v.entries_differ) then '1' else '0' end,
                    to_char(q.raised_at at time zone 'utc', {At}), to_char(q.answered_at at time zone 'utc', {At}), to_char(q.closed_at at time zone 'utc', {At})
               from research.data_query q
               join trial.site s on s.id = q.site_id

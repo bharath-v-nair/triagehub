@@ -63,7 +63,7 @@ def study_set(visits: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
     possible = [v[name].between(low, high) for name, (low, high) in VITALS.items()]
     v["complete"] = np.logical_and.reduce(possible)
     v["left_unseen"] = (v["disposition"] == "absconded") & v["first_doctor_at"].isna()
-    v["lowered_no_reason"] = v["override_reason_missing"] == 1
+    v["lowered_no_reason"] = v["override_reason_missing"] == 1  # empty on a paper form: not known
     v["late"] = (v["source"] == "app") & (_minutes(v["received_at"], v["triaged_at"]) > LATE_MINUTES)  # a paper form is always keyed in later
     v["settling"] = _settling(v)
     v["age_group"] = v["age_band"].map(_age_group, na_action="ignore")

@@ -38,10 +38,12 @@ internal static class Checks
         MissingVital("heart_rate"),
         MissingVital("systolic_bp"),
         new("phone_reason_missing", "missing", "phone_reason", "v.phone_reason_missing"),
-        new("override_reason_missing", "missing", "override_reason", "v.override_reason_missing and v.source = 'app'"),
+        new("override_reason_missing", "missing", "override_reason", "v.override_reason_missing"),
         // A paper form can leave a time blank, and its two entries can differ (ADR 0045).
         new("arrival_time_missing", "missing", "arrived_at", "v.source = 'paper' and v.arrived_at is null"),
-        new("triage_time_missing", "missing", "triaged_at", "v.source = 'paper' and v.triage_count > 0 and v.triaged_at is null"),
+        // A time that the site could not confirm leaves a gap that is not asked about again.
+        new("triage_time_missing", "missing", "triaged_at",
+            "v.source = 'paper' and v.triage_count > 0 and v.triaged_at is null and not ('triage_before_arrival' = any (v.resolved_checks))"),
         new(EntriesDiffer, "missing", "paper_form", "v.entries_differ"),
         Impossible("temperature", "temperature_c", 25, 45),
         Impossible("respiratory_rate", "respiratory_rate", 0, 100),
