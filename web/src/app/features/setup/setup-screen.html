@@ -283,7 +283,9 @@
                             >
                               Yes, revoke it now
                             </button>
-                            <button type="button" class="btn quiet" (click)="close()">Keep</button>
+                            <button type="button" class="btn quiet" data-keep (click)="close()">
+                              Keep
+                            </button>
                           </span>
                         } @else {
                           <button

@@ -155,6 +155,8 @@ export class SetupScreen {
   }
 
   protected show(tab: Tab): void {
+    if (this.#secretFirst()) return;
+    this.message.set(null);
     this.tab.set(tab);
     this.query.set('');
     if (tab === 'devices' && this.place() === 'central') this.place.set('');
@@ -167,7 +169,13 @@ export class SetupScreen {
 
   protected edit(row: Person | Site): void {
     if ('userName' in row)
-      this.#start(row.id, { where: row.siteId ?? 'central', roles: [...row.roles] });
+      // Only roles this form offers: one it cannot show could not be taken away either.
+      this.#start(row.id, {
+        where: row.siteId ?? 'central',
+        roles: (row.siteId ? HOSPITAL_ROLES : CENTRAL_ROLES)
+          .map((r) => r.role)
+          .filter((r) => row.roles.includes(r)),
+      });
     else this.#start(row.id, { name: row.name, district: row.district ?? '' });
   }
 
@@ -288,6 +296,7 @@ export class SetupScreen {
     if (this.open() !== d.id || this.sure() !== 'revoke') {
       this.open.set(d.id);
       this.sure.set('revoke');
+      this.#focus('[data-keep]');
       return;
     }
     await this.#send(
@@ -300,7 +309,7 @@ export class SetupScreen {
 
   protected closeSecret(): void {
     this.secret.set(null);
-    this.#focus('#su-message');
+    this.#focus('[data-open="new"]');
   }
 
   #secret(title: string, value: string, hint: string): void {
@@ -308,10 +317,17 @@ export class SetupScreen {
     this.#focus('#su-secret');
   }
 
+  /** A password must not stand above another person's form: close it first. */
+  #secretFirst(): boolean {
+    if (this.secret()) this.#focus('#su-secret');
+    return !!this.secret();
+  }
+
   #start(
     id: string,
     o: { name?: string; where?: string; roles?: Role[]; district?: string } = {},
   ): void {
+    if (this.#secretFirst()) return;
     this.message.set(null);
     this.sure.set(null);
     this.open.set(id);
@@ -341,7 +357,7 @@ export class SetupScreen {
       this.close();
       if (done) this.message.set({ text: done, tone: 'info' });
       this.#focus('#su-message');
-      await this.load();
+      void this.load(); // not awaited: a one-time password must not wait for the lists
       return answer ?? ({} as T);
     } catch (e) {
       this.message.set({ text: failure(e), tone: 'warning' });

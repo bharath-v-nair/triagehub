@@ -276,6 +276,7 @@ paths:
           description: The new password
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'Your own account (code: not_yourself)', $ref: '#/components/responses/Problem' }
   /admin/staff/{id}/active:
     put:
       tags: [Setup]
@@ -435,6 +436,7 @@ paths:
                   otpauthUri: { type: string }
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'Your own account (code: not_yourself)', $ref: '#/components/responses/Problem' }
   /demo/session:
     post:
       tags: [Session]
@@ -2648,6 +2650,7 @@ components:
         idleHideSeconds: { type: integer }
         shiftExpiresAt: { type: string, format: date-time }
         demo: { type: boolean, description: True only in a DEMO_MODE deployment (show the demo banner) }
+        central: { type: boolean, description: The person holds a central role; the role Admin also exists for one site }
         careAreas: { $ref: '#/components/schemas/CareAreas', description: 'The device''s care areas; the list filter resets to them at every sign-in (ADR 0020 §2); [all] when none is set' }
         temperatureUnit: { type: string, enum: [F, C], description: 'The site''s default temperature unit, pre-selected on the triage form (ADR 0019 §9). A configuration value (`Sites:<siteId>:TemperatureUnit`, else `Triage:TemperatureUnit`, else F) until the admin screen S18 exists' }
     CareAreas:

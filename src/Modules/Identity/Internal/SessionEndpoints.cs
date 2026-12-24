@@ -21,7 +21,7 @@ internal sealed record ConfirmPinRequest(string? Pin);
 
 internal sealed record SessionDto(
     Guid StaffId, string DisplayName, string[] Roles, Guid SiteId, string DeviceKind, int IdleHideSeconds, DateTimeOffset ShiftExpiresAt, bool Demo,
-    string[] CareAreas, string TemperatureUnit);
+    string[] CareAreas, string TemperatureUnit, bool Central);
 
 /// <summary>The session call's answer on a paired screen: no staff member, no roles, never idle-locked.</summary>
 internal sealed record ScreenSessionDto(string[] Roles, Guid SiteId, string DeviceKind, int IdleHideSeconds, bool Demo, string[] CareAreas);
@@ -55,7 +55,7 @@ internal static partial class SessionEndpoints
     public static SessionDto ToDto(RequestSession session, SessionRules rules) => new(
         session.StaffId!.Value, session.DisplayName, [.. session.Roles], session.SiteId!.Value, session.DeviceKind!,
         rules.IdleHideSeconds(session.DeviceKind!), session.ShiftExpiresAt, rules.DemoMode, [.. session.DeviceCareAreas],
-        rules.TemperatureUnit(session.SiteId!.Value));
+        rules.TemperatureUnit(session.SiteId!.Value), session.IsCentral);
 
     /// <summary>
     /// The signed-in staff member; a paired screen (waiting-room display, staff wall board) has no staff session, so it gets its
@@ -82,6 +82,11 @@ internal static partial class SessionEndpoints
 
         var now = time.GetUtcNow();
         await tx.ApplyScopeAsync(SiteScope.Site(device.SiteId), cancel);
+        await using (var wait = tx.CreateCommand(SetupEndpoints.LockStaffShared))
+        {
+            await wait.ExecuteNonQueryAsync(cancel);
+        }
+
         var staff = await work.RunAsync((_, t) => Lookups.FindStaffByUserNameAsync(t, body.UserName, now, cancel), null, cancel);
         var (failure, roles) = Check(staff, body, device, now);
         if (failure is not null)
@@ -134,7 +139,7 @@ internal static partial class SessionEndpoints
 
         Cookies.Set(http, SessionRules.SessionCookie, token, httpOnly: true, maxAge: null);
         return new SessionDto(staff.Id, staff.DisplayName, roleNames, device.SiteId, device.Kind, rules.IdleHideSeconds(device.Kind), session.ExpiresAt, rules.DemoMode,
-            CareAreas.Effective(device.CareAreas), rules.TemperatureUnit(device.SiteId));
+            CareAreas.Effective(device.CareAreas), rules.TemperatureUnit(device.SiteId), roles.Any(r => r.SiteId is null));
     }
 
     private static (string? Failure, IReadOnlyList<RoleInfo> Roles) Check(StaffInfo? staff, SignInRequest body, DeviceInfo device, DateTimeOffset now)
@@ -233,7 +238,7 @@ internal static partial class SessionEndpoints
         await audit.WriteAsync([new AuditEntry("session.resume", "identity.device_session", session.Id.ToString(), device.SiteId, null, null)], cancel);
         Cookies.Set(http, SessionRules.SessionCookie, token, httpOnly: true, maxAge: null);
         return TypedResults.Ok(new SessionDto(staff.Id, staff.DisplayName, [.. roles.Select(r => r.Role).Distinct()], device.SiteId, device.Kind, rules.IdleHideSeconds(device.Kind), session.ExpiresAt, rules.DemoMode,
-            CareAreas.Effective(device.CareAreas), rules.TemperatureUnit(device.SiteId)));
+            CareAreas.Effective(device.CareAreas), rules.TemperatureUnit(device.SiteId), roles.Any(r => r.SiteId is null)));
     }
 
     /// <summary>

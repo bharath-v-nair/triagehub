@@ -74,8 +74,83 @@ public sealed class SetupTests(SessionEnvironment env) : IClassFixture<SessionEn
         Assert.Equal("not_yourself", await CodeAsync(
             await first.SendAsync(HttpMethod.Put, $"/api/v1/admin/staff/{one}/roles", new { roles = new[] { "PI" } }), HttpStatusCode.Conflict));
 
+        foreach (var own in new[] { "password", "totp" })
+        {
+            Assert.Equal("not_yourself", await CodeAsync(await first.PostAsync($"/api/v1/admin/staff/{one}/{own}"), HttpStatusCode.Conflict));
+        }
+
         await Task.WhenAll(ActiveAsync(first, two, false), ActiveAsync(second, one, false));
         Assert.Equal("1", await env.ScalarAsync($"select count(*) from identity.staff where id in ('{one}', '{two}') and is_active"));
+    }
+
+    [Fact]
+    public async Task A_change_that_waited_for_another_one_sees_what_that_one_did()
+    {
+        var (first, second) = (await env.CentralAsync("Admin"), await env.CentralAsync("Admin"));
+        var (one, two) = (await SelfAsync(first), await SelfAsync(second));
+
+        // Someone holds the lock while the first admin's request waits; meanwhile that admin loses the role, a moment later on the clock.
+        await using var other = new Npgsql.NpgsqlConnection(env.Database.Superuser);
+        await other.OpenAsync(TestContext.Current.CancellationToken);
+        await using var turn = await other.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await RunAsync(other, "select pg_advisory_xact_lock(hashtextextended('identity.staff', 0))");
+        var waiting = first.SendAsync(HttpMethod.Put, $"/api/v1/admin/staff/{two}/roles", new { roles = new[] { "PI" } });
+        while (await env.ScalarAsync("select count(*) from pg_locks where locktype = 'advisory' and not granted") == "0")
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        env.Clock.Now = env.Clock.Now.AddSeconds(1);
+        await RunAsync(other, $"update identity.staff_role set valid_to = '{env.Clock.Now:O}' where staff_id = '{one}'");
+        await turn.CommitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await waiting).StatusCode);
+        Assert.Equal("Admin", await env.ScalarAsync($"select string_agg(role, ',') from identity.staff_role where staff_id = '{two}' and valid_to is null"));
+    }
+
+    [Fact]
+    public async Task A_new_authenticator_key_ends_the_open_session_and_a_role_that_starts_later_never_starts()
+    {
+        var (admin, pi) = (await env.CentralAsync("Admin"), await env.CentralAsync("PI"));
+        var id = (await Browser.JsonAsync(await pi.GetAsync("/api/v1/session"))).GetProperty("staffId").GetGuid();
+        await Sql.ExecuteAsync(env.Database.Superuser,
+            $"insert into identity.staff_role (id, staff_id, role, site_id, valid_from) values ('{Guid.NewGuid()}', '{id}', 'Admin', null, '{env.Clock.Now.AddDays(1):O}')");
+
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/v1/admin/staff/{id}/totp")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await pi.GetAsync("/api/v1/session")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.SendAsync(HttpMethod.Put, $"/api/v1/admin/staff/{id}/roles", new { roles = new[] { "Analyst" } })).StatusCode);
+        Assert.Equal("Analyst", await env.ScalarAsync($"select string_agg(role, ',') from identity.staff_role where staff_id = '{id}' and (valid_to is null or valid_to > valid_from) and valid_to is null"));
+        Assert.Equal("0", await env.ScalarAsync($"select count(*) from identity.staff_role where staff_id = '{id}' and role = 'Admin' and valid_to > valid_from"));
+    }
+
+    [Fact]
+    public async Task A_sign_in_waits_for_a_password_change_that_came_first()
+    {
+        var admin = await env.CentralAsync("Admin");
+        var name = $"rani.{Guid.NewGuid():N}"[..20];
+        var (id, password) = await AddAsync(admin, name, ["Nurse"], Site1);
+        var (tablet, _) = await env.DeviceBrowserAsync(Site1, "tablet");
+
+        await using var other = new Npgsql.NpgsqlConnection(env.Database.Superuser);
+        await other.OpenAsync(TestContext.Current.CancellationToken);
+        await using var change = await other.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await RunAsync(other, "select pg_advisory_xact_lock(hashtextextended('identity.staff', 0))");
+        var signIn = tablet.SignInAsync(name, password: password);
+        while (await env.ScalarAsync("select count(*) from pg_locks where locktype = 'advisory' and not granted") == "0")
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        await RunAsync(other, $"update identity.staff set password_hash = '{new Microsoft.AspNetCore.Identity.PasswordHasher<string>().HashPassword(name, "another")}' where id = '{id}'");
+        await change.CommitAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await signIn).StatusCode);
+    }
+
+    private static async Task RunAsync(Npgsql.NpgsqlConnection connection, string sql)
+    {
+        await using var command = new Npgsql.NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]

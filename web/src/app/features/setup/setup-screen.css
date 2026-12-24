@@ -134,6 +134,13 @@ fieldset {
 }
 .scroll {
   overflow-x: auto;
+  container-type: inline-size;
+}
+/* The table may scroll sideways; the form in it stays as wide as what one sees. */
+.edit td > * {
+  position: sticky;
+  left: 16px;
+  width: calc(100cqw - 32px);
 }
 table {
   width: 100%;

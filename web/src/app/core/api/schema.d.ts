@@ -590,6 +590,8 @@ export interface paths {
                 };
                 403: components["responses"]["Problem"];
                 404: components["responses"]["Problem"];
+                /** @description Your own account (code: not_yourself) */
+                409: components["responses"]["Problem"];
             };
         };
         delete?: never;
@@ -989,6 +991,8 @@ export interface paths {
                 };
                 400: components["responses"]["Problem"];
                 403: components["responses"]["Problem"];
+                /** @description Your own account (code: not_yourself) */
+                409: components["responses"]["Problem"];
             };
         };
         delete?: never;
@@ -4943,6 +4947,8 @@ export interface components {
             shiftExpiresAt?: string;
             /** @description True only in a DEMO_MODE deployment (show the demo banner) */
             demo?: boolean;
+            /** @description The person holds a central role; the role Admin also exists for one site */
+            central?: boolean;
             /** @description The device's care areas; the list filter resets to them at every sign-in (ADR 0020 §2); [all] when none is set */
             careAreas?: components["schemas"]["CareAreas"];
             /**

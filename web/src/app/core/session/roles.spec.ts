@@ -165,8 +165,10 @@ describe('"Triaged by" (ADR 0022)', () => {
 });
 
 describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
-  const rail = (roles: string[]) =>
-    RAIL.filter((r) => hasAnyRole(staff(roles), ROUTE_ROLES[r.path])).map((r) => r.label);
+  const rail = (roles: string[], central = false) =>
+    RAIL.filter((r) => hasAnyRole({ ...staff(roles), central }, ROUTE_ROLES[r.path])).map(
+      (r) => r.label,
+    );
   it.each([
     [['DEO'], ['Register']],
     [['Nurse'], ['Triage', 'Board']],
@@ -176,7 +178,12 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
     [['Coordinator'], ['Overview', 'Trial control']],
     [['Analyst'], ['Overview']],
     [[], []],
-  ])('%j sees %j', (roles, labels) => expect(rail(roles)).toEqual(labels));
+  ])('%j sees %j', (roles, labels) =>
+    // Every admin here is the central one; the admin of one site has no Setup (ADR 0036).
+    expect(rail(roles, roles.includes('Admin'))).toEqual(labels),
+  );
+  it('the admin of one site has no Setup', () =>
+    expect(rail(['Admin'])).toEqual(['Live ops', 'Overview', 'Pilot data']));
 });
 
 describe('device line', () => {

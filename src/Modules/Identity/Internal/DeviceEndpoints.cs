@@ -339,21 +339,20 @@ internal static class DeviceEndpoints
             return Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Only the central admin makes authenticator keys");
         }
 
-        var now = time.GetUtcNow();
-        var result = await work.RunAsync(async (sp, t) =>
+        var secret = Secrets.NewTotpSecret();
+        var userName = "";
+        return await SetupEndpoints.ChangeAsync(work, actor, time, id, "staff.totp_enrolled", null, async (t, now) =>
         {
             var staff = await Lookups.FindStaffByIdAsync(t, id, now, cancel);
             if (staff is null || !staff.Roles.Any(r => r.SiteId is null))
             {
-                return null;
+                return Problems.Result(StatusCodes.Status400BadRequest, "not_central", "TOTP is for central roles");
             }
 
-            var secret = Secrets.NewTotpSecret();
+            userName = staff.UserName;
             await using var update = t.CreateCommand("update identity.staff set totp_secret = $1 where id = $2", secret, id);
             await update.ExecuteNonQueryAsync(cancel);
-            await sp.GetRequiredService<AuditWriter>().WriteAsync([new AuditEntry("staff.totp_enrolled", "identity.staff", id.ToString(), null, null, null)], cancel);
-            return new { secret, otpauthUri = $"otpauth://totp/TriageHub:{Uri.EscapeDataString(staff.UserName)}?secret={secret}&issuer=TriageHub" };
-        }, actor, cancel);
-        return result is null ? Problems.Result(StatusCodes.Status400BadRequest, "not_central", "TOTP is for central roles") : TypedResults.Ok(result);
+            return null;
+        }, () => TypedResults.Ok(new { secret, otpauthUri = $"otpauth://totp/TriageHub:{Uri.EscapeDataString(userName)}?secret={secret}&issuer=TriageHub" }), cancel);
     }
 }

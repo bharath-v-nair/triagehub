@@ -97,7 +97,7 @@ export const ROUTE_ROLES = {
   // The rules workbench (ADR 0035): the architect writes, a second architect or the PI signs off.
   rules: ['ClinicalArchitect', 'PI'],
   // Users, devices and sites (ADR 0036): the API asks for the central admin.
-  setup: ['Admin'],
+  setup: ['CentralAdmin'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
   data: ['Doctor', 'Admin'],
 } as const satisfies Record<string, readonly string[]>;
@@ -114,7 +114,12 @@ export function homeFor(session: Session | null): string {
 }
 
 export function hasAnyRole(session: Session | null, roles: readonly string[]): boolean {
-  return !!session?.staffId && (session.roles ?? []).some((r) => roles.includes(r));
+  if (!session?.staffId) return false;
+  // The role Admin also exists for one site; "CentralAdmin" is the one with no site.
+  const own = session.roles ?? [];
+  return [...own, ...(session.central && own.includes('Admin') ? ['CentralAdmin'] : [])].some((r) =>
+    roles.includes(r),
+  );
 }
 
 /**

@@ -9,10 +9,10 @@ Staff, devices and hospital names came from a seed script, and a lost password n
 - **Only the central admin** sees the screen and manages people and hospitals. An admin of one site still makes device codes, pairs screens and revokes devices, for that site only.
 - **The server makes the password** (16 characters in groups, no look-alike letters). It is shown once and stored as a hash. It is in no audit row and no log. The admin never chooses one, so there is no weak or reused one to choose.
 - **Hospital roles and central roles never mix** in one person. A hospital role needs a hospital; a central role has none.
-- **Every access change ends the open shifts** of that person at once, and closes their live connections. A changed role, a new password and a block all work this way, so an old right never lives on in an open session.
+- **Every access change ends the open shifts** of that person at once, and closes their live connections. A changed role, a new password, a new authenticator key and a block all work this way, so an old right never lives on in an open session.
 - **Roles are replaced, not overwritten.** The old rows keep their end time, so who held which role on a given day can always be answered.
 - **Nobody is deleted.** A person is blocked. Records keep the name of the person who made them.
-- **An admin cannot change their own access,** and changes run one at a time while the server checks that the asker is still an admin. Two admins can therefore not block each other at the same moment and leave none.
+- **An admin cannot change their own access,** also not their own password or key, and changes run one at a time while the server checks that the asker is still an admin. A sign-in waits for a change that came first, so an old password never opens a shift after a reset. Two admins can therefore not block each other at the same moment and leave none.
 - **Hospital codes, their number and the trial plan are not editable here.** Name and district are.
 
 ## Consequences

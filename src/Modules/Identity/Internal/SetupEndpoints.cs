@@ -25,6 +25,14 @@ internal static partial class SetupEndpoints
     private static readonly string[] CentralRoles = ["PI", "Coordinator", "ClinicalArchitect", "Biostatistician", "Analyst", "FieldCoordinator", "Admin"];
     private static readonly PasswordHasher<string> Hasher = new();
 
+    private const string LockStaff = "select pg_advisory_xact_lock(hashtextextended('identity.staff', 0))";
+
+    /// <summary>
+    /// A sign-in takes this in its own transaction before it reads the password, so a change of access either comes first and
+    /// is seen, or waits and then ends the new shift. Sign-ins do not wait for each other.
+    /// </summary>
+    internal const string LockStaffShared = "select pg_advisory_xact_lock_shared(hashtextextended('identity.staff', 0))";
+
     /// <param name="SiteId">Null for central roles.</param>
     internal sealed record RolesBody(string[]? Roles, Guid? SiteId);
 
@@ -103,7 +111,7 @@ internal static partial class SetupEndpoints
                     id, userName, displayName, Hasher.HashPassword(userName, password));
                 await insert.ExecuteNonQueryAsync(cancel);
                 await AddRolesAsync(t, ids, id, body.Roles!, body.SiteId, now, cancel);
-                return true;
+                return null;
             }, () => TypedResults.Created($"/api/v1/admin/staff/{id}", new { id, password }), cancel, body.SiteId);
         }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation)
@@ -114,26 +122,27 @@ internal static partial class SetupEndpoints
 
     /// <summary>Replaces all roles. The old rows stay with an end time, so who held which role when is never lost.</summary>
     private static async Task<IResult> SetRolesAsync(
-        Guid id, RolesBody body, RequestSession session, RequestActor actor, SystemWork work, TimeProvider time, IIdGenerator ids, CancellationToken cancel)
+        Guid id, RolesBody body, RequestActor actor, SystemWork work, TimeProvider time, IIdGenerator ids, CancellationToken cancel)
     {
         if (!Fit(body.Roles, body.SiteId))
         {
             return InvalidRoles();
         }
 
-        return id == session.StaffId ? NotYourself() : await ChangeAsync(work, actor, time, id, "staff.roles_changed", RoleFacts(body.Roles!, body.SiteId), async (t, now) =>
+        return await ChangeAsync(work, actor, time, id, "staff.roles_changed", RoleFacts(body.Roles!, body.SiteId), async (t, now) =>
         {
             await using var known = t.CreateCommand("select 1 from identity.staff where id = $1", id);
             if (await known.ExecuteScalarAsync(cancel) is null)
             {
-                return false;
+                return NotFound();
             }
 
+            // A role that would start later ends before it starts.
             await using var end = t.CreateCommand(
-                "update identity.staff_role set valid_to = $2 where staff_id = $1 and valid_from <= $2 and (valid_to is null or valid_to > $2)", id, now);
+                "update identity.staff_role set valid_to = greatest(valid_from, $2) where staff_id = $1 and (valid_to is null or valid_to > $2)", id, now);
             await end.ExecuteNonQueryAsync(cancel);
             await AddRolesAsync(t, ids, id, body.Roles!, body.SiteId, now, cancel);
-            return true;
+            return null;
         }, TypedResults.NoContent, cancel, body.SiteId);
     }
 
@@ -145,48 +154,55 @@ internal static partial class SetupEndpoints
             await using var name = t.CreateCommand("select user_name from identity.staff where id = $1", id);
             if (await name.ExecuteScalarAsync(cancel) is not string userName)
             {
-                return false;
+                return NotFound();
             }
 
             await using var update = t.CreateCommand("update identity.staff set password_hash = $2 where id = $1", id, Hasher.HashPassword(userName, password));
-            return await update.ExecuteNonQueryAsync(cancel) == 1;
+            return await update.ExecuteNonQueryAsync(cancel) == 1 ? null : NotFound();
         }, () => TypedResults.Ok(new { password }), cancel);
     }
 
     private static async Task<IResult> SetActiveAsync(
-        Guid id, ActiveBody body, RequestSession session, RequestActor actor, SystemWork work, TimeProvider time, CancellationToken cancel)
+        Guid id, ActiveBody body, RequestActor actor, SystemWork work, TimeProvider time, CancellationToken cancel)
     {
         if (body.Active is not { } active)
         {
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "active is true or false");
         }
 
-        return id == session.StaffId ? NotYourself() : await ChangeAsync(work, actor, time, id, active ? "staff.unblocked" : "staff.blocked", null, async (t, _) =>
+        return await ChangeAsync(work, actor, time, id, active ? "staff.unblocked" : "staff.blocked", null, async (t, _) =>
         {
             await using var update = t.CreateCommand("update identity.staff set is_active = $2 where id = $1", id, active);
-            return await update.ExecuteNonQueryAsync(cancel) == 1;
+            return await update.ExecuteNonQueryAsync(cancel) == 1 ? null : NotFound();
         }, TypedResults.NoContent, cancel);
     }
 
     /// <summary>
-    /// One change to one person: runs it as the system role, ends their open shifts and live connections, and writes the audit
+    /// One change to another person: runs it as the system role, ends their open shifts and live connections, and writes the audit
     /// row. Changes run one at a time and only while the admin who asks still is one, so two admins cannot block each other out.
+    /// The clock is read after the lock: a time from before the wait would miss what the change in front of it did.
     /// </summary>
-    private static async Task<IResult> ChangeAsync(
+    /// <param name="change">Null when done, else the refusal.</param>
+    internal static async Task<IResult> ChangeAsync(
         SystemWork work, RequestActor actor, TimeProvider time, Guid staffId, string action, JsonObject? after,
-        Func<RequestTransaction, DateTimeOffset, Task<bool>> change, Func<IResult> done, CancellationToken cancel, Guid? siteId = null)
+        Func<RequestTransaction, DateTimeOffset, Task<IResult?>> change, Func<IResult> done, CancellationToken cancel, Guid? siteId = null)
     {
-        var now = time.GetUtcNow();
+        if (staffId == actor.StaffId)
+        {
+            return Problems.Result(StatusCodes.Status409Conflict, "not_yourself", "Another admin changes your own access");
+        }
+
         var ended = new List<Guid>();
         ILiveConnectionCloser? live = null;
-        var outcome = await work.RunAsync(async (sp, t) =>
+        var refused = await work.RunAsync(async (sp, t) =>
         {
             live = sp.GetRequiredService<ILiveConnectionCloser>();
-            await using (var turn = t.CreateCommand("select pg_advisory_xact_lock(hashtextextended('identity.staff', 0))"))
+            await using (var turn = t.CreateCommand(LockStaff))
             {
                 await turn.ExecuteNonQueryAsync(cancel);
             }
 
+            var now = time.GetUtcNow();
             await using (var still = t.CreateCommand("""
                 select 1 from identity.staff s join identity.staff_role r on r.staff_id = s.id
                  where s.id = $1 and s.is_active and r.role = 'Admin' and r.site_id is null and r.valid_from <= $2 and (r.valid_to is null or r.valid_to > $2)
@@ -194,13 +210,13 @@ internal static partial class SetupEndpoints
             {
                 if (await still.ExecuteScalarAsync(cancel) is null)
                 {
-                    return StatusCodes.Status403Forbidden;
+                    return Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Setup is for the central admin");
                 }
             }
 
-            if (!await change(t, now))
+            if (await change(t, now) is { } refusal)
             {
-                return StatusCodes.Status404NotFound;
+                return refusal;
             }
 
             await using (var end = t.CreateCommand("update identity.device_session set ended_at = $2 where staff_id = $1 and ended_at is null returning id", staffId, now))
@@ -213,15 +229,10 @@ internal static partial class SetupEndpoints
             }
 
             await sp.GetRequiredService<AuditWriter>().WriteAsync([new AuditEntry(action, "identity.staff", staffId.ToString(), siteId, null, after)], cancel);
-            return 0;
+            return null;
         }, actor, cancel);
         ended.ForEach(id => live!.CloseSession(id));
-        return outcome switch
-        {
-            0 => done(),
-            StatusCodes.Status403Forbidden => Problems.Result(outcome, "forbidden", "Setup is for the central admin"),
-            _ => Problems.Result(outcome, "not_found", "No staff member with this id"),
-        };
+        return refused ?? done();
     }
 
     private static async Task AddRolesAsync(RequestTransaction t, IIdGenerator ids, Guid staffId, string[] roles, Guid? siteId, DateTimeOffset now, CancellationToken cancel)
@@ -247,7 +258,7 @@ internal static partial class SetupEndpoints
 
     private static IResult InvalidRoles() => Problems.Result(StatusCodes.Status400BadRequest, "invalid_roles", "Pick hospital roles with a hospital, or central roles without one");
 
-    private static IResult NotYourself() => Problems.Result(StatusCodes.Status409Conflict, "not_yourself", "Another admin changes your own access");
+    private static IResult NotFound() => Problems.Result(StatusCodes.Status404NotFound, "not_found", "No staff member with this id");
 
     [GeneratedRegex("^[a-z0-9]+([.-][a-z0-9]+)*$")]
     private static partial Regex UserNamePattern();

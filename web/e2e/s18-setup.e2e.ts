@@ -30,7 +30,11 @@ const device = (o: object) => ({
 });
 
 async function open(page: Page) {
-  const api = new FakeApi({ ...sessionFor('Admin', 'Admin central'), deviceKind: 'laptop' });
+  const api = new FakeApi({
+    ...sessionFor('Admin', 'Admin central'),
+    deviceKind: 'laptop',
+    central: true,
+  });
   api.answers.set('GET /admin/setup', () => ({
     status: 200,
     body: {
@@ -124,8 +128,12 @@ test('a person is added by keyboard and the password is shown once', async ({ pa
     siteId: site(3),
   });
   expect(await axe(page)).toEqual([]);
+  // No other form opens above a password that nobody has written down yet.
+  await page.getByRole('button', { name: 'Change Nurse S01' }).click();
+  await expect(page.locator('form')).toHaveCount(0);
   await page.getByRole('button', { name: 'I have it, close' }).click();
   await expect(secret).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add a person' })).toBeFocused();
 });
 
 test('a block asks twice; a refusal shows the reason; nobody opens their own row', async ({
@@ -188,6 +196,7 @@ test('a device gets a code, a screen is paired by its own code, and a revoke ask
 
   await page.getByRole('button', { name: 'Revoke Triage tablet 1 at S01' }).click();
   expect(api.sent('POST', `/admin/devices/${DEVICE}/revoke`)).toHaveLength(0);
+  await expect(page.getByRole('button', { name: 'Keep' })).toBeFocused();
   api.answers.set(`POST /admin/devices/${DEVICE}/revoke`, () => ({ status: 204 }));
   await page.getByRole('button', { name: 'Yes, revoke it now' }).click();
   await expect(page.getByText('Triage tablet 1 is revoked.')).toBeVisible();
@@ -207,6 +216,15 @@ for (const tab of ['People', 'Devices', 'Hospitals'])
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(over).toBeLessThanOrEqual(0);
   });
+
+test('on a phone the form fits the screen while the table scrolls beside it', async ({ page }) => {
+  await open(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole('button', { name: 'Change Nurse S01' }).click();
+  const save = await page.getByRole('button', { name: 'Save' }).boundingBox();
+  expect(save!.x).toBeGreaterThanOrEqual(0);
+  expect(save!.x + save!.width).toBeLessThanOrEqual(375);
+});
 
 test('a hospital gets a name', async ({ page }) => {
   const api = await open(page);
