@@ -22,6 +22,8 @@ COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/ src/
 # The protocol assistant embeds the G.O. 998 transcription (ADR 0031).
 COPY docs/sources/go-998-triage-format.md docs/sources/
+# The Research module embeds the study results.
+COPY analysis/results/ analysis/results/
 COPY rules/vendor/json-logic.js rules/vendor/
 COPY rules/src/evaluator.js rules/src/
 COPY rules/v1/rule-set.json rules/v1/
