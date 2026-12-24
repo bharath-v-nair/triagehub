@@ -2093,6 +2093,20 @@ paths:
           description: The download log
         '403': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /research/results:
+    get:
+      tags: [Research]
+      summary: 'The study results (S21), as the analysis made them'
+      description: >
+        Principal investigator, data analyst or biostatistician. The two result files of `analysis/`, unchanged, on demo data; `method` has more fields than this schema lists. `freeze` is the
+        freeze of this system with the same visits (by SHA-256), or null.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudyResults' }
+          description: The results and the check of the method
+        '403': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     session:
@@ -2195,6 +2209,206 @@ components:
       headers:
         Idempotent-Replayed: { schema: { type: boolean } }
   schemas:
+    StudyResults:
+      type: object
+      required: [results, method, freeze]
+      properties:
+        results:
+          type: object
+          required: [label, plan, freeze, flow, main, cells, secondary, sensitivity, subgroups, characteristics, endings, quality]
+          properties:
+            label: { type: string }
+            plan: { type: string, description: Version of the analysis plan }
+            freeze:
+              type: object
+              required: [number, label, lastDay, createdAt, visits, visitsSha256]
+              properties:
+                number: { type: integer }
+                label: { type: string }
+                lastDay: { type: string, format: date }
+                createdAt: { type: string, format: date-time }
+                visits: { type: integer }
+                visitsSha256: { type: string }
+            flow:
+              type: array
+              items:
+                type: object
+                required: [code, title, total, control, triagehub]
+                properties:
+                  code: { type: string }
+                  title: { type: string }
+                  total: { type: integer }
+                  control: { type: integer }
+                  triagehub: { type: integer }
+            main:
+              type: object
+              required: [ratio, low, high, p, df, visits, controlMinutes, triagehubMinutes, siteSd, cellSd, residualSd]
+              properties:
+                ratio: { type: number, description: 'Door-to-triage time, TriageHub divided by control' }
+                low: { type: number }
+                high: { type: number }
+                p: { type: number }
+                df: { type: integer }
+                visits: { type: integer }
+                controlMinutes: { type: number }
+                triagehubMinutes: { type: number }
+                siteSd: { type: number }
+                cellSd: { type: number }
+                residualSd: { type: number }
+            cells:
+              type: array
+              items:
+                type: object
+                required: [site, period, mode, visits, medianMinutes]
+                properties:
+                  site: { type: string }
+                  period: { type: integer }
+                  mode: { type: string, enum: [control, triagehub] }
+                  visits: { type: integer }
+                  medianMinutes: { type: number }
+            secondary: { type: array, items: { $ref: '#/components/schemas/SecondaryOutcome' } }
+            sensitivity: { type: array, items: { $ref: '#/components/schemas/SensitivityCheck' } }
+            subgroups:
+              type: array
+              items:
+                type: object
+                required: [group, level, control, triagehub, ratio, low, high, p, df]
+                properties:
+                  group: { type: string }
+                  level: { type: string }
+                  control: { type: integer, nullable: true, description: Null for 1 to 4 people }
+                  triagehub: { type: integer, nullable: true }
+                  ratio: { type: number }
+                  low: { type: number }
+                  high: { type: number }
+                  p: { type: number }
+                  df: { type: integer }
+            characteristics:
+              type: array
+              items:
+                type: object
+                required: [group, level, control, triagehub]
+                properties:
+                  group: { type: string }
+                  level: { type: string }
+                  control: { type: integer, nullable: true }
+                  triagehub: { type: integer, nullable: true }
+            endings:
+              type: array
+              items:
+                type: object
+                required: [level, control, triagehub]
+                properties:
+                  level: { type: string }
+                  control: { type: integer, nullable: true }
+                  triagehub: { type: integer, nullable: true }
+            quality:
+              type: object
+              required: [faults, queries, openQueries]
+              properties:
+                faults:
+                  type: array
+                  items:
+                    type: object
+                    required: [title, control, triagehub]
+                    properties:
+                      title: { type: string }
+                      control: { $ref: '#/components/schemas/FaultCount' }
+                      triagehub: { $ref: '#/components/schemas/FaultCount' }
+                queries: { type: integer }
+                openQueries: { type: integer }
+        method:
+          type: object
+          description: The score of the method on generated trials with a known answer
+          required: [plan, effect, noEffect, fresh, harder]
+          properties:
+            plan: { type: string }
+            effect: { $ref: '#/components/schemas/MethodScore' }
+            noEffect: { $ref: '#/components/schemas/MethodScore' }
+            fresh: { $ref: '#/components/schemas/MethodScore' }
+            harder:
+              type: array
+              items:
+                type: object
+                required: [carry, coverage]
+                properties:
+                  carry: { type: number, description: How much of a month's change stays the next month }
+                  coverage: { $ref: '#/components/schemas/ShareOfTrials' }
+        freeze:
+          type: object
+          nullable: true
+          required: [id, number, label]
+          properties:
+            id: { type: string, format: uuid }
+            number: { type: integer }
+            label: { type: string }
+    SecondaryOutcome:
+      type: object
+      required: [code, title]
+      description: Either the counts, with a difference when there are enough events, or `notAvailable`
+      properties:
+        code: { type: string }
+        title: { type: string }
+        notAvailable: { type: string }
+        control: { $ref: '#/components/schemas/EventShare' }
+        triagehub: { $ref: '#/components/schemas/EventShare' }
+        allSuspectedDuplicates: { type: boolean }
+        difference: { type: number, nullable: true, description: Percentage points }
+        low: { type: number, nullable: true }
+        high: { type: number, nullable: true }
+        p: { type: number, nullable: true }
+    SensitivityCheck:
+      type: object
+      required: [code, title, visits, ratio, low, high, p]
+      properties:
+        code: { type: string }
+        title: { type: string }
+        visits: { type: integer }
+        ratio: { type: number }
+        low: { type: number, nullable: true }
+        high: { type: number, nullable: true }
+        p: { type: number }
+        df: { type: integer }
+        orders: { type: integer }
+    EventShare:
+      type: object
+      required: [events, base, percent]
+      properties:
+        events: { type: integer, nullable: true, description: Null for 1 to 4 people }
+        base: { type: integer }
+        percent: { type: number, nullable: true }
+    FaultCount:
+      type: object
+      required: [faults, base]
+      properties:
+        faults: { type: integer }
+        base: { type: integer }
+    MethodScore:
+      type: object
+      required: [trials, plantedRatio, meanRatio, bias, biasError, coverage, significant, s1]
+      properties:
+        trials: { type: integer }
+        plantedRatio: { type: number }
+        meanRatio: { type: number }
+        bias: { type: number, description: On the log scale }
+        biasError: { type: number }
+        coverage: { $ref: '#/components/schemas/ShareOfTrials' }
+        significant: { $ref: '#/components/schemas/ShareOfTrials' }
+        s1:
+          type: object
+          required: [meanRatio, bias, biasError, coverage]
+          properties:
+            meanRatio: { type: number }
+            bias: { type: number }
+            biasError: { type: number }
+            coverage: { $ref: '#/components/schemas/ShareOfTrials' }
+    ShareOfTrials:
+      type: object
+      required: [percent, low, high]
+      properties:
+        percent: { type: number }
+        low: { type: number }
+        high: { type: number }
     FreezeList:
       type: object
       required: [freezes]

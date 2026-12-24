@@ -4696,10 +4696,204 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/research/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The study results (S21), as the analysis made them
+         * @description Principal investigator, data analyst or biostatistician. The two result files of `analysis/`, unchanged, on demo data; `method` has more fields than this schema lists. `freeze` is the freeze of this system with the same visits (by SHA-256), or null.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The results and the check of the method */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudyResults"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        StudyResults: {
+            results: {
+                label: string;
+                /** @description Version of the analysis plan */
+                plan: string;
+                freeze: {
+                    number: number;
+                    label: string;
+                    /** Format: date */
+                    lastDay: string;
+                    /** Format: date-time */
+                    createdAt: string;
+                    visits: number;
+                    visitsSha256: string;
+                };
+                flow: {
+                    code: string;
+                    title: string;
+                    total: number;
+                    control: number;
+                    triagehub: number;
+                }[];
+                main: {
+                    /** @description Door-to-triage time, TriageHub divided by control */
+                    ratio: number;
+                    low: number;
+                    high: number;
+                    p: number;
+                    df: number;
+                    visits: number;
+                    controlMinutes: number;
+                    triagehubMinutes: number;
+                    siteSd: number;
+                    cellSd: number;
+                    residualSd: number;
+                };
+                cells: {
+                    site: string;
+                    period: number;
+                    /** @enum {string} */
+                    mode: "control" | "triagehub";
+                    visits: number;
+                    medianMinutes: number;
+                }[];
+                secondary: components["schemas"]["SecondaryOutcome"][];
+                sensitivity: components["schemas"]["SensitivityCheck"][];
+                subgroups: {
+                    group: string;
+                    level: string;
+                    /** @description Null for 1 to 4 people */
+                    control: number | null;
+                    triagehub: number | null;
+                    ratio: number;
+                    low: number;
+                    high: number;
+                    p: number;
+                    df: number;
+                }[];
+                characteristics: {
+                    group: string;
+                    level: string;
+                    control: number | null;
+                    triagehub: number | null;
+                }[];
+                endings: {
+                    level: string;
+                    control: number | null;
+                    triagehub: number | null;
+                }[];
+                quality: {
+                    faults: {
+                        title: string;
+                        control: components["schemas"]["FaultCount"];
+                        triagehub: components["schemas"]["FaultCount"];
+                    }[];
+                    queries: number;
+                    openQueries: number;
+                };
+            };
+            /** @description The score of the method on generated trials with a known answer */
+            method: {
+                plan: string;
+                effect: components["schemas"]["MethodScore"];
+                noEffect: components["schemas"]["MethodScore"];
+                fresh: components["schemas"]["MethodScore"];
+                harder: {
+                    /** @description How much of a month's change stays the next month */
+                    carry: number;
+                    coverage: components["schemas"]["ShareOfTrials"];
+                }[];
+            };
+            freeze: {
+                /** Format: uuid */
+                id: string;
+                number: number;
+                label: string;
+            } | null;
+        };
+        /** @description Either the counts, with a difference when there are enough events, or `notAvailable` */
+        SecondaryOutcome: {
+            code: string;
+            title: string;
+            notAvailable?: string;
+            control?: components["schemas"]["EventShare"];
+            triagehub?: components["schemas"]["EventShare"];
+            allSuspectedDuplicates?: boolean;
+            /** @description Percentage points */
+            difference?: number | null;
+            low?: number | null;
+            high?: number | null;
+            p?: number | null;
+        };
+        SensitivityCheck: {
+            code: string;
+            title: string;
+            visits: number;
+            ratio: number;
+            low: number | null;
+            high: number | null;
+            p: number;
+            df?: number;
+            orders?: number;
+        };
+        EventShare: {
+            /** @description Null for 1 to 4 people */
+            events: number | null;
+            base: number;
+            percent: number | null;
+        };
+        FaultCount: {
+            faults: number;
+            base: number;
+        };
+        MethodScore: {
+            trials: number;
+            plantedRatio: number;
+            meanRatio: number;
+            /** @description On the log scale */
+            bias: number;
+            biasError: number;
+            coverage: components["schemas"]["ShareOfTrials"];
+            significant: components["schemas"]["ShareOfTrials"];
+            s1: {
+                meanRatio: number;
+                bias: number;
+                biasError: number;
+                coverage: components["schemas"]["ShareOfTrials"];
+            };
+        };
+        ShareOfTrials: {
+            percent: number;
+            low: number;
+            high: number;
+        };
         FreezeList: {
             freezes: components["schemas"]["Freeze"][];
         };

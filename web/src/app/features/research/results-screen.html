@@ -1,0 +1,402 @@
+@if (results(); as r) {
+  <div class="page">
+    <div class="alert" data-tone="info" role="note">
+      <svg thIcon="info"></svg>
+      <p>
+        <b>{{ r.label }}.</b> The visits are generated and the effect is planted. No hospital or
+        funder ran this study or found these results.
+      </p>
+    </div>
+
+    <section class="panel main" aria-labelledby="rs-main">
+      <div class="answer">
+        <p class="hint">Main result: time from arrival to first triage</p>
+        <h2 id="rs-main">{{ view.headline(r.main) }}</h2>
+        <p>
+          Typical time, with every hospital and period given the same weight, and adjusted for
+          calendar time.
+        </p>
+      </div>
+      <dl>
+        <div>
+          <dt><span class="swatch control" aria-hidden="true"></span>On paper</dt>
+          <dd>
+            <b>{{ r.main.controlMinutes.toFixed(1) }}</b> min
+          </dd>
+        </div>
+        <div>
+          <dt><span class="swatch triagehub" aria-hidden="true"></span>With TriageHub</dt>
+          <dd>
+            <b>{{ r.main.triagehubMinutes.toFixed(1) }}</b> min
+          </dd>
+        </div>
+        <div>
+          <dt>Ratio of the times</dt>
+          <dd>
+            <b>{{ view.fixed(r.main.ratio) }}</b>
+            <span class="hint">{{ view.interval(r.main.low, r.main.high) }}</span>
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="panel" aria-labelledby="rs-checks">
+      <div class="panel-head">
+        <h2 id="rs-checks" class="panel-title">Does the result depend on one choice?</h2>
+      </div>
+      <p class="says">{{ view.spread(checks()) }}</p>
+      <ng-container
+        *ngTemplateOutlet="ratios; context: { $implicit: checks(), first: 'Analysis', lead: true }"
+      />
+    </section>
+
+    <section class="panel" aria-labelledby="rs-grid">
+      <div class="panel-head">
+        <h2 id="rs-grid" class="panel-title">By hospital and period</h2>
+        <p class="hint legend">
+          <span class="swatch control" aria-hidden="true"></span>Paper
+          <span class="swatch triagehub" aria-hidden="true"></span>TriageHub
+          <span>· median minutes to triage, then visits</span>
+        </p>
+      </div>
+      <p class="says">{{ view.gridText(grid()) }}</p>
+      <div class="scroll" tabindex="0">
+        <table class="wedge">
+          <thead>
+            <tr>
+              <th scope="col">Hospital</th>
+              @for (p of periods; track p) {
+                <th scope="col">Period {{ p }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of grid(); track row.site) {
+              <tr>
+                <th scope="row">{{ row.site }}</th>
+                @for (c of row.cells; track c.period) {
+                  <td [class]="c.mode">
+                    <span class="sr-only">{{ c.mode === 'control' ? 'Paper' : 'TriageHub' }}</span>
+                    <b>{{ c.medianMinutes.toFixed(1) }}</b>
+                    <span class="visits">{{ view.count(c.visits) }}</span>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="rs-other">
+      <div class="panel-head">
+        <h2 id="rs-other" class="panel-title">Other outcomes</h2>
+      </div>
+      <p class="says">{{ view.outcomesText(r) }}</p>
+      <div class="scroll" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Outcome</th>
+              <th scope="col" class="n">Paper</th>
+              <th scope="col" class="n">TriageHub</th>
+              <th scope="col" class="n">Difference <small>95% interval</small></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (o of view.outcomes(r); track o.title) {
+              <tr>
+                <th scope="row">{{ o.title }}</th>
+                @if (o.control && o.triagehub) {
+                  @for (s of [o.control, o.triagehub]; track $index) {
+                    <td class="n">
+                      {{ s.main }}<small>{{ s.detail }}</small>
+                    </td>
+                  }
+                  <td class="n" [class.words]="!o.measured">
+                    {{ o.difference }}<small>{{ o.detail }}</small>
+                  </td>
+                } @else {
+                  <td colspan="3" class="n words">
+                    {{ o.difference }}<small>{{ o.detail }}</small>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="rs-groups">
+      <div class="panel-head">
+        <h2 id="rs-groups" class="panel-title">In groups of patients</h2>
+      </div>
+      <p class="says">
+        {{ view.spread(subgroups()) }} These groups are for ideas only. The zone is set after the
+        switch, so the zone groups can be biased.
+      </p>
+      <ng-container
+        *ngTemplateOutlet="ratios; context: { $implicit: subgroups(), first: 'Group', lead: false }"
+      />
+    </section>
+
+    <div class="pair">
+      <section class="panel" aria-labelledby="rs-flow">
+        <div class="panel-head">
+          <h2 id="rs-flow" class="panel-title">Which visits count</h2>
+        </div>
+        <p class="says">
+          {{ view.count(r.main.visits) }} of {{ view.count(r.freeze.visits) }} visits are in the
+          main result.
+        </p>
+        <div class="scroll" tabindex="0">
+          <table class="flow">
+            <thead>
+              <tr>
+                <th scope="col">Step</th>
+                <th scope="col" class="n">Paper</th>
+                <th scope="col" class="n">TriageHub</th>
+                <th scope="col" class="n">All</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (f of r.flow; track f.code) {
+                <tr [class.out]="view.isLeftOut(f.code)">
+                  <th scope="row">{{ f.title }}</th>
+                  <td class="n">{{ view.count(f.control) }}</td>
+                  <td class="n">{{ view.count(f.triagehub) }}</td>
+                  <td class="n">{{ view.count(f.total) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="rs-faults">
+        <div class="panel-head">
+          <h2 id="rs-faults" class="panel-title">How complete the data is</h2>
+        </div>
+        <p class="says">
+          {{ r.quality.queries }} data queries were raised.
+          {{
+            r.quality.openQueries ? r.quality.openQueries + ' are still open.' : 'All are closed.'
+          }}
+        </p>
+        <div class="scroll" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Fault</th>
+                <th scope="col" class="n">Paper</th>
+                <th scope="col" class="n">TriageHub</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (f of r.quality.faults; track f.title) {
+                <tr>
+                  <th scope="row">{{ f.title }}</th>
+                  @for (g of [f.control, f.triagehub]; track $index) {
+                    <td class="n">
+                      {{ ((100 * g.faults) / g.base).toFixed(1) }}%<small>{{
+                        view.count(g.faults)
+                      }}</small>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <details class="panel">
+      <summary>
+        <svg thIcon="chevron"></svg>
+        <h2 class="panel-title">The patients in each group</h2>
+      </summary>
+      <p class="says">
+        Hidden: a count of 1 to 4 people, and the next smallest one when the total would give it
+        away.
+      </p>
+      <div class="scroll" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Patients</th>
+              <th scope="col" class="n">Paper</th>
+              <th scope="col" class="n">TriageHub</th>
+            </tr>
+          </thead>
+          @for (g of view.people(r); track g.title) {
+            <tbody>
+              <tr class="group">
+                <th scope="rowgroup" colspan="3">{{ g.title }}</th>
+              </tr>
+              @for (p of g.rows; track p.level) {
+                <tr>
+                  <th scope="row">{{ p.level }}</th>
+                  <td class="n">{{ p.control }}</td>
+                  <td class="n">{{ p.triagehub }}</td>
+                </tr>
+              }
+            </tbody>
+          }
+        </table>
+      </div>
+    </details>
+
+    <section class="panel" aria-labelledby="rs-method">
+      <div class="panel-head">
+        <h2 id="rs-method" class="panel-title">Can the method be trusted?</h2>
+      </div>
+      <p class="says">
+        The same analysis ran on generated trials with a known answer. About 95% of its intervals
+        should hold that answer, and about 5% of the trials with no effect should look significant.
+      </p>
+      <div class="scroll" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Generated trials</th>
+              <th scope="col" class="n">True ratio</th>
+              <th scope="col" class="n">Found <small>main model</small></th>
+              <th scope="col" class="n">Found <small>check S1</small></th>
+              <th scope="col" class="n">Intervals that hold it</th>
+              <th scope="col" class="n">Significant</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of trials(); track t.title) {
+              <tr>
+                <th scope="row">
+                  {{ t.title }}<small>{{ t.score.trials }} trials</small>
+                </th>
+                <td class="n">{{ view.fixed(t.score.plantedRatio) }}</td>
+                <td class="n">{{ view.fixed(t.score.meanRatio) }}</td>
+                <td class="n">{{ view.fixed(t.score.s1.meanRatio) }}</td>
+                <td class="n">{{ t.score.coverage.percent.toFixed(1) }}%</td>
+                <td class="n">{{ t.score.significant.percent.toFixed(1) }}%</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="says last">{{ view.carryText(data()!.method) }}</p>
+    </section>
+
+    <section class="panel" aria-labelledby="rs-limits">
+      <div class="panel-head">
+        <h2 id="rs-limits" class="panel-title">Limits</h2>
+      </div>
+      <ul>
+        <li>
+          <b>The data is generated</b> with nearly the shape that the model assumes. It shows that
+          the analysis works, not that TriageHub helps patients.
+        </li>
+        <li>
+          <b>The hospitals switch in a fixed order</b>, {{ grid()[0].site }} to
+          {{ grid().at(-1)!.site }}. {{ view.biasText(data()!.method) }} A real study must draw the
+          order at random.
+        </li>
+        <li><b>Seven hospitals are few.</b> One unusual hospital weighs a lot.</li>
+        <li>
+          <b>The data keeps a small sample of the visits,</b> so rare events cannot be compared.
+        </li>
+      </ul>
+    </section>
+
+    <section class="panel freeze" aria-labelledby="rs-freeze">
+      <div class="panel-head">
+        <h2 id="rs-freeze" class="panel-title">The data behind these results</h2>
+      </div>
+      <p>
+        {{ r.freeze.label }}. Arrivals up to {{ longDay(r.freeze.lastDay) }}: the generated data
+        covers the whole planned study, so it can run past today. Analysis plan {{ r.plan }}.
+      </p>
+      <p>
+        @if (data()?.freeze; as f) {
+          @if (opensFreezes()) {
+            <a routerLink="/freezes">Data freeze {{ f.number }}: {{ f.label }}</a>
+          } @else {
+            Data freeze {{ f.number }}: {{ f.label }}.
+          }
+        } @else {
+          This system has no data freeze with the same visits.
+        }
+      </p>
+      <p class="hint">
+        SHA-256 of visits.csv <span class="hash">{{ r.freeze.visitsSha256 }}</span>
+      </p>
+    </section>
+  </div>
+
+  <!-- The figure is the table: one row for each ratio, all on one axis. -->
+  <ng-template #ratios let-rows let-first="first" let-lead="lead">
+    @let axis = view.axisOf(rows);
+    <div class="scroll" tabindex="0">
+      <table class="ratios">
+        <thead>
+          <tr>
+            <th scope="col">{{ first }}</th>
+            <td class="axis" aria-hidden="true">
+              <div class="plot">
+                @for (t of view.TICKS; track t) {
+                  <span class="tick" [style.left.%]="view.position(t, axis)">{{ t }}</span>
+                }
+              </div>
+            </td>
+            <th scope="col" class="n">Ratio <small>95% interval</small></th>
+            <th scope="col" class="n">p</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows; track row.title + row.note; let i = $index) {
+            <tr [class.lead]="lead && i === 0">
+              <th scope="row">
+                {{ row.title }}<small>{{ row.note }}</small>
+              </th>
+              <td class="axis" aria-hidden="true">
+                <div class="plot">
+                  <span class="none" [style.left.%]="view.position(1, axis)"></span>
+                  @if (row.low !== null && row.high !== null) {
+                    <span
+                      class="reach"
+                      [style.left.%]="view.position(row.low, axis)"
+                      [style.width.%]="view.position(row.high, axis) - view.position(row.low, axis)"
+                    ></span>
+                  }
+                  <span class="point" [style.left.%]="view.position(row.ratio, axis)"></span>
+                </div>
+              </td>
+              <td class="n">
+                {{ view.fixed(row.ratio) }}
+                @if (row.low !== null && row.high !== null) {
+                  <small>{{ view.interval(row.low, row.high) }}</small>
+                }
+              </td>
+              <td class="n">{{ view.pText(row.p) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (lead) {
+      <p class="hint under">
+        A ratio of 1 means no difference. Under 1: triage came sooner with TriageHub.
+      </p>
+    }
+  </ng-template>
+} @else if (problem()) {
+  <div class="page">
+    <div class="alert" data-tone="warning" role="alert">
+      <svg thIcon="alert"></svg>
+      <p>{{ problem() }}</p>
+    </div>
+    <button type="button" class="btn btn-outline" (click)="load()">Try again</button>
+  </div>
+} @else {
+  <p class="page hint" role="status">Loading…</p>
+}
