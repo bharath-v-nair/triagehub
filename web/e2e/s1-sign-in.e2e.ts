@@ -25,6 +25,43 @@ test.describe('S1 sign-in and lock', () => {
     expect(sent.body).toMatchObject({ userName: 'test.user', pin: TEST_PIN });
   });
 
+  test('a device the server does not know asks for its code, then lets staff sign in', async ({
+    page,
+  }) => {
+    const api = await fakeApiFor(page, 'DEO');
+    api.deviceCode = '0123456789';
+    await page.goto('/signin');
+    await expect(page.getByRole('heading', { name: 'Connect this device' })).toBeVisible();
+    await expect(page.getByLabel('Username')).toHaveCount(0);
+
+    await page.getByLabel('Device code').fill('1111111111');
+    await page.getByLabel('Device code').press('Enter');
+    await expect(page.getByRole('alert')).toContainText('not accepted');
+
+    await page.getByLabel('Device code').fill('01234 56789');
+    await page.getByRole('button', { name: 'Connect' }).click();
+    await expect(page.getByLabel('Username')).toBeFocused();
+    expect(api.sent('POST', '/devices/enrol').at(-1)?.body).toEqual({ code: '0123456789' });
+  });
+
+  test('a device removed while locked asks for a code, not for a PIN again', async ({ page }) => {
+    const api = await fakeApiFor(page, 'DEO', 'Test Desk Operator');
+    await signIn(page);
+    await page.getByRole('button', { name: 'Lock / Switch user' }).click();
+    api.deviceCode = '0123456789';
+    api.signedIn = null;
+    await page.getByRole('button', { name: /Test Desk Operator/ }).click();
+    await page.getByLabel('PIN', { exact: true }).fill(TEST_PIN);
+    await page.getByRole('button', { name: 'Resume' }).click();
+    await expect(page.getByRole('heading', { name: 'Connect this device' })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Connect this device' })).toBeVisible();
+    await page.getByLabel('Device code').fill('0123456789');
+    await page.getByLabel('Device code').press('Enter');
+    await expect(page.getByRole('heading', { name: 'Locked · patient data hidden' })).toBeVisible();
+  });
+
   test('Show password reveals what was typed', async ({ page }) => {
     await fakeApiFor(page, 'Nurse');
     await page.goto('/signin');

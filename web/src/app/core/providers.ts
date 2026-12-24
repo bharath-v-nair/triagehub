@@ -22,7 +22,12 @@ import { CommandService } from './sync/command.service';
 import { HttpTransport } from './sync/http-transport';
 import { SyncWorker } from './sync/sync-worker';
 
-async function resumeOnline(http: HttpClient, staffId: string, pin: string): Promise<OnlineResume> {
+async function resumeOnline(
+  http: HttpClient,
+  session: SessionService,
+  staffId: string,
+  pin: string,
+): Promise<OnlineResume> {
   try {
     await firstValueFrom(
       http.post(
@@ -33,6 +38,8 @@ async function resumeOnline(http: HttpClient, staffId: string, pin: string): Pro
     );
     return 'ok';
   } catch (e) {
+    // A removed device says nothing about the PIN; the app asks for a device code instead of the lock screen.
+    if (session.noteRefusal(e)) return 'no_shift';
     // Only 401 is a wrong PIN and 423 a blocked one; anything else (400, 403 csrf, 429, 5xx, no response) is no
     // answer about the PIN, so the local check decides and the server's refusal never counts as a failure.
     if (e instanceof HttpErrorResponse && e.status === 401)
@@ -73,7 +80,10 @@ const services: Provider[] = [
     provide: LockService,
     useFactory: () => {
       const http = inject(HttpClient);
-      return new LockService(inject(LiveDb), (staffId, pin) => resumeOnline(http, staffId, pin));
+      const session = inject(SessionService);
+      return new LockService(inject(LiveDb), (staffId, pin) =>
+        resumeOnline(http, session, staffId, pin),
+      );
     },
   },
   { provide: LiveConnection, useFactory: () => new LiveConnection() },

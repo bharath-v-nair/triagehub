@@ -1,6 +1,14 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE, type Session } from '../../core/api/api';
@@ -8,6 +16,7 @@ import { DemoInfoService, demoStartFor } from '../../core/session/demo-info';
 import { deviceLabel, homeFor } from '../../core/session/roles';
 import { SessionService } from '../../core/session/session.service';
 import { EdPulse, type PulseCounts, pulseCounts } from '../../ui/ed-pulse';
+import { DeviceCode } from './device-code';
 import { SignInForm } from './sign-in-form';
 
 /** How often the pulse asks again: slow and calm, it is context, not a monitor. */
@@ -21,7 +30,7 @@ const ED_DEVICES = ['tablet', 'desk', 'workstation'];
  */
 @Component({
   selector: 'th-sign-in-page',
-  imports: [SignInForm, EdPulse],
+  imports: [SignInForm, DeviceCode, EdPulse],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="split">
@@ -54,7 +63,11 @@ const ED_DEVICES = ['tablet', 'desk', 'workstation'];
         </p>
       </header>
       <main class="main">
-        <th-sign-in-form (signedIn)="go($event)" />
+        @if (unknownDevice()) {
+          <th-device-code (connected)="deviceConnected()" />
+        } @else {
+          <th-sign-in-form (signedIn)="go($event)" />
+        }
       </main>
     </div>
   `,
@@ -142,8 +155,10 @@ export class SignInPage {
   readonly #session = inject(SessionService);
   readonly #demo = inject(DemoInfoService);
   readonly #document = inject(DOCUMENT);
+  readonly #injector = inject(Injector);
   protected readonly pulse = signal<PulseCounts | null>(null);
   protected readonly device = signal('');
+  protected readonly unknownDevice = this.#session.unknownDevice;
   #unavailable = false;
 
   constructor() {
@@ -168,6 +183,15 @@ export class SignInPage {
       gone = true;
       clearInterval(timer);
     });
+  }
+
+  protected deviceConnected(): void {
+    this.#session.deviceConnected();
+    // The focused code field is gone: go on in the form that takes its place.
+    afterNextRender(
+      () => this.#document.querySelector<HTMLElement>('th-sign-in-form input')?.focus(),
+      { injector: this.#injector },
+    );
   }
 
   protected go(session: Session): void {

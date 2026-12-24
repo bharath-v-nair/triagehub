@@ -132,7 +132,10 @@
     <!-- One outlet for every route (swapping outlets would re-create the next screen). On S1 the container is not a
          landmark: S1 owns its landmarks, the product panel as banner and the form as main. -->
     <div class="main" [attr.role]="signInPage() ? null : 'main'">
-      @if (locked()) {
+      @if (locked() && session.unknownDevice()) {
+        <!-- Removed by an admin while locked: no PIN or password helps, only a new code. -->
+        <th-device-code class="mx-auto px-6 py-8" (connected)="session.deviceConnected()" />
+      } @else if (locked()) {
         <th-lock-screen />
       } @else {
         <router-outlet />
