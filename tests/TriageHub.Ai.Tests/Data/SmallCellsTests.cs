@@ -25,13 +25,29 @@ public class SmallCellsTests
     [Fact]
     public void Hides_a_count_of_one_to_four_in_a_large_group_but_keeps_zero_and_labels()
     {
-        object?[][] rows = [["day", 3, 120L, 3L, 4.5, 0.03m], ["evening", 2, 98L, 0L, 5.0, 3m]];
+        object?[][] rows = [["day", 3, 120L, 3L, 4.5, 0.05m], ["evening", 2, 98L, 0L, 5.0, 3m]];
 
         var result = SmallCells.Suppress(Columns, rows, readsPatients: true);
 
-        Assert.Equal(new object?[] { "day", 3, 120L, SmallCells.Hidden, 4.5, 0.03m }, result.Rows[0]);
+        Assert.Equal(new object?[] { "day", 3, 120L, SmallCells.Hidden, 4.5, 0.05m }, result.Rows[0]);
         Assert.Equal(new object?[] { "evening", 2, 98L, 0L, 5.0, SmallCells.Hidden }, result.Rows[1]); // 3 as a whole-number decimal is a count cast to numeric
         Assert.Equal(2, result.HiddenCells);
+    }
+
+    [Theory]
+    [InlineData("share", 0.075, true)] // 3 of 40
+    [InlineData("share", 0.125, false)] // 5 of 40
+    [InlineData("percent", 7.5, true)]
+    [InlineData("percent", 12.5, false)]
+    [InlineData("median", 4.6, false)] // minutes, not a share
+    [InlineData("red", 3.0, true)] // count(*) * 1.0
+    [InlineData("red", -3.0, true)]
+    public void Hides_a_small_count_written_as_a_share_or_through_arithmetic(string column, double value, bool hidden)
+    {
+        foreach (var cell in column == "red" ? new object[] { (decimal)value + 0.0m } : [(decimal)value, value])
+        {
+            Assert.Equal(hidden, SmallCells.Suppress(["patients", column], [[40L, cell]], true).Rows[0][1] is SmallCells.Hidden);
+        }
     }
 
     [Fact]

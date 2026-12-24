@@ -95,7 +95,9 @@ internal static class SqlGuard
         BeforeParen.Contains(word) || EndFrom.Contains(word) || BeforeLiteral.Contains(word) || Functions.Contains(word)
         || Casts.Contains(word) || OtherSyntax.Contains(word);
 
-    public static SqlCheck Check(string? sql)
+    /// <param name="weeklyReport">The server's own fixed SQL (PilotReport), which picks the live shifts with a subquery over
+    /// visit. In a drafted query that would answer yes or no about one patient.</param>
+    public static SqlCheck Check(string? sql, bool weeklyReport = false)
     {
         var text = (sql ?? "").Trim();
         if (text.EndsWith(';'))
@@ -175,7 +177,7 @@ internal static class SqlGuard
         }
 
         var views = new SortedSet<string>(StringComparer.Ordinal);
-        if (Relations(tokens, Ctes(tokens), views, out var severalItems) is { } relation)
+        if (Relations(tokens, Ctes(tokens), views, out var severalItems, out var countsVisits) is { } relation)
         {
             return Block("forbidden_relation", relation, text);
         }
@@ -208,6 +210,16 @@ internal static class SqlGuard
                 return Block("visit_join", "one view per query when it reads visits", text);
             }
 
+            if (!countsVisits && !weeklyReport)
+            {
+                return Block("patients_source", "patients are counted from visit; a subquery after in or exists reads the other views", text);
+            }
+
+            if (OnePatientsValue(tokens) is { } value)
+            {
+                return Block("one_patients_value", value, text);
+            }
+
             // A subquery used as a value can be one patient's row, and the outer count says nothing about it. Allowed: a
             // subquery in FROM, IN or EXISTS, and a CTE.
             for (var i = 1; i < tokens.Count; i++)
@@ -229,6 +241,73 @@ internal static class SqlGuard
         : throw new InvalidOperationException("A blocked query never runs.");
 
     private static SqlCheck Block(string code, string? detail, string sql) => new(false, code, detail, sql, []);
+
+    // min, max, mode and the percentiles return one row's own value: over visits only a triage time may come out that way,
+    // never a whole row or fields packed into a number. A window reads other groups, so it gives back a hidden one.
+    private static string? OnePatientsValue(List<Token> tokens)
+    {
+        const string Minutes = "triage_minutes";
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var t = tokens[i];
+            if (t is { Word: true, Text: "over" } || t.Is(".") && i > 0 && tokens[i - 1].Is(")"))
+            {
+                return t.Text;
+            }
+
+            // The name stays the view's own column: nothing else may be called triage_minutes ("… as triage_minutes", "… triage_minutes").
+            if (t.Word && t.Text == Minutes && i > 0
+                && (tokens[i - 1].Text == "as" || tokens[i - 1].Is(")") || char.IsAsciiDigit(tokens[i - 1].Text[0]) || tokens[i - 1].Text.StartsWith('\'')
+                    || tokens[i - 1].Word && !IsSyntax(tokens[i - 1].Text) || tokens[i - 1].Text is "end" or "null" or "true" or "false"))
+            {
+                return Minutes;
+            }
+
+            if (!t.Word || i + 1 >= tokens.Count || !tokens[i + 1].Is("("))
+            {
+                continue;
+            }
+
+            var argument = t.Text switch
+            {
+                "min" or "max" => i + 2,
+                "mode" or "percentile_cont" or "percentile_disc" => Close(tokens, i + 1) + 6, // … ) within group ( order by
+                _ => -1,
+            };
+            if (argument < 0)
+            {
+                continue;
+            }
+
+            if (argument + 1 < tokens.Count && tokens[argument].Word && tokens[argument + 1].Is("."))
+            {
+                argument += 2;
+            }
+
+            var after = argument + 1 < tokens.Count && tokens[argument + 1].Text is "asc" or "desc" ? argument + 2 : argument + 1;
+            if (after >= tokens.Count || tokens[argument].Text != Minutes || !tokens[after].Is(")"))
+            {
+                return t.Text;
+            }
+        }
+
+        return null;
+    }
+
+    private static int Close(List<Token> tokens, int open)
+    {
+        var depth = 0;
+        for (var i = open; i < tokens.Count; i++)
+        {
+            depth += tokens[i].Is("(") ? 1 : tokens[i].Is(")") ? -1 : 0;
+            if (depth == 0)
+            {
+                return i;
+            }
+        }
+
+        return tokens.Count;
+    }
 
     // Walks FROM and JOIN targets per query level; returns the first name that is not an allowed view or a CTE.
     // CTE names: only "with name as (…)" and ", name as (…)" at the top of the WITH list.
@@ -259,11 +338,12 @@ internal static class SqlGuard
         return names;
     }
 
-    private static string? Relations(List<Token> tokens, HashSet<string> ctes, SortedSet<string> views, out bool severalItems)
+    private static string? Relations(List<Token> tokens, HashSet<string> ctes, SortedSet<string> views, out bool severalItems, out bool countsVisits)
     {
         severalItems = false;
+        countsVisits = true; // visits (or a CTE) in every FROM, and only the other views after in or exists
         var frames = new Stack<Frame>();
-        frames.Push(new Frame(true));
+        frames.Push(new Frame(true, false));
         for (var i = 0; i < tokens.Count; i++)
         {
             var t = tokens[i];
@@ -276,7 +356,7 @@ internal static class SqlGuard
                     return "(";
                 }
 
-                frames.Push(new Frame(query));
+                frames.Push(new Frame(query, frame.Condition || query && i > 0 && tokens[i - 1] is { Word: true, Text: "in" or "exists" }));
                 continue;
             }
 
@@ -320,6 +400,7 @@ internal static class SqlGuard
                     return qualified ? $"{t.Text}.{name}" : name;
                 }
 
+                countsVisits &= frame.Condition == (AllowedViews.Contains(name) && name != PatientView);
                 frame.State = FromState.List;
                 i = next - 1;
                 continue;
@@ -401,7 +482,8 @@ internal static class SqlGuard
         while (i < s.Length)
         {
             var c = s[i];
-            if (char.IsWhiteSpace(c))
+            // Only these: PostgreSQL reads any byte of 0x80 or more as a letter, so to it a no-break space joins two words.
+            if (c is ' ' or '\t' or '\r' or '\n')
             {
                 i++;
             }
@@ -509,9 +591,12 @@ internal static class SqlGuard
         List,
     }
 
-    private sealed class Frame(bool query)
+    private sealed class Frame(bool query, bool condition)
     {
         public bool Query { get; } = query;
+
+        /// <summary>Inside a subquery after "in" or "exists": it picks rows, its own rows are not counted.</summary>
+        public bool Condition { get; } = condition;
 
         public FromState State { get; set; }
     }
