@@ -1942,6 +1942,177 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /paper/forms:
+    get:
+      tags: [Trial]
+      summary: 'Paper forms of the control period at this site, newest first, at most 100 (ADR 0045)'
+      description: Data entry operator and hospital manager. The zones of a form that waits for its second entry are null.
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/PaperFormStatus' } }
+        - { name: formNo, in: query, schema: { type: string }, description: The start of a form number }
+      responses:
+        '200':
+          description: The paper period, the count per status, and the forms
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [period, counts, forms]
+                properties:
+                  period:
+                    type: object
+                    nullable: true
+                    description: The days this hospital worked on paper, by trial control; null when it has none
+                    properties:
+                      from: { type: string, format: date }
+                      to: { type: string, format: date, description: The day before the switch }
+                  counts: { type: object, additionalProperties: { type: integer } }
+                  forms:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        formNo: { type: string }
+                        day: { type: string, format: date }
+                        status: { $ref: '#/components/schemas/PaperFormStatus' }
+                        zone: { type: string, nullable: true, description: As written on the form }
+                        ruleZone: { type: string, nullable: true }
+                        enteredBy: { type: string }
+                        enteredAt: { type: string, format: date-time }
+                        mine: { type: boolean, description: The caller made the first entry }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Trial]
+      summary: 'Key in a paper form: the first entry (ADR 0045)'
+      description: >
+        No Idempotency-Key: the form number is unique at the site. 409 already_entered; not_paper_period (trial control decides);
+        same_content (another form says exactly the same: send otherPatient after checking); no_rule_version.
+      parameters:
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [formNo, values]
+              properties:
+                formNo: { type: string, maxLength: 20, description: Written on the paper }
+                values: { $ref: '#/components/schemas/PaperValues' }
+                otherPatient: { type: boolean, default: false }
+      responses:
+        '201':
+          description: Entered, or waiting for a second entry when the server drew it
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { $ref: '#/components/schemas/PaperFormStatus' }
+                  writtenZone: { type: string, nullable: true }
+                  ruleZone: { type: string, nullable: true }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /paper/forms/{id}:
+    get:
+      tags: [Trial]
+      summary: 'One paper form with its entries (ADR 0045)'
+      description: 403 second_entry_waiting while the form waits, so that the second entry is blind.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The form
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  formNo: { type: string }
+                  status: { $ref: '#/components/schemas/PaperFormStatus' }
+                  canSettle: { type: boolean }
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind: { type: string, enum: [first, second, settled] }
+                        values: { $ref: '#/components/schemas/PaperValues' }
+                        ruleZone: { type: string, nullable: true }
+                        differs: { type: array, items: { type: string }, description: Fields in which the second entry differs from the first }
+                        reason: { type: string, nullable: true }
+                        enteredBy: { type: string }
+                        enteredAt: { type: string, format: date-time }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /paper/forms/{id}/second:
+    post:
+      tags: [Trial]
+      summary: 'The second entry, by another person who has not seen the first (ADR 0045)'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [values]
+              properties:
+                values: { $ref: '#/components/schemas/PaperValues' }
+      responses:
+        '200':
+          description: matched, or differs with the names of the fields
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { $ref: '#/components/schemas/PaperFormStatus' }
+                  differs: { type: array, items: { type: string } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /paper/forms/{id}/settle:
+    post:
+      tags: [Trial]
+      summary: 'Settle the differing fields from the paper, with a reason (ADR 0045)'
+      description: Anyone who may key forms, but not the person who made the first entry. Only the differing fields may change.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [values, reason]
+              properties:
+                values: { $ref: '#/components/schemas/PaperValues' }
+                reason: { type: string, enum: [typing_error, misread, unclear_writing, left_out] }
+      responses:
+        '200':
+          description: Settled; this entry counts from now on
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { $ref: '#/components/schemas/PaperFormStatus' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /ai/data/status:
     get:
       tags: [AI]
@@ -3714,6 +3885,34 @@ components:
                 presumedLeft: { type: boolean }
                 callable: { type: boolean, description: 'Call and LWBS are allowed: not Red, not no signs of life, not doctor-seen, not decided, not left' }
             ehealthLink: { type: string, format: uri, nullable: true, description: '"Open in eHealth" by UHID; null while UHID pending' }
+    PaperFormStatus: { type: string, enum: [entered, waiting, matched, differs, settled] }
+    PaperValues:
+      type: object
+      required: [day]
+      description: What the paper says. A blank field is null or left out, and is not stored. Any other field in a request is not stored.
+      properties:
+        day: { type: string, format: date, description: Inside the paper period of the hospital }
+        arrivedAt: { type: string, format: date-time, nullable: true, description: From the register; not on the G.O. form }
+        examinedAt: { type: string, format: date-time, nullable: true }
+        ageMonths: { type: integer, nullable: true }
+        sex: { type: string, enum: [male, female, other], nullable: true }
+        nameBlank: { type: boolean, nullable: true, description: The form has no name }
+        modeOfArrival: { type: string, enum: [walk_in, ambulance, referral, police, other], nullable: true }
+        respiratoryRate: { type: integer, nullable: true }
+        spo2: { type: integer, nullable: true }
+        heartRate: { type: integer, nullable: true }
+        systolicBp: { type: integer, nullable: true }
+        diastolicBp: { type: integer, nullable: true }
+        avpu: { type: string, enum: [alert, voice, pain, unresponsive], nullable: true }
+        gcs: { type: integer, nullable: true }
+        singleBreathCount: { type: integer, nullable: true }
+        temperatureC: { type: number, nullable: true }
+        grbsMgDl: { type: integer, nullable: true }
+        ticked: { type: array, items: { type: string }, nullable: true, description: Boxes of the G.O. form by id }
+        zone: { type: string, enum: [red, yellow, green], nullable: true, description: As written }
+        firstDoctorAt: { type: string, format: date-time, nullable: true }
+        disposition: { $ref: '#/components/schemas/DispositionKind', nullable: true }
+        dispositionAt: { type: string, format: date-time, nullable: true }
     TriageInputs:
       type: object
       description: G.O. 998/2020 Triage Format plus the inputs the rule versions need (ADR 0007, ADR 0017; version 2 from step R1). Missing = unknown. A new triage never copies an earlier triage's values. Each version reads only the inputs it declares and ignores the rest.

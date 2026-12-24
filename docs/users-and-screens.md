@@ -45,7 +45,8 @@ Outside recipients (no login; receive reports): DHS / DME (monthly triage report
 | S17 Site readiness + training mode (sandbox with fake patients) | field coordinator, coordinator | 2 |
 | S18 Users, devices, sites setup | you | 2 |
 | S19 Offline sync status + conflict resolution | nurse, admin | 3 |
-| S20 Self-service analytics (Metabase or Superset, open source, on the read-only reporting copy) | analyst | 2–3 |
+| S20 Self-service analytics: covered by the data assistant, which answers questions in plain words from read-only views (ADR 0032). No Metabase or Superset | analyst | 2–3 |
+| S21 Paper forms of the control period: key in, second entry, settle a difference (ADR 0045) | DEO, hospital manager | 2 |
 | S21 Study results: what the analysis of a data freeze found. The main result, its checks, by hospital and period, other outcomes, data completeness, how good the method is, limits. Download of the study report | PI, biostatistician, analyst | 2 |
 
 ## 2a. S2, S3 and S5 in detail (ADR 0017)
