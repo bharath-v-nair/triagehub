@@ -130,14 +130,21 @@ export class OpsScreen {
   protected readonly systemState = computed(() => {
     const h = this.s()?.health;
     if (!h) return 'ok';
-    if (h.database === 'down' || h.liveUpdates.status === 'stopped') return 'down';
+    if (
+      h.database === 'down' ||
+      h.auditLog.status === 'broken' ||
+      h.liveUpdates.status === 'stopped'
+    )
+      return 'down';
     // Lagging or not reporting: a warning, never "fine" (fail safe).
-    return h.liveUpdates.status === 'ok' ? 'ok' : 'over';
+    return h.liveUpdates.status === 'ok' && h.auditLog.status === 'ok' ? 'ok' : 'over';
   });
   protected readonly systemWord = computed(() => {
     const h = this.s()?.health;
     if (!h) return '';
     if (h.database === 'down') return 'Database down';
+    if (h.auditLog.status === 'broken') return 'Audit log changed';
+    if (h.liveUpdates.status === 'ok' && h.auditLog.status !== 'ok') return 'Audit unchecked';
     return (
       {
         ok: 'OK',

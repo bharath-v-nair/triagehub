@@ -1288,7 +1288,7 @@ paths:
                   scope: { type: string, enum: [all_sites, site] }
                   health:
                     type: object
-                    required: [database, liveUpdates]
+                    required: [database, liveUpdates, auditLog]
                     properties:
                       database: { type: string, enum: [ok, down] }
                       liveUpdates:
@@ -1298,6 +1298,12 @@ paths:
                           status: { type: string, enum: [ok, lagging, stopped, unknown], description: 'oldest undispatched event over 10 s: lagging; over 60 s: stopped' }
                           oldestPendingSeconds: { type: integer, nullable: true }
                           deadLetters: { type: integer }
+                      auditLog:
+                        type: object
+                        required: [status, checkedAt]
+                        properties:
+                          status: { type: string, enum: [ok, broken, unknown], description: 'The nightly check of the hash chain (ADR 0038); unknown: no check in the last 26 hours' }
+                          checkedAt: { type: string, format: date-time, nullable: true }
                   requestsPerSecond: { type: number, description: Over the last full minute }
                   readP95Ms: { type: number, nullable: true, description: 'Last 5 minutes; target under 500 ms (N2)' }
                   writeP95Ms: { type: number, nullable: true, description: 'Last 5 minutes; target under 300 ms (N1)' }

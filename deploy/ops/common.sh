@@ -31,6 +31,7 @@ select schemaname || '.' || tablename,
        (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', schemaname, tablename), false, true, '')))[1]::text
   from pg_tables
  where schemaname not in ('pg_catalog', 'information_schema')
+   and not (schemaname = 'audit' and tablename like 'chain\_%') -- rows move between these by themselves; check_audit covers them
  order by 1;
 SQL
 }
@@ -44,6 +45,73 @@ select schemaname || '.' || tablename,
  where tablename = '__ef_migrations_history'
  order by 1;
 SQL
+}
+
+# "t" when the database has the chain, "f" when it is older; fails when it cannot be asked.
+has_audit_chain() { psql -qtA -v ON_ERROR_STOP=1 -c "select to_regclass('audit.chain_link') is not null"; }
+
+# One line per audit chain, "chain<TAB>last link's number<TAB>its hash" (ADR 0038); nothing on a database older than the chain.
+audit_heads() {
+  local present
+  present="$(has_audit_chain)" || return 1
+  [[ "$present" == "t" ]] || return 0
+  psql -qtAF $'\t' -v ON_ERROR_STOP=1 -c "select distinct on (chain) chain, seq, encode(link_hash, 'hex') from audit.chain_link order by chain, seq desc"
+}
+
+# Checks the audit log against its chain (ADR 0038). The query and both hash formulas are written out here and use built-in
+# functions only: someone with the owner role can replace audit.chain_problems() with one that finds nothing.
+# They must give the same result as audit.chain_problems, audit.row_hash and audit.link_hash (AuditChainTests compares them).
+# "set -e" is off inside a function called with "||", so a query that fails is caught here: a check that did not run must never print ok.
+check_audit() {
+  local bad links
+  bad="$(psql -qtAF ' ' -v ON_ERROR_STOP=1 <<'SQL'
+set search_path = pg_catalog;
+with links as (
+  select l.*, lag(l.seq, 1, 0::bigint) over w as before_seq, lag(l.link_hash, 1, sha256('')) over w as before_hash
+    from audit.chain_link l window w as (partition by l.chain order by l.seq)
+), checked as (
+  select case
+           when l.seq <> l.before_seq + 1 or l.prev_hash <> l.before_hash then 'link_missing'
+           when l.link_hash <> sha256(l.prev_hash || int8send(l.seq) || l.row_hash) then 'link_changed'
+           when a.id is null then 'row_removed'
+           when a.row_hash <> l.row_hash
+             or a.row_hash <> sha256(convert_to(jsonb_build_array(a.id, (extract(epoch from a.at) * 1000000)::bigint, a.actor_id, a.role, a.site_id,
+                  a.device_id, a.action, a.entity, a.entity_id, a.before, a.after)::text, 'UTF8')) then 'row_changed'
+         end as problem, l.chain, l.seq
+    from links l left join audit.audit_log a on a.id = l.audit_id and a.at = l.audit_at
+), problems as (
+  select * from checked where problem is not null
+  union all
+  select 'row_removed', null, null from audit.chain_queue q
+   where not exists (select 1 from audit.audit_log a where a.id = q.audit_id and a.at = q.audit_at)
+  union all
+  select 'row_unlinked', coalesce(a.site_id, '00000000-0000-0000-0000-000000000000'), null from audit.audit_log a
+   where not exists (select 1 from audit.chain_link l where l.audit_id = a.id and l.audit_at = a.at)
+     and not exists (select 1 from audit.chain_queue q where q.audit_id = a.id and q.audit_at = a.at)
+)
+select problem, count(*), 'first: chain', min(chain::text), 'link', min(seq) from problems group by problem order by problem;
+SQL
+)" && links="$(psql -qtA -v ON_ERROR_STOP=1 -c "select count(*) from audit.chain_link")" \
+    || { echo "FAIL  the audit check did not run" >&2; return 1; }
+  if [[ -z "$bad" ]]; then echo "ok    audit log matches its chain ($links links)"; else echo "FAIL  audit log: $bad" >&2; return 1; fi
+}
+
+# Checks that the chain still holds the heads a backup's manifest recorded. The manifest says how many there are, so a manifest
+# that lost lines is not taken for an empty chain. Returns 1 when something is wrong and 3 when nothing could be compared.
+check_heads() { # check_heads <manifest>
+  local heads lost recorded found
+  recorded="$(awk -F'\t' '$1 == "audit-chain" { print $2 }' "$1")"
+  if [[ -z "$recorded" ]]; then
+    echo "NOT CHECKED  $(basename "$1") has no audit heads: it is older than the chain, or damaged" >&2
+    return 3
+  fi
+  found="$(awk -F'\t' '$1 == "audit" { n++ } END { print n + 0 }' "$1")"
+  [[ "$found" == "$recorded" ]] || { echo "FAIL  $(basename "$1") is damaged: $found of $recorded audit heads" >&2; return 1; }
+  [[ "$found" != "0" ]] || { echo "ok    the audit chain was empty at $(basename "$1")"; return 0; }
+  heads="$(awk -F'\t' '$1 == "audit" { printf "%s(\x27%s\x27::uuid, %s::bigint, \x27%s\x27)", (n++ ? "," : ""), $2, $3, $4 }' "$1")"
+  lost="$(psql -qtA -v ON_ERROR_STOP=1 -c "select count(*) from (values $heads) h (chain, seq, hash) where not exists (select 1 from audit.chain_link l where l.chain = h.chain and l.seq = h.seq and encode(l.link_hash, 'hex') = h.hash)")" \
+    || { echo "FAIL  the audit heads were not checked" >&2; return 1; }
+  if [[ "$lost" == "0" ]]; then echo "ok    audit chain contains the heads of $(basename "$1")"; else echo "FAIL  audit chain was rewritten or cut since $(basename "$1"): $lost heads are gone" >&2; return 1; fi
 }
 
 # "tables with a policy<TAB>of those, how many have row security forced": RLS must survive a restore (ADR 0006).

@@ -2888,6 +2888,15 @@ export interface paths {
                                     oldestPendingSeconds?: number | null;
                                     deadLetters: number;
                                 };
+                                auditLog: {
+                                    /**
+                                     * @description The nightly check of the hash chain (ADR 0038); unknown: no check in the last 26 hours
+                                     * @enum {string}
+                                     */
+                                    status: "ok" | "broken" | "unknown";
+                                    /** Format: date-time */
+                                    checkedAt: string | null;
+                                };
                             };
                             /** @description Over the last full minute */
                             requestsPerSecond: number;

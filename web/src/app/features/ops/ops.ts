@@ -96,6 +96,12 @@ export function headline(s: OpsSummary): { tone: Tone; title: string; detail: st
         s.alerts.length === 1 ? '1 device needs action' : `${s.alerts.length} devices need action`,
       detail: `Not on the server for ${ALERT_MINUTES} min or more`,
     };
+  if (s.health.auditLog.status === 'broken')
+    return {
+      tone: 'critical',
+      title: 'The audit log was changed',
+      detail: 'Stop changes to the database and call the system owner; the runbook has the steps',
+    };
   if (s.health.liveUpdates.status === 'stopped')
     return {
       tone: 'critical',
@@ -114,6 +120,13 @@ export function headline(s: OpsSummary): { tone: Tone; title: string; detail: st
       tone: 'warning',
       title: 'Live updates not reporting',
       detail: 'Boards may be slow to change; check the API health page',
+    };
+  if (s.health.auditLog.status !== 'ok')
+    return {
+      tone: 'warning',
+      title: 'Audit log not checked',
+      detail:
+        'The nightly check has not run in the last day; nobody has shown that the log is complete',
     };
   if (s.unsentCommands > 0)
     return {
