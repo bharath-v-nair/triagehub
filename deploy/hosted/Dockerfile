@@ -55,7 +55,9 @@ COPY tools/EhealthStandIn/ tools/EhealthStandIn/
 COPY tools/Synthetic/ tools/Synthetic/
 RUN set -e; rid="$(cat /rid)"; \
     dotnet publish tools/EhealthStandIn/TriageHub.EhealthStandIn.csproj -c Release -r "$rid" --self-contained false -p:PublishReadyToRun=true -o /out/ehealth; \
-    dotnet publish tools/Synthetic/TriageHub.Synthetic.csproj -c Release -r "$rid" --self-contained false -p:PublishReadyToRun=true -o /out/synthetic
+    dotnet publish tools/Synthetic/TriageHub.Synthetic.csproj -c Release -r "$rid" --self-contained false -p:PublishReadyToRun=true -o /out/synthetic; \
+    dotnet /out/synthetic/TriageHub.Synthetic.dll pilot-b --out /tmp/pilot-b > /dev/null; mkdir -p /out/seed; \
+    gzip -9 -c /tmp/pilot-b/data.sql > /out/seed/pilot-b.sql.gz; rm -r /tmp/pilot-b
 
 # Ubuntu (not chiseled): start.sh needs a shell, psql and nginx. tzdata and ICU come with the image (IST token days).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble

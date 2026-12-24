@@ -40,32 +40,40 @@ case "$ssl" in Disable) pgssl=disable; pgroot= ;; *) pgssl=verify-full; pgroot=s
 admin_url="${DATABASE_URL%%\?*}?sslmode=$pgssl${pgroot:+&sslrootcert=$pgroot}"
 
 # Npgsql: a short pool life and keepalives ride out Neon closing idle connections; the pool stays small (Neon free, 512 MB).
-cs() { echo "Host=$host;Port=$port;Database=$db;Username=$1;Password=$2;SSL Mode=$ssl;Timeout=30;Command Timeout=30;Keepalive=30;Connection Lifetime=300;Connection Idle Lifetime=60;No Reset On Close=true;Maximum Pool Size=$3"; }
+cs() { echo "Host=$host;Port=$port;Database=${4:-$db};Username=$1;Password=$2;SSL Mode=$ssl;Timeout=30;Command Timeout=30;Keepalive=30;Connection Lifetime=300;Connection Idle Lifetime=60;No Reset On Close=true;Maximum Pool Size=$3"; }
 owner_cs="$(cs triagehub_owner "$TRIAGEHUB_OWNER_PASSWORD" 2)"
 app_cs="$(cs triagehub_app "$TRIAGEHUB_APP_PASSWORD" 10)"
 system_cs="$(cs triagehub_system "$TRIAGEHUB_SYSTEM_PASSWORD" 5)"
-analyst_cs=""
-[[ -n "${TRIAGEHUB_ANALYST_PASSWORD:-}" ]] && analyst_cs="$(cs triagehub_analyst "$TRIAGEHUB_ANALYST_PASSWORD" 2)"
+analyst_cs="" pilot_cs=""
+if [[ -n "${TRIAGEHUB_ANALYST_PASSWORD:-}" ]]; then
+  analyst_cs="$(cs triagehub_analyst "$TRIAGEHUB_ANALYST_PASSWORD" 2)"
+  pilot_cs="$(cs triagehub_analyst "$TRIAGEHUB_ANALYST_PASSWORD" 2 "${db}_pilot")"
+fi
 
 echo "Database: roles"
 # roles.sql reads the passwords from the environment (\getenv), so they never appear on a command line.
 psql "$admin_url" -q -v db="$db" -f hosted/roles.sql
+
+migrate() { # <owner connection string>
+  local bundle out
+  for bundle in bundles/*; do
+    [[ "$bundle" == *.* ]] && continue
+    echo "  $(basename "$bundle")"
+    # Quiet on success; on failure show the bundle's own error (its output never echoes the connection string).
+    if ! out="$("./$bundle" --connection "$1" 2>&1)"; then
+      echo "Migration bundle $(basename "$bundle") failed; its last lines:" >&2
+      printf '%s\n' "$out" | grep -viE 'password=|connection string' | tail -n 40 >&2
+      return 1
+    fi
+  done
+}
 
 commit="${RENDER_GIT_COMMIT:-local-$(date +%s)}"
 # psql expands :'commit' only in input it reads, not in -c, hence the echo.
 done_already="$(echo "select count(*) from public.hosted_deploy where commit_sha = :'commit'" | psql "$admin_url" -qtA -v commit="$commit")"
 if [[ "$done_already" != "1" ]]; then
   echo "Database: migrations"
-  for bundle in bundles/*; do
-    [[ "$bundle" == *.* ]] && continue
-    echo "  $(basename "$bundle")"
-    # Quiet on success; on failure show the bundle's own error (its output never echoes the connection string).
-    if ! out="$("./$bundle" --connection "$owner_cs" 2>&1)"; then
-      echo "Migration bundle $(basename "$bundle") failed; its last lines:" >&2
-      printf '%s\n' "$out" | grep -viE 'password=|connection string' | tail -n 40 >&2
-      exit 1
-    fi
-  done
+  migrate "$owner_cs" || exit 1
   # dev-logins.sql (known passwords, one-time device codes) is not loaded, and scrub.sql removes what an older image loaded:
   # the page's own routes are the only way in.
   echo "Database: seed (sites, staff, devices)"
@@ -96,6 +104,7 @@ env ASPNETCORE_URLS=http://127.0.0.1:5000 \
   ConnectionStrings__Live="$app_cs" \
   ConnectionStrings__System="$system_cs" \
   ConnectionStrings__Analyst="$analyst_cs" \
+  ConnectionStrings__Pilot="$pilot_cs" \
   Database__MaxPoolSize=10 \
   Proxies__KnownProxies__0=127.0.0.1 \
   RateLimits__IpPerMinute=60 \
@@ -111,13 +120,34 @@ services+=($!)
 nice -n 10 env DOTNET_GCHeapHardLimit=0x6000000 dotnet synthetic/TriageHub.Synthetic.dll live --connection "$system_cs" &
 services+=($!)
 
+# The pilot's rows (ADR 0030), once, into a database of their own: their trial weeks clash with the study's at the same site.
+# The file was generated with the image and is streamed in, so it takes almost no memory here. In the background, one
+# transaction, three tries; until it is in, the Pilot data screen says "try again in a minute".
+load_pilot() {
+  local pilot_url="${admin_url/\/$db\?//${db}_pilot?}" login=(PGHOST="$host" PGPORT="$port" PGDATABASE="${db}_pilot" PGUSER=triagehub_system
+    PGPASSWORD="$TRIAGEHUB_SYSTEM_PASSWORD" PGSSLMODE="$pgssl" PGSSLROOTCERT="$pgroot")
+  [[ "$(echo "select count(*) from pg_database where datname = :'p'" | psql "$admin_url" -qtA -v p="${db}_pilot")" == "1" ]] \
+    || echo "create database :\"p\"" | psql "$admin_url" -q -v ON_ERROR_STOP=1 -v p="${db}_pilot" || return 1
+  psql "$pilot_url" -q -v db="${db}_pilot" -f hosted/roles.sql || return 1
+  migrate "$(cs triagehub_owner "$TRIAGEHUB_OWNER_PASSWORD" 2 "${db}_pilot")" > /dev/null || return 1
+  env "${login[@]}" psql -q -v ON_ERROR_STOP=1 -f seed/dev-seed.sql -f seed/scrub.sql > /dev/null || return 1
+  gunzip -c seed/pilot-b.sql.gz | env "${login[@]}" PGOPTIONS='-c statement_timeout=0' psql -q -1 -v ON_ERROR_STOP=1 > /dev/null
+}
+note() { echo "insert into public.hosted_deploy (commit_sha) values (:'m') on conflict do nothing" | psql "$admin_url" -q -v ON_ERROR_STOP=1 -v m="$1"; }
+noted() { echo "select count(*) from public.hosted_deploy where commit_sha like :'m'" | psql "$admin_url" -qtA -v m="$1"; }
+
 # The study data for the analyst (ADR 0033), once per database, in the background and after the rest: the site never waits for
 # it. A load cut off by a restart starts again (arrivals that are there already are skipped), three times at most: a load that
 # is too big for the server must not stop it again and again. One fixed time, so that every try writes the same rows and none
 # of them is newer than the live feed's.
 if [[ -n "$analyst_cs" ]]; then
   (
-    note() { echo "insert into public.hosted_deploy (commit_sha) values (:'m') on conflict do nothing" | psql "$admin_url" -q -v ON_ERROR_STOP=1 -v m="$1"; }
+    sleep "${PILOT_DATA_DELAY:-60}"
+    # A new name (pilot-data-2) loads the file again after its views or rows change; rows that are there already are kept.
+    if [[ "$(noted pilot-data-1)" == "0" && "$(noted 'pilot-data-1-try-%')" -lt 3 ]]; then
+      note "pilot-data-1-try-$(($(noted 'pilot-data-1-try-%') + 1))"
+      if load_pilot && note pilot-data-1; then echo "Pilot data loaded"; else echo "Pilot data not loaded" >&2; fi
+    fi
     sleep "${STUDY_DATA_DELAY:-120}"
     seen="$(echo "select count(*) from public.hosted_deploy where commit_sha like 'study-data-1%'" | psql "$admin_url" -qtA)"
     done_study="$(echo "select count(*) from public.hosted_deploy where commit_sha = 'study-data-1'" | psql "$admin_url" -qtA)"
