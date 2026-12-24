@@ -2,6 +2,7 @@ using System.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using TriageHub.BuildingBlocks.Auditing;
@@ -101,6 +102,7 @@ internal sealed class CopySnapshot(NpgsqlConnection connection, NpgsqlTransactio
 internal static class CopyEndpoints
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan DemoPause = TimeSpan.FromMinutes(10);
 
     internal sealed record SiteRows(Guid SiteId, long Rows, DateOnly FirstDay, DateOnly LastDay);
 
@@ -114,11 +116,17 @@ internal static class CopyEndpoints
         session.Refusal(connections) ?? TypedResults.Ok(await DescribeAsync(copy, connections, cancel));
 
     private static async Task<IResult> RefreshAsync(RequestSession session, RequestActor actor, ReportingCopy copy, DatabaseConnections connections,
-        CancellationToken cancel)
+        IConfiguration configuration, TimeProvider time, CancellationToken cancel)
     {
         if (session.Refusal(connections) is { } refusal)
         {
             return refusal;
+        }
+
+        // The open demo (ADR 0028) runs on a very small server, and a refresh writes the whole copy again.
+        if (configuration.GetValue("Demo:Enabled", false) && await copy.LastAsync(cancel) is { } last && time.GetUtcNow() - last.FinishedAt < DemoPause)
+        {
+            return Problems.Result(StatusCodes.Status409Conflict, "demo_limit", $"This demo refreshes the study data at most every {DemoPause.TotalMinutes:0} minutes.");
         }
 
         // Most refreshes finish while the person waits. A longer one goes on, and the screen reads the state until it is done.

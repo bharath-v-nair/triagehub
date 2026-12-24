@@ -3400,6 +3400,15 @@ export interface paths {
                     };
                 };
                 403: components["responses"]["Problem"];
+                /** @description Open demo only: refreshed less than 10 minutes ago */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
                 503: components["responses"]["Problem"];
             };
         };
@@ -3786,7 +3795,7 @@ export interface paths {
         put?: never;
         /**
          * Lock the study data up to a day as a set of files (ADR 0033)
-         * @description Data analyst or biostatistician. The day must be over when the copy was refreshed. A freeze never changes; a mistake is fixed by a new freeze with `replaces`. 409 `copy_refreshing` while a refresh of the copy is running, 409 `label_used` when a freeze has this label.
+         * @description Data analyst or biostatistician. The day must be over when the copy was refreshed. A freeze never changes; a mistake is fixed by a new freeze with `replaces`. 409 `copy_refreshing` while a refresh of the copy is running, 409 `label_used` when a freeze has this label, 409 `demo_limit` on the open demo, which keeps five freezes under fixed names.
          */
         post: {
             parameters: {
@@ -3813,6 +3822,13 @@ export interface paths {
                             number: number;
                         };
                     };
+                };
+                /** @description Still running after 20 s; the list shows the freeze when it is locked */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 400: components["responses"]["Problem"];
                 403: components["responses"]["Problem"];
@@ -3860,6 +3876,15 @@ export interface paths {
                 };
                 403: components["responses"]["Problem"];
                 404: components["responses"]["Problem"];
+                /** @description Open demo only: 60 files were given out in the last hour */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
                 500: components["responses"]["Problem"];
                 503: components["responses"]["Problem"];
             };
