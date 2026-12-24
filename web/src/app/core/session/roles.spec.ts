@@ -182,7 +182,18 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
       ['Biostatistician'],
       ['Overview', 'Trial control', 'Data checks', 'Data freezes', 'Study results'],
     ],
-    [['PI'], ['Overview', 'Trial control', 'Site readiness', 'Reports', 'Safety', 'Rules', 'Study results']],
+    [
+      ['PI'],
+      [
+        'Overview',
+        'Trial control',
+        'Site readiness',
+        'Reports',
+        'Safety',
+        'Rules',
+        'Study results',
+      ],
+    ],
     [[], []],
   ])('%j sees %j', (roles, labels) =>
     // Every admin here is the central one; the admin of one site has no Setup (ADR 0036).
