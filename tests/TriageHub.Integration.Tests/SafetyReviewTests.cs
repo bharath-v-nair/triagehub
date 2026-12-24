@@ -39,12 +39,12 @@ public sealed class SafetyReviewTests(SessionEnvironment env) : IClassFixture<Se
                               when t.confirmed_zone = 'yellow' or t.suggested_zone in ('yellow', 'incomplete') or coalesce(t.server_zone, '') in ('yellow', 'incomplete') then 30 end as target
                     from registration.arrival a join triage.triage t on t.arrival_id = a.id
                     left join triage.disposition d on d.arrival_id = a.id left join triage.ed_exit e on e.arrival_id = a.id left join triage.arrival_state s on s.arrival_id = a.id
-                   where not a.is_training and a.arrived_at between '2026-08-18T14:00+05:30' and '2026-11-09T14:00+05:30' and coalesce(d.kind, '') <> 'brought_dead'
+                   where a.id <> ({Changed}) and not a.is_training and a.arrived_at between '2026-08-18T14:00+05:30' and '2026-11-09T14:00+05:30' and coalesce(d.kind, '') <> 'brought_dead'
                    order by a.id, t.clinical_at, t.seq) v
                  where target is not null and unseen = {unseen} and (unseen or floor(extract(epoch from until - arrived_at) / 60) > 2 * target)
                 """);
             Assert.NotEqual("0", expected);
-            Assert.Equal(expected, await env.ScalarAsync($"select count(*) from reporting.safety_case where sign = '{sign}'"));
+            Assert.Equal(expected, await env.ScalarAsync($"select count(*) from reporting.safety_case where sign = '{sign}' and arrival_id <> ({Changed})"));
         }
 
         Assert.Equal(0L, await CountAsync("reporting.safety_case c join registration.arrival a on a.id = c.arrival_id where c.kind = 'long_delay' and a.arrived_at > '2026-11-09T14:00+05:30'"));
@@ -152,7 +152,7 @@ public sealed class SafetyReviewTests(SessionEnvironment env) : IClassFixture<Se
     {
         await LoadAsync();
         var lowered = await env.ScalarAsync("select source_id from reporting.safety_case where kind = 'red_lowered' and facts ->> 'missing' is null limit 1");
-        var late = await env.ScalarAsync("select arrival_id from reporting.safety_case where sign = 'late_doctor' limit 1");
+        var late = await env.ScalarAsync($"select arrival_id from reporting.safety_case where sign = 'late_doctor' and arrival_id = ({Changed})");
         await Sql.ExecuteAsync(env.Database.Superuser, $"""
             set session_replication_role = replica;
             delete from reporting.safety_note where case_id in (select id from reporting.safety_case where source_id = '{lowered}');
@@ -242,6 +242,11 @@ public sealed class SafetyReviewTests(SessionEnvironment env) : IClassFixture<Se
                   select a.id, 5 from registration.arrival a join triage.triage t on t.arrival_id = a.id join triage.disposition d on d.arrival_id = a.id
                    where a.arrived_at between '2026-10-01' and '2026-10-20' and not a.is_training and t.confirmed_zone = 'yellow' and t.suggested_zone = 'yellow' and d.kind = 'discharged'
                      and (select count(*) from triage.triage o where o.arrival_id = a.id) = 1 order by a.id limit 1;
+                insert into public.planted
+                  select a.id, 6 from registration.arrival a join triage.triage t on t.arrival_id = a.id join triage.disposition d on d.arrival_id = a.id join triage.arrival_state s on s.arrival_id = a.id
+                   where a.arrived_at between '2026-10-01' and '2026-10-20' and not a.is_training and t.confirmed_zone = 'yellow' and t.suggested_zone = 'yellow' and d.kind = 'discharged'
+                     and (select count(*) from triage.triage o where o.arrival_id = a.id) = 1 and s.first_doctor_at > a.arrived_at + interval '70 minutes'
+                     and a.id not in (select id from public.planted) order by a.id limit 1;
                 set session_replication_role = replica;
                 update triage.disposition set kind = 'admitted_icu' where arrival_id = (select id from public.planted where n = 1);
                 update triage.disposition set kind = 'died_in_ed' where arrival_id = (select id from public.planted where n = 2);
@@ -257,6 +262,9 @@ public sealed class SafetyReviewTests(SessionEnvironment env) : IClassFixture<Se
     }
 
     private const string Planted = "select id from public.planted";
+
+    /// <summary>The late visit that one test turns into a patient who left, so no other test may count it.</summary>
+    private const string Changed = "select id from public.planted where n = 6";
 
     private Task<int?> FindAsync() => env.Api.Services.GetRequiredService<SafetyFinder>().FindAsync(TestContext.Current.CancellationToken);
 

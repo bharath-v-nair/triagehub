@@ -31,7 +31,7 @@ The boards show danger now. Nobody looked at the patterns afterwards: a Red that
 ## Consequences
 - A wait is judged once, 24 hours after the arrival. By then a "seen" entry from an offline tablet has normally come in. A patient who waits now is on the board, not here.
 - The facts of a case are from the records at the moment it was found, and the screen gives that moment. Data that comes later does not change the case; the reviewer closes it as "the record is wrong".
-- Long delays are many: about one in twenty arrivals in the demo data. The list and the trend leave them out until the reviewer chooses them. A doctor who does not tap "seen" makes a delay look longer, because the decision's time counts then.
+- Long delays are many: most of the cases in the demo data are of this kind. The list and the trend leave them out until the reviewer chooses them. A doctor who does not tap "seen" makes a delay look longer, because the decision's time counts then.
 - A patient who became more urgent after the first triage and then waited is not a long delay here. The re-triage timer on the board covers that.
 - Data that arrives more than 12 weeks after the arrival is not looked at.
 - The limits (twice the target, the list of signs) are ours, and provisional until the trial's protocol sets them.

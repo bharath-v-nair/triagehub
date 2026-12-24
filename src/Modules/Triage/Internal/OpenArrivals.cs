@@ -6,9 +6,10 @@ namespace TriageHub.Modules.Triage.Internal;
 
 /// <summary>
 /// The board's open arrivals (ADR 0018). An arrival has no <c>arrival_state</c> row until its first triage, <c>/seen</c> or
-/// disposition, so "open" is every registered arrival of the site without a closed state: one read of
-/// <c>registration.arrival</c>'s id, site and brought-dead flag, in the direction Triage already depends on. Fail safe: an
-/// arrival is left out only when its state says <c>closed</c>.
+/// disposition, so "open" is every registered arrival of the site without a closed state: the open states, and the arrivals
+/// in <c>arrival_without_state</c>, which triggers keep. Both are found by index, so a read costs what is open, not what the
+/// hospital ever registered. Fail safe: an arrival is left out only when its state says <c>closed</c>.
+/// Longest waiting first, then by id, so two reads of the same data never swap two patients.
 /// </summary>
 internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArrivals
 {
@@ -23,11 +24,15 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
                    coalesce(s.unanswered_calls, 0), s.last_called_at, d.doctor_id, coalesce(s.mlc_status, 'none'),
                    exists (select 1 from platform.sync_conflict c where c.arrival_id = a.id and c.site_id = a.site_id and c.kind = 'zone_conflict' and c.status = 'open'),
                    array_remove(array[t.suggested_zone, t.server_zone], null)
-              from registration.arrival a
+              from (select arrival_id from triage.arrival_state where site_id = $1 and status <> 'closed'
+                    union
+                    select arrival_id from triage.arrival_without_state where site_id = $1) o
+              join registration.arrival a on a.id = o.arrival_id
               left join triage.arrival_state s on s.arrival_id = a.id
               left join triage.triage t on t.id = s.latest_triage_id
               left join triage.disposition d on d.arrival_id = a.id
-             where a.site_id = $1 and (s.status is null or s.status <> 'closed')
+             where a.site_id = $1
+             order by a.arrived_at, a.id
             """, siteId);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var open = new List<OpenArrival>();
