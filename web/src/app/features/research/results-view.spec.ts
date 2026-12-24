@@ -1,5 +1,9 @@
 import {
+  type Method,
   type Results,
+  axisOf,
+  biasText,
+  carryText,
   checks,
   gridText,
   grid,
@@ -35,9 +39,11 @@ describe('study results in words', () => {
   ])('p %s reads %s', (p, text) => expect(pText(p)).toBe(text));
 
   it('puts half and double the time equally far from no difference', () => {
-    expect(position(1) - position(0.5)).toBeCloseTo(position(0.8) - position(0.4), 6);
-    expect(position(0.01)).toBe(0);
-    expect(position(9)).toBe(100);
+    const at = (ratio: number) => position(ratio, [0.33, 1.12]);
+    expect(at(1) - at(0.5)).toBeCloseTo(at(0.8) - at(0.4), 6);
+    const wide = axisOf([{ ratio: 1, low: 0.2, high: 3 }] as never);
+    expect(position(0.2, wide)).toBeGreaterThan(0);
+    expect(position(3, wide)).toBeLessThan(100);
   });
 
   it('puts the main result first, and a check without an interval says why', () => {
@@ -57,11 +63,42 @@ describe('study results in words', () => {
       ],
     } as unknown as Results);
     expect(rows.map((r) => r.title)).toEqual(['Main result', 'Permutation test']);
-    expect(rows[1].note).toBe('S2 · 5,040 orders of the hospitals, no interval');
-    expect(spread(rows)).toBe('Every ratio is between 0.435 and 0.440, and no interval reaches 1.');
-    expect(spread([...rows, { ratio: 0.9, high: 1.05 }])).toMatch(
-      /At least one interval reaches 1/,
+    expect(rows[1].note).toBe('S2 · 5,040 orders of the hospitals; assumes a random order');
+    expect(spread(rows)).toBe(
+      'Every ratio is between 0.435 and 0.440, and every interval is under 1.',
     );
+    expect(spread([...rows, { ratio: 0.9, low: 0.8, high: 1.05 }])).toMatch(
+      /1 of 2 intervals hold 1/,
+    );
+    expect(spread([{ ratio: 1.2, low: 1.1, high: 1.3 }])).toMatch(/every interval is over 1/);
+  });
+
+  it('says when a check left nothing out', () => {
+    const s = { title: 'x', ratio: 0.4, low: 0.3, high: 0.5, p: 0 };
+    const notes = checks({
+      main,
+      sensitivity: [
+        { ...s, code: 'S4', visits: main.visits },
+        { ...s, code: 'S5', visits: 13536 },
+        { ...s, code: 'S7', visits: main.visits },
+      ],
+    } as unknown as Results).map((r) => r.note);
+    expect(notes.slice(1)).toEqual([
+      'S4 · no visits to leave out',
+      'S5 · 13,536 visits',
+      'S7 · 13,658 visits',
+    ]);
+  });
+
+  it('tells the cost of the method: a bias beyond chance, and months that carry over', () => {
+    const method = (bias: number) =>
+      ({
+        fresh: { bias, biasError: 0.0017 },
+        harder: [0, 0.3, 0.6].map((carry, i) => ({ carry, coverage: { percent: 95 - i } })),
+      }) as unknown as Method;
+    expect(biasText(method(-0.0091))).toMatch(/about 0.9% too low/);
+    expect(biasText(method(-0.002))).toBe('');
+    expect(carryText(method(0))).toContain('only 93.0% to 94.0% of the intervals');
   });
 
   it('claims that every period is faster only when it is', () => {
@@ -118,14 +155,17 @@ describe('study results in words', () => {
       difference: 'Not available',
       detail: 'Not in the freeze.',
     });
-    expect(outcomesText(r)).toMatch(/^No clear difference/);
+    expect(outcomesText(r)).toBe('No clear difference in the 1 that could be compared.');
   });
 
   it('never calls a hidden patient count "under 5", because it can be more', () => {
-    const [row] = people({
+    const [group] = people({
       characteristics: [{ group: 'Sex', level: 'other', control: null, triagehub: 12 }],
       endings: [],
     } as unknown as Results);
-    expect(row).toMatchObject({ level: 'Other', control: 'hidden', triagehub: '12' });
+    expect(group).toEqual({
+      title: 'Sex',
+      rows: [{ level: 'Other', control: 'hidden', triagehub: '12' }],
+    });
   });
 });

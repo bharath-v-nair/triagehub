@@ -132,7 +132,10 @@
       <div class="panel-head">
         <h2 id="rs-groups" class="panel-title">In groups of patients</h2>
       </div>
-      <p class="says">{{ view.spread(subgroups()) }} For ideas only: no group is a finding.</p>
+      <p class="says">
+        {{ view.spread(subgroups()) }} These groups are for ideas only. The zone is set after the
+        switch, so the zone groups can be biased.
+      </p>
       <ng-container
         *ngTemplateOutlet="ratios; context: { $implicit: subgroups(), first: 'Group', lead: false }"
       />
@@ -176,7 +179,7 @@
           <h2 id="rs-faults" class="panel-title">How complete the data is</h2>
         </div>
         <p class="says">
-          {{ r.quality.queries }} questions went to the hospitals.
+          {{ r.quality.queries }} data queries were raised.
           {{
             r.quality.openQueries ? r.quality.openQueries + ' are still open.' : 'All are closed.'
           }}
@@ -227,17 +230,20 @@
               <th scope="col" class="n">TriageHub</th>
             </tr>
           </thead>
-          <tbody>
-            @for (p of view.people(r); track p.group + p.level) {
-              <tr>
-                <th scope="row">
-                  {{ p.level }}<small>{{ p.group }}</small>
-                </th>
-                <td class="n">{{ p.control }}</td>
-                <td class="n">{{ p.triagehub }}</td>
+          @for (g of view.people(r); track g.title) {
+            <tbody>
+              <tr class="group">
+                <th scope="rowgroup" colspan="3">{{ g.title }}</th>
               </tr>
-            }
-          </tbody>
+              @for (p of g.rows; track p.level) {
+                <tr>
+                  <th scope="row">{{ p.level }}</th>
+                  <td class="n">{{ p.control }}</td>
+                  <td class="n">{{ p.triagehub }}</td>
+                </tr>
+              }
+            </tbody>
+          }
         </table>
       </div>
     </details>
@@ -278,6 +284,7 @@
           </tbody>
         </table>
       </div>
+      <p class="says last">{{ view.carryText(data()!.method) }}</p>
     </section>
 
     <section class="panel" aria-labelledby="rs-limits">
@@ -290,13 +297,13 @@
           the analysis works, not that TriageHub helps patients.
         </li>
         <li>
-          <b>The hospitals switch in a fixed order</b>, S01 to S07. This makes the main result about
-          1% too strong. Check S1 does not have this error. A real study must draw the order at
-          random.
+          <b>The hospitals switch in a fixed order</b>, {{ grid()[0].site }} to
+          {{ grid().at(-1)!.site }}. {{ view.biasText(data()!.method) }} A real study must draw the
+          order at random.
         </li>
         <li><b>Seven hospitals are few.</b> One unusual hospital weighs a lot.</li>
         <li>
-          <b>Small counts:</b> the data keeps 1 in 20 visits, so rare events cannot be compared.
+          <b>The data keeps a small sample of the visits,</b> so rare events cannot be compared.
         </li>
       </ul>
     </section>
@@ -306,8 +313,8 @@
         <h2 id="rs-freeze" class="panel-title">The data behind these results</h2>
       </div>
       <p>
-        {{ r.freeze.label }}. Arrivals up to {{ longDay(r.freeze.lastDay) }}, the planned end of the
-        study. Analysis plan {{ r.plan }}.
+        {{ r.freeze.label }}. Arrivals up to {{ longDay(r.freeze.lastDay) }}: the generated data
+        covers the whole planned study, so it can run past today. Analysis plan {{ r.plan }}.
       </p>
       <p>
         @if (data()?.freeze; as f) {
@@ -328,6 +335,7 @@
 
   <!-- The figure is the table: one row for each ratio, all on one axis. -->
   <ng-template #ratios let-rows let-first="first" let-lead="lead">
+    @let axis = view.axisOf(rows);
     <div class="scroll" tabindex="0">
       <table class="ratios">
         <thead>
@@ -336,7 +344,7 @@
             <td class="axis" aria-hidden="true">
               <div class="plot">
                 @for (t of view.TICKS; track t) {
-                  <span class="tick" [style.left.%]="view.position(t)">{{ t }}</span>
+                  <span class="tick" [style.left.%]="view.position(t, axis)">{{ t }}</span>
                 }
               </div>
             </td>
@@ -352,15 +360,15 @@
               </th>
               <td class="axis" aria-hidden="true">
                 <div class="plot">
-                  <span class="none" [style.left.%]="view.position(1)"></span>
+                  <span class="none" [style.left.%]="view.position(1, axis)"></span>
                   @if (row.low !== null && row.high !== null) {
                     <span
                       class="reach"
-                      [style.left.%]="view.position(row.low)"
-                      [style.width.%]="view.position(row.high) - view.position(row.low)"
+                      [style.left.%]="view.position(row.low, axis)"
+                      [style.width.%]="view.position(row.high, axis) - view.position(row.low, axis)"
                     ></span>
                   }
-                  <span class="point" [style.left.%]="view.position(row.ratio)"></span>
+                  <span class="point" [style.left.%]="view.position(row.ratio, axis)"></span>
                 </div>
               </td>
               <td class="n">
@@ -375,9 +383,11 @@
         </tbody>
       </table>
     </div>
-    <p class="hint under">
-      A ratio of 1 means no difference. Under 1: triage came sooner with TriageHub.
-    </p>
+    @if (lead) {
+      <p class="hint under">
+        A ratio of 1 means no difference. Under 1: triage came sooner with TriageHub.
+      </p>
+    }
   </ng-template>
 } @else if (problem()) {
   <div class="page">

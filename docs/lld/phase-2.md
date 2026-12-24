@@ -65,7 +65,7 @@ An answer about a triage belongs to that triage. If an offline tablet later send
 
 A refresh runs apart from the request: the answer is 200 when it ends within 15 seconds, else 202, and the screen reads the state until `refreshing` is false. Two people who ask at once share one refresh.
 
-`GET /results` gives the two files of `analysis/results/`, which are built into the module; the application computes no statistics. It also names the freeze of this system whose `visits.csv` has the same SHA-256, or null. New results arrive with a new release, after review, like code.
+`GET /results` gives the two files of `analysis/results/`, which are built into the module; the application computes no statistics. It also names the freeze of this system whose `visits.csv` has the same SHA-256, or null. The flow and the data faults are exact counts of records (analysis plan §9), so the number without a triage time bounds the hidden number who left without being seen. This is accepted: both are totals over all hospitals and periods, and describe no person. New results arrive with a new release, after review, like code.
 
 Any other role gets 403. Without the setting `ConnectionStrings__Analyst` every read of the copy answers 503 `not_available`; the nightly refresh and the rest of the application go on. The analyst and biostatistician get 403 from every patient endpoint, tested both ways.
 

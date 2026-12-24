@@ -4575,7 +4575,7 @@ export interface paths {
         };
         /**
          * The study results (S21), as the analysis made them
-         * @description Principal investigator, data analyst or biostatistician. The two result files of `analysis/`, unchanged, on demo data. `freeze` is the freeze of this system with the same visits (by SHA-256), or null.
+         * @description Principal investigator, data analyst or biostatistician. The two result files of `analysis/`, unchanged, on demo data; `method` has more fields than this schema lists. `freeze` is the freeze of this system with the same visits (by SHA-256), or null.
          */
         get: {
             parameters: {
@@ -4695,6 +4695,11 @@ export interface components {
                 effect: components["schemas"]["MethodScore"];
                 noEffect: components["schemas"]["MethodScore"];
                 fresh: components["schemas"]["MethodScore"];
+                harder: {
+                    /** @description How much of a month's change stays the next month */
+                    carry: number;
+                    coverage: components["schemas"]["ShareOfTrials"];
+                }[];
             };
             freeze: {
                 /** Format: uuid */
