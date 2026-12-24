@@ -2,7 +2,10 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using NpgsqlTypes;
 using TriageHub.BuildingBlocks.Auditing;
@@ -19,6 +22,12 @@ internal static class FreezeEndpoints
 {
     private const int MaxLabel = 100;
     private const int MaxDownloads = 500;
+
+    /// <summary>On the open demo (ADR 0028) anyone may press the button, and a freeze can never be deleted: a few, with a fixed name.</summary>
+    private const int DemoFreezes = 5;
+    private const int DemoDownloadsAnHour = 60;
+
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(20);
 
     internal sealed record FreezeBody(string? Label, DateOnly? Cutoff, Guid? Replaces);
 
@@ -41,8 +50,14 @@ internal static class FreezeEndpoints
         CancellationToken cancel) =>
         session.Refusal(connections) ?? TypedResults.Ok(new { freezes = await scopes.SystemWriteAsync(actor, (system, _) => ReadAsync(system, cancel), cancel) });
 
+    /// <summary>
+    /// Most freezes are ready while the person waits. A longer one goes on (202), and the list shows it when it is locked. It does not
+    /// run in the request: the request's own transaction is cut after 30 s without work, and the answer would be an error over a freeze
+    /// that exists.
+    /// </summary>
     private static async Task<IResult> CreateAsync(FreezeBody body, RequestSession session, RequestActor actor, DatabaseConnections connections,
-        IServiceScopeFactory scopes, IIdGenerator ids, TimeProvider time, CancellationToken cancel)
+        IServiceScopeFactory scopes, IIdGenerator ids, TimeProvider time, IConfiguration configuration, IHostApplicationLifetime lifetime,
+        ILogger<ReportingCopy> logger, CancellationToken cancel)
     {
         if (session.Refusal(connections) is { } refusal)
         {
@@ -55,7 +70,22 @@ internal static class FreezeEndpoints
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_freeze", "A label of 1 to 100 characters, and a last day");
         }
 
-        return await scopes.SystemWriteAsync(actor, async (system, audit) =>
+        var (demo, person) = (configuration.GetValue("Demo:Enabled", false), session.StaffId!.Value);
+        var work = Task.Run(() => LockAsync(label, cutoff, body.Replaces, person, demo, actor, connections, scopes, ids, time, lifetime.ApplicationStopping), CancellationToken.None);
+        if (await Task.WhenAny(work, Task.Delay(Wait, cancel)) == work)
+        {
+            return await work;
+        }
+
+        _ = work.ContinueWith(w => logger.LogError(w.Exception, "A data freeze failed after its request had ended"), CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        cancel.ThrowIfCancellationRequested();
+        return TypedResults.Accepted("/api/v1/research/freezes");
+    }
+
+    private static Task<IResult> LockAsync(string label, DateOnly cutoff, Guid? replaces, Guid person, bool demo, RequestActor actor, DatabaseConnections connections,
+        IServiceScopeFactory scopes, IIdGenerator ids, TimeProvider time, CancellationToken cancel) =>
+        scopes.SystemWriteAsync<IResult>(actor, async (system, audit) =>
         {
             // Holds off a refresh, so that every file and the time in the README come from one state of the copy. Also one freeze at a time.
             await using (var alone = system.CreateCommand(ReportingCopy.TryAlone))
@@ -79,11 +109,19 @@ internal static class FreezeEndpoints
             }
 
             var freezes = await ReadAsync(system, cancel);
-            var previous = freezes.FirstOrDefault(f => f.Id == body.Replaces);
-            if (body.Replaces is not null && previous is null)
+            var previous = freezes.FirstOrDefault(f => f.Id == replaces);
+            if (replaces is not null && previous is null)
             {
                 return Problems.Result(StatusCodes.Status400BadRequest, "invalid_freeze", "The freeze to replace does not exist");
             }
+
+            var number = freezes.Select(f => f.Number).DefaultIfEmpty().Max() + 1;
+            if (demo && freezes.Count >= DemoFreezes)
+            {
+                return Problems.Result(StatusCodes.Status409Conflict, "demo_limit", $"This demo keeps {DemoFreezes} freezes. Open one from the list.");
+            }
+
+            label = demo ? $"Demo freeze {number}" : label;
 
             // A label is used once. It also stops a second copy when a slow request seems to fail and the person tries again.
             if (freezes.Any(f => string.Equals(f.Label, label, StringComparison.OrdinalIgnoreCase)))
@@ -91,7 +129,7 @@ internal static class FreezeEndpoints
                 return Problems.Result(StatusCodes.Status409Conflict, "label_used", "A freeze with this label exists already. Look for it in the list, or choose another label.");
             }
 
-            var (id, number, created) = (ids.NewId(), freezes.Select(f => f.Number).DefaultIfEmpty().Max() + 1, time.GetUtcNow());
+            var (id, created) = (ids.NewId(), time.GetUtcNow());
             var set = await FreezeBuild.ReadAsync(system, connections, cutoff, cancel);
             if (set.Visits.Rows == 0)
             {
@@ -99,12 +137,11 @@ internal static class FreezeEndpoints
             }
 
             var files = FreezeBuild.Files(number, label, cutoff, refreshed.Value, created, previous?.Number, set);
-            await InsertAsync(system, id, number, label, cutoff, refreshed.Value, created, body.Replaces, session.StaffId!.Value, set, files, cancel);
+            await InsertAsync(system, id, number, label, cutoff, refreshed.Value, created, replaces, person, set, files, cancel);
             await audit.WriteAsync([new AuditEntry("research.freeze.create", "research.freeze", id.ToString(), null, null,
                 new JsonObject { ["number"] = number, ["cutoff"] = cutoff.ToString("O"), ["visits"] = set.Visits.Rows })], cancel);
             return TypedResults.Created($"/api/v1/research/freezes/{id}", new { id, number });
         }, cancel);
-    }
 
     private static async Task InsertAsync(RequestTransaction system, Guid id, int number, string label, DateOnly cutoff, DateTimeOffset refreshed, DateTimeOffset created,
         Guid? replaces, Guid person, FrozenSet set, List<FreezeFile> files, CancellationToken cancel)
@@ -136,7 +173,7 @@ internal static class FreezeEndpoints
     }
 
     private static async Task<IResult> DownloadAsync(Guid id, string name, RequestSession session, RequestActor actor, DatabaseConnections connections,
-        IServiceScopeFactory scopes, IIdGenerator ids, TimeProvider time, CancellationToken cancel)
+        IServiceScopeFactory scopes, IIdGenerator ids, TimeProvider time, IConfiguration configuration, CancellationToken cancel)
     {
         if (session.Refusal(connections) is { } refusal)
         {
@@ -145,6 +182,15 @@ internal static class FreezeEndpoints
 
         return await scopes.SystemWriteAsync(actor, async (system, audit) =>
         {
+            if (configuration.GetValue("Demo:Enabled", false))
+            {
+                await using var recent = system.CreateCommand("select count(*) from research.download where at > $1", time.GetUtcNow().AddHours(-1));
+                if ((long)(await recent.ExecuteScalarAsync(cancel))! >= DemoDownloadsAnHour)
+                {
+                    return Problems.Result(StatusCodes.Status409Conflict, "demo_limit", "This demo has given out its files for this hour. Try again later.");
+                }
+            }
+
             (int Number, string Sha256, byte[] Content) file;
             await using (var read = system.CreateCommand("""
                 select f.number, x.sha256, x.content from research.freeze_file x join research.freeze f on f.id = x.freeze_id where f.id = $1 and x.name = $2

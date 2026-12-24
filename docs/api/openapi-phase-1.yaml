@@ -1608,6 +1608,7 @@ paths:
               schema: { $ref: '#/components/schemas/ReportingCopy' }
           description: Still running after 15 seconds; read the state until refreshing is false
         '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'Open demo only: refreshed less than 10 minutes ago', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '503': { $ref: '#/components/responses/Problem' }
   /research/quality:
     get:
@@ -1756,7 +1757,7 @@ paths:
       summary: 'Lock the study data up to a day as a set of files (ADR 0033)'
       description: >
         Data analyst or biostatistician. The day must be over when the copy was refreshed. A freeze never changes; a mistake is fixed by a new
-        freeze with `replaces`. 409 `copy_refreshing` while a refresh of the copy is running, 409 `label_used` when a freeze has this label.
+        freeze with `replaces`. 409 `copy_refreshing` while a refresh of the copy is running, 409 `label_used` when a freeze has this label, 409 `demo_limit` on the open demo, which keeps five freezes under fixed names.
       requestBody:
         required: true
         content:
@@ -1773,6 +1774,7 @@ paths:
                   id: { type: string, format: uuid }
                   number: { type: integer }
           description: The freeze is locked
+        '202': { description: 'Still running after 20 s; the list shows the freeze when it is locked' }
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
@@ -1793,6 +1795,7 @@ paths:
           description: The file as frozen
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'Open demo only: 60 files were given out in the last hour', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '500': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
   /research/downloads:
