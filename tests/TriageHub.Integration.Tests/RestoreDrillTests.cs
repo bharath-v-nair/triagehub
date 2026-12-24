@@ -21,6 +21,8 @@ public class RestoreDrillTests(PostgresFixture postgres)
         var arrivals = await Outputs.LoadAsync(Parameters.Load(), "snapshot", 3, now, source.System, poolSize: 2);
         Assert.True(arrivals > 10, $"only {arrivals} synthetic arrivals to back up");
 
+        await Sql.ExecuteAsync(source.Superuser, "insert into audit.audit_log (id, at, action, entity) values (gen_random_uuid(), now(), 'drill', 'test.drill')");
+        await Sql.ExecuteAsync(source.System, "select audit.link_rows(1000000)");
         var sourceName = new NpgsqlConnectionStringBuilder(source.Superuser).Database!;
         var dir = "/tmp/drill-" + target;
         var backupClock = Stopwatch.StartNew();
@@ -41,6 +43,8 @@ public class RestoreDrillTests(PostgresFixture postgres)
         Assert.Contains("ok    row counts per table", restore.Output);
         Assert.Contains("ok    migration version per module", restore.Output);
         Assert.Contains("ok    row-level security", restore.Output);
+        Assert.Contains("ok    audit log matches its chain", restore.Output);
+        Assert.Contains("ok    audit chain contains the heads of", restore.Output);
 
         // The restored copy is a working database: row security still filters the app role, and the system scope sees every row.
         string As(string role, string password) => new NpgsqlConnectionStringBuilder(postgres.As(role, password, target)) { Pooling = false }.ConnectionString;

@@ -96,9 +96,11 @@ You are here because live ops says "The audit log was changed", or `verify-audit
    | `row_unlinked` | a row was put in without the trigger |
    | `link_missing`, `link_changed` | the chain itself was edited |
    | "rewritten or cut" | the chain is shorter than, or different from, the one an earlier backup saw |
-3. **Bound the time.** The newest manifest that still fits is before the change; the first one that does not is after it. The application log has the same heads for every night ("Audit chain head").
+3. **Bound the time.** It depends on what step 2 said.
+   - "Rewritten or cut": the manifests that do **not** fit saw the old chain, so they are from before the change. The newest of them is the last backup with the true log. Later manifests fit because they already saw the false chain. The application log has the heads for every hour ("Audit chain head") and narrows it down in the same way.
+   - A row or link problem: every manifest may fit, so they give no time. Restore older dumps into a separate database and compare the row there.
 4. **Treat it as a security incident:** § 5 has the clock. Only an owner or admin connection can do this; the API's roles have no right to. Change those passwords and look at who used them.
-5. **Get the old rows** from the last dump that fits, restored into a separate database. Compare; do not copy them back over the evidence.
-6. The screen shows the result of the last check. After the case is closed and written down, the system owner decides whether to go on with the database or with the restored one.
+5. **Get the old rows** from the dump found in step 3, restored into a separate database. Compare; do not copy them back over the evidence.
+6. The screen shows the result of the last check. After the case is closed and written down, the system owner decides whether to go on with the database or with the restored one. Then end the alarm, as the owner role: `select audit.close_case('what was found, who decided, where it is written down');`. If rows are still changed or missing, the next nightly check raises it again: that is right while the log is not whole.
 
 A correct restore of an older dump does not raise this alarm: it brings its own check history with it.

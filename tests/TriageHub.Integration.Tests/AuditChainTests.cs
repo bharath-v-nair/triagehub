@@ -1,4 +1,3 @@
-using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using TriageHub.Modules.Audit.Internal;
@@ -128,6 +127,18 @@ public sealed class AuditChainTests(PostgresFixture postgres, SessionEnvironment
     }
 
     [Fact]
+    public async Task A_check_that_cannot_run_never_says_ok()
+    {
+        var database = await LinkedAsync();
+        await Sql.ExecuteAsync(database.Superuser, "alter function audit.chain_problems() rename to gone");
+        var result = await postgres.ExecAsync(
+            new Dictionary<string, string> { ["DATABASE_URL"] = postgres.SuperuserUrl(new NpgsqlConnectionStringBuilder(database.Superuser).Database!) }, "bash", "/opt/ops/verify-audit.sh");
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("did not run", result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("ok ", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_nightly_check_logs_the_heads_and_the_ops_view_shows_a_broken_log_until_it_is_dealt_with()
     {
         var chain = env.Api.Services.GetRequiredService<AuditChain>();
@@ -138,6 +149,7 @@ public sealed class AuditChainTests(PostgresFixture postgres, SessionEnvironment
         await chain.LinkAsync(Cancel);
         Assert.Equal(0, await chain.CheckAsync(Cancel));
         Assert.Equal("ok", await StatusAsync());
+        await chain.LogHeadsAsync(Cancel);
         Assert.Contains(env.Logs.Lines, l => l.Contains("Audit chain head", StringComparison.Ordinal));
 
         // The end of a chain and its rows go: nothing left contradicts itself, but the last check knew a longer chain.
@@ -145,7 +157,15 @@ public sealed class AuditChainTests(PostgresFixture postgres, SessionEnvironment
         Assert.True(await chain.CheckAsync(Cancel) > 0);
         Assert.Equal("broken", await StatusAsync());
         Assert.Equal("head_lost", await env.ScalarAsync("select first_problem from audit.chain_check order by id desc limit 1"));
-        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/v1/ops/summary")).StatusCode);
+
+        // Still an alarm the next night, and after new rows: the bad check is not what later checks compare with.
+        await chain.LinkAsync(Cancel);
+        Assert.True(await chain.CheckAsync(Cancel) > 0);
+        Assert.Equal("broken", await StatusAsync());
+        await Assert.ThrowsAsync<PostgresException>(() => Sql.ExecuteAsync(env.Database.System, "select audit.close_case('by the API')"));
+        await Sql.ExecuteAsync(env.Database.Superuser, "select audit.close_case('Drill: rows restored from the backup')");
+        Assert.Equal(0, await chain.CheckAsync(Cancel));
+        Assert.Equal("ok", await StatusAsync());
     }
 
     [Theory]

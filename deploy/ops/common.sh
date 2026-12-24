@@ -31,6 +31,7 @@ select schemaname || '.' || tablename,
        (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', schemaname, tablename), false, true, '')))[1]::text
   from pg_tables
  where schemaname not in ('pg_catalog', 'information_schema')
+   and not (schemaname = 'audit' and tablename like 'chain\_%') -- rows move between these by themselves; check_audit covers them
  order by 1;
 SQL
 }
@@ -46,25 +47,39 @@ select schemaname || '.' || tablename,
 SQL
 }
 
+# "t" when the database has the chain, "f" when it is older; fails when it cannot be asked.
+has_audit_chain() { psql -qtA -v ON_ERROR_STOP=1 -c "select to_regclass('audit.chain_link') is not null"; }
+
 # One line per audit chain, "chain<TAB>last link's number<TAB>its hash" (ADR 0038); nothing on a database older than the chain.
 audit_heads() {
-  [[ "$(psql -qtA -c "select to_regclass('audit.chain_link') is not null")" == "t" ]] || return 0
+  local present
+  present="$(has_audit_chain)" || return 1
+  [[ "$present" == "t" ]] || return 0
   psql -qtAF $'\t' -v ON_ERROR_STOP=1 -c "select chain, seq, encode(link_hash, 'hex') from audit.chain_heads() order by chain"
 }
 
-# Checks the audit log against its chain (ADR 0038).
+# Checks the audit log against its chain (ADR 0038). "set -e" is off inside a function called with "||", so every query
+# that fails is caught here: a check that did not run must never print ok.
 check_audit() {
-  local bad
-  bad="$(psql -qtAF ' ' -v ON_ERROR_STOP=1 -c "select problem, count(*), 'first: chain', min(chain::text), 'link', min(seq) from audit.chain_problems() group by problem order by problem")"
-  if [[ -z "$bad" ]]; then echo "ok    audit log matches its chain ($(psql -qtA -c "select count(*) from audit.chain_link") links)"; else echo "FAIL  audit log: $bad" >&2; return 1; fi
+  local bad links
+  bad="$(psql -qtAF ' ' -v ON_ERROR_STOP=1 -c "select problem, count(*), 'first: chain', min(chain::text), 'link', min(seq) from audit.chain_problems() group by problem order by problem")" \
+    && links="$(psql -qtA -v ON_ERROR_STOP=1 -c "select count(*) from audit.chain_link")" \
+    || { echo "FAIL  the audit check did not run" >&2; return 1; }
+  if [[ -z "$bad" ]]; then echo "ok    audit log matches its chain ($links links)"; else echo "FAIL  audit log: $bad" >&2; return 1; fi
 }
 
 # Checks that the chain still holds the heads a backup's manifest recorded.
 check_heads() { # check_heads <manifest>
   local heads lost
   heads="$(awk -F'\t' '$1 == "audit" { printf "%s(\x27%s\x27::uuid, %s::bigint, \x27%s\x27)", (n++ ? "," : ""), $2, $3, $4 }' "$1")"
-  [[ -n "$heads" ]] || { echo "ok    no audit heads in $(basename "$1") (older than the chain)"; return 0; }
-  lost="$(psql -qtA -v ON_ERROR_STOP=1 -c "select count(*) from (values $heads) h (chain, seq, hash) where not exists (select 1 from audit.chain_link l where l.chain = h.chain and l.seq = h.seq and encode(l.link_hash, 'hex') = h.hash)")"
+  if [[ -z "$heads" ]]; then
+    # An empty chain has no heads; anything else without them is an old or a damaged manifest.
+    if grep -q '^audit-chain' "$1"; then echo "ok    the audit chain was empty at $(basename "$1")"; return 0; fi
+    echo "NOT CHECKED  $(basename "$1") has no audit heads: it is older than the chain, or damaged" >&2
+    return 0
+  fi
+  lost="$(psql -qtA -v ON_ERROR_STOP=1 -c "select count(*) from (values $heads) h (chain, seq, hash) where not exists (select 1 from audit.chain_link l where l.chain = h.chain and l.seq = h.seq and encode(l.link_hash, 'hex') = h.hash)")" \
+    || { echo "FAIL  the audit heads were not checked" >&2; return 1; }
   if [[ "$lost" == "0" ]]; then echo "ok    audit chain contains the heads of $(basename "$1")"; else echo "FAIL  audit chain was rewritten or cut since $(basename "$1"): $lost heads are gone" >&2; return 1; fi
 }
 
