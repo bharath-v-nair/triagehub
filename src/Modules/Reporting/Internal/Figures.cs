@@ -4,7 +4,26 @@ namespace TriageHub.Modules.Reporting.Internal;
 
 /// <summary>One arrival as the figures need it: times and codes, nothing that identifies a patient or a member of staff.</summary>
 internal sealed record Visit(DateTimeOffset ArrivedAt, bool BroughtDead, string? Zone, string? RulesZone, DateTimeOffset? TriagedAt,
-    DateTimeOffset? DoctorAt, string? Disposition, DateTimeOffset? EndedAt, bool Lwbs, string? ServerZone = null);
+    DateTimeOffset? DoctorAt, string? Disposition, DateTimeOffset? EndedAt, bool Lwbs, string? ServerZone = null,
+    DateTimeOffset? DecidedAt = null)
+{
+    /// <summary>The visit as it stood at a moment: what happened later is not known yet.</summary>
+    public Visit AsAt(DateTimeOffset moment)
+    {
+        var (triaged, decided, ended) = (TriagedAt <= moment, DecidedAt <= moment, EndedAt <= moment);
+        return this with
+        {
+            Zone = triaged ? Zone : null,
+            RulesZone = triaged ? RulesZone : null,
+            ServerZone = triaged ? ServerZone : null,
+            TriagedAt = triaged ? TriagedAt : null,
+            DoctorAt = DoctorAt <= moment ? DoctorAt : null,
+            Disposition = decided ? Disposition : null,
+            EndedAt = ended ? EndedAt : null,
+            Lwbs = Lwbs && ended,
+        };
+    }
+}
 
 /// <summary>Waits against a target. <see cref="Waiting"/>: not over yet and still inside the target, so neither met nor missed.</summary>
 internal sealed record WaitFigure(int Within, int Over, int Waiting, int? MedianMinutes);
@@ -67,7 +86,7 @@ internal static class FiguresQuery
     private const string VisitRows = """
         select a.arrived_at, case when d.kind is not null then d.kind = 'brought_dead' else coalesce(a.brought_dead_flag, false) and t.clinical_at is null end,
                t.confirmed_zone, t.suggested_zone, t.clinical_at, s.first_doctor_at, d.kind, coalesce(e.at, d.at),
-               coalesce(e.kind = 'lwbs', false) or coalesce(d.kind = 'absconded' and s.first_doctor_at is null, false), t.server_zone
+               coalesce(e.kind = 'lwbs', false) or coalesce(d.kind = 'absconded' and s.first_doctor_at is null, false), t.server_zone, d.at
           from registration.arrival a
           left join lateral (select f.confirmed_zone, f.suggested_zone, f.server_zone, f.clinical_at from triage.triage f
                               where f.site_id = a.site_id and f.arrival_id = a.id order by f.clinical_at, f.seq limit 1) t on true
@@ -84,7 +103,7 @@ internal static class FiguresQuery
         List<Visit> visits = [];
         while (await reader.ReadAsync(cancel))
         {
-            visits.Add(new(reader.GetFieldValue<DateTimeOffset>(0), reader.GetBoolean(1), Text(2), Text(3), Time(4), Time(5), Text(6), Time(7), reader.GetBoolean(8), Text(9)));
+            visits.Add(new(reader.GetFieldValue<DateTimeOffset>(0), reader.GetBoolean(1), Text(2), Text(3), Time(4), Time(5), Text(6), Time(7), reader.GetBoolean(8), Text(9), Time(10)));
         }
 
         return visits;

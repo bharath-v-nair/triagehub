@@ -66,6 +66,15 @@ small {
 .inbox button[data-status='new'] b {
   font-weight: 700;
 }
+.rev {
+  grid-column: 1 / -1;
+}
+.inbox button.more {
+  display: block;
+  min-height: 48px;
+  font-weight: 600;
+  text-align: center;
+}
 .inbox button b,
 .inbox button .status {
   grid-row: 1;
@@ -264,6 +273,7 @@ article footer {
 @media print {
   :host,
   .reader {
+    flex: none;
     display: block;
     overflow: visible;
     padding: 0;

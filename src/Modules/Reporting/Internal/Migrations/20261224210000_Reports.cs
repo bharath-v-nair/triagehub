@@ -74,7 +74,6 @@ namespace TriageHub.Modules.Reporting.Internal.Migrations
                 drop function reporting.refuse_change();
                 """);
             migrationBuilder.RevokeSchemaFromRuntimeRoles("reporting");
-            migrationBuilder.Sql("drop schema reporting;");
         }
     }
 }

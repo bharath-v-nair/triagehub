@@ -38,13 +38,35 @@ public sealed class ReportTests(SessionEnvironment env) : IClassFixture<SessionE
         Assert.Equal(due, MorningReports.IsDue(last is null ? null : DateTimeOffset.Parse(last, null), DateTimeOffset.Parse(now, null)));
 
     [Fact]
+    public void A_report_shows_a_visit_as_it_stood_at_six_the_next_morning()
+    {
+        var day = new ReportPeriod("daily", new(2026, 11, 9), new(2026, 11, 9));
+        Assert.Equal(new DateTimeOffset(2026, 11, 10, 6, 0, 0, TimeSpan.FromHours(5.5)), day.JudgedAt);
+        var arrived = day.JudgedAt.AddHours(-8);
+        Visit Seen(DateTimeOffset doctor, DateTimeOffset decided) => new(arrived, false, "green", "green", arrived.AddMinutes(5), doctor, "discharged", decided, false, "green", decided);
+
+        // Care after 06:00 does not change yesterday's report: both visits read the same.
+        var later = Seen(day.JudgedAt.AddMinutes(1), day.JudgedAt.AddHours(2)).AsAt(day.JudgedAt);
+        Assert.Equal(later, new Visit(arrived, false, "green", "green", arrived.AddMinutes(5), null, null, null, false, "green", null) with { DecidedAt = later.DecidedAt });
+        var before = Seen(day.JudgedAt.AddHours(-1), day.JudgedAt.AddMinutes(-1));
+        Assert.Equal(before, before.AsAt(day.JudgedAt));
+
+        // The decision was made in time, and the patient left the ED later.
+        var waiting = before with { EndedAt = day.JudgedAt.AddHours(3) };
+        Assert.Equal(("discharged", null), (waiting.AsAt(day.JudgedAt).Disposition, waiting.AsAt(day.JudgedAt).EndedAt));
+    }
+
+    [Fact]
     public async Task Reports_are_made_once_match_the_rows_and_get_a_revision_only_for_late_data()
     {
         await LoadAsync();
         // The rollup's total stands for the day; the rows give the detail.
         var daily = await OneAsync("daily", "2026-11-09");
         Assert.Equal(await Rollup("sum(arrivals)", "day = '2026-11-09'"), Number(daily, "arrivals"));
-        Assert.Equal(await Rows("2026-11-09", "2026-11-10"), Number(daily.GetProperty("figures"), "arrivals"));
+        var rows = await Rows("2026-11-09", "2026-11-10");
+        Assert.InRange(rows, 1, Number(daily, "arrivals") - 1);
+        Assert.Equal(rows, Number(daily.GetProperty("figures"), "arrivals"));
+        Assert.Equal(JsonValueKind.Null, daily.GetProperty("stayedOver24h").ValueKind);
         var month = await OneAsync("monthly", "2026-10-01");
         Assert.Equal(31, month.GetProperty("days").GetArrayLength());
         Assert.Equal(await Rollup("sum(arrivals)", "day between '2026-10-01' and '2026-10-31'"), Number(month, "arrivals"));
@@ -60,7 +82,7 @@ public sealed class ReportTests(SessionEnvironment env) : IClassFixture<SessionE
         // month of yesterday have not ended.
         await Sql.ExecuteAsync(env.Database.Superuser, $"""
             create temp table late as select a.* from registration.arrival a where a.site_id = '{SessionEnvironment.Site1}' and {Between("2026-11-09", "2026-11-10")} limit 1;
-            update late set id = gen_random_uuid(), token_no = (select max(token_no) + 1 from registration.arrival a where a.site_id = '{SessionEnvironment.Site1}' and a.token_day = '2026-11-09');
+            update late set id = gen_random_uuid(), token = 'LATE-1';
             insert into registration.arrival select * from late;
             """);
         Assert.Equal(1, await MakeAsync());
@@ -89,6 +111,7 @@ public sealed class ReportTests(SessionEnvironment env) : IClassFixture<SessionE
         }
 
         Assert.Equal(HttpStatusCode.BadRequest, (await manager.PostAsync($"/api/v1/reports/{id}/forwarded", new { recipient = "someone" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.PostAsync($"/api/v1/reports/{id}/forwarded", new { recipient = "funder" })).StatusCode);
         var events = (await Browser.JsonAsync(await manager.GetAsync($"/api/v1/reports/{id}"))).GetProperty("events").EnumerateArray().Select(e => e.GetProperty("kind").GetString());
         Assert.Equal(["opened", "forwarded"], events);
         Assert.Equal(2L, await Sql.CountAsync(env.Database.Superuser, $"audit.audit_log where entity = 'reporting.report' and entity_id = '{id}'"));
@@ -141,6 +164,8 @@ public sealed class ReportTests(SessionEnvironment env) : IClassFixture<SessionE
         env.Clock.Now = Now.ToUniversalTime();
         if (await Sql.CountAsync(env.Database.Superuser, "registration.arrival") == 0)
         {
+            // As in the demo: a sample of the closed days' arrivals, and today with the full rollups.
+            await Outputs.LoadAsync(Parameters.Load(), "study", Outputs.DefaultSeed, Now, env.Database.System, poolSize: 2);
             await Outputs.LoadAsync(Parameters.Load(), "demo", 11, Now, env.Database.System, poolSize: 2);
         }
 

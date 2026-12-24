@@ -22,7 +22,12 @@
             <span>{{ KINDS[r.kind] }}{{ r.siteCode ? ' · ' + r.siteCode : '' }}</span>
             <span class="status">{{ STATUS[r.status] }}</span>
             @if (r.revision > 1) {
-              <span class="rev">Revision {{ r.revision }}</span>
+              <span class="rev">
+                Revision {{ r.revision
+                }}{{
+                  r.forwardedRevision ? '; revision ' + r.forwardedRevision + ' was forwarded' : ''
+                }}
+              </span>
             }
           </button>
         </li>
@@ -31,7 +36,7 @@
       }
     </ul>
     @if (l.more) {
-      <p class="hint">Older reports are not in this list. Choose one kind to see more of them.</p>
+      <button type="button" class="more" (click)="load(true)">Show older reports</button>
     }
   } @else if (!problem()) {
     <p class="hint" role="status">Loading the reports…</p>
@@ -50,7 +55,10 @@
   }
   <p class="done" role="status">{{ done() }}</p>
 
-  @if (report(); as r) {
+  @if (wanted() && !ready() && !problem()) {
+    <p class="empty" role="status">Opening the report…</p>
+  }
+  @if (ready() && report(); as r) {
     <div class="tools">
       <button type="button" class="btn btn-primary" (click)="print()">
         <svg thIcon="printer"></svg>Print or save as PDF
@@ -76,9 +84,7 @@
     @if (newest(); as n) {
       <p class="old">
         This is revision {{ r.revision }}. Late data changed the figures.
-        <button type="button" class="btn" (click)="open(n.id)">
-          Open revision {{ n.revision }}
-        </button>
+        <button type="button" class="btn" (click)="open(n.id)">Open the newest</button>
       </p>
     }
 
@@ -105,7 +111,13 @@
           </div>
           <div>
             <dt>Stayed over 24 h</dt>
-            <dd>{{ count(s.stayedOver24h) }}</dd>
+            <dd>
+              @if (s.stayedOver24h === null) {
+                <small>not known after one day</small>
+              } @else {
+                {{ count(s.stayedOver24h) }}
+              }
+            </dd>
           </div>
           <div>
             <dt>Re-triage on time</dt>
@@ -196,8 +208,9 @@
           }
         </div>
         <p class="note">
-          By the zone of the first triage. When the rules said a more urgent zone, its target
-          counts. Targets are provisional until the trial's protocol sets them.
+          As the records stood at 06:00 after the period. By the zone of the first triage. When the
+          rules said a more urgent zone, its target counts. Targets are provisional until the
+          trial's protocol sets them.
         </p>
       }
 
@@ -266,6 +279,25 @@
       </footer>
     </article>
 
+    @if (r.revisions.length > 1) {
+      <section class="log" aria-labelledby="rp-rev">
+        <h3 id="rp-rev">Revisions</h3>
+        <ul>
+          @for (v of r.revisions; track v.id) {
+            <li>
+              @if (v.id === r.id) {
+                Revision {{ v.revision }}, made {{ dayTime(v.createdAt) }}: this one
+              } @else {
+                <button type="button" class="btn" (click)="open(v.id)">
+                  Open revision {{ v.revision }}
+                </button>
+                made {{ dayTime(v.createdAt) }}
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
     @if (r.events.length) {
       <section class="log" aria-labelledby="rp-log">
         <h3 id="rp-log">Opened and forwarded</h3>
@@ -279,7 +311,7 @@
         </ul>
       </section>
     }
-  } @else if (!problem() && list()?.reports?.length) {
+  } @else if (!wanted() && !problem() && list()?.reports?.length) {
     <p class="empty">Choose a report from the list.</p>
   }
 </div>
