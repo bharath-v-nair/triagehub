@@ -1,0 +1,329 @@
+/* S21 in direction D: one answer in words, then the figures that carry it. Paper is the warm grey and TriageHub the petrol of the
+   overview's wedge. No zone colours: a result is not a patient's state. */
+:host {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  display: block;
+}
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 16px 24px 32px;
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.page > * {
+  width: 100%;
+  min-width: 0;
+}
+.page > .btn {
+  width: auto;
+}
+p,
+h2,
+dl,
+dd,
+ul {
+  margin: 0;
+}
+
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px 48px;
+  align-items: end;
+  padding: 24px;
+}
+.answer {
+  display: grid;
+  gap: 8px;
+  max-width: 60ch;
+}
+.answer h2 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+}
+dt {
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+dd b {
+  font-family: var(--font-mono);
+  font-size: var(--text-kpi);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+dd .hint {
+  display: block;
+  font-family: var(--font-mono);
+}
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+.swatch.control {
+  background: var(--chart-control);
+  outline: 1px solid var(--chart-axis);
+  outline-offset: -1px;
+}
+.swatch.triagehub {
+  background: var(--chart-live);
+}
+.legend .swatch:not(:first-child) {
+  margin-left: 12px;
+}
+.legend {
+  text-align: right;
+}
+
+.says {
+  padding: 12px 16px 4px;
+  max-width: 78ch;
+}
+.scroll {
+  overflow-x: auto;
+}
+.scroll:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 8px 16px;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+thead th {
+  vertical-align: bottom;
+  color: var(--muted-foreground);
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+tbody tr {
+  border-top: 1px solid var(--border);
+}
+tbody th {
+  font-weight: 600;
+}
+small {
+  display: block;
+  font-size: var(--density-small);
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.n {
+  text-align: right;
+  white-space: nowrap;
+}
+tbody .n,
+.visits {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ratios: the axis cell has no padding above or below, so the line of "no difference" runs through every row. */
+.ratios .axis {
+  width: 50%;
+  min-width: 240px;
+  height: 1px;
+  padding-block: 0;
+}
+.plot {
+  position: relative;
+  height: 100%;
+  min-height: 24px;
+}
+.plot span {
+  position: absolute;
+}
+.tick {
+  bottom: 8px;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: var(--density-small);
+  color: var(--chart-text);
+}
+.none {
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--chart-axis);
+}
+.reach {
+  top: calc(50% - 1px);
+  height: 2px;
+  background: var(--chart-live);
+}
+.point {
+  top: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--chart-live);
+}
+.lead {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.lead small {
+  color: inherit;
+}
+.lead .point {
+  top: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 2px;
+}
+.lead .reach {
+  top: calc(50% - 2px);
+  height: 4px;
+}
+.under {
+  padding: 8px 16px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.wedge {
+  min-width: 720px;
+  border-collapse: separate;
+  border-spacing: 2px;
+  padding: 0 14px 14px;
+}
+.wedge th {
+  padding: 8px 4px;
+}
+.wedge td {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+}
+.wedge td.control {
+  background: var(--chart-control);
+  color: var(--chart-control-ink);
+}
+.wedge td.triagehub {
+  background: var(--chart-live);
+  color: var(--chart-live-ink);
+}
+.wedge b {
+  display: block;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.visits {
+  font-size: var(--density-small);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+/* What leaves the study steps in, so that the totals that stay read as one line down. */
+.out th {
+  padding-left: 32px;
+  font-weight: 400;
+}
+.out {
+  color: var(--muted-foreground);
+}
+
+summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  cursor: pointer;
+}
+summary > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+details[open] summary > svg {
+  transform: rotate(90deg);
+}
+summary:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
+}
+.panel > ul {
+  display: grid;
+  gap: 8px;
+  max-width: 78ch;
+  padding: 12px 16px 16px 36px;
+  list-style: disc;
+}
+.freeze p {
+  padding: 0 16px 12px;
+}
+.freeze .panel-head + p {
+  padding-top: 12px;
+}
+.freeze a {
+  color: var(--link);
+  font-weight: 600;
+}
+.hash {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1000px) {
+  .main,
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .page {
+    padding: 12px 12px 24px;
+  }
+  .main {
+    padding: 16px;
+  }
+  .answer h2 {
+    font-size: 1.375rem;
+  }
+  .panel-head {
+    flex-wrap: wrap;
+  }
+  .legend {
+    text-align: left;
+  }
+  th,
+  td {
+    padding: 8px;
+  }
+  .says,
+  .under {
+    padding-inline: 8px;
+  }
+  .ratios .axis {
+    width: 34%;
+    min-width: 96px;
+    padding-inline: 4px;
+  }
+}
