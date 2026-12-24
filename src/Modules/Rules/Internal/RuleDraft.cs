@@ -33,6 +33,9 @@ internal sealed class RuleDraft
 
     public DateTimeOffset CreatedAt { get; init; }
 
+    /// <summary>Goes up with each change (by the table's trigger), so a sign-off names what was read.</summary>
+    public int Revision { get; init; } = 1;
+
     /// <summary>What the reviewer asked for when the draft came back.</summary>
     public string? ReturnNote { get; set; }
 

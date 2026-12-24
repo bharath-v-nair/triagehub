@@ -3819,6 +3819,8 @@ export interface components {
                 goldenCases: number | null;
             }[];
             draft: {
+                /** @description Goes up with each change of the draft */
+                revision: number;
                 /** Format: uuid */
                 id: string;
                 versionNo: number;
@@ -3895,11 +3897,17 @@ export interface components {
             reason: string;
         };
         CaseAcceptance: {
+            /** @description The draft revision whose result was read; another one answers 409 */
+            revision: number;
             reason: string;
         };
         RuleSignOff: {
             /** @enum {string} */
             decision: "publish" | "return";
+            /** Format: uuid */
+            draftId: string;
+            /** @description The draft revision the signer read; another one answers 409 */
+            revision: number;
             /** @description Needed for a return */
             note?: string | null;
         };

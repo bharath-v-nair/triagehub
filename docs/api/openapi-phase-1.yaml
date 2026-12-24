@@ -1906,8 +1906,9 @@ components:
         draft:
           type: object
           nullable: true
-          required: [id, versionNo, basedOn, status, author, createdAt, returnNote, mine]
+          required: [id, versionNo, basedOn, status, author, createdAt, revision, returnNote, mine]
           properties:
+            revision: { type: integer, description: Goes up with each change of the draft }
             id: { type: string, format: uuid }
             versionNo: { type: integer }
             basedOn: { type: string, format: uuid }
@@ -1987,14 +1988,17 @@ components:
         reason: { type: string, maxLength: 300 }
     CaseAcceptance:
       type: object
-      required: [reason]
+      required: [reason, revision]
       properties:
+        revision: { type: integer, description: The draft revision whose result was read; another one answers 409 }
         reason: { type: string, maxLength: 300 }
     RuleSignOff:
       type: object
-      required: [decision]
+      required: [decision, draftId, revision]
       properties:
         decision: { type: string, enum: [publish, return] }
+        draftId: { type: string, format: uuid }
+        revision: { type: integer, description: The draft revision the signer read; another one answers 409 }
         note: { type: string, maxLength: 300, nullable: true, description: Needed for a return }
     TrialControl:
       type: object

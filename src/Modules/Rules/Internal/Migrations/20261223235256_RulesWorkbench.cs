@@ -27,6 +27,7 @@ namespace TriageHub.Modules.Rules.Internal.Migrations
                     author_id = table.Column<Guid>(type: "uuid", nullable: false),
                     author_name = table.Column<string>(type: "text", nullable: false),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    revision = table.Column<int>(type: "integer", nullable: false),
                     return_note = table.Column<string>(type: "text", nullable: true),
                     signed_by = table.Column<Guid>(type: "uuid", nullable: true),
                     signed_by_name = table.Column<string>(type: "text", nullable: true),
@@ -58,7 +59,7 @@ namespace TriageHub.Modules.Rules.Internal.Migrations
             migrationBuilder.Sql($"""
                 create unique index ux_draft_open on rules.draft ((true)) where status in ('editing', 'submitted');
                 revoke insert, update, delete on rules.draft from {SiteIsolationMigrations.AppRole}, {SiteIsolationMigrations.SystemRole};
-                grant insert (id, based_on, version_no, definition, reasons, expected, status, author_id, author_name, created_at, return_note,
+                grant insert (id, based_on, version_no, definition, reasons, expected, status, author_id, author_name, created_at, revision, return_note,
                               signed_by, signed_by_name, signed_at, golden_cases) on rules.draft to {SiteIsolationMigrations.AppRole};
                 grant update (definition, reasons, expected, status, return_note) on rules.draft to {SiteIsolationMigrations.AppRole};
 
@@ -72,6 +73,7 @@ namespace TriageHub.Modules.Rules.Internal.Migrations
                      or (old.status = 'submitted' and (old.definition, old.reasons, old.expected) is distinct from (new.definition, new.reasons, new.expected)) then
                     raise exception 'A submitted or closed rule draft does not change' using errcode = 'restrict_violation';
                   end if;
+                  if tg_op = 'UPDATE' then new.revision := old.revision + 1; end if;
                   return new;
                 end $$;
                 create trigger keep_draft before insert or update on rules.draft for each row execute function rules.keep_draft();

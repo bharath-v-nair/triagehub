@@ -76,6 +76,7 @@ async function open(page: Page, o: { role?: string; draft?: object | null; spo2?
               status: 'editing',
               author: 'Architect central',
               createdAt: '2026-12-10T05:00:00Z',
+              revision: 4,
               returnNote: null,
               mine: role === 'ClinicalArchitect',
               ...o.draft,
@@ -115,7 +116,7 @@ test('a limit is changed by keyboard; the label must follow and the golden cases
   await expect(page.getByRole('heading', { name: 'Change this rule' })).toBeFocused();
   const save = page.getByRole('button', { name: 'Save in draft' });
   await page.getByLabel('SpO2 below').fill('90');
-  await expect(page.getByText('The label still names the old limit.')).toBeVisible();
+  await expect(page.getByText('The label must name the limits as they are now.')).toBeVisible();
   await save.press('Enter');
   expect(api.sent('PUT', `/rules/draft/rules/${SPO2}`)).toHaveLength(0);
   await page.getByLabel('Label, as the nurse reads it').fill('SpO2 <90%');
@@ -191,7 +192,21 @@ test('the author cannot sign; a second person can, and only with every case gree
   expect(api.sent('POST', '/rules/draft/sign-off')[0].body).toEqual({
     decision: 'return',
     note: 'Split this change',
+    draftId: DRAFT,
+    revision: 4,
   });
+  await page.getByLabel('From').selectOption({ label: 'Version 3 draft' });
+  await expect(sign).toHaveAttribute('aria-disabled', 'true'); // nothing to read, nothing to sign
+});
+
+test('a change no golden case tests says so, and a discard asks first', async ({ page }) => {
+  const { api } = await open(page, { spo2: 94.9 });
+  await expect(cases(page)).toContainText('All 393 cases give the expected result.');
+  await expect(page.locator('[data-changes]')).toContainText('No golden case tests this change');
+  await page.getByRole('button', { name: 'Discard draft' }).click();
+  expect(api.sent('DELETE', '/rules/draft')).toHaveLength(0);
+  await page.getByRole('button', { name: 'Keep draft' }).click();
+  await expect(page.getByRole('button', { name: 'Discard draft' })).toBeVisible();
 });
 
 test('without a draft the architect starts one; versions show who signed and where they run', async ({

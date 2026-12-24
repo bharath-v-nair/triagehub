@@ -201,10 +201,18 @@ ins {
   font-weight: 700;
   text-decoration: none;
 }
+/* The two warnings a signer must not miss: inverted, so they stand out without a zone colour. */
 .lower {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--foreground);
+  color: var(--background);
+}
+.acts .wide-hint {
+  flex-basis: 100%;
 }
 .sum {
   display: flex;

@@ -75,7 +75,10 @@
           </li>
         </ol>
         @if (d.returnNote) {
-          <p class="returned"><strong>Sent back:</strong> {{ d.returnNote }}</p>
+          <p class="returned">
+            <strong>{{ d.status === 'editing' ? 'Sent back' : 'Sent back before' }}:</strong>
+            {{ d.returnNote }}
+          </p>
         }
         @if (editable()) {
           <div class="acts">
@@ -86,14 +89,24 @@
                   ? 'The draft locks when you send it.'
                   : 'Every golden case must be green first.'
             }}</span>
-            <button
-              type="button"
-              class="btn btn-outline"
-              [attr.aria-disabled]="busy() || null"
-              (click)="discard()"
-            >
-              Discard draft
-            </button>
+            @if (discarding()) {
+              <strong>Lose all changes?</strong>
+              <button type="button" class="btn btn-outline" (click)="discarding.set(false)">
+                Keep draft
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline"
+                [attr.aria-disabled]="busy() || null"
+                (click)="discard()"
+              >
+                Yes, discard
+              </button>
+            } @else {
+              <button type="button" class="btn btn-outline" (click)="discarding.set(true)">
+                Discard draft
+              </button>
+            }
             <button
               type="button"
               class="btn btn-primary"
@@ -107,6 +120,13 @@
         }
         @if (signs()) {
           <div class="acts">
+            <span id="wb-sign-hint" class="hint wide-hint">{{
+              !againstBase()
+                ? 'Choose the version this draft started from under “What changes” to sign.'
+                : green()
+                  ? 'You sign the changes and the new expected results below.'
+                  : 'Every golden case must be green before you can sign.'
+            }}</span>
             <label class="field note">
               <span>What must change (only to send it back)</span>
               <input
@@ -127,7 +147,8 @@
             <button
               type="button"
               class="btn btn-primary"
-              [attr.aria-disabled]="busy() || !green() || null"
+              aria-describedby="wb-sign-hint"
+              [attr.aria-disabled]="busy() || !green() || !againstBase() || null"
               (click)="sign('publish')"
             >
               Sign and publish version {{ d.versionNo }}
@@ -292,11 +313,21 @@
                   <p class="fact">
                     Zone <th-zone-chip [zone]="z.from" /> →
                     <th-zone-chip [zone]="z.to" />
+                    @if (z.from && z.to && lessUrgent(z.from, z.to)) {
+                      <strong class="lower"><svg thIcon="arrowDown"></svg>Less urgent</strong>
+                    }
                   </p>
                 }
                 @for (f of c.facts; track $index) {
                   <p class="fact">
                     {{ f.name }} <del>{{ f.from }}</del> → <ins>{{ f.to }}</ins>
+                  </p>
+                }
+                @if (c.untested) {
+                  <p class="fact">
+                    <strong class="lower"
+                      ><svg thIcon="alert"></svg>No golden case tests this change</strong
+                    >
                   </p>
                 }
                 @if (c.reason) {
@@ -358,6 +389,8 @@
                       <th-zone-chip [zone]="f.got" />
                       @if (f.lowered) {
                         <strong class="lower"><svg thIcon="arrowDown"></svg>Less urgent</strong>
+                      } @else if (f.expected === f.got) {
+                        Same zone, for another reason
                       }
                     </p>
                     @if (f.gone.length) {

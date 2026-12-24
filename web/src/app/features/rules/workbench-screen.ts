@@ -22,7 +22,10 @@ import {
   compare,
   count,
   failures,
+  labelFits,
+  lessUrgent,
   limitName,
+  markUntested,
 } from './workbench-view';
 
 /**
@@ -43,6 +46,7 @@ export class WorkbenchScreen {
 
   protected readonly limitName = limitName;
   protected readonly count = count;
+  protected readonly lessUrgent = lessUrgent;
 
   protected readonly list = signal<VersionList | null>(null);
   protected readonly before = signal<Version | null>(null);
@@ -65,15 +69,24 @@ export class WorkbenchScreen {
     () => !!this.draft() && this.after()?.id === this.draft()!.id,
   );
   protected readonly editable = computed(
-    () => this.onDraft() && this.draft()!.status === 'editing' && this.list()!.canWrite,
+    () => this.onDraft() && this.draft()!.status === 'editing' && this.draft()!.mine,
   );
   protected readonly signs = computed(
     () => this.onDraft() && this.draft()!.status === 'submitted' && !this.draft()!.mine,
   );
 
-  protected readonly changes = computed(() =>
-    this.before() && this.after() ? compare(this.before()!, this.after()!) : [],
-  );
+  /** A sign-off is about the draft against the version it started from, so nothing else may be on show then. */
+  protected readonly againstBase = computed(() => this.before()?.id === this.draft()?.basedOn);
+  protected readonly changes = computed(() => {
+    const [before, after] = [this.before(), this.after()];
+    if (!before || !after) return [];
+    const changes = compare(before, after);
+    try {
+      return markUntested(changes, before, after);
+    } catch {
+      return changes; // rules that cannot run: the golden cases say so
+    }
+  });
   protected readonly changed = computed(() => new Set(this.changes().map((c) => c.id)));
   /** Null when the rules cannot run at all: that is never "all green". */
   protected readonly red = computed(() => {
@@ -110,9 +123,8 @@ export class WorkbenchScreen {
     const moved = rule.limits.filter((l, i) => l.value !== Number(this.values()[i]));
     if (!moved.length && this.zone() === rule.zone && this.label().trim() === rule.label)
       return 'Nothing is changed yet.';
-    const names: string[] = this.label().match(/\d+(\.\d+)?/g) ?? [];
-    if (this.label().trim() === rule.label && moved.some((l) => names.includes(`${l.value}`)))
-      return 'The label still names the old limit. The nurse reads it, so change it too.';
+    if (!labelFits(rule, this.label(), this.values().map(Number)))
+      return 'The label must name the limits as they are now. The nurse reads it.';
     return this.reason().trim() ? null : 'Write the reason.';
   });
 
@@ -123,6 +135,8 @@ export class WorkbenchScreen {
 
   protected readonly caseReason = signal('');
   protected readonly returnNote = signal('');
+  /** Discard was pressed once and waits for the second press. */
+  protected readonly discarding = signal(false);
 
   constructor() {
     void this.load();
@@ -192,16 +206,20 @@ export class WorkbenchScreen {
   }
 
   protected async undo(id: string): Promise<void> {
-    if (await this.#send('DELETE', `/rules/draft/rules/${id}`, 'Change undone.'))
+    if (
+      (await this.#send('DELETE', `/rules/draft/rules/${id}`, 'Change undone.')) &&
+      this.rule()?.id === id
+    )
       this.rule.set(null);
     this.#focus('#wb-message');
   }
 
   protected async accept(caseId: string): Promise<void> {
     if (!this.caseReason().trim()) return;
-    await this.#send('PUT', `/rules/draft/cases/${caseId}`, 'New expected result saved.', {
-      reason: this.caseReason().trim(),
-    });
+    const body = { reason: this.caseReason().trim(), revision: this.draft()!.revision };
+    // Each case gets a reason of its own.
+    if (await this.#send('PUT', `/rules/draft/cases/${caseId}`, 'New expected result saved.', body))
+      this.caseReason.set('');
     this.#focus('#wb-message');
   }
 
@@ -211,6 +229,7 @@ export class WorkbenchScreen {
   }
 
   protected async discard(): Promise<void> {
+    this.discarding.set(false);
     if (await this.#send('DELETE', '/rules/draft', 'Draft discarded.')) this.rule.set(null);
     this.#focus('#wb-message');
   }
@@ -223,10 +242,15 @@ export class WorkbenchScreen {
 
   protected async sign(decision: 'publish' | 'return'): Promise<void> {
     const note = this.returnNote().trim();
-    if (decision === 'publish' ? !this.green() : !note) return;
+    if (decision === 'publish' ? !this.green() || !this.againstBase() : !note) return;
     const done = decision === 'publish' ? 'Published. No hospital uses it yet.' : 'Sent back.';
-    if (await this.#send('POST', '/rules/draft/sign-off', done, { decision, note: note || null }))
-      this.returnNote.set('');
+    const sent = await this.#send('POST', '/rules/draft/sign-off', done, {
+      decision,
+      note: note || null,
+      draftId: this.draft()!.id,
+      revision: this.draft()!.revision,
+    });
+    if (sent) this.returnNote.set('');
     this.#focus('#wb-message');
   }
 

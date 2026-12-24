@@ -77,8 +77,12 @@ public sealed class RulesWorkbenchTests(SessionEnvironment env) : IClassFixture<
     }
 
     [Theory]
-    [InlineData(Spo2, 0, 93, "SpO2 <95%", null, "why", "label_names_old_limit")] // the nurse would read the old limit
-    [InlineData(Spo2, 0, 93, null, null, "why", "label_names_old_limit")]
+    [InlineData(Spo2, 0, 93, "SpO2 <95%", null, "why", "label_not_the_limit")] // the nurse would read the old limit
+    [InlineData(Spo2, 0, 93, null, null, "why", "label_not_the_limit")]
+    [InlineData(Spo2, 0, 93, "SpO2 under 95%", null, "why", "label_not_the_limit")] // other words, still the old number
+    [InlineData(Spo2, 0, 95, "SpO2 <85%", null, "why", "label_not_the_limit")] // the label alone moves
+    [InlineData(Spo2, 0, 93, "Low SpO2", null, "why", "label_not_the_limit")] // the number is gone
+    [InlineData("gap_child_6_to_12_sbp", 1, 9, null, null, "why", "invalid_change")] // an age split is no limit
     [InlineData(Spo2, 0, 93, "SpO2 <93%", null, " ", "invalid_change")]
     [InlineData(Spo2, 7, 93, "SpO2 <93%", null, "why", "invalid_change")] // the rule has one limit
     [InlineData(Spo2, 0, -1, "SpO2 <-1%", null, "why", "invalid_change")]
@@ -91,6 +95,27 @@ public sealed class RulesWorkbenchTests(SessionEnvironment env) : IClassFixture<
         await StartAsync(author);
         var response = await author.SendAsync(HttpMethod.Put, $"/api/v1/rules/draft/rules/{rule}", new { limits = new[] { new { index, value } }, label, zone, reason });
         Assert.Equal(code, (await Browser.JsonAsync(response)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Nobody_signs_their_own_edit_or_a_draft_that_changed_after_they_read_it()
+    {
+        var (author, second) = (await CentralAsync("ClinicalArchitect"), await CentralAsync("ClinicalArchitect"));
+        await StartAsync(author);
+        // A second architect who could edit could then sign their own edit.
+        Assert.Equal("not_the_author", await CodeAsync(await EditAsync(second, 93, "SpO2 <93%"), HttpStatusCode.Forbidden));
+        Assert.Equal("not_the_author", await CodeAsync(await second.PostAsync("/api/v1/rules/draft/submit", new { }), HttpStatusCode.Forbidden));
+        await OkAsync(EditAsync(author, 93, "SpO2 <93%"));
+        await OkAsync(author.PostAsync("/api/v1/rules/draft/submit", new { }));
+        var read = await RevisionAsync();
+        await OkAsync(SignAsync(second, "return", "Once more"));
+        await OkAsync(EditAsync(author, 80, "SpO2 <80%"));
+        await OkAsync(author.PostAsync("/api/v1/rules/draft/submit", new { }));
+        Assert.Equal("draft_changed", await CodeAsync(await SignAsync(second, "publish", null, read), HttpStatusCode.Conflict));
+        await OkAsync(SignAsync(second, "return", "Once more"));
+        Assert.Equal("draft_changed", await CodeAsync(
+            await author.SendAsync(HttpMethod.Put, "/api/v1/rules/draft/cases/any", new { reason = "why", revision = read.Revision }), HttpStatusCode.Conflict));
+        await OkAsync(DeleteAsync(second, "/api/v1/rules/draft")); // a colleague may discard it
     }
 
     [Theory]
@@ -152,11 +177,18 @@ public sealed class RulesWorkbenchTests(SessionEnvironment env) : IClassFixture<
 
     private static Task<HttpResponseMessage> DeleteAsync(Browser browser, string path) => browser.SendAsync(HttpMethod.Delete, path);
 
-    private static Task<HttpResponseMessage> SignAsync(Browser browser, string decision, string? note = null) =>
-        browser.PostAsync("/api/v1/rules/draft/sign-off", new { decision, note });
+    private async Task<HttpResponseMessage> SignAsync(Browser browser, string decision, string? note = null) =>
+        await SignAsync(browser, decision, note, await RevisionAsync());
+
+    private static Task<HttpResponseMessage> SignAsync(Browser browser, string decision, string? note, (Guid Id, int Revision) read) =>
+        browser.PostAsync("/api/v1/rules/draft/sign-off", new { decision, note, draftId = read.Id, revision = read.Revision });
+
+    private async Task<(Guid Id, int Revision)> RevisionAsync() =>
+        (await ScalarAsync<Guid>("select id from rules.draft where status in ('editing', 'submitted')"),
+            await ScalarAsync<int>("select revision from rules.draft where status in ('editing', 'submitted')"));
 
     /// <summary>Accepts the draft's result for each case the change turns red; at least one must.</summary>
-    private static async Task AcceptFailuresAsync(Browser author, Guid id)
+    private async Task AcceptFailuresAsync(Browser author, Guid id)
     {
         var version = await JsonAsync(author, $"/api/v1/rules/versions/{id}");
         // Only a case that answers SpO2 with 93 or 94 can change.
@@ -166,7 +198,7 @@ public sealed class RulesWorkbenchTests(SessionEnvironment env) : IClassFixture<
         Assert.NotEmpty(changed);
         foreach (var c in changed)
         {
-            await OkAsync(author.SendAsync(HttpMethod.Put, $"/api/v1/rules/draft/cases/{c}", new { reason = "newer evidence" }));
+            await OkAsync(author.SendAsync(HttpMethod.Put, $"/api/v1/rules/draft/cases/{c}", new { reason = "newer evidence", revision = (await RevisionAsync()).Revision }));
         }
     }
 

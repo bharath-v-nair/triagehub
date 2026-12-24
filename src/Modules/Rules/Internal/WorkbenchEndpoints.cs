@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -18,7 +17,7 @@ namespace TriageHub.Modules.Rules.Internal;
 /// publish that needs every golden case green on the server and the sign-off of a second person. Publishing changes no
 /// site: a rollout is a separate step (ADR 0007).
 /// </summary>
-internal static partial class WorkbenchEndpoints
+internal static class WorkbenchEndpoints
 {
     private const string Author = "ClinicalArchitect";
     private static readonly string[] Signers = [Author, "PI"];
@@ -28,10 +27,11 @@ internal static partial class WorkbenchEndpoints
 
     internal sealed record RuleBody(IReadOnlyList<LimitValue>? Limits, string? Zone, string? Label, string? Reason);
 
-    internal sealed record CaseBody(string? Reason);
+    internal sealed record CaseBody(string? Reason, int Revision);
 
     /// <param name="Decision">publish or return.</param>
-    internal sealed record SignOffBody(string? Decision, string? Note);
+    /// <param name="Revision">The draft's revision the signer read; a draft that changed since is not signed.</param>
+    internal sealed record SignOffBody(string? Decision, string? Note, Guid DraftId, int Revision);
 
     public static void Map(IEndpointRouteBuilder api)
     {
@@ -84,6 +84,7 @@ internal static partial class WorkbenchEndpoints
                 status = open.Status,
                 author = open.AuthorName,
                 createdAt = open.CreatedAt,
+                revision = open.Revision,
                 returnNote = open.ReturnNote,
                 mine = open.AuthorId == session.StaffId,
             },
@@ -229,11 +230,9 @@ internal static partial class WorkbenchEndpoints
             return Invalid("Nothing in the rule changed");
         }
 
-        // The nurse reads the label, so it may not go on naming a limit that no longer holds.
-        if ((string)before["label"]! == (string)after["label"]!
-            && old.Zip(RuleSetEditor.Limits(rule)).Any(p => p.First.Value != p.Second.Value && Numbers((string)after["label"]!).Contains(p.First.Value)))
+        if (!RuleSetEditor.LabelFits((string)before["label"]!, old, (string)after["label"]!, RuleSetEditor.Limits(rule)))
         {
-            return Problems.Result(StatusCodes.Status400BadRequest, "label_names_old_limit", "The label still names the old limit");
+            return Problems.Result(StatusCodes.Status400BadRequest, "label_not_the_limit", "The label must name the limits as they are now, and no other new number");
         }
 
         var text = definition.ToJsonString();
@@ -280,6 +279,11 @@ internal static partial class WorkbenchEndpoints
             return refusal!;
         }
 
+        if (body.Revision != draft.Revision)
+        {
+            return Changed();
+        }
+
         var expected = Expected(draft);
         if (GoldenCases.With(expected).FirstOrDefault(c => c.Id == caseId) is not { } golden)
         {
@@ -295,7 +299,7 @@ internal static partial class WorkbenchEndpoints
         draft.Expected = JsonSerializer.Serialize(new Dictionary<string, ExpectedResult>(expected) { [caseId] = new(result.Suggestion, result.FiredRules,
             golden.ScreenItems is null ? null : result.ScreenItems, golden.Alerts is null ? null : result.Alerts, reason) });
         return await SaveAsync(db, audit, new AuditEntry("rules.draft_expect", "rules.draft", draft.Id.ToString(), null,
-            new JsonObject { ["case"] = caseId, ["suggestion"] = golden.Suggestion }, new JsonObject { ["case"] = caseId, ["suggestion"] = result.Suggestion }), cancel);
+            Outcome(caseId, golden.Suggestion, golden.FiredRules), Outcome(caseId, result.Suggestion, result.FiredRules)), cancel);
     }
 
     private static async Task<IResult> SubmitAsync(RequestSession session, RulesDbContext db, AuditWriter audit, CancellationToken cancel)
@@ -311,7 +315,7 @@ internal static partial class WorkbenchEndpoints
             return Problems.Result(StatusCodes.Status409Conflict, "nothing_changed", "The draft changes no rule");
         }
 
-        (draft.Status, draft.ReturnNote) = (RuleDraft.Submitted, null);
+        draft.Status = RuleDraft.Submitted; // an earlier return note stays for the signer to check
         return await SaveAsync(db, audit, null, cancel);
     }
 
@@ -333,6 +337,11 @@ internal static partial class WorkbenchEndpoints
         if (draft.AuthorId == session.StaffId)
         {
             return Problems.Result(StatusCodes.Status403Forbidden, "second_person", "Another person signs off your draft");
+        }
+
+        if (body.DraftId != draft.Id || body.Revision != draft.Revision)
+        {
+            return Changed();
         }
 
         if (body.Decision == "return" && body.Note?.Trim() is { Length: > 0 and <= 300 } note)
@@ -369,7 +378,8 @@ internal static partial class WorkbenchEndpoints
 
     private static async Task<IResult> DiscardAsync(RequestSession session, RulesDbContext db, AuditWriter audit, CancellationToken cancel)
     {
-        var (draft, refusal) = await EditableAsync(session, db, cancel);
+        // Any architect may discard, so a draft whose author is away blocks nobody.
+        var (draft, refusal) = await EditableAsync(session, db, cancel, authorOnly: false);
         if (draft is null)
         {
             return refusal!;
@@ -379,7 +389,8 @@ internal static partial class WorkbenchEndpoints
         return await SaveAsync(db, audit, null, cancel);
     }
 
-    private static async Task<(RuleDraft? Draft, IResult? Refusal)> EditableAsync(RequestSession session, RulesDbContext db, CancellationToken cancel)
+    private static async Task<(RuleDraft? Draft, IResult? Refusal)> EditableAsync(
+        RequestSession session, RulesDbContext db, CancellationToken cancel, bool authorOnly = true)
     {
         if (!Writes(session))
         {
@@ -391,6 +402,8 @@ internal static partial class WorkbenchEndpoints
         {
             null => (null, Problems.Result(StatusCodes.Status404NotFound, "no_draft", "No draft is open")),
             { Status: RuleDraft.Submitted } => (null, Problems.Result(StatusCodes.Status409Conflict, "waits_for_sign_off", "The draft waits for a sign-off and cannot change")),
+            // One author per draft: a second editor could otherwise sign off a change of their own.
+            _ when authorOnly && draft.AuthorId != session.StaffId => (null, Problems.Result(StatusCodes.Status403Forbidden, "not_the_author", "Only the person who started this draft changes it")),
             _ => (draft, null),
         };
     }
@@ -425,17 +438,16 @@ internal static partial class WorkbenchEndpoints
         return facts;
     }
 
-    private static IEnumerable<decimal> Numbers(string label) =>
-        NumberPattern().Matches(label).Select(m => decimal.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture));
-
-    [GeneratedRegex(@"\d+(\.\d+)?")]
-    private static partial Regex NumberPattern();
+    private static JsonObject Outcome(string caseId, string suggestion, IEnumerable<string> firedRules) =>
+        new() { ["case"] = caseId, ["suggestion"] = suggestion, ["firedRules"] = new JsonArray([.. firedRules.Select(r => JsonValue.Create(r))]) };
 
     private static bool Reads(RequestSession session) => session.IsCentral && Signers.Any(session.InRole);
 
     private static bool Writes(RequestSession session) => session.IsCentral && session.InRole(Author);
 
     private static IResult Forbidden() => Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "The clinical architect writes rules; the architect or the principal investigator signs off");
+
+    private static IResult Changed() => Problems.Result(StatusCodes.Status409Conflict, "draft_changed", "The draft changed after you opened it. Read it again");
 
     private static IResult Invalid(string title) => Problems.Result(StatusCodes.Status400BadRequest, "invalid_change", title);
 }

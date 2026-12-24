@@ -6,8 +6,10 @@ import {
   accepted,
   compare,
   failures,
+  labelFits,
   lessUrgent,
   limitName,
+  markUntested,
 } from './workbench-view';
 
 const SPO2 = 'spo2_less_than_95_percent';
@@ -79,6 +81,7 @@ describe('rules workbench view', () => {
         facts: [{ name: 'SpO2 below', from: '95', to: '93' }],
         zone: null,
         reason: 'newer evidence',
+        untested: false,
       },
       {
         id: 'chest_pain',
@@ -86,8 +89,29 @@ describe('rules workbench view', () => {
         facts: [],
         zone: { from: 'red', to: 'yellow' },
         reason: null,
+        untested: false,
       },
     ]);
+  });
+
+  it('says when no golden case tests a change, for all green would hide it', () => {
+    const marks = (spo2: number) => {
+      const [before, after] = [version(), version(spo2)];
+      return markUntested(compare(before, after), before, after).map((c) => c.untested);
+    };
+    expect(marks(93)).toEqual([false]);
+    expect(marks(94.9)).toEqual([true]);
+  });
+
+  it.each([
+    ['SpO2 <93%', 93, true],
+    ['SpO2 below 93%', 93, true],
+    ['SpO2 under 95%', 93, false],
+    ['Low SpO2', 93, false],
+    ['SpO2 <85%', 95, false],
+  ] as const)('label "%s" with limit %d fits: %s', (label, value, fits) => {
+    const rule = version().rules.find((r) => r.id === SPO2)!;
+    expect(labelFits(rule, label, [value])).toBe(fits);
   });
 
   it('a rule only one side has is added or removed', () => {

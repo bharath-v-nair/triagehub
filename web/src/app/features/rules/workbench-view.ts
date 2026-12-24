@@ -42,6 +42,44 @@ export interface RuleChange {
   facts: { name: string; from: string; to: string }[];
   zone: { from: Rule['zone']; to: Rule['zone'] } | null;
   reason: string | null;
+  /** No golden case gives another result because of this change, so "all green" says nothing about it. */
+  untested: boolean;
+}
+
+const numbers = (label: string): number[] => (label.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+
+/** The server's label rule (RuleSetEditor.LabelFits): the label's numbers are the limits as they are now. */
+export function labelFits(rule: Rule, label: string, values: readonly number[]): boolean {
+  const other = numbers(rule.label);
+  const named = values.filter((_, i) => other.includes(rule.limits[i].value));
+  for (const l of rule.limits) {
+    const at = other.indexOf(l.value);
+    if (at >= 0) other.splice(at, 1);
+  }
+  const now = numbers(label);
+  return (
+    named.every((n) => now.includes(n)) && now.every((n) => other.includes(n) || values.includes(n))
+  );
+}
+
+/** For each golden case, every rule that has a say in it. */
+const speakers = (version: Version, inputs: unknown[]): Set<string>[] =>
+  evaluateAll(version.definition, inputs).map(
+    (r) => new Set([...r.firedRules, ...r.screenItems, ...r.alerts]),
+  );
+
+/** Changes no golden case touches: a moved limit that turns no case, or a new zone for a rule that fires in none. */
+export function markUntested(changes: RuleChange[], before: Version, after: Version): RuleChange[] {
+  const inputs = after.cases.map((c) => c.inputs);
+  if (!inputs.length || !changes.length) return changes;
+  const [old, now] = [speakers(before, inputs), speakers(after, inputs)];
+  return changes.map((c) => {
+    const labelOnly = !c.zone && c.facts.every((f) => f.name === 'Label');
+    const touched = now.some(
+      (s, i) => s.has(c.id) !== old[i].has(c.id) || (!!c.zone && s.has(c.id)),
+    );
+    return { ...c, untested: !labelOnly && !touched };
+  });
 }
 
 /** What differs between two versions, rule by rule. A rule one side lacks is added or removed. */
@@ -54,7 +92,14 @@ export function compare(before: Version, after: Version): RuleChange[] {
     if (!a || !b) {
       const word = b ? ['not there', 'added'] : ['there', 'removed'];
       const facts = [{ name: 'Rule', from: word[0], to: word[1] }];
-      changes.push({ id, label: (b ?? a)!.label, facts, zone: null, reason: b?.reason ?? null });
+      changes.push({
+        id,
+        label: (b ?? a)!.label,
+        facts,
+        zone: null,
+        reason: b?.reason ?? null,
+        untested: false,
+      });
       continue;
     }
     const facts: RuleChange['facts'] = [];
@@ -74,7 +119,7 @@ export function compare(before: Version, after: Version): RuleChange[] {
     if (a.label !== b.label) facts.push({ name: 'Label', from: a.label, to: b.label });
     const zone = a.zone === b.zone ? null : { from: a.zone, to: b.zone };
     if (facts.length || zone)
-      changes.push({ id, label: b.label, facts, zone, reason: b.reason ?? null });
+      changes.push({ id, label: b.label, facts, zone, reason: b.reason ?? null, untested: false });
   }
   return changes;
 }
