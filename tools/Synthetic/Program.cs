@@ -7,6 +7,7 @@ namespace TriageHub.Synthetic;
 //   load     [--profile demo] [--seed N] [--connection "..."]   (into the local Compose stack by default)
 //   replay   [--site 1] [--speed 10] [--minutes 20] [--connection "..."]
 //   live     [--seed N] [--connection "..."]   (the hosted demo: all sites, real time, until stopped)
+//   trials   [--count 200] [--seed 1] [--app-minutes N] [--out dir]   (many whole trials, to check the study analysis)
 //   pilot-b  [--seed N] [--connection "..."] [--out dir]   (simulated pilot B, ADR 0030: into its own database, or files)
 public static class Cli
 {
@@ -76,6 +77,16 @@ public static class Cli
                 }
 
                 return 0;
+            case "trials":
+                var trialsOut = Option("out", Path.Combine("tools", "Synthetic", "out", "trials"));
+                var trials = int.Parse(Option("count", "200"), CultureInfo.InvariantCulture);
+                // 24 minutes is the control median: a trial with no effect.
+                var planted = options.TryGetValue("app-minutes", out var appMinutes)
+                    ? parameters.With(double.Parse(appMinutes, CultureInfo.InvariantCulture), "trial", "doorToTriageMinutes", "triagehub")
+                    : parameters;
+                Trials.Write(planted, options.ContainsKey("seed") ? seed : 1, trials, trialsOut);
+                Console.WriteLine($"Wrote {trials} trials to {trialsOut}");
+                return 0;
             case "pilot-b":
                 var weeks = options.TryGetValue("out", out var outDirectory)
                     ? PilotBOutput.Write(parameters, seed, outDirectory)
@@ -89,7 +100,7 @@ public static class Cli
 
                 return 0;
             default:
-                Console.Error.WriteLine("Usage: generate | load | replay | live | pilot-b (see tools/Synthetic/README.md)");
+                Console.Error.WriteLine("Usage: generate | load | replay | live | trials | pilot-b (see tools/Synthetic/README.md)");
                 return 1;
         }
     }
