@@ -42,7 +42,7 @@ describe('the headline names the most urgent thing', () => {
     ).toEqual({
       tone: 'critical',
       title: '1 Red patient has waited over 10 min for a doctor',
-      detail: 'Longest wait 2 h 14 · 2 re-triages overdue',
+      detail: 'Longest wait 2 h 14 · 5 others past their target · 2 re-triages overdue',
     }));
   it('no signs of life comes before a late Red, and never shows as fine', () => {
     expect(headline(now({ awaitingDeathConfirmation: 1 }))).toEqual({
@@ -54,10 +54,11 @@ describe('the headline names the most urgent thing', () => {
       headline(
         now({
           awaitingDeathConfirmation: 1,
+          zones: [zone('none', 1, 12), zone('red', 2, 20), zone('yellow'), zone('green')],
           red: { over: 2, overByRulesOnly: 0, longestWaitMinutes: 20 },
         }),
       ).detail,
-    ).toBe('2 Red patients have waited over 10 min for a doctor');
+    ).toBe('2 Red patients have waited over 10 min for a doctor · 1 other past their target');
   });
   it('a Green patient who is Red by the rules is a Red wait', () =>
     expect(
@@ -86,6 +87,12 @@ describe('the headline names the most urgent thing', () => {
     expect(headline(now({ retriageOverdue: 1 }))).toMatchObject({
       tone: 'warning',
       title: '1 re-triage overdue',
+    }));
+  it('a record open over 24 hours is never "all is well"', () =>
+    expect(headline(now({ openOver24h: 1, waitingForBed: 3 }))).toEqual({
+      tone: 'warning',
+      title: '1 record open over 24 h: check if the patient is still here',
+      detail: '3 patients wait for a bed',
     }));
   it('and says so when nothing is late', () =>
     expect(headline(now({ waitingForBed: 3 }))).toEqual({
@@ -122,9 +129,9 @@ it('a share needs at least one finished wait', () => {
 
 it('outcomes keep an unknown kind and drop the empty ones', () =>
   expect(dispositionRows({ discharged: 4, admitted_ward: 2, new_kind: 1, absconded: 0 })).toEqual([
-    { kind: 'admitted_ward', label: 'Admitted to a ward', count: 2, pct: 50 },
-    { kind: 'discharged', label: 'Discharged', count: 4, pct: 100 },
-    { kind: 'new_kind', label: 'new_kind', count: 1, pct: 25 },
+    { kind: 'admitted_ward', label: 'Admitted to a ward', count: 2 },
+    { kind: 'discharged', label: 'Discharged', count: 4 },
+    { kind: 'new_kind', label: 'new_kind', count: 1 },
   ]));
 
 it('hours that have not come have no bar, and no history means no typical line', () => {
@@ -138,6 +145,8 @@ it('hours that have not come have no bar, and no history means no typical line',
     { hour: 0, x: 1.5, y: 0, w: 7, h: 80 },
     { hour: 1, x: 11.5, y: 80, w: 7, h: 0 },
   ]);
+  expect(chart.running).toBe(1);
+  expect(chart.ticks).toEqual([{ value: 5, y: 30 }]);
   expect(chart.typical).toBeNull();
   expect(
     hourChart(

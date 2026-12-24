@@ -17,19 +17,27 @@ export interface Headline {
 export function headline(now: Now): Headline {
   const over = now.zones.filter((z) => z.overTarget > 0);
   const red = now.red;
-  const redTitle = `${plural(red.over, 'Red patient has', 'Red patients have')} waited over 10 min for a doctor`;
+  const redTarget = now.zones.find((z) => z.zone === 'red')?.targetMinutes ?? 10;
+  const redTitle = `${plural(red.over, 'Red patient has', 'Red patients have')} waited over ${redTarget} min for a doctor`;
   const total = over.reduce((n, z) => n + z.overTarget, 0);
+  // A Red by the rules waits in another zone's group, and is already in the Red line.
+  const others = total - red.over;
+  const othersLate = others > 0 ? `${plural(others, 'other', 'others')} past their target` : '';
+  const old = now.openOver24h
+    ? `${plural(now.openOver24h, 'record', 'records')} open over 24 h: check if the patient is still here`
+    : '';
   const rest = [
     now.retriageOverdue ? `${plural(now.retriageOverdue, 're-triage', 're-triages')} overdue` : '',
     now.waitingForBed
       ? `${plural(now.waitingForBed, 'patient waits', 'patients wait')} for a bed`
       : '',
+    old,
   ].filter(Boolean);
   if (now.awaitingDeathConfirmation)
     return {
       tone: 'critical',
       title: `${plural(now.awaitingDeathConfirmation, 'patient', 'patients')} with no signs of life: doctor now`,
-      detail: [red.over ? redTitle : '', ...rest].filter(Boolean).join(' · '),
+      detail: [red.over ? redTitle : '', othersLate, ...rest].filter(Boolean).join(' · '),
     };
   if (red.over)
     return {
@@ -38,6 +46,7 @@ export function headline(now: Now): Headline {
       detail: [
         red.longestWaitMinutes === null ? '' : `Longest wait ${duration(red.longestWaitMinutes)}`,
         red.overByRulesOnly ? `${red.overByRulesOnly} Red by the rules only` : '',
+        othersLate,
         ...rest,
       ]
         .filter(Boolean)
@@ -58,7 +67,13 @@ export function headline(now: Now): Headline {
     return {
       tone: 'warning',
       title: rest[0],
-      detail: rest[1] ?? 'Nobody waits past the target for triage or a doctor',
+      detail: rest.slice(1).join(' · ') || 'Nobody waits past the target for triage or a doctor',
+    };
+  if (old)
+    return {
+      tone: 'warning',
+      title: old,
+      detail: rest.length > 1 ? rest[0] : 'Nobody else waits past the target',
     };
   return {
     tone: 'ok',
@@ -101,17 +116,15 @@ const DISPOSITIONS: readonly [kind: string, label: string][] = [
 /** Every kind that occurred, in clinical order; a kind this version does not know is shown by its code, never dropped. */
 export function dispositionRows(counts: Record<string, number>) {
   const known = new Set(DISPOSITIONS.map(([k]) => k));
-  const rows = [
+  return [
     ...DISPOSITIONS.map(([kind, label]) => ({ kind, label, count: counts[kind] ?? 0 })),
     ...Object.keys(counts)
       .filter((k) => !known.has(k))
       .map((k) => ({ kind: k, label: k, count: counts[k] })),
   ].filter((r) => r.count > 0);
-  const max = Math.max(1, ...rows.map((r) => r.count));
-  return rows.map((r) => ({ ...r, pct: Math.round((r.count / max) * 100) }));
 }
 
-/** Bars for the hours that have come, and the step line of a typical day, on one scale. */
+/** Bars for the hours that have come (the last one is still running), a few lines to read them by, and the step line of a typical day, on one scale. */
 export function hourChart(
   hours: HospitalToday['arrivals']['hours'],
   width: number,
@@ -120,8 +133,13 @@ export function hourChart(
   const max = Math.max(4, ...hours.map((h) => Math.max(h.count ?? 0, h.typical ?? 0)));
   const step = width / hours.length;
   const y = (v: number) => Math.round((height - (v / max) * height) * 10) / 10;
+  const every = [1, 2, 5, 10, 20, 50].find((s) => max / s <= 3) ?? 100;
+  const running = Math.max(...hours.filter((h) => h.count !== null).map((h) => h.hour));
   return {
-    max: Math.ceil(max),
+    running,
+    ticks: Array.from({ length: Math.floor(max / every) }, (_, i) => (i + 1) * every).map(
+      (value) => ({ value, y: y(value) }),
+    ),
     bars: hours
       .filter((h) => h.count !== null)
       .map((h) => ({

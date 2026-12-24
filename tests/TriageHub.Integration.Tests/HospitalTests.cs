@@ -99,6 +99,56 @@ public sealed class HospitalTests(SessionEnvironment env) : IClassFixture<Sessio
     }
 
     [Fact]
+    public async Task The_rows_give_the_exact_visit_for_each_way_it_can_end()
+    {
+        await _loaded.Value;
+        // Nine closed visits of another hospital, moved to a day of their own and then given a known course.
+        var ids = (await env.ScalarAsync($"""
+            select string_agg(id::text, ',') from (
+              select a.id from registration.arrival a join triage.triage t on t.arrival_id = a.id join triage.disposition d on d.arrival_id = a.id
+                join triage.ed_exit e on e.arrival_id = a.id join triage.arrival_state s on s.arrival_id = a.id
+               where a.site_id = '{SessionEnvironment.Site2}' and a.arrived_at < '2026-10-01' and not a.is_training
+               group by a.id having count(*) = 1 order by a.id limit 9) x
+            """)).Split(',');
+        Assert.Equal(9, ids.Length);
+        string Is(params int[] which) => $"in ({string.Join(", ", which.Select(i => $"'{ids[i]}'"))})";
+        var all = Is([.. Enumerable.Range(0, 9)]);
+        await Sql.ExecuteAsync(env.Database.Superuser, $"""
+            set session_replication_role = replica;
+            update registration.arrival set arrived_at = '2027-01-05T10:00+05:30', brought_dead_flag = id {Is(3, 4)}, is_training = id {Is(5)} where id {all};
+            update triage.triage set clinical_at = '2027-01-05T10:05+05:30', confirmed_zone = 'green', suggested_zone = 'green', server_zone = 'green', validation_flags = array[]::text[] where arrival_id {all};
+            update triage.triage set suggested_zone = 'red', validation_flags = array['red_lowered_without_doctor'] where arrival_id {Is(6)};
+            update triage.arrival_state set first_doctor_at = case when arrival_id {Is(0, 1, 3, 4)} then null else timestamptz '2027-01-05T10:20+05:30' end where arrival_id {all};
+            update triage.disposition set at = '2027-01-05T11:00+05:30', kind = case when arrival_id {Is(1, 2)} then 'absconded' else 'discharged' end where arrival_id {all};
+            delete from triage.disposition where arrival_id {Is(0, 3)};
+            update triage.ed_exit set at = '2027-01-05T11:30+05:30' where arrival_id {all};
+            update triage.ed_exit set kind = 'lwbs' where arrival_id {Is(0)};
+            delete from triage.ed_exit where arrival_id {Is(1, 2, 3)};
+            delete from triage.triage where arrival_id {Is(3, 8)};
+            reset session_replication_role;
+            """);
+        await using var scope = env.Api.Services.CreateAsyncScope();
+        var transaction = scope.ServiceProvider.GetRequiredService<RequestTransaction>();
+        await transaction.BeginSystemAsync(TestContext.Current.CancellationToken);
+        DateTimeOffset at = new(2027, 1, 5, 4, 30, 0, TimeSpan.Zero), triaged = at.AddMinutes(5), doctor = at.AddMinutes(20), decided = at.AddMinutes(60), left = at.AddMinutes(90);
+        var visits = await FiguresQuery.VisitsAsync(transaction, SessionEnvironment.Site2, at.AddHours(-10), at.AddHours(14), TestContext.Current.CancellationToken);
+
+        Visit[] expected =
+        [
+            new(at, false, "green", "green", triaged, null, null, left, true, "green"), // closed as left without being seen
+            new(at, false, "green", "green", triaged, null, "absconded", decided, true, "green"), // absconded before a doctor
+            new(at, false, "green", "green", triaged, doctor, "absconded", decided, false, "green"), // absconded after a doctor
+            new(at, true, null, null, null, null, null, null, false), // the desk's brought-dead flag, nobody has looked yet
+            new(at, false, "green", "green", triaged, null, "discharged", left, false, "green"), // the same flag, but a triage says otherwise
+            new(at, false, "red", "red", triaged, doctor, "discharged", left, false, "green"), // a Red lowered without a doctor stays Red
+            new(at, false, "green", "green", triaged, doctor, "discharged", left, false, "green"),
+            new(at, false, null, null, null, doctor, "discharged", left, false), // a doctor before any triage
+        ];
+        Assert.Equal(expected.Select(v => v.ToString()).Order(StringComparer.Ordinal), visits.Select(v => v.ToString()).Order(StringComparer.Ordinal));
+        Assert.Equal(new WaitFigure(6, 1, 0, 5), SiteFigures.From(visits, Now.AddYears(1)).Triage with { MedianMinutes = 5 });
+    }
+
+    [Fact]
     public void Everyone_here_is_in_one_group_as_on_the_board()
     {
         Dictionary<Guid, DateTimeOffset> arrived = [];
