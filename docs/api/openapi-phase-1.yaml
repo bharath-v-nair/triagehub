@@ -1911,6 +1911,31 @@ paths:
           description: The visit; its events by clinical time; the changes from the newest
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /audit/search:
+    get:
+      tags: [Reporting]
+      summary: Search the audit log by days, hospital, person, role and kind of action (S10, ADR 0046)
+      description: >-
+        System admin (own hospital, or all) or clinical architect. The newest 200 rows: who, when, what and which fields, never a value and
+        never a patient's name. Only the admin searches by person and gets names. Every search is an audit row, also one that finds nothing.
+      parameters:
+        - { name: from, in: query, required: true, description: 'First day (IST)', schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, description: 'Last day (IST), at most 31 days in all', schema: { type: string, format: date } }
+        - { name: site, in: query, required: false, description: The hospital's code, schema: { type: string } }
+        - { name: kind, in: query, required: false, schema: { $ref: '#/components/schemas/AuditKind' } }
+        - { name: role, in: query, required: false, description: The role that the person acted in, schema: { type: string } }
+        - { name: person, in: query, required: false, description: 'Part of a name of staff, at least two letters; admin only', schema: { type: string } }
+        - { name: before, in: query, required: false, description: 'For older rows: the time of the last row shown, with beforeId', schema: { type: string, format: date-time } }
+        - { name: beforeId, in: query, required: false, description: The id of the last row shown, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditSearch' }
+          description: The rows, newest first
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /trial/control:
     get:
       tags: [Trial]
@@ -2094,33 +2119,7 @@ paths:
           description: The paper period, the count per status, and the forms
           content:
             application/json:
-              schema:
-                type: object
-                required: [period, counts, forms]
-                properties:
-                  period:
-                    type: object
-                    nullable: true
-                    description: The days this hospital worked on paper, by trial control; null when it has none
-                    properties:
-                      from: { type: string, format: date }
-                      to: { type: string, format: date, description: The day before the switch }
-                  counts: { type: object, additionalProperties: { type: integer } }
-                  forms:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        id: { type: string, format: uuid }
-                        formNo: { type: string }
-                        day: { type: string, format: date, nullable: true, description: Null while the form waits for its second entry }
-                        outsidePeriod: { type: boolean, description: The day is no longer in the paper period; the study does not count the form }
-                        status: { $ref: '#/components/schemas/PaperFormStatus' }
-                        zone: { type: string, nullable: true, description: As written on the form }
-                        ruleZone: { type: string, nullable: true }
-                        enteredBy: { type: string }
-                        enteredAt: { type: string, format: date-time }
-                        mine: { type: boolean, description: The caller made the first entry }
+              schema: { $ref: '#/components/schemas/PaperFormList' }
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
     post:
@@ -2169,25 +2168,7 @@ paths:
           description: The form
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  id: { type: string, format: uuid }
-                  formNo: { type: string }
-                  status: { $ref: '#/components/schemas/PaperFormStatus' }
-                  canSettle: { type: boolean }
-                  entries:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        kind: { type: string, enum: [first, second, settled] }
-                        values: { $ref: '#/components/schemas/PaperValues' }
-                        ruleZone: { type: string, nullable: true }
-                        differs: { type: array, items: { type: string }, description: Fields in which the second entry differs from the first }
-                        reason: { type: string, nullable: true }
-                        enteredBy: { type: string }
-                        enteredAt: { type: string, format: date-time }
+              schema: { $ref: '#/components/schemas/PaperFormDetail' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
   /paper/forms/{id}/second:
@@ -2238,7 +2219,7 @@ paths:
               required: [values, reason]
               properties:
                 values: { $ref: '#/components/schemas/PaperValues' }
-                reason: { type: string, enum: [typing_error, misread, unclear_writing, left_out] }
+                reason: { $ref: '#/components/schemas/PaperSettleReason' }
       responses:
         '200':
           description: Settled; this entry counts from now on
@@ -3501,6 +3482,38 @@ components:
           type: object
           description: Count per disposition kind
           additionalProperties: { type: integer }
+    AuditKind:
+      type: string
+      enum: [changed, opened, searched, signed_in, refused, setup]
+    AuditSearch:
+      type: object
+      required: [more, rows]
+      properties:
+        more: { type: boolean, description: There are more than the 200 rows given }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [id, at, site, device, role, person, action, entity, fields, intact, visit]
+            properties:
+              id: { type: string, format: uuid }
+              at: { type: string, format: date-time }
+              site: { type: string, nullable: true, description: The hospital's code }
+              device: { type: string, nullable: true, description: The name of the device }
+              role: { type: string, nullable: true }
+              person: { type: string, nullable: true }
+              action: { type: string }
+              entity: { type: string }
+              fields: { type: array, items: { type: string } }
+              intact: { type: boolean, description: The row matches its own hash }
+              visit:
+                type: object
+                nullable: true
+                required: [arrivalId, token, day]
+                properties:
+                  arrivalId: { type: string, format: uuid }
+                  token: { type: string }
+                  day: { type: string, format: date }
     Timeline:
       type: object
       required: [visit, readings, events, more, changes]
@@ -4091,6 +4104,57 @@ components:
                 presumedLeft: { type: boolean }
                 callable: { type: boolean, description: 'Call and LWBS are allowed: not Red, not no signs of life, not doctor-seen, not decided, not left' }
             ehealthLink: { type: string, format: uri, nullable: true, description: '"Open in eHealth" by UHID; null while UHID pending' }
+    PaperFormList:
+      type: object
+      required: [period, counts, forms]
+      properties:
+        period:
+          type: object
+          required: [from, to]
+          nullable: true
+          description: The days this hospital worked on paper, by trial control; null when it has none
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date, description: The day before the switch }
+        counts: { type: object, additionalProperties: { type: integer } }
+        forms:
+          type: array
+          items:
+            type: object
+            required: [id, formNo, day, outsidePeriod, status, zone, ruleZone, enteredBy, enteredAt, mine]
+            properties:
+              id: { type: string, format: uuid }
+              formNo: { type: string }
+              day: { type: string, format: date, nullable: true, description: Null while the form waits for its second entry }
+              outsidePeriod: { type: boolean, description: The day is no longer in the paper period; the study does not count the form }
+              status: { $ref: '#/components/schemas/PaperFormStatus' }
+              zone: { type: string, nullable: true, description: As written on the form }
+              ruleZone: { type: string, nullable: true }
+              enteredBy: { type: string }
+              enteredAt: { type: string, format: date-time }
+              mine: { type: boolean, description: The caller made the first entry }
+    PaperFormDetail:
+      type: object
+      required: [id, formNo, status, canSettle, entries]
+      properties:
+        id: { type: string, format: uuid }
+        formNo: { type: string }
+        status: { $ref: '#/components/schemas/PaperFormStatus' }
+        canSettle: { type: boolean }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [kind, values, ruleZone, differs, reason, enteredBy, enteredAt]
+            properties:
+              kind: { type: string, enum: [first, second, settled] }
+              values: { $ref: '#/components/schemas/PaperValues' }
+              ruleZone: { type: string, nullable: true }
+              differs: { type: array, items: { type: string }, description: Fields in which the second entry differs from the first }
+              reason: { type: string, nullable: true }
+              enteredBy: { type: string }
+              enteredAt: { type: string, format: date-time }
+    PaperSettleReason: { type: string, enum: [typing_error, misread, unclear_writing, left_out] }
     PaperFormStatus: { type: string, enum: [entered, waiting, matched, differs, settled] }
     PaperValues:
       type: object

@@ -623,6 +623,10 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                         .HasColumnName("remark")
                         .HasAnnotation("TriageHub:Identifying", true);
 
+                    b.Property<DateTimeOffset?>("RetriageDueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retriage_due_at");
+
                     b.Property<Guid>("RuleVersionId")
                         .HasColumnType("uuid")
                         .HasColumnName("rule_version_id");

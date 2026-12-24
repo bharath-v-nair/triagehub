@@ -40,7 +40,7 @@ test('the investigator reads the answer, its checks and its limits', async ({ pa
     'Under 5',
   );
   await expect(other.getByRole('row', { name: /Re-triage on time/ })).toContainText(
-    'Not available',
+    '+29.5 points',
   );
   await expect(page.getByRole('link', { name: 'Download the study report' })).toHaveAttribute(
     'href',

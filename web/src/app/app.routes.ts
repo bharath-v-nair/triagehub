@@ -125,6 +125,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/safety/safety-screen').then((m) => m.SafetyScreen),
   },
   {
+    path: 'timeline/log',
+    title: 'Audit log',
+    canMatch: [roleGuard(ROUTE_ROLES.auditLog)],
+    loadComponent: () => import('./features/timeline/audit-screen').then((m) => m.AuditScreen),
+  },
+  {
     path: 'timeline',
     title: 'Patient timeline',
     canMatch: [roleGuard(ROUTE_ROLES.timeline)],
@@ -161,6 +167,12 @@ export const routes: Routes = [
     title: 'Study results',
     canMatch: [roleGuard(ROUTE_ROLES.results)],
     loadComponent: () => import('./features/research/results-screen').then((m) => m.ResultsScreen),
+  },
+  {
+    path: 'paper',
+    title: 'Paper forms',
+    canMatch: [roleGuard(ROUTE_ROLES.paper)],
+    loadComponent: () => import('./features/paper/paper-screen').then((m) => m.PaperScreen),
   },
   {
     path: 'queries',

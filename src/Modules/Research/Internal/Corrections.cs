@@ -50,6 +50,9 @@ internal static class Corrections
                heart_rate = case when 'heart_rate' = any (f.unknown) then null else coalesce(f.heart_rate::numeric, v.heart_rate) end,
                systolic_bp = case when 'systolic_bp' = any (f.unknown) then null else coalesce(f.systolic_bp::numeric, v.systolic_bp) end,
                triaged_at = case when 'triaged_at' = any (f.unknown) then null else coalesce(f.triaged_at::timestamptz, v.triaged_at) end,
+               -- Counted from the time that was wrong: unknown now.
+               retriage_due = case when 'triaged_at' = any (f.unknown) or f.triaged_at is not null then null else v.retriage_due end,
+               retriage_on_time = case when 'triaged_at' = any (f.unknown) or f.triaged_at is not null then null else v.retriage_on_time end,
                phone_reason_missing = v.phone_reason_missing and not coalesce(f.phone_reason, false),
                override_reason_missing = v.override_reason_missing and not coalesce(f.override_reason, false),
                duplicate_confirmed = coalesce(f.duplicate, false),
