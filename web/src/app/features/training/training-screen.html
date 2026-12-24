@@ -10,7 +10,7 @@
   <section class="side" aria-labelledby="tr-title">
     @if (triager) {
       <header class="head">
-        <h1 id="tr-title">Practice patients</h1>
+        <h2 id="tr-title">Practice patients</h2>
         @if (state() === 'ok') {
           <p class="progress">
             {{ passed() }} of {{ cases().length }} passed
@@ -43,7 +43,7 @@
         }
       </ul>
     } @else {
-      <header class="head"><h1 id="tr-title">Training</h1></header>
+      <header class="head"><h2 id="tr-title">Training</h2></header>
     }
 
     @if (state() === 'error') {
@@ -61,7 +61,7 @@
 
     @if (canCheck()) {
       <div class="net" aria-labelledby="tr-net" role="group">
-        <h2 id="tr-net">This device's connection</h2>
+        <h3 id="tr-net">This device's connection</h3>
         @if (checking() !== null) {
           <p role="status">Checking: {{ checking() }} of {{ requests }} requests</p>
           <progress [value]="checking()" [max]="requests" aria-label="Requests sent"></progress>

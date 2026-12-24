@@ -39,8 +39,8 @@
   padding: 12px 16px;
   border-bottom: 1px solid var(--border);
 }
-h1,
-.net h2 {
+#tr-title,
+#tr-net {
   font-size: 1.125rem;
 }
 .progress {
