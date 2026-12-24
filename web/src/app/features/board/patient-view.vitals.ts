@@ -1,6 +1,6 @@
 import { label } from '../../core/labels';
 import { type Evaluation, evaluate } from '../triage/rule-evaluator';
-import { type TriageFinding, inputLabel, triageFindings } from './labels';
+import { type TriageFinding, UNITS, inputLabel, triageFindings } from './labels';
 
 /** Why a reading is flagged: outside a Red limit of the rules, a rule alert, or a value the rules could not read. */
 export interface ReadingFlag {
@@ -118,19 +118,6 @@ const LABELS: Record<string, string> = {
   temperatureC: 'Temperature',
   gestationWeeks: 'Gestation',
   fetalHeartRate: 'Fetal heart rate',
-};
-const UNITS: Record<string, string> = {
-  respiratoryRate: '/min',
-  spo2: '%',
-  heartRate: '/min',
-  bp: 'mmHg',
-  systolicBp: 'mmHg',
-  diastolicBp: 'mmHg',
-  capillaryRefillSeconds: 's',
-  grbsMgDl: 'mg/dL',
-  fetalHeartRate: '/min',
-  gestationWeeks: 'weeks',
-  burnBsaPercent: '% BSA',
 };
 const GROUPS: { id: ReadingGroup['id']; letter: string | null; title: string; keys: string[] }[] = [
   { id: 'a', letter: 'A', title: 'Airway', keys: ['airway', 'stridor'] },

@@ -56,7 +56,7 @@ internal static class PilotReport
 
     private static SqlCheck Checked(string sql, int fromWeek, int toWeek)
     {
-        var check = SqlGuard.Check(string.Format(CultureInfo.InvariantCulture, sql, fromWeek, toWeek));
+        var check = SqlGuard.Check(string.Format(CultureInfo.InvariantCulture, sql, fromWeek, toWeek), weeklyReport: true);
         return check.Allowed ? check : throw new InvalidOperationException($"The report's own SQL was blocked: {check.Code} {check.Detail}");
     }
 

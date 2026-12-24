@@ -42,6 +42,7 @@ const INPUT_LABELS: Record<string, string> = {
   cervicalSpineInjury: 'Cervical spine injury',
   ageMonths: 'Age',
   fetalHeartRate: 'Fetal heart rate',
+  gestationWeeks: 'Gestation',
   fallStairs: 'Fall (stairs)',
   fallHeightMultiple: 'Fall (× patient height)',
   complaints: 'Complaints',
@@ -49,6 +50,21 @@ const INPUT_LABELS: Record<string, string> = {
   injuries: 'Injuries',
   mechanism: 'Mechanism of injury',
   drugAllergy: 'Drug allergy',
+};
+
+/** The unit of each reading, beside its value on the patient page and the timeline. */
+export const UNITS: Record<string, string> = {
+  respiratoryRate: '/min',
+  spo2: '%',
+  heartRate: '/min',
+  bp: 'mmHg',
+  systolicBp: 'mmHg',
+  diastolicBp: 'mmHg',
+  capillaryRefillSeconds: 's',
+  grbsMgDl: 'mg/dL',
+  fetalHeartRate: '/min',
+  gestationWeeks: 'weeks',
+  burnBsaPercent: '% BSA',
 };
 
 /** Age from the months the form stores: months under 2 years, else whole years. */
