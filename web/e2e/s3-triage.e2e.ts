@@ -417,6 +417,36 @@ test.describe('S3 triage', () => {
     await expect(pulse).toHaveValue('');
   });
 
+  test('a chosen zone alone counts as entered, and an open confirm step is never asked over', async ({
+    page,
+  }) => {
+    const api = await fakeApiFor(page, 'Nurse');
+    api.board = [deskItem('061'), deskItem('062')];
+    await signIn(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const row = (token: string) => page.getByTestId('retriage-row').filter({ hasText: token });
+    const question = page.getByText('Readings for token 061 are not saved.');
+    const red = page
+      .getByRole('radiogroup', { name: 'Or choose the zone' })
+      .getByRole('radio', { name: 'Red', exact: true });
+
+    await row('061').click();
+    await red.click();
+    await row('062').click();
+    await expect(question).toBeVisible();
+    await page.getByRole('button', { name: 'Stay' }).click();
+    await expect(red).toBeChecked();
+
+    await vitals(page, { 'Temperature (°F)': '98.6' });
+    await page.getByRole('button', { name: /^(Confirm|Save) Red/ }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await row('062').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(question).toHaveCount(0);
+    await expect(page.locator('#tf-title')).toContainText('061');
+  });
+
   test('a double tap on "Yes" saves one triage', async ({ page }) => {
     const api = await fakeApiFor(page, 'Nurse');
     await signIn(page);

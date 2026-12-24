@@ -257,7 +257,11 @@ export class TriageForm {
   /** The form as it opened, to tell whether anything was entered since. */
   readonly #opened = signal<Form | null>(null);
   protected readonly dirty = computed(
-    () => JSON.stringify(this.form()) !== JSON.stringify(this.#opened()),
+    () =>
+      this.chosenZone() !== null ||
+      this.reason() !== null ||
+      this.note() !== '' ||
+      JSON.stringify(this.form()) !== JSON.stringify(this.#opened()),
   );
 
   protected readonly groups = computed(() => complaintGroups(this.ruleVersion()));
@@ -428,6 +432,8 @@ export class TriageForm {
 
   /** For the screen, before it opens another patient here: true when nothing would be lost, else the form asks (or just stays, without `ask`). */
   mayLeave(ask = true): boolean {
+    // "Is this the right patient?" is open over the form: that question comes first.
+    if (this.pending()) return false;
     if (this.dirty() && ask) this.#ask();
     else this.leaving.set(false);
     return !this.dirty();
