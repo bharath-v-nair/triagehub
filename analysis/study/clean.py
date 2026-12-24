@@ -76,8 +76,8 @@ def _settling(v: pd.DataFrame) -> pd.Series:
     day = pd.to_datetime(v["day"])
     # Every period starts on the same day at all sites, so the first day seen anywhere in the period is its start.
     starts = day.groupby(v["period"]).min()
-    switch = v[v["app"] == 1].groupby("site")["period"].min().map(starts)
-    since = (day - pd.to_datetime(v["site"].map(switch))).dt.days  # to_datetime: with no switch at all, the map has no dates
+    first_period = v["period"].where(v["app"] == 1).groupby(v["site"]).transform("min")
+    since = (day - pd.to_datetime(first_period.map(starts))).dt.days
     return (v["app"] == 1) & (since < SETTLING_DAYS)
 
 
