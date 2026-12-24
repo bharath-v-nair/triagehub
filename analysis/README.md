@@ -15,8 +15,9 @@ python3.13 -m venv .venv
 | Path | What |
 |---|---|
 | `freeze/` | The data freeze of the final analysis, as the application gave it out: all 8 periods of the planned study, 1 in 20 visits. `visits.csv` is stored compressed; its SHA-256 is of the plain file |
-| `study/` | `freeze` checks the hashes, `clean` applies the counting rules, `model` holds the statistics, `results` collects every number |
+| `study/` | `freeze` checks the hashes, `clean` applies the counting rules, `model` holds the statistics, `results` collects every number, `report` writes the report |
 | `results/results.json` | The output. A test builds it again from the freeze and compares |
+| `results/report.html` | The study report, made from the two result files. Open it in a browser; print it for A4 pages |
 | `results/method.json` | The score of the method on generated trials with a known answer ([what it shows](../docs/research/method-check.md)) |
 
 The demo data covers the whole planned study, so its days run to 25 February 2027. To make a new freeze (Docker needed), run the application with its clock set after the last day, then the analysis:

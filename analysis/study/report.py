@@ -41,7 +41,7 @@ def table(head: list[str], rows: list[list[str]], caption: str, numbers_from: in
 
 def forest(rows: list[tuple[str, dict]], label: str) -> str:
     """Ratios with their intervals on one logarithmic axis. The table beside it holds the same numbers."""
-    names, width, line = 250, 680, 24
+    names, width, line = 300, 680, 24
     low = min([0.35] + [r["low"] or r["ratio"] for _, r in rows]) * 0.97
     high = max([1.1] + [r["high"] or r["ratio"] for _, r in rows]) * 1.03
     bottom = line * len(rows) + 6
@@ -72,7 +72,7 @@ def histogram(score: dict) -> str:
     marks = "".join(f'<text class="tick" x="{(s - first) * size:.1f}" y="{height + 16}">{s / 100:.2f}</text>' for s in range(first + 1, last) if s % 2 == 0)
     true = (score["plantedRatio"] * 100 - first) * size
     return (f'<svg viewBox="0 0 680 {height + 22}" role="img" aria-label="Ratios found in {score["trials"]} generated trials, around the true ratio">'
-            f'{bars}<line class="one" x1="{true:.1f}" x2="{true:.1f}" y1="0" y2="{height}"/>{marks}</svg>')
+            f'{bars}<line class="true" x1="{true:.1f}" x2="{true:.1f}" y1="0" y2="{height}"/>{marks}</svg>')
 
 
 def headline(main: dict) -> str:
@@ -87,9 +87,29 @@ def headline(main: dict) -> str:
 
 
 def spread(rows: list[dict]) -> str:
-    ratios = [r["ratio"] for r in rows]
-    clear = all(r["high"] is None or r["high"] < 1 for r in rows)
-    return f"Every ratio is between {min(ratios):.3f} and {max(ratios):.3f}" + (", and no interval reaches 1." if clear else ". At least one interval reaches 1, which means no clear difference.")
+    ratios, intervals = [r["ratio"] for r in rows], [(r["low"], r["high"]) for r in rows if r["low"] is not None]
+    text = f"Every ratio is between {min(ratios):.3f} and {max(ratios):.3f}"
+    if holding := sum(low <= 1 <= high for low, high in intervals):
+        return f"{text}. {holding} of {len(intervals)} intervals hold 1, which means no clear difference."
+    if all(high < 1 for _, high in intervals):
+        return f"{text}, and every interval is under 1."
+    if all(low > 1 for low, _ in intervals):
+        return f"{text}, and every interval is over 1."
+    return f"{text}. Some intervals are under 1 and some are over 1."
+
+
+def check_title(row: dict, main: dict) -> str:
+    """S3 to S5 leave visits out. When there were none, the check repeats the main result and proves nothing."""
+    nothing = row["code"] in ("S3", "S4", "S5") and row["visits"] == main["visits"]
+    return f"{row['code']} {row['title']}" + (" (none to leave out)" if nothing else "")
+
+
+def others(secondary: list[dict]) -> str:
+    compared = [s for s in secondary if s.get("p") is not None]
+    clear = [s["title"].lower() for s in compared if s["p"] < 0.05]
+    if not compared:
+        return "None of the other outcomes could be compared."
+    return f"A clear difference in: {', '.join(clear)}." if clear else f"No clear difference in the {len(compared)} other outcomes that could be compared."
 
 
 def wedge(cells: list[dict]) -> tuple[str, str]:
@@ -124,14 +144,15 @@ def outcome(row: dict) -> list[str]:
 
 def build(results: dict, method: dict) -> str:
     main, freeze, flow = results["main"], results["freeze"], {f["code"]: f for f in results["flow"]}
-    checks = [("Main result", main)] + [(f"{s['code']} {s['title']}", s) for s in results["sensitivity"]]
+    checks = [("Main result", main)] + [(check_title(s, main), s) for s in results["sensitivity"]]
     groups = [(f"{g['group']}: {g['level']}", g) for g in results["subgroups"]]
     s1 = next(s for s in results["sensitivity"] if s["code"] == "S1")
     grid, grid_text = wedge(results["cells"])
-    clear = [s["title"].lower() for s in results["secondary"] if s.get("p") is not None and s["p"] < 0.05]
-    other = f"A clear difference in: {', '.join(clear)}." if clear else "None of the other outcomes shows a clear difference."
-    died = next((e for e in results["endings"] if e["level"] == "died_in_ed"), {"control": 0, "triagehub": 0})
     effect, fresh, none = method["effect"], method["fresh"], method["noEffect"]
+    other = others(results["secondary"])
+    carried = [h["coverage"]["percent"] for h in method["harder"] if h["carry"] > 0]
+    biased = abs(fresh["bias"]) > 2 * fresh["biasError"]
+    died = next((e for e in results["endings"] if e["level"] == "died_in_ed"), {"control": 0, "triagehub": 0})
     kept = {"freeze", "study", "main"}
     quality = results["quality"]
     power = {r["share"]: r for r in method["power"]["rows"] if r["cellSd"] == min(x["cellSd"] for x in method["power"]["rows"])}
@@ -206,7 +227,7 @@ def build(results: dict, method: dict) -> str:
 {flow_table}
 <h3>Main result</h3>
 <p>{headline(main)} {spread([r for _, r in checks])}</p>
-<figure>{forest(checks, "Ratio and 95% interval of the main result and of each check")}<figcaption>Ratio of the times with its 95% interval. The line at 1 means no difference.</figcaption></figure>
+<figure>{forest(checks, "Ratio and 95% interval of the main result and of each check")}<figcaption>Ratio of the times with its 95% interval. The line at 1 means no difference. S2 gives no interval, and it assumes a random order of the hospitals, which this data does not have.</figcaption></figure>
 {check_table}
 <h3>By hospital and period</h3>
 <p>{grid_text}</p>
@@ -234,7 +255,7 @@ def build(results: dict, method: dict) -> str:
 
 <section>
 <h2>4. Data quality</h2>
-<p>{n(quality['queries'])} questions about doubtful values went to the hospitals. {open_queries}</p>
+<p>{n(quality['queries'])} data queries about doubtful values were raised. {open_queries}</p>
 {fault_table}
 </section>
 
@@ -243,7 +264,8 @@ def build(results: dict, method: dict) -> str:
 <p>The same analysis ran on whole generated trials with a known answer. About 95% of its intervals should hold that answer, and about 5% of the trials with no effect should look significant.</p>
 {method_table}
 <figure>{histogram(effect)}<figcaption>The ratio that the main model found in each of the {effect['trials']} trials with the effect. The line is the true ratio, {effect['plantedRatio']:.3f}.</figcaption></figure>
-<p>The main model found a mean ratio of {fresh['meanRatio']:.3f} in the second set, where the truth is {fresh['plantedRatio']:.3f}. This small error comes from the fixed order of the hospitals. Check S1 compares each hospital only with itself and found {fresh['s1']['meanRatio']:.3f}. On the data of this report, S1 gives {s1['ratio']:.3f} ({interval(s1)}).</p>
+<p>The main model found a mean ratio of {fresh['meanRatio']:.3f} in the second set, where the truth is {fresh['plantedRatio']:.3f}. {"This small error is more than chance. It comes from the fixed order of the hospitals. " if biased else ""}Check S1 compares each hospital only with itself and found {fresh['s1']['meanRatio']:.3f}. On the data of this report, S1 gives {s1['ratio']:.3f} ({interval(s1)}).</p>
+<p>When a good or bad month of a hospital carries over to the next one, only {min(carried):.1f}% to {max(carried):.1f}% of the intervals hold the answer, not 95%.</p>
 <p>With this design and this number of visits, the smallest effect that the study finds with 80% power is a ratio of about {small['smallest']:.2f}. This comes from {method['power']['simulations']:,} simulated studies for each case.</p>
 </section>
 
@@ -253,7 +275,7 @@ def build(results: dict, method: dict) -> str:
 <li><b>The data is generated</b> with nearly the shape that the model assumes. A real hospital can be different.</li>
 <li><b>The order of the hospitals is fixed.</b> A real study must draw it at random.</li>
 <li><b>Seven hospitals are few.</b> One unusual hospital weighs a lot.</li>
-<li><b>The data keeps 1 in 20 visits,</b> so rare events cannot be compared.</li>
+<li><b>The data keeps a small sample of the visits,</b> so rare events cannot be compared.</li>
 <li><b>Re-triage on time cannot be reported,</b> because the freeze does not hold the times when a re-triage was due.</li>
 <li><b>The effect in the data is the same everywhere</b> and does not grow or fade. A real one might.</li>
 </ul>
@@ -307,11 +329,11 @@ th{font-weight:600;vertical-align:bottom}.n{text-align:right;padding:5px 0 5px 1
 .control{background:var(--paper)}.triagehub{background:var(--app);color:var(--app-ink)}.key{padding:1px 8px;margin-left:6px}
 figure{margin:16px 0}figcaption{color:var(--soft);font-size:.88rem}
 svg{display:block;width:100%;height:auto;font-size:13px;fill:var(--ink)}
-svg .one{stroke:var(--soft)}svg .reach{stroke:var(--app);stroke-width:2}svg circle,svg rect{fill:var(--app)}svg .tick{text-anchor:middle;fill:var(--soft)}
+svg .one{stroke:var(--soft)}svg .true{stroke:var(--ink);stroke-width:3}svg .reach{stroke:var(--app);stroke-width:2}svg circle,svg rect{fill:var(--app)}svg .tick{text-anchor:middle;fill:var(--soft)}
 footer{position:fixed;inset:auto 0 0;padding:6px;text-align:center;font-size:.88rem;font-weight:600;background:var(--tint)}
 @media (max-width:640px){body{padding:20px 16px 56px}h1{font-size:1.6rem}dl div{grid-template-columns:1fr;gap:0}table{display:block;overflow-x:auto}}
 @page{size:A4;margin:18mm 18mm 20mm;@bottom-left{content:"Demonstration on demo data";font:600 9pt sans-serif}@bottom-right{content:counter(page) " / " counter(pages);font:9pt sans-serif}}
 @media print{body{max-width:none;padding:0;font-size:10.5pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}footer{display:none}
 .cover{min-height:235mm;padding-top:40mm}.summary h2{margin-top:0}.cover,.summary{break-after:page}
-h2,h3,caption{break-after:avoid}figure,tr,li{break-inside:avoid}thead{display:table-header-group}}
+h2,h3,caption{break-after:avoid}h3+p{break-after:avoid}figure,tr,li,table,section:last-of-type{break-inside:avoid}h2{margin-top:32px}h3{margin-top:20px}thead{display:table-header-group}}
 """
