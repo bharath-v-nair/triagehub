@@ -104,6 +104,7 @@ describe('PracticeCommands', () => {
 
   it.each([
     [401, 'unauthenticated', 'Signed out', 'Sign in again to go on.'],
+    [500, 'internal', 'Something failed', 'The server had a problem. Try again.'],
     [
       409,
       'no_rule_version',

@@ -16,6 +16,7 @@ export const BY_PERSON = { headers: { 'X-User-Activity': '1' } };
 /** Why a request failed: only a request that got no answer is the network's fault. */
 export function whyNot(err: unknown, offline: string): string {
   if (!(err instanceof HttpErrorResponse) || err.status === 0) return offline;
+  if (err.status >= 500) return 'The server had a problem. Try again.';
   return failureText(err).replace(/[^.]$/, '$&.');
 }
 
