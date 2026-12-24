@@ -106,7 +106,7 @@ dd .hint {
 }
 .says.last {
   padding: 12px 16px;
-  border-top: 1px solid var(--border);
+
 }
 .scroll {
   position: relative;
