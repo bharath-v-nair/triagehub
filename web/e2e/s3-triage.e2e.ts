@@ -498,7 +498,7 @@ test.describe('S3 triage', () => {
     await row.click();
     await pulse.fill('84');
     await page.getByRole('button', { name: 'Lock / Switch user' }).click();
-    await expect(page).toHaveURL(/\/signin/);
+    await expect(page.getByRole('heading', { name: 'Locked · patient data hidden' })).toBeVisible();
     expect(asked).toHaveLength(3);
   });
 
