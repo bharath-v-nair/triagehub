@@ -62,10 +62,13 @@ namespace TriageHub.Modules.Handover.Internal.Migrations
         }
 
         /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder) =>
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
             migrationBuilder.Sql("""
                 drop table handover.item_closed, handover.open_item, handover.sheet;
                 drop function handover.refuse_change();
                 """);
+            migrationBuilder.RevokeSchemaFromRuntimeRoles("handover");
+        }
     }
 }

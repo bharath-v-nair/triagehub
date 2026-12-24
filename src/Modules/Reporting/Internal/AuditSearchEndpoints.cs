@@ -22,7 +22,7 @@ internal static class AuditSearchEndpoints
     /// <summary>The kinds of action to choose from. Every action in the code belongs to exactly one (tested).</summary>
     internal static readonly IReadOnlyDictionary<string, string> Kinds = new Dictionary<string, string>
     {
-        ["changed"] = @"^(insert|update|delete|paper\.(form_entered|second_entry|settled|same_content)|report\.forwarded|safety\.(comment|reviewing|closed|reopened)|patient\.(identity_linked|identity_unlinked|uhid_linked)|sync_conflict\.resolved|safety\.reported)$",
+        ["changed"] = @"^(insert|update|delete|paper\.(form_entered|second_entry|settled|same_content)|report\.forwarded|safety\.(comment|reviewing|closed|reopened)|patient\.(identity_linked|identity_unlinked|uhid_linked)|sync_conflict\.resolved|safety\.reported|handover\.approved)$",
         ["opened"] = @"^((record|timeline)\.view|report\.opened)$",
         ["searched"] = @"^(patient\.(search|exact_lookup)|timeline\.search|audit\.search)$",
         ["signed_in"] = @"^session\.(sign_in|sign_out|lock|resume|pin_confirmed)$",
