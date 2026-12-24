@@ -4316,14 +4316,15 @@ components:
       properties:
         cases: { type: array, items: { $ref: '#/components/schemas/PracticeCase' } }
         lastCheck:
+          type: object
           nullable: true
           allOf: [{ $ref: '#/components/schemas/NetworkCheck' }]
-        canCheck: { type: boolean, description: This is a desk, tablet or workstation }
+        canCheck: { type: boolean, description: 'This is a desk, tablet or workstation' }
     PracticeResult:
       type: object
       required: [passed, chosenZone, expectedZone, firedRules, differences]
       properties:
-        passed: { type: boolean, description: The expected zone, and every reading and finding as given }
+        passed: { type: boolean, description: 'The expected zone, and every reading and finding as given' }
         chosenZone: { type: string, enum: [red, yellow, green] }
         expectedZone: { type: string, enum: [red, yellow, green] }
         firedRules: { type: array, items: { type: string } }
