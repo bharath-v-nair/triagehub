@@ -43,6 +43,7 @@ public static class PlatformRegistration
         }
 
         services.AddModuleDbContext<PlatformDbContext>(PlatformDbContext.Schema);
+        services.AddExceptionHandler<DatabaseUnavailableHandler>();
         services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
             context.ProblemDetails.Extensions["traceId"] = Activity.Current?.Id ?? context.HttpContext.TraceIdentifier);
         return services;
@@ -70,6 +71,6 @@ public static class PlatformRegistration
         options.ForwardedHeaders = proxies.Length + networks.Length == 0 ? ForwardedHeaders.None : ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     }
 
-    /// <summary>RFC 9457 problem details for unhandled exceptions (no exception text) and for empty error responses such as 404.</summary>
+    /// <summary>RFC 9457 problem details for unhandled exceptions (no exception text; 503 for a lost database connection, else 500) and for empty error responses such as 404.</summary>
     public static IApplicationBuilder UsePlatformErrors(this IApplicationBuilder app) => app.UseExceptionHandler().UseStatusCodePages();
 }
