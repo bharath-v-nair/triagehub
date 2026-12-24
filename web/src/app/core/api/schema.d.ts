@@ -5365,7 +5365,7 @@ export interface paths {
         put?: never;
         /**
          * Ask a site about one record that a check finds (ADR 0033)
-         * @description Data analyst or biostatistician. The server takes the doubtful value from the copy. 409 when an unfinished query asks the same.
+         * @description Data analyst or biostatistician. The server takes the doubtful value from the copy. 409 when an unfinished query asks the same, when a paper form still waits for its second entry, or when its two entries differ and the question is about something else.
          */
         post: {
             parameters: {
@@ -6070,7 +6070,12 @@ export interface components {
         SiteDataQueryList: {
             queries: {
                 query: components["schemas"]["DataQuery"];
+                /** @description Null for a paper form */
                 token: string | null;
+                /** @description The number written on the paper form; null for an app visit */
+                formNo: string | null;
+                /** Format: date */
+                day: string | null;
                 /** Format: date-time */
                 arrivedAt: string | null;
                 /**
@@ -6134,8 +6139,13 @@ export interface components {
                 researchId: string;
                 /** Format: uuid */
                 siteId: string;
-                /** Format: date-time */
-                arrivedAt: string;
+                /** Format: date */
+                day: string;
+                /**
+                 * Format: date-time
+                 * @description Null when a paper form has no arrival time
+                 */
+                arrivedAt: string | null;
                 /** @description The doubtful value as text; null when it is missing */
                 value: string | null;
             }[];

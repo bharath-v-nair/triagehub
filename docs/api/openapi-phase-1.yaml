@@ -2396,7 +2396,7 @@ paths:
     post:
       tags: [Research]
       summary: 'Ask a site about one record that a check finds (ADR 0033)'
-      description: Data analyst or biostatistician. The server takes the doubtful value from the copy. 409 when an unfinished query asks the same.
+      description: Data analyst or biostatistician. The server takes the doubtful value from the copy. 409 when an unfinished query asks the same, when a paper form still waits for its second entry, or when its two entries differ and the question is about something else.
       requestBody:
         required: true
         content:
@@ -2955,10 +2955,12 @@ components:
           type: array
           items:
             type: object
-            required: [query, token, arrivedAt, triagedAt]
+            required: [query, token, formNo, day, arrivedAt, triagedAt]
             properties:
               query: { $ref: '#/components/schemas/DataQuery' }
-              token: { type: string, nullable: true }
+              token: { type: string, nullable: true, description: Null for a paper form }
+              formNo: { type: string, nullable: true, description: The number written on the paper form; null for an app visit }
+              day: { type: string, format: date, nullable: true }
               arrivedAt: { type: string, format: date-time, nullable: true }
               triagedAt: { type: string, format: date-time, nullable: true, description: The saved triage time when the question is about it }
     RaiseDataQuery:
@@ -3031,11 +3033,12 @@ components:
           type: array
           items:
             type: object
-            required: [researchId, siteId, arrivedAt, value]
+            required: [researchId, siteId, day, arrivedAt, value]
             properties:
               researchId: { type: string, format: uuid }
               siteId: { type: string, format: uuid }
-              arrivedAt: { type: string, format: date-time }
+              day: { type: string, format: date }
+              arrivedAt: { type: string, format: date-time, nullable: true, description: Null when a paper form has no arrival time }
               value: { type: string, nullable: true, description: The doubtful value as text; null when it is missing }
     ReportingCopy:
       type: object

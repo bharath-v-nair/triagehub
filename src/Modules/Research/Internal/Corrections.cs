@@ -30,6 +30,7 @@ internal static class Corrections
                  max(new_value) filter (where field = 'heart_rate') as heart_rate,
                  max(new_value) filter (where field = 'systolic_bp') as systolic_bp,
                  max(new_value) filter (where field = 'triaged_at') as triaged_at,
+                 max(new_value) filter (where field = 'arrived_at') as arrived_at,
                  array_agg(field) filter (where answer = 'not_available') as unknown,
                  bool_or(field = 'phone_reason') as phone_reason,
                  bool_or(field = 'override_reason') as override_reason,
@@ -37,14 +38,15 @@ internal static class Corrections
             from last group by research_id),
         done as (
           select research_id, coalesce(array_agg(distinct code) filter (where code <> ''), array[]::text[]) as checks
-            from given q
+            from (select * from given where check_code <> 'paper_entries_differ') q
             cross join lateral (values
               -- A corrected time can still be before the arrival: the check itself decides again.
               (case when q.check_code <> 'triage_before_arrival' or q.answer <> 'corrected' then q.check_code else '' end),
               (case when q.answer = 'not_available' then replace(q.check_code, '_impossible', '_missing') else '' end)) c (code)
            group by research_id)
         update analytics.research_visit v
-           set temperature_c = case when 'temperature_c' = any (f.unknown) then null else coalesce(f.temperature_c::numeric, v.temperature_c) end,
+           set arrived_at = coalesce(f.arrived_at::timestamptz, v.arrived_at),
+               temperature_c = case when 'temperature_c' = any (f.unknown) then null else coalesce(f.temperature_c::numeric, v.temperature_c) end,
                respiratory_rate = case when 'respiratory_rate' = any (f.unknown) then null else coalesce(f.respiratory_rate::numeric, v.respiratory_rate) end,
                spo2 = case when 'spo2' = any (f.unknown) then null else coalesce(f.spo2::numeric, v.spo2) end,
                heart_rate = case when 'heart_rate' = any (f.unknown) then null else coalesce(f.heart_rate::numeric, v.heart_rate) end,

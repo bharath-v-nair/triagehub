@@ -6,7 +6,7 @@ using Npgsql;
 namespace TriageHub.Integration.Tests;
 
 /// <summary>The paper forms of the control period (ADR 0045). Every test has a hospital of its own, on paper from 1 Jul to 30 Sep 2026.</summary>
-public sealed class PaperFormTests(SessionEnvironment env) : IClassFixture<SessionEnvironment>
+public sealed partial class PaperFormTests(SessionEnvironment env) : IClassFixture<SessionEnvironment>
 {
     private const string Forms = "/api/v1/paper/forms";
     private const string RuleVersion1 = "01930000-0010-7000-8000-000000000001";
@@ -78,9 +78,7 @@ public sealed class PaperFormTests(SessionEnvironment env) : IClassFixture<Sessi
         var (site, desk) = await SiteWithDeskAsync();
         await SwitchAsync(site, "2026-09-10", "pending");
         await AddAsync(desk, "1", new JsonObject { ["day"] = "2026-09-20" });
-        await Sql.ExecuteAsync(env.Database.Superuser, $"""
-            update trial.schedule_change set status = 'approved', decided_by = '{Guid.CreateVersion7()}', decided_by_name = 'Test PI', decided_at = now() where site_id = '{site}'
-            """);
+        await ApproveAsync(site);
         Assert.Equal("not_paper_period", await Browser.CodeAsync(await PostAsync(desk, "2", new JsonObject { ["day"] = "2026-09-10" })));
         await AddAsync(desk, "3", new JsonObject { ["day"] = "2026-09-09" });
         var period = (await Browser.JsonAsync(await desk.GetAsync(Forms))).GetProperty("period");
@@ -354,13 +352,13 @@ public sealed class PaperFormTests(SessionEnvironment env) : IClassFixture<Sessi
         return browser;
     }
 
-    private async Task<Guid> NewSiteAsync(bool control = true)
+    private async Task<Guid> NewSiteAsync(bool control = true, string until = "2026-09-30")
     {
         var id = Guid.CreateVersion7();
         await Sql.ExecuteAsync(env.Database.Superuser, $"""
             insert into trial.site (id, code, name, is_lead, timezone) values ('{id}', 'T{id.ToString("N")[20..]}', 'Test site', false, 'Asia/Kolkata');
             insert into trial.site_mode_period (site_id, period_index, planned_mode, planned_starts_on, planned_ends_on, is_synthetic) values
-              ('{id}', 0, '{(control ? "control" : "training")}', '2026-07-01', '2026-09-30', true), ('{id}', 1, 'triagehub', '2026-10-01', '2027-06-30', true);
+              ('{id}', 0, '{(control ? "control" : "training")}', '2026-07-01', '{until}', true), ('{id}', 1, 'triagehub', date '{until}' + 1, '2027-06-30', true);
             insert into rules.site_rule_rollout (site_id, rule_version_id, effective_from) values ('{id}', '{RuleVersion1}', '2026-01-01+05:30');
             """);
         return id;

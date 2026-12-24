@@ -16,9 +16,9 @@
         <li [attr.data-query]="q.query.id">
           <div class="visit">
             <span class="visit-id">
-              <span class="token num">{{ q.token ?? '–' }}</span>
-              @if (q.arrivedAt) {
-                <span class="hint">{{ dayTime(q.arrivedAt) }}</span>
+              <span class="token num">{{ paperName(q) }}</span>
+              @if (visitTime(q); as time) {
+                <span class="hint">{{ time }}</span>
               }
             </span>
             <span class="what">
@@ -40,7 +40,7 @@
                 type="button"
                 class="btn btn-outline"
                 [attr.data-answer]="q.query.id"
-                [attr.aria-label]="'Answer for token ' + q.token"
+                [attr.aria-label]="'Answer for ' + (q.formNo ? '' : 'token ') + paperName(q)"
                 (click)="start(q.query.id)"
               >
                 Answer
@@ -126,9 +126,9 @@
           <li>
             <div class="visit">
               <span class="visit-id">
-                <span class="token num">{{ q.token ?? '–' }}</span>
-                @if (q.arrivedAt) {
-                  <span class="hint">{{ dayTime(q.arrivedAt) }}</span>
+                <span class="token num">{{ paperName(q) }}</span>
+                @if (visitTime(q); as time) {
+                  <span class="hint">{{ time }}</span>
                 }
               </span>
               <span class="what">

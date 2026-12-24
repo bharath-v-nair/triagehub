@@ -61,3 +61,22 @@ def test_late_settling_age_and_time_of_day(visit):
     assert data["settling"].tolist() == [False, False, True, True, False]
     assert data["age_group"].tolist()[:2] == ["under 15", "60 and over"] and pd.isna(data["age_group"].iloc[4])
     assert data["time_of_day"].tolist()[3] == "night"
+
+
+def test_a_paper_visit_without_an_arrival_time_stays_in_the_study_set_and_has_its_own_step(visit):
+    data, flow = study_set(pd.DataFrame([visit(), visit(source="paper", arrived_at=None), visit(source="paper", arrived_at=None, triaged_at=None)]))
+    counts = {step["code"]: step["total"] for step in flow}
+    assert (counts["study"], counts["no_arrival_time"], counts["no_time"], counts["main"]) == (3, 2, 0, 1)
+    assert data["minutes"].notna().tolist() == [True, False, False] and data["time_of_day"].notna().tolist() == [True, False, False]
+    assert "no_arrival_time" not in {step["code"] for step in study_set(pd.DataFrame([visit()]))[1]}
+
+
+def test_a_paper_form_is_never_late(visit):
+    late = {"received_at": "2026-07-09T10:00:00+05:30"}
+    data, _ = study_set(pd.DataFrame([visit(**late), visit(**late, source="paper")]))
+    assert data["late"].tolist() == [True, False]
+
+
+def test_a_freeze_from_before_the_paper_forms_has_app_visits_only(visit):
+    data, _ = study_set(pd.DataFrame([visit()]).drop(columns="source"))
+    assert data["source"].tolist() == ["app"]

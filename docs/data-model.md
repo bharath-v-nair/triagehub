@@ -119,7 +119,7 @@ Schema `research`, owned by the Research module (`ResearchDbContext`, migration 
 
 | Table | Columns | Notes |
 |---|---|---|
-| `analytics.research_visit` **[site]** | one de-identified row per arrival, all sites | rebuilt nightly and on demand by the system role; read only by `triagehub_analyst` under the all-sites scope; no grant for the app role |
+| `analytics.research_visit` **[site]** | one de-identified row per arrival and per paper form of the paper period (`source` = app or paper), all sites | rebuilt nightly and on demand by the system role; read only by `triagehub_analyst` under the all-sites scope; no grant for the app role |
 | `research.pseudonym` | source_id (PK), kind (visit, person), research_id (random, unique) | the linkage key: system role only; never updated or deleted |
 | `research.refresh_run` | id, reason (nightly, manual), requested_by, started_at, finished_at, row_count | append-only |
 | `research.data_query` **[site]** | research_id, triage_id, check_code, field, old_value, question, status (open, answered, closed), answer, new_value, who and when for each step | one unfinished query per record and check; the site answers under its own scope; the system role raises, returns and closes for the analyst; never deleted |
