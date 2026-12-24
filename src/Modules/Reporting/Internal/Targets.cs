@@ -13,14 +13,12 @@ internal static class Targets
     public static int? Doctor(string? zone) => zone switch { "red" => 10, "yellow" => 30, "green" => 120, _ => null };
 
     /// <summary>
-    /// The zone a wait is measured against: the more urgent of the zone given and the zone of the rules (ADR 0019 §5).
+    /// The zone a wait is measured against: the most urgent of the zone given and what the rules said on the device and on the
+    /// server (ADR 0019 §5).
     /// "Incomplete" rules mean Yellow at least (ADR 0023), so missing data never gives a patient more time.
     /// </summary>
-    public static string? Measured(string? given, string? rules)
-    {
-        var other = rules == "incomplete" ? "yellow" : rules;
-        return Rank(other) < Rank(given) ? other : given;
-    }
+    public static string? Measured(string? given, params IEnumerable<string?> rules) =>
+        rules.Select(r => r == "incomplete" ? "yellow" : r).Prepend(given).MinBy(Rank);
 
     /// <summary>Whole minutes, as the board counts them: a clock difference never gives a negative wait.</summary>
     public static int Minutes(DateTimeOffset from, DateTimeOffset to) => Math.Max(0, (int)Math.Floor((to - from).TotalMinutes));

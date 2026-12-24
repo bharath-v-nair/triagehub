@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.Modules.Reporting.Internal;
+using TriageHub.Modules.Triage.Contracts;
 using TriageHub.Synthetic;
 
 namespace TriageHub.Integration.Tests;
@@ -11,11 +14,14 @@ public sealed class HospitalTests(SessionEnvironment env) : IClassFixture<Sessio
     private static readonly DateTimeOffset Now = new(2026, 11, 10, 14, 0, 0, TimeSpan.FromHours(5.5));
     private const string Today = "a.arrived_at >= '2026-11-10T00:00+05:30' and a.arrived_at < '2026-11-11T00:00+05:30' and not a.is_training";
 
+    // Loaded once, by whichever test needs it first.
+    private readonly Lazy<Task> _loaded = new(() => LoadOnceAsync(env));
+
     [Fact]
     public async Task The_manager_sees_the_own_hospital_with_figures_that_match_the_rows()
     {
         env.Clock.Now = Now.ToUniversalTime();
-        await Outputs.LoadAsync(Parameters.Load(), "demo", 11, Now, env.Database.System, poolSize: 2);
+        await _loaded.Value;
         var body = await Browser.JsonAsync(await (await SignedInAsync("HospitalManager")).GetAsync("/api/v1/hospital/today"));
 
         Assert.Equal("S01", body.GetProperty("siteCode").GetString());
@@ -46,10 +52,9 @@ public sealed class HospitalTests(SessionEnvironment env) : IClassFixture<Sessio
 
         // Everyone who is here is in one of the groups.
         var now = body.GetProperty("now");
-        var open = await CountAsync($"triage.arrival_state s join registration.arrival a on a.id = s.arrival_id where a.site_id = '{SessionEnvironment.Site1}' and s.status <> 'closed'");
+        var open = await CountAsync($"registration.arrival a left join triage.arrival_state s on s.arrival_id = a.id where a.site_id = '{SessionEnvironment.Site1}' and coalesce(s.status, '') <> 'closed'");
         var grouped = now.GetProperty("zones").EnumerateArray().Sum(z => Number(z, "here"));
-        Assert.Equal(Number(now, "open"), grouped);
-        Assert.True(grouped + Number(now, "awaitingDeathConfirmation") + Number(now, "openOver24h") >= open);
+        Assert.Equal(open, grouped + Number(now, "awaitingDeathConfirmation") + Number(now, "deceased") + Number(now, "openOver24h"));
         Assert.DoesNotContain("arrivalId", body.GetRawText(), StringComparison.Ordinal);
         Assert.DoesNotContain("token", body.GetRawText(), StringComparison.OrdinalIgnoreCase);
     }
@@ -64,6 +69,78 @@ public sealed class HospitalTests(SessionEnvironment env) : IClassFixture<Sessio
     [Fact]
     public async Task A_central_role_has_no_own_hospital() =>
         Assert.Equal(HttpStatusCode.Forbidden, (await (await env.CentralAsync("Coordinator")).GetAsync("/api/v1/hospital/today")).StatusCode);
+
+    [Fact]
+    public async Task A_late_offline_first_triage_and_the_zone_of_the_server_count_in_the_figures()
+    {
+        await _loaded.Value;
+        // A seen Green patient of today whose device and server rules agreed, with one triage.
+        var arrival = await env.ScalarAsync($"""
+            select a.id from registration.arrival a join triage.triage t on t.arrival_id = a.id join triage.arrival_state s on s.arrival_id = a.id
+             where a.site_id = '{SessionEnvironment.Site1}' and {Today} and t.confirmed_zone = 'green' and s.first_doctor_at is not null
+               and (select count(*) from triage.triage n where n.arrival_id = a.id) = 1 limit 1
+            """);
+        var columns = await env.ScalarAsync("""
+            select string_agg(quote_ident(column_name), ', ') from information_schema.columns
+             where table_schema = 'triage' and table_name = 'triage' and is_generated = 'NEVER' and is_identity = 'NO'
+            """);
+        await Sql.ExecuteAsync(env.Database.Superuser, $"""
+            create temp table late as select * from triage.triage where arrival_id = '{arrival}';
+            update late set id = gen_random_uuid(), seq = 2, clinical_at = clinical_at - interval '1 minute', suggested_zone = 'green', server_zone = 'red';
+            insert into triage.triage ({columns}) select {columns} from late;
+            """);
+
+        await using var scope = env.Api.Services.CreateAsyncScope();
+        var transaction = scope.ServiceProvider.GetRequiredService<RequestTransaction>();
+        await transaction.BeginSystemAsync(TestContext.Current.CancellationToken);
+        var visits = await FiguresQuery.VisitsAsync(transaction, SessionEnvironment.Site1, Now.AddDays(-1), Now.AddDays(1), TestContext.Current.CancellationToken);
+        var at = DateTimeOffset.Parse(await env.ScalarAsync($"select to_char(min(clinical_at) at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') from triage.triage where arrival_id = '{arrival}'"), System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains(visits, v => v.TriagedAt == at && v.ServerZone == "red" && v.RulesZone == "green");
+    }
+
+    [Fact]
+    public void Everyone_here_is_in_one_group_as_on_the_board()
+    {
+        Dictionary<Guid, DateTimeOffset> arrived = [];
+        OpenArrival Patient(double? minutes, string? zone, string[]? rules = null, string? decision = null, bool seen = false, string timer = "on_time", string status = "waiting")
+        {
+            var id = Guid.CreateVersion7();
+            if (minutes is { } m)
+            {
+                arrived[id] = Now.AddMinutes(-m);
+            }
+
+            return new(id, zone, "triaged", status, null, timer, null, null, seen ? Now : null, Decision: decision is null ? null : new(decision, Now.AddMinutes(-50)), RulesZones: rules);
+        }
+
+        const double day = 25 * 60;
+        var now = HospitalEndpoints.Now(
+        [
+            Patient(day, "red"), // a Red is never set aside
+            Patient(day, "green", ["red"]), // nor one that the rules call Red
+            Patient(day, "green"), // set aside: still here?
+            Patient(15, "green", ["green", "red"]), // the server says Red: over the Red target
+            Patient(45, "green", ["incomplete"]), // incomplete counts as Yellow: over 30 minutes
+            Patient(45, "green"), // inside its target
+            Patient(300, "yellow", decision: "admitted_ward", seen: true, timer: "overdue"), // a boarder whose re-triage is late
+            Patient(200, "black", decision: "died_in_ed", seen: true, status: "decided"), // a body is not waiting for triage
+            Patient(5, null, status: "awaiting_death_confirmation"),
+            Patient(60, null, seen: true), // with a doctor before triage: not waiting
+            Patient(12, null),
+            Patient(null, "yellow"), // no arrival time: counts as late
+        ], arrived, Now);
+
+        Assert.Equal((9, 1, 1, 1), (now.Open, now.AwaitingDeathConfirmation, now.Deceased, now.OpenOver24h));
+        Assert.Equal(new HospitalEndpoints.RedNow(3, 2, (int)day), now.Red);
+        Assert.Equal((1, 1, 50), (now.RetriageOverdue, now.WaitingForBed, now.LongestBedWaitMinutes));
+        Assert.Equal(
+        [
+            new("none", 2, 1, 1, 12, 10),
+            new("red", 1, 1, 1, (int)day, 10),
+            new("yellow", 2, 1, 1, null, 30),
+            new("green", 4, 4, 3, (int)day, 120),
+        ], now.Zones);
+    }
 
     [Theory]
     [InlineData("green", "red", "red")]
@@ -105,6 +182,14 @@ public sealed class HospitalTests(SessionEnvironment env) : IClassFixture<Sessio
         var typical = new TypicalDay(28, 24, [.. Enumerable.Repeat(1.0, 24)]);
         Assert.Equal(14.5, typical.By(new TimeSpan(14, 30, 0)));
         Assert.Equal(0, typical.By(TimeSpan.Zero));
+    }
+
+    private static async Task LoadOnceAsync(SessionEnvironment env)
+    {
+        if (await Sql.CountAsync(env.Database.Superuser, "registration.arrival") == 0)
+        {
+            await Outputs.LoadAsync(Parameters.Load(), "demo", 11, Now, env.Database.System, poolSize: 2);
+        }
     }
 
     private static long Number(JsonElement element, string name) => element.GetProperty(name).GetInt64();

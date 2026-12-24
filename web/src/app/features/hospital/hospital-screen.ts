@@ -24,6 +24,8 @@ import {
 } from './hospital';
 
 const REFRESH_MS = 60_000;
+/** Two refreshes missed: a tab that was hidden shows old figures until the next answer. */
+const STALE_MS = 2.5 * REFRESH_MS;
 const hhmm = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-IN', {
     hour: '2-digit',
@@ -50,6 +52,12 @@ export class HospitalScreen {
   protected readonly H = 160;
   protected readonly data = signal<HospitalToday | null>(null);
   protected readonly state = signal<'loading' | 'ok' | 'error' | 'forbidden'>('loading');
+  readonly #loadedAt = signal(0);
+  readonly #clock = signal(Date.now());
+  /** By this device's own clock at the time of loading, so a wrong clock cannot make it look fresh. */
+  protected readonly stale = computed(
+    () => this.state() !== 'ok' || this.#clock() - this.#loadedAt() > STALE_MS,
+  );
   protected readonly head = computed(() => (this.data() ? headline(this.data()!.now) : null));
   protected readonly updated = computed(() => (this.data() ? hhmm(this.data()!.asOf) : ''));
   protected readonly usual = computed(() =>
@@ -85,10 +93,16 @@ export class HospitalScreen {
 
   constructor() {
     void this.refresh();
-    const timer = setInterval(() => {
+    const visible = () => {
+      this.#clock.set(Date.now());
       if (document.visibilityState === 'visible') void this.refresh();
-    }, REFRESH_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    };
+    const timer = setInterval(visible, REFRESH_MS);
+    document.addEventListener('visibilitychange', visible);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', visible);
+    });
   }
 
   protected async refresh(): Promise<void> {
@@ -96,9 +110,13 @@ export class HospitalScreen {
       this.data.set(
         await firstValueFrom(this.#http.get<HospitalToday>(`${API_BASE}/hospital/today`)),
       );
+      this.#loadedAt.set(Date.now());
+      this.#clock.set(Date.now());
       this.state.set('ok');
     } catch (e) {
-      this.state.set(e instanceof HttpErrorResponse && e.status === 403 ? 'forbidden' : 'error');
+      const forbidden = e instanceof HttpErrorResponse && e.status === 403;
+      if (forbidden) this.data.set(null);
+      this.state.set(forbidden ? 'forbidden' : 'error');
     }
   }
 }

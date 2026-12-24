@@ -4,7 +4,7 @@ namespace TriageHub.Modules.Reporting.Internal;
 
 /// <summary>One arrival as the figures need it: times and codes, nothing that identifies a patient or a member of staff.</summary>
 internal sealed record Visit(DateTimeOffset ArrivedAt, bool BroughtDead, string? Zone, string? RulesZone, DateTimeOffset? TriagedAt,
-    DateTimeOffset? DoctorAt, string? Disposition, DateTimeOffset? EndedAt, bool Lwbs);
+    DateTimeOffset? DoctorAt, string? Disposition, DateTimeOffset? EndedAt, bool Lwbs, string? ServerZone = null);
 
 /// <summary>Waits against a target. <see cref="Waiting"/>: not over yet and still inside the target, so neither met nor missed.</summary>
 internal sealed record WaitFigure(int Within, int Over, int Waiting, int? MedianMinutes);
@@ -28,7 +28,7 @@ internal sealed record SiteFigures(int Arrivals, int Triaged, int BroughtDead, i
             {
                 var inZone = alive.Where(v => v.Zone == zone).ToList();
                 return new ZoneFigure(zone, inZone.Count, Targets.Doctor(zone)!.Value,
-                    Wait(inZone.Select(v => (v.ArrivedAt, v.DoctorAt, v.EndedAt, Targets.Doctor(Targets.Measured(v.Zone, v.RulesZone))!.Value)), now));
+                    Wait(inZone.Select(v => (v.ArrivedAt, v.DoctorAt, v.EndedAt, Targets.Doctor(Targets.Measured(v.Zone, v.RulesZone, v.ServerZone))!.Value)), now));
             })],
             visits.Where(v => v.Disposition is not null).GroupBy(v => v.Disposition!).OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count()));
     }
@@ -62,13 +62,14 @@ internal sealed record SiteFigures(int Arrivals, int Triaged, int BroughtDead, i
 internal static class FiguresQuery
 {
     // LWBS as the glossary counts it: confirmed after a hall check, or absconded without a doctor contact (ADR 0026). The first
-    // triage by clinical time, not by receipt: an offline tablet's first triage can arrive after a re-triage.
+    // triage by clinical time, not by receipt: an offline tablet's first triage can arrive after a re-triage. The desk's
+    // brought-dead flag counts until a triage or a doctor's decision says otherwise (ADR 0027 §9).
     private const string VisitRows = """
-        select a.arrived_at, coalesce(a.brought_dead_flag, false) or coalesce(d.kind = 'brought_dead', false),
+        select a.arrived_at, case when d.kind is not null then d.kind = 'brought_dead' else coalesce(a.brought_dead_flag, false) and t.clinical_at is null end,
                t.confirmed_zone, t.suggested_zone, t.clinical_at, s.first_doctor_at, d.kind, coalesce(e.at, d.at),
-               coalesce(e.kind = 'lwbs', false) or coalesce(d.kind = 'absconded' and s.first_doctor_at is null, false)
+               coalesce(e.kind = 'lwbs', false) or coalesce(d.kind = 'absconded' and s.first_doctor_at is null, false), t.server_zone
           from registration.arrival a
-          left join lateral (select f.confirmed_zone, f.suggested_zone, f.clinical_at from triage.triage f
+          left join lateral (select f.confirmed_zone, f.suggested_zone, f.server_zone, f.clinical_at from triage.triage f
                               where f.site_id = a.site_id and f.arrival_id = a.id order by f.clinical_at, f.seq limit 1) t on true
           left join triage.arrival_state s on s.arrival_id = a.id
           left join triage.disposition d on d.arrival_id = a.id
@@ -83,7 +84,7 @@ internal static class FiguresQuery
         List<Visit> visits = [];
         while (await reader.ReadAsync(cancel))
         {
-            visits.Add(new(reader.GetFieldValue<DateTimeOffset>(0), reader.GetBoolean(1), Text(2), Text(3), Time(4), Time(5), Text(6), Time(7), reader.GetBoolean(8)));
+            visits.Add(new(reader.GetFieldValue<DateTimeOffset>(0), reader.GetBoolean(1), Text(2), Text(3), Time(4), Time(5), Text(6), Time(7), reader.GetBoolean(8), Text(9)));
         }
 
         return visits;

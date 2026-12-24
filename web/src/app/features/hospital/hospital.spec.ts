@@ -19,10 +19,12 @@ const zone = (zone: Now['zones'][number]['zone'], over = 0, longest: number | nu
 const now = (over: Partial<Now> = {}): Now => ({
   open: 0,
   zones: [zone('none'), zone('red'), zone('yellow'), zone('green')],
+  red: { over: 0, overByRulesOnly: 0, longestWaitMinutes: null },
   retriageOverdue: 0,
   waitingForBed: 0,
   longestBedWaitMinutes: null,
   awaitingDeathConfirmation: 0,
+  deceased: 0,
   openOver24h: 0,
   ...over,
 });
@@ -33,6 +35,7 @@ describe('the headline names the most urgent thing', () => {
       headline(
         now({
           zones: [zone('none', 5, 90), zone('red', 1, 134), zone('yellow'), zone('green')],
+          red: { over: 1, overByRulesOnly: 0, longestWaitMinutes: 134 },
           retriageOverdue: 2,
         }),
       ),
@@ -40,6 +43,34 @@ describe('the headline names the most urgent thing', () => {
       tone: 'critical',
       title: '1 Red patient has waited over 10 min for a doctor',
       detail: 'Longest wait 2 h 14 · 2 re-triages overdue',
+    }));
+  it('no signs of life comes before a late Red, and never shows as fine', () => {
+    expect(headline(now({ awaitingDeathConfirmation: 1 }))).toEqual({
+      tone: 'critical',
+      title: '1 patient with no signs of life: doctor now',
+      detail: '',
+    });
+    expect(
+      headline(
+        now({
+          awaitingDeathConfirmation: 1,
+          red: { over: 2, overByRulesOnly: 0, longestWaitMinutes: 20 },
+        }),
+      ).detail,
+    ).toBe('2 Red patients have waited over 10 min for a doctor');
+  });
+  it('a Green patient who is Red by the rules is a Red wait', () =>
+    expect(
+      headline(
+        now({
+          zones: [zone('none'), zone('red'), zone('yellow'), zone('green', 1, 15)],
+          red: { over: 1, overByRulesOnly: 1, longestWaitMinutes: 15 },
+        }),
+      ),
+    ).toEqual({
+      tone: 'critical',
+      title: '1 Red patient has waited over 10 min for a doctor',
+      detail: 'Longest wait 15 min · 1 Red by the rules only',
     }));
   it('then any wait past its target, by group', () =>
     expect(
@@ -77,7 +108,7 @@ describe('against a typical day', () => {
     [60, 36, '24 more than usual by this time'],
     [20, 36, '16 fewer than usual by this time'],
     [0, 0, 'About as usual by this time'],
-    [5, null, 'No typical day yet: it needs 7 closed days'],
+    [5, null, 'No typical day yet: too little history'],
   ])('%i against %j', (soFar, typical, text) =>
     expect(againstTypical(a(soFar, typical))).toBe(text),
   );
@@ -85,7 +116,8 @@ describe('against a typical day', () => {
 
 it('a share needs at least one finished wait', () => {
   expect(metShare({ within: 0, over: 0, waiting: 4, medianMinutes: null })).toBeNull();
-  expect(metShare({ within: 2, over: 1, waiting: 0, medianMinutes: 9 })).toBe(67);
+  expect(metShare({ within: 2, over: 1, waiting: 0, medianMinutes: 9 })).toBe(66);
+  expect(metShare({ within: 199, over: 1, waiting: 0, medianMinutes: 9 })).toBe(99);
 });
 
 it('outcomes keep an unknown kind and drop the empty ones', () =>
