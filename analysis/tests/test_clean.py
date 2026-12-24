@@ -39,9 +39,15 @@ def test_left_unseen_needs_no_doctor_contact(visit):
 def test_a_second_registration_within_30_minutes_is_suspected_at_the_same_site_only(visit):
     first = visit(person_id="p")
     rows = [first, visit(person_id="p", arrived_at="2026-07-01T10:30:00+05:30"), visit(person_id="p", arrived_at="2026-07-01T10:10:00+05:30", site="S02"),
-            visit(person_id="p", arrived_at="2026-07-01T11:01:00+05:30")]
+            visit(person_id="p", arrived_at="2026-07-01T11:01:00+05:30"),
+            visit(person_id="p", arrived_at="2026-07-01T11:05:00+05:30", triaged_at="2026-07-01T11:20:00+05:30", resolved_checks="late_entry;duplicate_registration")]
     data, _ = study_set(pd.DataFrame(rows))
-    assert data["suspected_duplicate"].tolist() == [False, True, False, False]
+    assert data["suspected_duplicate"].tolist() == [False, True, False, False, False]
+
+
+def test_a_visit_whose_time_the_hospital_could_not_give_is_still_triaged(visit):
+    data, _ = study_set(pd.DataFrame([visit(triaged_at=None, received_at=None), visit(triaged_at=None, received_at=None, triage_count=0), visit()]))
+    assert data["triaged"].tolist() == [True, False, True]
 
 
 def test_late_settling_age_and_time_of_day(visit):

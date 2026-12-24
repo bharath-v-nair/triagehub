@@ -1,13 +1,13 @@
 {
  "label": "Demonstration on demo data",
- "plan": "1.1",
+ "plan": "1.2",
  "freeze": {
   "number": 1,
   "label": "Final analysis, demo data of the whole planned study",
   "lastDay": "2027-02-25",
   "createdAt": "2027-02-27T04:30:00.0000000+00:00",
   "visits": 13742,
-  "visitsSha256": "bdd3359e7159825caeb93924653162f3ae4b45667f2bedb12e9a21b677d3f9ad"
+  "visitsSha256": "a4271a40278d6178a70a9b94fd32a0aee1ca196943e81c9029782a0b458d9a2f"
  },
  "flow": [
   {
@@ -488,6 +488,7 @@
     "base": 7923,
     "percent": 96.0
    },
+   "allSuspectedDuplicates": false,
    "difference": 0.4,
    "low": -0.9,
    "high": 1.7,
@@ -506,6 +507,7 @@
     "base": 7925,
     "percent": null
    },
+   "allSuspectedDuplicates": true,
    "difference": null,
    "low": null,
    "high": null,
@@ -524,10 +526,16 @@
     "base": 7923,
     "percent": 0.5
    },
+   "allSuspectedDuplicates": false,
    "difference": -0.1,
    "low": -0.6,
    "high": 0.4,
    "p": 0.6611
+  },
+  {
+   "code": "retriage_on_time",
+   "title": "Re-triage on time",
+   "notAvailable": "The data freeze does not hold the times when a re-triage was due."
   }
  ],
  "sensitivity": [
@@ -564,7 +572,7 @@
   {
    "code": "S4",
    "title": "Without suspected duplicates",
-   "visits": 13657,
+   "visits": 13658,
    "ratio": 0.435,
    "low": 0.405,
    "high": 0.468,
@@ -586,7 +594,7 @@
    "title": "Missing times set to a long wait",
    "visits": 13660,
    "ratio": 0.435,
-   "low": 0.404,
+   "low": 0.405,
    "high": 0.468,
    "p": 0.0,
    "df": 41
@@ -596,8 +604,8 @@
    "title": "Effect may differ by hospital",
    "visits": 13658,
    "ratio": 0.435,
-   "low": 0.398,
-   "high": 0.476,
+   "low": 0.399,
+   "high": 0.475,
    "p": 0.0,
    "df": 6
   }
@@ -609,8 +617,8 @@
    "control": 622,
    "triagehub": 919,
    "ratio": 0.436,
-   "low": 0.396,
-   "high": 0.481,
+   "low": 0.397,
+   "high": 0.48,
    "p": 0.0,
    "df": 41
   },
@@ -621,7 +629,7 @@
    "triagehub": 2361,
    "ratio": 0.44,
    "low": 0.406,
-   "high": 0.478,
+   "high": 0.477,
    "p": 0.0,
    "df": 41
   },
@@ -631,7 +639,7 @@
    "control": 3007,
    "triagehub": 4643,
    "ratio": 0.436,
-   "low": 0.402,
+   "low": 0.403,
    "high": 0.473,
    "p": 0.0,
    "df": 41
@@ -643,7 +651,7 @@
    "triagehub": 1302,
    "ratio": 0.425,
    "low": 0.385,
-   "high": 0.47,
+   "high": 0.469,
    "p": 0.0,
    "df": 41
   },
@@ -654,7 +662,7 @@
    "triagehub": 5428,
    "ratio": 0.433,
    "low": 0.402,
-   "high": 0.467,
+   "high": 0.466,
    "p": 0.0,
    "df": 41
   },
@@ -698,7 +706,7 @@
    "triagehub": 1257,
    "ratio": 0.43,
    "low": 0.385,
-   "high": 0.481,
+   "high": 0.48,
    "p": 0.0,
    "df": 41
   },
@@ -736,7 +744,7 @@
    "group": "Sex",
    "level": "male",
    "control": 3123,
-   "triagehub": 4384
+   "triagehub": 4382
   },
   {
    "group": "Sex",
@@ -754,7 +762,7 @@
    "group": "Age",
    "level": "15 to 59",
    "control": 3985,
-   "triagehub": 5430
+   "triagehub": 5428
   },
   {
    "group": "Age",
@@ -772,7 +780,7 @@
    "group": "Way of arrival",
    "level": "walk-in",
    "control": 4019,
-   "triagehub": 5473
+   "triagehub": 5471
   },
   {
    "group": "Way of arrival",
@@ -803,19 +811,13 @@
    "level": "green",
    "control": 3007,
    "triagehub": 4643
-  },
-  {
-   "group": "Zone at first triage",
-   "level": "not triaged",
-   "control": 0,
-   "triagehub": null
   }
  ],
  "endings": [
   {
    "level": "absconded",
    "control": 0,
-   "triagehub": null
+   "triagehub": 0
   },
   {
    "level": "admitted_icu",
@@ -933,7 +935,7 @@
     }
    }
   ],
-  "queries": 48,
+  "queries": 49,
   "openQueries": 0
  }
 }

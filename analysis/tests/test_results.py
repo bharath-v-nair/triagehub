@@ -6,7 +6,7 @@ import pytest
 
 from study import freeze
 from study.clean import study_set
-from study.results import _share, build, hidden, number
+from study.results import _counts, _share, build, hidden, number
 
 ROOT = Path(__file__).parent.parent
 
@@ -35,8 +35,23 @@ def test_every_result_carries_the_label_and_the_hash_of_its_data(results):
 
 def test_no_patient_count_of_one_to_four_is_in_the_results(results):
     shown = [row[g] for table in ("characteristics", "endings") for row in results[table] for g in ("control", "triagehub")]
-    shown += [row[g]["events"] for row in results["secondary"] for g in ("control", "triagehub")]
+    shown += [row[g]["events"] for row in results["secondary"] if "notAvailable" not in row for g in ("control", "triagehub")]
     assert all(n is None or n == 0 or n >= 5 for n in shown)
+
+
+def test_a_hidden_count_cannot_be_found_by_subtraction(results, visit):
+    rows = [visit(sex="male")] * 9 + [visit(sex="female")] * 7 + [visit(sex="other")] * 2 + [visit(site_mode="triagehub", period_index=1)]
+    data, _ = study_set(pd.DataFrame([row | {"research_id": str(i), "person_id": str(i)} for i, row in enumerate(rows)]))
+    assert [row["control"] for row in _counts(data, "sex", ("male", "female", "other"))] == [9, None, None]
+    # The tables of features and of subgroups count the same visits.
+    size = {(row["group"], row["level"]): (row["control"], row["triagehub"]) for row in results["characteristics"]}
+    for row in results["subgroups"]:
+        if row["group"] != "Time of arrival":
+            assert size[row["group"], row["level"]] == (row["control"], row["triagehub"])
+
+
+def test_the_outcome_that_the_freeze_cannot_give_is_named(results):
+    assert "due" in next(row for row in results["secondary"] if row["code"] == "retriage_on_time")["notAvailable"]
 
 
 def test_few_events_give_counts_without_a_model(visit):
