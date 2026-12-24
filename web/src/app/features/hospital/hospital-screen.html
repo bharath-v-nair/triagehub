@@ -49,7 +49,7 @@
         </li>
       }
     </ul>
-    <p class="hint rule">Over target is measured by the rules' zone when that is more urgent.</p>
+    <p class="hint measure">Over target is measured by the rules' zone when that is more urgent.</p>
     <dl class="also">
       <div [class.late]="d.now.retriageOverdue">
         <dt>
@@ -71,27 +71,29 @@
       </div>
     </dl>
     @if (d.now.awaitingDeathConfirmation + d.now.deceased + d.now.openOver24h) {
-      <dl class="also apart">
+      <div class="also apart">
         <p>Not in the {{ d.now.open }}:</p>
-        @if (d.now.awaitingDeathConfirmation) {
-          <div>
-            <dt>No signs of life, doctor to confirm</dt>
-            <dd class="num">{{ d.now.awaitingDeathConfirmation }}</dd>
-          </div>
-        }
-        @if (d.now.deceased) {
-          <div>
-            <dt>Died, still in the ED</dt>
-            <dd class="num">{{ d.now.deceased }}</dd>
-          </div>
-        }
-        @if (d.now.openOver24h) {
-          <div>
-            <dt>Open over 24 h: check if the patient is still here</dt>
-            <dd class="num">{{ d.now.openOver24h }}</dd>
-          </div>
-        }
-      </dl>
+        <dl class="also">
+          @if (d.now.awaitingDeathConfirmation) {
+            <div>
+              <dt>No signs of life, doctor to confirm</dt>
+              <dd class="num">{{ d.now.awaitingDeathConfirmation }}</dd>
+            </div>
+          }
+          @if (d.now.deceased) {
+            <div>
+              <dt>Died, still in the ED</dt>
+              <dd class="num">{{ d.now.deceased }}</dd>
+            </div>
+          }
+          @if (d.now.openOver24h) {
+            <div>
+              <dt>Open over 24 h: check if the patient is still here</dt>
+              <dd class="num">{{ d.now.openOver24h }}</dd>
+            </div>
+          }
+        </dl>
+      </div>
     }
   </section>
 
@@ -146,7 +148,7 @@
         </tbody>
       </table>
     </div>
-    <p class="hint rule">
+    <p class="hint measure">
       By the first zone. Over target is measured by the rules' zone when that is more urgent.
     </p>
     <p class="lwbs">
