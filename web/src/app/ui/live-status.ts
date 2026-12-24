@@ -60,6 +60,13 @@ import { TipButton } from './tip-button';
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    /* On a phone the two mild states show their shape only; offline and unsent work keep their words. */
+    @media (max-width: 600px) {
+      [data-state='connecting'] .words,
+      [data-state='polling'] .words {
+        display: none;
+      }
+    }
     .ls.quiet {
       padding: 0 9px;
       border-color: transparent;
