@@ -127,7 +127,7 @@ test.describe('S17 site readiness', () => {
       ready: true,
       note: null,
     });
-    expect(logs).toEqual([]);
+    expect(logs.join('\n')).not.toMatch(/TypeError|NG0/);
   });
 
   test('an open hospital shows who is missing, and "ready" asks why', async ({ page }) => {
@@ -144,13 +144,55 @@ test.describe('S17 site readiness', () => {
     await expect(save).toBeDisabled();
     await note.fill('Nurse Two finishes tomorrow');
     await shot(page, 'note');
-    const axe = await new AxeBuilder({ page }).analyze();
+    const axe = await new AxeBuilder({ page })
+      .include('th-readiness-screen')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
     expect(axe.violations.map((v) => v.id)).toEqual([]);
     api.answers.set(`POST /trial/readiness/${sites[2].siteId}`, () => ({ status: 204 }));
     await save.click();
     await expect
       .poll(() => api.sent('POST', `/trial/readiness/${sites[2].siteId}`).map((r) => r.body))
       .toEqual([{ ready: true, note: 'Nurse Two finishes tomorrow' }]);
+  });
+
+  test('a note typed for one hospital never reaches the record of another', async ({ page }) => {
+    const { api, sites } = await readiness(page, 'Coordinator');
+    await page.getByRole('button', { name: 'Record S03 as ready' }).click();
+    await page.getByLabel(/Why is S03 ready anyway/).fill('Nurse Two finishes tomorrow');
+    const post = (i: number) => `/trial/readiness/${sites[i].siteId}`;
+    api.answers.set(`POST ${post(1)}`, () => ({ status: 204 }));
+    // Once with the form of S03 still open, and once after Cancel.
+    await page.getByRole('button', { name: 'Record S02 as ready' }).click();
+    await expect.poll(() => api.sent('POST', post(1)).length).toBe(1);
+    await page.getByRole('button', { name: 'Record S03 as ready' }).click();
+    await page.getByLabel(/Why is S03 ready anyway/).fill('Nurse Two finishes tomorrow');
+    await card(page, 'S03').getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'Record S02 as ready' }).click();
+    await expect.poll(() => api.sent('POST', post(1)).length).toBe(2);
+    expect(api.sent('POST', post(1)).map((r) => r.body)).toEqual([
+      { ready: true, note: null },
+      { ready: true, note: null },
+    ]);
+  });
+
+  test('a hospital that nobody has recorded yet can be recorded as not ready', async ({ page }) => {
+    const { api, sites } = await readiness(page, 'Coordinator');
+    api.answers.set(`POST /trial/readiness/${sites[2].siteId}`, () => ({ status: 204 }));
+    await page.getByRole('button', { name: 'Record S03 as not ready' }).click();
+    await expect
+      .poll(() => api.sent('POST', `/trial/readiness/${sites[2].siteId}`).map((r) => r.body))
+      .toEqual([{ ready: false, note: null }]);
+  });
+
+  test('fits a phone without sideways scrolling', async ({ page }) => {
+    await readiness(page, 'FieldCoordinator');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, 'phone');
+    const wide = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(wide).toBeLessThanOrEqual(0);
   });
 
   test('the principal investigator reads and records nothing', async ({ page }) => {

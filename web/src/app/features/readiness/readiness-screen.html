@@ -89,13 +89,13 @@
             </div>
             @if (r.canDecide && !s.switchedOn && noting() !== s.siteId) {
               <div class="acts">
-                @if (s.decision?.ready) {
+                @if (s.decision?.ready !== false) {
                   <button
                     type="button"
                     class="btn btn-outline"
                     [attr.aria-label]="'Record ' + s.code + ' as not ready'"
                     [attr.aria-disabled]="busy() || null"
-                    (click)="record(s, false)"
+                    (click)="record(s, false, null)"
                   >
                     Record as not ready
                   </button>

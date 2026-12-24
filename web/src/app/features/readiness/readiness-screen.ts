@@ -75,7 +75,7 @@ export class ReadinessScreen {
 
   protected ready(s: SiteReadiness): void {
     if (openFacts(s).length === 0) {
-      void this.record(s, true);
+      void this.record(s, true, null);
       return;
     }
     this.note.set('');
@@ -90,19 +90,18 @@ export class ReadinessScreen {
 
   protected submit(e: Event, s: SiteReadiness): void {
     e.preventDefault();
-    if (this.note().trim()) void this.record(s, true);
+    const note = this.note().trim();
+    if (note) void this.record(s, true, note);
   }
 
-  protected async record(s: SiteReadiness, ready: boolean): Promise<void> {
+  /** The note is an argument, so one typed for another hospital can never end up in this one's permanent record. */
+  protected async record(s: SiteReadiness, ready: boolean, note: string | null): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     this.message.set(null);
     try {
       await firstValueFrom(
-        this.#http.post(`${API_BASE}/trial/readiness/${s.siteId}`, {
-          ready,
-          note: ready ? this.note().trim() || null : null,
-        }),
+        this.#http.post(`${API_BASE}/trial/readiness/${s.siteId}`, { ready, note }),
       );
       this.noting.set(null);
       this.note.set('');
