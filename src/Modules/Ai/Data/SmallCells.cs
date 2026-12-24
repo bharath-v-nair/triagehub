@@ -8,7 +8,8 @@ internal sealed record SuppressedRows(IReadOnlyList<object?[]> Rows, int HiddenC
 /// Small-number suppression on a result over patient rows (ADR 0032). A row whose <c>patients</c> is under 5 is left out
 /// whole, labels too, because a label can single out the person behind it. In the rows shown, any other count of 1–4 is
 /// "&lt;5". A count is a 64-bit integer (what <c>count</c> and <c>sum</c> return; the views' own numbers are 32-bit) or a
-/// whole-number decimal (a count cast to numeric). Hiding a rounded measure or an <c>extract</c> that happens to be a
+/// whole-number decimal (a count cast to numeric or multiplied); a share of the row's patients that gives such a count
+/// back (0.075 of 40) is hidden too. Hiding a rounded measure or an <c>extract</c> that happens to be a
 /// small whole number costs a little, never privacy.
 /// </summary>
 internal static class SmallCells
@@ -38,7 +39,7 @@ internal static class SmallCells
             var copy = (object?[])row.Clone();
             for (var c = 0; c < copy.Length; c++)
             {
-                if (Small(copy[c]))
+                if (Small(copy[c]) || SmallShare(columns[c], copy[c], n))
                 {
                     copy[c] = Hidden;
                     cells++;
@@ -53,8 +54,16 @@ internal static class SmallCells
 
     private static bool Small(object? value) => value switch
     {
-        long l => l is > 0 and < Threshold,
-        decimal d => d.Scale == 0 && d is > 0 and < Threshold,
+        long l => l is > -Threshold and < Threshold and not 0,
+        decimal d => d == decimal.Truncate(d) && d is > -Threshold and < Threshold and not 0,
         _ => false,
     };
+
+    // A measure below 1 is read as a share; a percentage only when its column says so, or 4.6 minutes would be one too.
+    private static bool SmallShare(string column, object? value, long patients)
+    {
+        var share = value switch { decimal m => (double)m, double f => f, _ => 0 };
+        share = column.Contains("percent", StringComparison.Ordinal) || column.Contains("pct", StringComparison.Ordinal) ? share / 100 : share;
+        return share is > 0 and < 1 && share * patients < Threshold - 0.5;
+    }
 }
