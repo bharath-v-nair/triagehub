@@ -33,6 +33,16 @@ public sealed class StudyResultsTests(SessionEnvironment env) : IClassFixture<Se
     public async Task Only_the_study_team_reads_the_results(string role, HttpStatusCode expected) =>
         Assert.Equal(expected, (await (await env.CentralAsync(role)).GetAsync(Path)).StatusCode);
 
+    [Fact]
+    public async Task An_investigator_of_one_site_does_not_read_the_results()
+    {
+        var staff = await env.NewStaffAsync("PI", SessionEnvironment.Site1, SessionEnvironment.TotpSecret);
+        var (browser, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "laptop");
+        var signIn = await browser.SignInAsync(SessionEnvironment.UserName(staff), totp: SessionEnvironment.TotpAt(env.Clock.GetUtcNow()));
+        Assert.Equal(HttpStatusCode.Created, signIn.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await browser.GetAsync(Path)).StatusCode);
+    }
+
     private static async Task<JsonElement> ReadAsync(Browser browser)
     {
         var response = await browser.GetAsync(Path);
