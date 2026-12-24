@@ -143,6 +143,20 @@ describe('conflicts and rejects (N13)', () => {
     expect(worker.rejected()).toBe(1);
   });
 
+  it('sends a refused command again under a new key: the server repeats its answer to the old one', async () => {
+    const { live, server, worker, triage } = setup();
+    const entry = await triage('a1');
+    server.script.push({ status: 422, body: { title: 'Unknown rule version' } });
+    await worker.drain();
+    await worker.sendAgain(entry.seq!);
+    const [first, second] = server.received.map((r) => r.key);
+    expect(first).toBe(entry.id);
+    expect(second).toMatch(UUID_V7);
+    expect(second).not.toBe(first);
+    expect((await live.outbox.get(entry.seq!))!.status).toBe('synced');
+    expect(await worker.unsettled()).toEqual([]);
+  });
+
   it('asks for sign-in on 401 and then retries the same command automatically', async () => {
     const { server, worker, triage } = setup();
     const entry = await triage('a1');

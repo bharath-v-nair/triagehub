@@ -569,6 +569,10 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                         .HasColumnType("text")
                         .HasColumnName("confirmed_zone");
 
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
                     b.Property<Guid?>("EditorId")
                         .HasColumnType("uuid")
                         .HasColumnName("editor_id");

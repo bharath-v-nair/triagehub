@@ -151,12 +151,14 @@ export const LABELS: Readonly<Record<string, string>> = {
   remark_too_long: 'Remark too long',
   server_evaluation_failed: 'Server could not check the rules',
   stale_rule_version: 'Old rule version',
+  stub_linked_by_hand: 'Linked to the patient by hand',
   stub_unmatched: 'Tablet triage matched no arrival',
   supersedes_missing: 'Corrected record missing',
   supersedes_unknown: 'Corrected record not found',
   temperature_missing: 'Temperature missing',
   uhid_clash: 'UHID already used',
   unknown_rule_version: 'Unknown rule version',
+  zone_conflict: 'Another triage gave a different zone',
 };
 
 /**

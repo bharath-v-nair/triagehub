@@ -1,3 +1,4 @@
+import { uuidv7 } from '../ids/uuidv7';
 import { signal } from '@angular/core';
 import type { LiveDb, OutboxEntry } from '../store/live-db';
 import { backoffMs, classify } from './error-class';
@@ -106,6 +107,30 @@ export class SyncWorker {
       }
     })();
     return this.#pass;
+  }
+
+  /** Everything on this device that is not simply stored: waiting, refused, or kept by the server as a conflict. */
+  unsettled(): Promise<OutboxEntry[]> {
+    return this.db.outbox.where('status').anyOf('pending', 'rejected', 'conflict').sortBy('seq');
+  }
+
+  /**
+   * A refused command, sent once more (for example after an update of the app). The server wrote nothing for it and answers
+   * the old key with the old refusal, so it goes under a new one.
+   */
+  async sendAgain(seq: number): Promise<void> {
+    await this.db.outbox
+      .where({ seq, status: 'rejected' })
+      .modify({ id: uuidv7(), status: 'pending', problem: undefined });
+    await this.drain();
+  }
+
+  /** The person has read a conflict: the server keeps it, so this device no longer has to show it. */
+  async conflictSeen(seq: number): Promise<void> {
+    await this.db.outbox
+      .where({ seq, status: 'conflict' })
+      .modify({ status: 'synced', syncedAt: this.now() });
+    await this.refresh();
   }
 
   /** Recounts the outbox and re-arms the alarm. */
