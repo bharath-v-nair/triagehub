@@ -97,7 +97,7 @@ test.describe('app shell', () => {
     await signIn(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
     const rail = page.getByRole('navigation', { name: 'Screens' });
-    await expect(rail.getByRole('link')).toHaveText(['Overview', 'Rules']);
+    await expect(rail.getByRole('link')).toHaveText(['Overview', 'Safety', 'Rules']);
     await expect(
       page.getByRole('banner').getByRole('button', { name: 'Lock / Switch user' }),
     ).toBeVisible();

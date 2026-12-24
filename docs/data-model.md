@@ -133,11 +133,13 @@ Schema `reporting`, owned by the Reporting module (`ReportingDbContext`, migrati
 | `reporting.report` **[site]** | id, kind (daily, weekly, monthly, funder), site_id (null for the funder report), period_from, period_to, revision, content (jsonb), sha256, created_at; unique (kind, site_id, period_from, revision) | insert only, for the system role; a trigger refuses a change by anyone; late data makes a new revision |
 | `reporting.report_event` **[site]** | report_id, site_id, kind (opened, forwarded), recipient (dhs, dme, institution, funder), staff_id, staff_name, at | insert only, same trigger; once per person and recipient |
 | `reporting.run` | finished_at, made | one row per finished look; system role only |
+| `reporting.safety_case` **[site]** (ADR 0041) | id, kind, sign, source_id, arrival_id (null for a reported incident), occurred_at, found_at, facts (jsonb: codes and minutes); unique (sign, source_id) | insert only, for the system role; a trigger refuses a change by anyone |
+| `reporting.safety_note` **[site]** | case_id, site_id, kind (comment, reviewing, closed, reopened), finding, body, staff_id, staff_name, at | insert only, same rule; the last one that is not a comment gives the status |
 
 ## Later phases (entity level)
 | Phase | Entities |
 |---|---|
-| 2 Trial & research | `training_case`; `site_readiness_item`; `safety_review_item` (override / under-triage / delay flags); reporting copy, data queries and freezes: built, see research above |
+| 2 Trial & research | `training_case`; `site_readiness_item`; reporting copy, data queries and freezes: built, see research above |
 | 3 Resilience | conflict resolution screen on the Phase 1 `sync_conflict` table; `backup_run`; `incident` |
 | 4 AI | (`ai.call`, `ai.suggestion_review`, `ai.feature_switch` built in AI0, above); `eval_run`, `eval_case`; `kb_document`, `kb_chunk` (embeddings, pgvector) for the help assistant; `voice_intake` (audio ref, transcript, WER sample flag) |
 | 5 Story | none (content only) |

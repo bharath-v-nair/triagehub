@@ -1778,6 +1778,100 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /safety/trend:
+    get:
+      tags: [Reporting]
+      summary: Safety cases by week and hospital (S13, ADR 0041)
+      description: Clinical architect or PI. The last 12 weeks, this week included. Arrivals are the arrivals with a record, so a rate is cases for each 100 of them. Without a kind, every kind except long delays.
+      parameters:
+        - { name: kind, in: query, required: false, schema: { $ref: '#/components/schemas/SafetyKind' } }
+        - { name: site, in: query, required: false, description: Only for the counts that are not closed, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SafetyTrend' }
+          description: Every hospital, and the cases of each kind that are not closed
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /safety/cases:
+    get:
+      tags: [Reporting]
+      summary: The safety cases (S13)
+      description: Newest first. Without a kind, every kind except long delays. Without a status, every case that is not closed. `more` says that there are older ones; ask for them with `after`.
+      parameters:
+        - { name: kind, in: query, required: false, schema: { $ref: '#/components/schemas/SafetyKind' } }
+        - { name: site, in: query, required: false, description: The hospital's code, schema: { type: string } }
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/SafetyStatus' } }
+        - { name: after, in: query, required: false, description: The last case of the page before, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SafetyCases' }
+          description: At most 200 cases
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Reporting]
+      summary: Report an incident
+      description: The page makes the id, so a repeat changes nothing and needs no idempotency key.
+      parameters:
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, siteCode, hazard, day, text]
+              properties:
+                id: { type: string, format: uuid }
+                siteCode: { type: string }
+                hazard: { type: string, pattern: '^H[1-9][0-9]?$', description: The number in the hazard log }
+                day: { type: string, format: date, description: In the last year (IST) }
+                text: { type: string, minLength: 1, maxLength: 1000, description: What happened. No names }
+      responses:
+        '204': { description: Saved }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /safety/cases/{caseId}:
+    parameters:
+      - { name: caseId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Reporting]
+      summary: One safety case with its notes (S13)
+      description: Audited.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SafetyCaseDetail' }
+          description: The case, and its notes from the oldest
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /safety/cases/{caseId}/notes:
+    parameters:
+      - { name: caseId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Reporting]
+      summary: Comment on, take up, close or open a case again
+      description: >-
+        `after` names the last note this person saw. When there is a newer one the answer is 409 case_changed, so a repeat changes nothing and
+        needs no idempotency key. A step that does not fit the status gives 409 wrong_status.
+      parameters:
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WriteSafetyNote' }
+      responses:
+        '204': { description: Saved }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /trial/control:
     get:
       tags: [Trial]
@@ -3096,6 +3190,105 @@ components:
           type: object
           description: Count per disposition kind
           additionalProperties: { type: integer }
+    SafetyKind: { type: string, enum: [red_lowered, no_reason, under_triage, long_delay, incident] }
+    SafetyStatus: { type: string, enum: [open, reviewing, closed] }
+    SafetyFinding: { type: string, enum: [care_correct, process, training, rule, system, record_wrong] }
+    SafetyCase:
+      type: object
+      required: [id, kind, sign, siteCode, occurredAt, foundAt, facts, status, notes]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/SafetyKind' }
+        sign:
+          type: string
+          enum: [red_lowered, no_reason, rules_disagree, then_died, green_then_icu, green_then_red, late_doctor, left_unseen, zone_conflict, reported]
+        siteCode: { type: string }
+        occurredAt: { type: string, format: date-time }
+        foundAt: { type: string, format: date-time, description: The facts are from the records at this moment }
+        facts:
+          type: object
+          description: Codes and minutes only; which ones depends on the sign
+          properties:
+            token: { type: string }
+            day: { type: string, format: date, description: The day of the token }
+            given: { type: string, description: The zone the person gave }
+            rules: { type: string, description: The zone the rules said }
+            device: { type: string, description: 'The zone the rules on the device said, when the server said another' }
+            role: { type: string, description: The role that triaged }
+            reason: { type: string, nullable: true, description: The lowering reason (ADR 0023) }
+            missing: { type: string, nullable: true, enum: [reason, note, code, null], description: 'What the lowering lacks: any reason, the note its reason needs, or only the code (an older record with free text)' }
+            outcome: { type: string }
+            minutes: { type: integer }
+            target: { type: integer }
+            seen: { type: boolean }
+            held: { type: string, description: The zone the board kept in a conflict }
+            hazard: { type: string }
+        status: { $ref: '#/components/schemas/SafetyStatus' }
+        notes: { type: integer }
+    SafetyCases:
+      type: object
+      required: [more, cases]
+      properties:
+        more: { type: boolean }
+        cases:
+          type: array
+          items: { $ref: '#/components/schemas/SafetyCase' }
+    SafetyCaseDetail:
+      type: object
+      required: [case, notes]
+      properties:
+        case: { $ref: '#/components/schemas/SafetyCase' }
+        notes:
+          type: array
+          items:
+            type: object
+            required: [id, kind, finding, text, person, at]
+            properties:
+              id: { type: integer }
+              kind: { type: string, enum: [comment, reviewing, closed, reopened] }
+              finding:
+                type: string
+                nullable: true
+                allOf: [{ $ref: '#/components/schemas/SafetyFinding' }]
+              text: { type: string, nullable: true }
+              person: { type: string }
+              at: { type: string, format: date-time }
+    WriteSafetyNote:
+      type: object
+      required: [kind, after]
+      properties:
+        kind: { type: string, enum: [comment, reviewing, closed, reopened] }
+        finding:
+          description: Only when closing, and then required
+          allOf: [{ $ref: '#/components/schemas/SafetyFinding' }]
+        text: { type: string, maxLength: 1000, description: Required unless the kind is reviewing. No names }
+        after: { type: integer, nullable: true, description: The last note this person saw }
+    SafetyTrend:
+      type: object
+      required: [notClosed, weeks, sites]
+      properties:
+        notClosed:
+          type: object
+          required: [red_lowered, no_reason, under_triage, long_delay, incident]
+          properties:
+            red_lowered: { type: integer }
+            no_reason: { type: integer }
+            under_triage: { type: integer }
+            long_delay: { type: integer }
+            incident: { type: integer }
+        weeks:
+          type: array
+          description: Mondays, the oldest first
+          items: { type: string, format: date }
+        sites:
+          type: array
+          items:
+            type: object
+            required: [code, arrivals, cases]
+            properties:
+              code: { type: string }
+              arrivals: { type: array, items: { type: integer } }
+              cases: { type: array, items: { type: integer } }
     ReportKind: { type: string, enum: [daily, weekly, monthly, funder] }
     ReportRecipient: { type: string, enum: [dhs, dme, institution, funder], description: 'Directorate of Health Services, Directorate of Medical Education, the hospital itself, or the study funder' }
     ReportList:
