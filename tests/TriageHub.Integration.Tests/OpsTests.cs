@@ -78,6 +78,14 @@ public sealed class OpsTests(SessionEnvironment env) : IClassFixture<SessionEnvi
             Assert.Equal(HttpStatusCode.Forbidden, (await browser.SendAsync(HttpMethod.Get, "/api/v1/ops/devices", xsrf: false, activity: true)).StatusCode);
         }
 
+        // A role at one hospital gives nothing in a central session, which reads all of them.
+        foreach (var second in new[] { "Admin", "HospitalManager" })
+        {
+            var both = await env.BothAsync("Coordinator", second);
+            Assert.Equal(HttpStatusCode.Forbidden, (await both.SendAsync(HttpMethod.Get, "/api/v1/ops/summary", xsrf: false, activity: true)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await both.SendAsync(HttpMethod.Get, "/api/v1/ops/devices", xsrf: false, activity: true)).StatusCode);
+        }
+
         var coordinator = await CentralAsync("Coordinator", env.Api, env.Clock);
         Assert.Equal(HttpStatusCode.Forbidden, (await coordinator.SendAsync(HttpMethod.Get, "/api/v1/ops/devices", xsrf: false, activity: true)).StatusCode);
 

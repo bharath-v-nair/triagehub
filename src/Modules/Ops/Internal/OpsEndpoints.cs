@@ -141,7 +141,8 @@ internal static class OpsEndpoints
     private static async Task<Dictionary<Guid, string>> CodesAsync(ISiteDirectory sites, CancellationToken cancel) =>
         (await sites.ListAsync(cancel)).ToDictionary(s => s.Id, s => s.Code);
 
-    private static IResult? Refuse(RequestSession session) => Readers.Any(session.InRole)
+    // A central session reads every hospital, so a role that the person has at one hospital gives nothing there.
+    private static IResult? Refuse(RequestSession session) => (session.IsCentral ? session.IsCentralAdmin : Readers.Any(session.InRole))
         ? null
         : Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "System admin and hospital manager only");
 }
