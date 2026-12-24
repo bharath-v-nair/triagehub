@@ -42,6 +42,7 @@ const INPUT_LABELS: Record<string, string> = {
   cervicalSpineInjury: 'Cervical spine injury',
   ageMonths: 'Age',
   fetalHeartRate: 'Fetal heart rate',
+  gestationWeeks: 'Gestation',
   fallStairs: 'Fall (stairs)',
   fallHeightMultiple: 'Fall (× patient height)',
   complaints: 'Complaints',
