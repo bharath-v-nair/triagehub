@@ -50,6 +50,7 @@ RUN set -e; \
     bundle Modules/Ai AiDbContext 29-ai; \
     bundle Modules/Research ResearchDbContext 29-research; \
     bundle Modules/Reporting ReportingDbContext 29-reporting; \
+    bundle Modules/Handover HandoverDbContext 29-handover; \
     bundle Modules/Audit AuditDbContext 30-audit
 COPY tools/EhealthStandIn/ tools/EhealthStandIn/
 COPY tools/Synthetic/ tools/Synthetic/

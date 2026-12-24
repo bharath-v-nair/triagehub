@@ -7,6 +7,7 @@
     <Project Path="src/Modules/Ai/TriageHub.Modules.Ai.csproj" />
     <Project Path="src/Modules/Audit/TriageHub.Modules.Audit.csproj" />
     <Project Path="src/Modules/Board/TriageHub.Modules.Board.csproj" />
+    <Project Path="src/Modules/Handover/TriageHub.Modules.Handover.csproj" />
     <Project Path="src/Modules/Identity/TriageHub.Modules.Identity.csproj" />
     <Project Path="src/Modules/Integration/TriageHub.Modules.Integration.csproj" />
     <Project Path="src/Modules/Ops/TriageHub.Modules.Ops.csproj" />
