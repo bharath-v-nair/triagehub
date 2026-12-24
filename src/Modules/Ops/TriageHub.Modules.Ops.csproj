@@ -4,6 +4,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
+    <ProjectReference Include="../Audit/TriageHub.Modules.Audit.csproj" />
     <ProjectReference Include="../Identity/TriageHub.Modules.Identity.csproj" />
     <ProjectReference Include="../Triage/TriageHub.Modules.Triage.csproj" />
     <ProjectReference Include="../Trial/TriageHub.Modules.Trial.csproj" />

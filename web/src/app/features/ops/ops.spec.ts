@@ -129,6 +129,7 @@ describe('headline', () => {
     health: {
       database: 'ok',
       liveUpdates: { status: 'ok', oldestPendingSeconds: 0, deadLetters: 0 },
+      auditLog: { status: 'ok', checkedAt: '2026-12-10T21:00:00Z' },
     },
     requestsPerSecond: 1,
     readP95Ms: 40,
@@ -179,10 +180,23 @@ describe('headline', () => {
         health: {
           ...base.health,
           liveUpdates: { status: 'stopped', oldestPendingSeconds: 90, deadLetters: 0 },
+          auditLog: { status: 'ok', checkedAt: null },
         },
       }).title,
     ).toBe('Live updates stopped');
   });
+
+  it.each([
+    ['broken', 'critical', 'The audit log was changed'],
+    ['unknown', 'warning', 'Audit log not checked'],
+  ] as const)('audit log %s: %s', (status, tone, title) =>
+    expect(
+      headline({
+        ...base,
+        health: { ...base.health, auditLog: { status, checkedAt: null } },
+      }),
+    ).toMatchObject({ tone, title }),
+  );
 
   it('never calls live updates fine when the server cannot say (fail safe)', () => {
     const h = headline({
@@ -190,6 +204,7 @@ describe('headline', () => {
       health: {
         ...base.health,
         liveUpdates: { status: 'unknown', oldestPendingSeconds: null, deadLetters: 0 },
+        auditLog: { status: 'ok', checkedAt: null },
       },
     });
     expect(h.tone).toBe('warning');
