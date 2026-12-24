@@ -3,6 +3,8 @@
 Who this is for: whoever is on call (today: one engineer). Each section is a checklist. Scope: the hosted demo (Render free + Neon free,
 ADR 0021, 0028) and, where it differs, what a real hospital deployment would do. The demo holds synthetic data only.
 
+On your own server ([server-guide.md](server-guide.md)): start with `deploy/server/check.sh`, then `deploy/server/th logs --since 1h api`.
+
 Terms. **RPO** (recovery point objective): how much recent data we may lose. **RTO** (recovery time objective): how long we may be down.
 **Expand/contract**: a way to change the database in two safe steps (see § 3).
 
@@ -18,7 +20,7 @@ Terms. **RPO** (recovery point objective): how much recent data we may lose. **R
 5. Is the data damaged or gone? Do § 4.
 6. Nurses on a real deployment: the tablets keep working offline and queue saves (outbox). Paper triage is the fallback; nothing is lost while the outbox stays on the tablet. After recovery, check Ops → devices for stuck backlogs.
 
-What a short database stop looks like (practice, 24 Dec 2026): `57P01` in the API log, a second of 500 answers, `/health/ready` unhealthy, then all of it back without help. If it is not back after a minute, it is not this case. Write-up: `docs/incidents/2026-12-24-database-restart.md`.
+What a short database stop looks like (practice, 24 Dec 2026): `57P01` in the API log, a second of failed requests, `/health/ready` unhealthy, then all of it back without help. Since 25 Dec these requests get a 503 and one warning each, `Request answered 503: no database connection (<reason>)`. The reason `pool_exhausted` is another case: the database is up, but slow queries or a leak hold every connection. If it is not back after a minute, it is not this case. Write-up: `docs/incidents/2026-12-24-database-restart.md`.
 
 Automatic alerts (a scheduled check of `/health/ready` and the deployed version) are planned as P4a item 4; today the check is manual.
 

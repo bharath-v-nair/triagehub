@@ -10,6 +10,7 @@ Start here: `docs/brief.md` → `docs/hld.md` → `docs/adr/`. Build plan: `buil
 Needs Docker and the .NET 10 SDK.
 
 - Whole stack: `docker compose up --build`, then open http://localhost:8080 (`/health/live`, `/health/ready`). Compose creates the database roles, runs the migration bundles and loads the synthetic seed before the API starts; after changing `deploy/db/init`, reset with `docker compose down -v`. Step by step, phone included: "Run the whole stack" below.
+- Azure, as files only and never deployed: `deploy/azure/README.md`. `deploy/azure/check.sh` checks them without an account.
 - New migration (per module): `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/Modules/<Module> --startup-project src/TriageHub.Api --context <Module>DbContext --output-dir Internal/Migrations`; make the class `internal`, and call `EnableSiteIsolation` for every table with a `site_id` (the policy-coverage test fails otherwise). Add a new module context to `deploy/migrate/Dockerfile`.
 - Tests: `dotnet test --verbosity quiet` (integration tests start `pgvector/pgvector:pg18` (PostgreSQL 18 + pgvector) with Testcontainers, so Docker must be running).
 
@@ -55,6 +56,9 @@ Works on Intel and Apple-silicon Macs and on Linux: the images build for the mac
 5. Stop: `docker compose down` (keeps the data) or `docker compose down -v` (deletes it; the device codes and test data start fresh).
 
 Only the web ports listen on the network (8080 plain, 8443 HTTPS, 8081 the CA certificate download); the database stays on `127.0.0.1:5432`. Everything served is synthetic, but anyone on the same Wi-Fi can open it: use a trusted home network and run `docker compose down` when finished.
+
+### On a server
+One Linux machine with HTTPS, backups, updates and monitoring: [docs/server-guide.md](docs/server-guide.md). Its settings refuse to start without real passwords.
 
 ### Demo on one laptop
 `deploy/demo/open-ed.sh` opens the desk, nurse, doctor and wall board as four separate devices (one Chrome data folder each), already signed in; `web/e2e/demo-flow.e2e.ts` checks the same story end to end. Click by click: [deploy/demo/README.md](deploy/demo/README.md).

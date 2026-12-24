@@ -21,7 +21,7 @@ Hard rule: **zero spend**, no card on any new service. Three needs: (1) a full-p
 
 **3. Production shape: KSDC VMs.** The same containers on Linux VMs (app + PostgreSQL + reverse proxy), the lead-site R360 as backup/edge. Written up in `docs/hld.md` (deployment view); not deployed.
 
-**4. Azure as code, not run.** Bicep for Azure Container Apps + Azure Database for PostgreSQL Flexible Server and a GitHub Actions deploy workflow, validated offline (`bicep build`, lint). Costs from the Azure pricing calculator. No Azure account is charged.
+**4. Azure as code, not run.** Bicep for Azure Container Apps + Azure Database for PostgreSQL Flexible Server validated offline (`bicep build`, lint) by `deploy/azure/check.sh`, also in CI. Guide: `deploy/azure/README.md`. No Azure account is charged.
 
 ## Considered options
 | Option | Why not |
@@ -50,3 +50,9 @@ Hard rule: **zero spend**, no card on any new service. Three needs: (1) a full-p
 - Cloudflare Pages `_redirects` cannot proxy to another domain; a hand-written **Pages Function** can proxy HTTP (100,000 Function requests/day free; static files stay unlimited). WebSocket proxying through a Function is not documented: a build-step spike tests it, else the hosted demo uses 10 s polling (ADR 0010).
 - Render Free accepts WebSockets; inbound messages on an open WebSocket count as traffic, so a viewer with the app open keeps the API awake.
 - Neon Free offers PostgreSQL 18.
+- 25 Dec 2026, the Azure files are written (`deploy/azure`), never deployed:
+- **No deploy workflow.** A workflow that can deploy can also spend money by mistake. A person runs each step by hand from the guide.
+- The API uses TCP inside Container Apps. The HTTP entry picks an app by the `Host` header, and our nginx keeps the public name there.
+- One API copy, because live updates have no backplane (ADR 0010).
+- Azure's own backup (any second of the last 35 days) stands in for pgBackRest (ADR 0047).
+- No Application Insights: its built-in OpenTelemetry agent for Container Apps is a preview. Logs go to Log Analytics; traces go nowhere yet.
