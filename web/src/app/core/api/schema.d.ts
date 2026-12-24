@@ -3353,7 +3353,7 @@ export interface paths {
         };
         /**
          * Data queries of all sites, answered ones first (ADR 0033)
-         * @description Data analyst or biostatistician. The newest 500.
+         * @description Data analyst or biostatistician. At most 500, in the order answered, open, closed, each newest first. Each read is audited.
          */
         get: {
             parameters: {
@@ -3518,7 +3518,7 @@ export interface paths {
         };
         /**
          * The unfinished data queries of the own site, with the visit each asks about (ADR 0033)
-         * @description Data entry operator or hospital manager.
+         * @description Data entry operator or hospital manager. At most 500, open ones first. Each read is audited.
          */
         get: {
             parameters: {
