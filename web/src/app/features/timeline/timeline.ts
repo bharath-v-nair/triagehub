@@ -1,0 +1,125 @@
+import type { Schemas } from '../../core/api/api';
+import { label } from '../../core/labels';
+import { duration } from '../board/duration';
+import { triageFindings } from '../board/labels';
+
+export type Timeline = Schemas['Timeline'];
+export type Event = Timeline['events'][number];
+export type Change = Timeline['changes'][number];
+
+const TITLES: Readonly<Record<Event['kind'], string>> = {
+  arrived: 'Arrived',
+  triaged: 'First triage',
+  retriaged: 'Re-triage',
+  called: 'Called, no answer yet',
+  still_here: 'Found: still here',
+  doctor_seen: 'Seen by a doctor',
+  assessed: "Doctor's assessment written",
+  treated: 'Treatment recorded',
+  mlc_raised: 'Medico-legal case raised',
+  mlc_confirmed: 'Medico-legal case confirmed',
+  mlc_cleared: 'Medico-legal case cleared',
+  decided: "Doctor's decision",
+  left: 'Left the ED',
+  conflict: 'Two records did not agree',
+  conflict_resolved: 'A person settled it',
+};
+
+const REASONS: Readonly<Record<string, string>> = {
+  remeasured_normal: 'measured again, normal',
+  normal_for_patient: 'normal for this patient',
+  wrong_reading: 'wrong reading',
+  doctor_advised: 'a doctor advised it',
+  clinical_judgement: 'clinical judgement',
+  other: 'other',
+};
+
+const RECORDS: Readonly<Record<string, string>> = {
+  'registration.arrival': 'Visit',
+  'triage.triage': 'Triage',
+  'triage.arrival_state': 'Board state',
+  'triage.patient_call': 'Call',
+  'triage.doctor_contact': 'Doctor contact',
+  'triage.doctor_assessment': 'Assessment',
+  'triage.treatment_entry': 'Treatment',
+  'triage.mlc_event': 'Medico-legal case',
+  'triage.disposition': 'Decision',
+  'triage.ed_exit': 'Left the ED',
+  'triage.previous_visit': 'Earlier visits',
+  'platform.sync_conflict': 'Conflict',
+  'integration.ehealth_visit_summary': 'Summary for eHealth',
+};
+
+const ACTIONS: Readonly<Record<string, string>> = {
+  insert: 'added',
+  update: 'changed',
+  delete: 'removed',
+  'record.view': 'opened',
+  'timeline.view': 'timeline opened',
+  'patient.identity_linked': 'linked to a known patient',
+  'patient.identity_unlinked': 'link to a patient undone',
+  'sync_conflict.resolved': 'settled',
+};
+
+const RANK: Readonly<Record<string, number>> = { red: 3, yellow: 2, incomplete: 2, green: 1 };
+const word = (zone: string | null | undefined): string =>
+  zone === 'incomplete' ? 'not enough data (at least Yellow)' : label(zone ?? '');
+
+export function title(e: Event): string {
+  if (e.kind === 'decided') return `Doctor's decision: ${label(e.facts.outcome ?? '')}`;
+  if (e.kind === 'left')
+    return e.facts.how === 'lwbs' ? 'Closed: left without being seen' : TITLES.left;
+  return e.facts.amended ? `${TITLES[e.kind]}, corrected` : TITLES[e.kind];
+}
+
+/** What a reader must not miss about this event, one short line each. */
+export function remarks(e: Event): string[] {
+  const f = e.facts;
+  const lines: string[] = [];
+  if (e.kind === 'triaged' || e.kind === 'retriaged') {
+    const [given, rules, server] = [f.zone, f.rules, f.server].map((z) => RANK[z ?? ''] ?? 0);
+    if (rules !== given) {
+      const why =
+        rules > given ? ` Reason: ${f.reason ? (REASONS[f.reason] ?? f.reason) : 'none'}.` : '';
+      lines.push(`The rules said ${word(f.rules)}.${why}`);
+    }
+    if (server > 0 && server !== rules) lines.push(`The server's rules said ${word(f.server)}.`);
+    if (f.flags?.includes('red_lowered_without_doctor'))
+      lines.push('Red lowered without a doctor, so the board kept Red.');
+  }
+  if (e.kind === 'doctor_seen' && f.applied === false)
+    lines.push('It breaks a rule, so the board did not use it.');
+  if (e.kind === 'conflict' && f.held) lines.push(`The board kept ${word(f.held)}.`);
+  const late = minutesLate(e);
+  if (late >= LATE)
+    lines.push(
+      `${f.offline ? 'Written without a connection. ' : ''}The server got it ${duration(late)} later.`,
+    );
+  return lines;
+}
+
+/** Shorter delays are normal typing and sending. */
+const LATE = 5;
+const minutesLate = (e: Event): number =>
+  Math.floor((Date.parse(e.receivedAt) - Date.parse(e.at)) / 60_000);
+
+export const readings = (e: Event) =>
+  e.facts.inputs ? triageFindings(e.facts.inputs as Record<string, unknown>) : [];
+
+export const by = (x: { role: string | null; person: string | null }): string =>
+  [x.person, x.role ? (x.role === 'DEO' ? 'registration desk' : x.role.toLowerCase()) : null]
+    .filter(Boolean)
+    .join(', ');
+
+/** The events with the time since the one before, said only from 10 minutes: that is where a patient waited. */
+export function steps(events: readonly Event[]) {
+  return events.map((e, i) => {
+    const gap = i ? Math.floor((Date.parse(e.at) - Date.parse(events[i - 1].at)) / 60_000) : 0;
+    return { ...e, gap: gap >= 10 ? duration(gap) : null };
+  });
+}
+
+export const changeText = (c: Change): string =>
+  `${RECORDS[c.entity] ?? c.entity}: ${ACTIONS[c.action] ?? c.action}`;
+export const fieldText = (c: Change): string =>
+  c.fields.map((f) => label(f).toLowerCase()).join(', ');

@@ -1,0 +1,22 @@
+<form class="bar" (submit)="$event.preventDefault(); find(s ? s.value : '', d.value, t.value)">
+  @if (central()) {
+    <label>
+      <span>Hospital</span>
+      <select #site class="input" (change)="s = site">
+        <option value="">Choose</option>
+        @for (x of ['S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'S07']; track x) {
+          <option [value]="x" [selected]="x === search().site">{{ x }}</option>
+        }
+      </select>
+    </label>
+  }
+  <label>
+    <span>Day of the token</span>
+    <input #d class="input" type="date" [max]="today" [value]="search().day || today" />
+  </label>
+  <label>
+    <span>Token</span>
+    <input #t class="input token" autocomplete="off" [value]="search().token" />
+  </label>
+  <button type="submit" class="btn btn-primary">Show the visit</button>
+</form>

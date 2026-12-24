@@ -105,6 +105,8 @@ export const ROUTE_ROLES = {
   rules: ['ClinicalArchitect', 'PI'],
   // The safety review (S13, ADR 0041): cases of all hospitals, without names.
   safety: ['ClinicalArchitect', 'PI'],
+  // One visit, event by event, with its audit rows (S10, ADR 0042).
+  timeline: ['Doctor', 'Admin', 'ClinicalArchitect'],
   // Users, devices and sites (ADR 0036): the API asks for the central admin.
   setup: ['CentralAdmin'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
@@ -194,7 +196,8 @@ export const RAIL: readonly {
     | 'lock'
     | 'users'
     | 'sync'
-    | 'table';
+    | 'table'
+    | 'clock';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
@@ -206,6 +209,7 @@ export const RAIL: readonly {
   { path: 'trial', label: 'Trial control', icon: 'columns' },
   { path: 'reports', label: 'Reports', icon: 'table' },
   { path: 'safety', label: 'Safety', icon: 'shield' },
+  { path: 'timeline', label: 'Timeline', icon: 'clock' },
   { path: 'rules', label: 'Rules', icon: 'rules' },
   { path: 'setup', label: 'Setup', icon: 'users' },
   { path: 'data', label: 'Pilot data', icon: 'database' },

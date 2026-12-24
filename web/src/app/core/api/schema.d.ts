@@ -4157,6 +4157,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a visit by hospital, day and token (S10, ADR 0042)
+         * @description Doctor (own hospital), system admin or clinical architect. A role of one hospital finds that hospital's visits only.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The hospital's code; required for a role of all hospitals */
+                    site?: string;
+                    /** @description The day of the token */
+                    day: string;
+                    token: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The visit */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            arrivalId: string;
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timeline/{arrivalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                arrivalId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One visit, event by event, and the audit rows of its records (S10)
+         * @description Audited. Never the patient's name. Readings and notes only for a doctor and the clinical architect; names of staff only for a doctor and the admin. The audit rows name the changed fields, not the values.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    arrivalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The visit; its events by clinical time; the changes from the newest */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Timeline"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trial/control": {
         parameters: {
             query?: never;
@@ -5728,6 +5824,69 @@ export interface components {
             dispositions: {
                 [key: string]: number;
             };
+        };
+        Timeline: {
+            visit: {
+                siteCode: string;
+                token: string;
+                /** Format: date */
+                day: string;
+                /** Format: date-time */
+                arrivedAt: string;
+                /** @description The zone of the last triage by clinical time */
+                zone: string | null;
+                outcome: string | null;
+                left: string | null;
+            };
+            /** @description This role gets the readings and notes */
+            readings: boolean;
+            events: {
+                /**
+                 * Format: date-time
+                 * @description The clinical time
+                 */
+                at: string;
+                /** Format: date-time */
+                receivedAt: string;
+                /** @enum {string} */
+                kind: "arrived" | "triaged" | "retriaged" | "called" | "still_here" | "doctor_seen" | "assessed" | "treated" | "mlc_raised" | "mlc_confirmed" | "mlc_cleared" | "decided" | "left" | "conflict" | "conflict_resolved";
+                role: string | null;
+                person: string | null;
+                /** @description Which ones depends on the kind */
+                facts: {
+                    mode?: string;
+                    zone?: string;
+                    rules?: string;
+                    server?: string | null;
+                    reason?: string | null;
+                    note?: string | null;
+                    offline?: boolean;
+                    flags?: string[];
+                    inputs?: {
+                        [key: string]: unknown;
+                    };
+                    applied?: boolean;
+                    amended?: boolean;
+                    outcome?: string | null;
+                    how?: string;
+                    conflict?: string;
+                    held?: string | null;
+                };
+            }[];
+            /** @description Older changes were left out */
+            more: boolean;
+            changes: {
+                /** Format: date-time */
+                at: string;
+                role: string | null;
+                person: string | null;
+                action: string;
+                entity: string;
+                /** @description The changed fields of an update */
+                fields: string[];
+                /** @description The row still matches its own hash */
+                intact: boolean;
+            }[];
         };
         /** @enum {string} */
         SafetyKind: "red_lowered" | "no_reason" | "under_triage" | "long_delay" | "incident";
