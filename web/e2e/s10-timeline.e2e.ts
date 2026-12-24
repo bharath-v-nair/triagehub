@@ -144,7 +144,9 @@ test.describe('S10 patient timeline', () => {
     await expect(events.getByText(/^66 min$/)).toBeVisible();
     const changes = page.getByRole('region', { name: 'Who changed or opened it' });
     await expect(changes.getByText('Visit: timeline opened')).toBeVisible();
-    await expect(changes.getByText('1 row does not match the stored hash')).toBeVisible();
+    await expect(
+      changes.getByText('1 row may have been altered after it was written'),
+    ).toBeVisible();
     // The visit stays in the address.
     await expect(page).toHaveURL(/day=2026-12-08&token=101$/);
   });

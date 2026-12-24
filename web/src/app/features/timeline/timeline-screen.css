@@ -80,7 +80,7 @@ h2 {
   line-height: 1.25;
 }
 
-.events > li:not(.gap) {
+.events > li:not(.gap, .day) {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr);
   gap: 16px;
@@ -113,6 +113,12 @@ h2 {
   content: '↓ ';
   content: '↓ ' / '';
 }
+.day {
+  margin-bottom: 14px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 700;
+}
 h3 {
   display: flex;
   flex-wrap: wrap;
@@ -127,13 +133,20 @@ h3 {
 }
 dl {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 4px 16px;
   margin-top: 8px;
 }
 dt {
   font-size: var(--density-small);
   color: var(--muted-foreground);
+}
+dd.changed {
+  font-weight: 700;
+}
+dd span {
+  font-weight: 400;
+  white-space: nowrap;
 }
 dd {
   font-variant-numeric: tabular-nums;
@@ -161,10 +174,24 @@ dd {
 .bad {
   font-weight: 700;
 }
-.broken {
-  padding-left: 10px;
-  border-left: 6px solid var(--alert-warning-fill);
+.order {
+  margin-top: 12px;
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+.broken-note {
+  margin-top: 8px;
+  padding: 10px 14px;
+}
+/* The bar and the padding reach outside the list, so the text keeps its column. */
+.changes li.broken:not(.hint) {
+  margin: 0 -14px;
+  padding: 8px 14px;
+}
+.changes li.broken:not(.hint),
+.broken-note {
   background: var(--alert-warning-tint);
+  box-shadow: inset 6px 0 0 var(--alert-warning-fill);
 }
 
 @media (max-width: 1000px) {

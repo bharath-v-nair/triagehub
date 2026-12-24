@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { by, changeText, remarks, steps, title, type Event } from './timeline';
+import { by, changeText, readings, remarks, steps, title, type Event } from './timeline';
 
 const event = (
   kind: Event['kind'],
@@ -17,7 +17,7 @@ it('a triage says where the person and the rules differ, and nothing when they a
   // Raising a zone needs no reason (ADR 0023), so none is missing.
   expect(remarks(event('triaged', { ...same, zone: 'red' }))).toEqual(['The rules said Green.']);
   expect(remarks(event('triaged', { ...same, rules: 'red', server: 'red', reason: null }))).toEqual(
-    ['The rules said Red. Reason: none.'],
+    ['The rules said Red. No reason was given.'],
   );
 });
 
@@ -38,6 +38,26 @@ it('says the time between two events only when somebody waited', () => {
   expect(list.map((e) => e.gap)).toEqual([null, null, '3 h 05']);
 });
 
+it('says the date when midnight in India has passed', () => {
+  const list = steps([
+    event('arrived', {}, '2026-12-08T18:20:00Z'),
+    event('triaged', {}, '2026-12-08T18:35:00Z'),
+    event('doctor_seen', {}, '2026-12-08T18:50:00Z'),
+  ]);
+  expect(list.map((e) => e.day)).toEqual([null, 'Wed 9 Dec', null]);
+});
+
+it('a re-triage says first which readings changed, and what they were', () => {
+  const first = event('triaged', { inputs: { pulse: 96, spo2: 95 } });
+  const again = event('retriaged', { inputs: { pulse: 96, spo2: 88 } });
+  const [, step] = steps([first, again]);
+  expect(readings(step, step.before).map((f) => [f.key, f.value, f.was])).toEqual([
+    ['spo2', '88', '95'],
+    ['pulse', '96', null],
+  ]);
+  expect(readings(first).every((f) => f.was === null)).toBe(true);
+});
+
 it('titles and people in words', () => {
   expect(title(event('decided', { outcome: 'admitted_icu' }))).toMatch(
     /^Doctor's decision: Admitted/,
@@ -56,7 +76,7 @@ it('titles and people in words', () => {
       fields: [],
       intact: true,
     }),
-  ).toBe('Board state: changed');
+  ).toBe('Board: changed');
 });
 
 it('a missing reason is not read as the reason "other"', () => {
