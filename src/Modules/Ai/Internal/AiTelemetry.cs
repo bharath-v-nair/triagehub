@@ -26,9 +26,9 @@ internal static class AiTelemetry
 
     private static readonly Counter<double> Cost = Meter.CreateCounter<double>("triagehub.ai.cost", "USD", "Estimated model cost at list prices");
 
-    public static Activity? Start(Prompt prompt, AiOptions options, Guid callId)
+    public static Activity? Start(Prompt prompt, AiOptions options, Guid callId, string operation = "suggest")
     {
-        var activity = Source.StartActivity($"ai.suggest {prompt.Feature}", ActivityKind.Internal);
+        var activity = Source.StartActivity($"ai.{operation} {prompt.Feature}", ActivityKind.Internal);
         activity?.SetTag("gen_ai.provider.name", options.Provider)
             .SetTag("gen_ai.request.model", options.Model)
             .SetTag("triagehub.ai.feature", prompt.Feature)
@@ -38,6 +38,14 @@ internal static class AiTelemetry
             .SetTag("triagehub.ai.call_id", callId);
         return activity;
     }
+
+    /// <summary>One tool call of an agent run: its name and step, and at the end its size or error. Never what it read.</summary>
+    public static Activity? StartTool(string feature, string tool, int step) =>
+        Source.StartActivity($"execute_tool {tool}", ActivityKind.Internal)
+            ?.SetTag("gen_ai.operation.name", "execute_tool")
+            .SetTag("gen_ai.tool.name", tool)
+            .SetTag("triagehub.ai.feature", feature)
+            .SetTag("triagehub.ai.step", step);
 
     public static Activity? StartEmbedding(string feature, AiOptions options, string model, int inputs) =>
         Source.StartActivity($"ai.embed {feature}", ActivityKind.Internal)

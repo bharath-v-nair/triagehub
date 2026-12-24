@@ -43,10 +43,18 @@ internal static partial class PiiMasker
         ["nine"] = '9',
     };
 
-    public static MaskedText Mask(string text, KnownIdentifiers known)
-    {
-        var map = new PlaceholderMap();
+    public static MaskedText Mask(string text, KnownIdentifiers known) => new Run(known).Mask(text);
 
+    /// <summary>One map for several texts of one agent run: the same name has the same placeholder in all of them.</summary>
+    internal sealed class Run(KnownIdentifiers known)
+    {
+        private readonly PlaceholderMap _map = new();
+
+        public MaskedText Mask(string text) => PiiMasker.Mask(text, known, _map);
+    }
+
+    private static MaskedText Mask(string text, KnownIdentifiers known, PlaceholderMap map)
+    {
         // Longest first, so "Ravi Planted" wins over its part "Ravi". Never inside a placeholder ("Name" in "[NAME_1]").
         foreach (var name in NameVariants(known.Names).OrderByDescending(n => n.Length))
         {

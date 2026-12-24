@@ -27,27 +27,10 @@ internal sealed partial class AiGateway(
 
     public async Task<AiResult> SuggestAsync(AiRequest request, CancellationToken cancellationToken)
     {
-        var prompt = prompts.Active(request.Feature);
-        var callId = ids.NewId();
-        var startedAt = time.GetUtcNow();
-        var clock = Stopwatch.StartNew();
-        using var activity = AiTelemetry.Start(prompt, options, callId);
-
-        if (options.Mode == AiMode.Off || !await switches.IsOnAsync(request.Caller.SiteId, request.Feature, cancellationToken))
+        using var call = Begin(request.Feature, request.Caller, "suggest");
+        if (await StoppedAsync(call, request.Input, cancellationToken) is { } stopped)
         {
-            return await FinishAsync(Outcome(AiOutcome.Off, AiResult.OffMessage), null);
-        }
-
-        var used = await calls.TokensTodayAsync(request.Caller, request.Feature, IstDay.StartOf(startedAt), cancellationToken);
-        if (used.ByUser >= options.UserTokensPerDay || used.ByFeature >= options.FeatureTokensPerDay)
-        {
-            return await FinishAsync(Outcome(AiOutcome.OverBudget, AiResult.OverBudgetMessage), null);
-        }
-
-        if (request.Input.Length > options.MaxInputChars)
-        {
-            LogInputTooLong(log, prompt.Id, request.Input.Length);
-            return await FinishAsync(Outcome(AiOutcome.Fallback, AiResult.FallbackMessage) with { Failure = AiFailure.InputTooLong }, null);
+            return await FinishAsync(call, stopped, null);
         }
 
         var masked = PiiMasker.Mask(request.Input, request.Identifiers ?? KnownIdentifiers.None);
@@ -55,39 +38,101 @@ internal sealed partial class AiGateway(
         try
         {
             answer = await StructuredOutput.GetAsync(
-                chat, prompt, masked.Text, options.ChatOptions(prompt), log, cancellationToken, request.Sources, request.Check, request.InputLabel, request.RepairHint);
+                chat, call.Prompt, masked.Text, options.ChatOptions(call.Prompt), log, cancellationToken, request.Sources, request.Check, request.InputLabel, request.RepairHint);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // The caller left mid-call: the model may have been reached, so the call is still logged (tokens unknown).
-            await FinishAsync(Outcome(AiOutcome.Fallback, AiResult.FallbackMessage), null);
+            await FinishAsync(call, call.Outcome(AiOutcome.Fallback, AiResult.FallbackMessage), null);
             throw;
         }
 
         var result = answer.Fields is null
-            ? Outcome(AiOutcome.Fallback, AiResult.FallbackMessage) with
+            ? call.Outcome(AiOutcome.Fallback, AiResult.FallbackMessage) with
             {
                 Failure = answer.FailureReason == "provider" ? AiFailure.Provider : AiFailure.Invalid,
             }
-            : Outcome(AiOutcome.Suggested, null) with { Fields = (JsonObject)Unmask(answer.Fields, masked) };
-        return await FinishAsync(result, answer);
+            : call.Outcome(AiOutcome.Suggested, null) with { Fields = (JsonObject)Unmask(answer.Fields, masked) };
+        return await FinishAsync(call, result, answer);
+    }
 
-        AiResult Outcome(AiOutcome outcome, string? message) => new(callId, request.Feature, outcome, null, message, prompt.VersionLabel);
-
-        // Every outcome is logged, so the ledger and the budget count the same calls. Never the content.
-        async Task<AiResult> FinishAsync(AiResult result, StructuredAnswer? answer)
+    public async Task<AiAgentResult> RunAgentAsync(AiAgentRequest request, CancellationToken cancellationToken)
+    {
+        using var call = Begin(request.Feature, request.Caller, "agent");
+        if (await StoppedAsync(call, request.Input, cancellationToken) is { } stopped)
         {
-            var (input, output) = (answer?.InputTokens ?? 0, answer?.OutputTokens ?? 0);
-            IReadOnlyList<string> fields = result.Fields is { } suggested ? [.. suggested.Select(f => f.Key)] : [];
-            var cost = options.EstimateCostUsd(input, output);
-            AiTelemetry.Finish(activity, request.Feature, result.Outcome, answer?.Attempts ?? 0, input, output, cost);
-            await calls.RecordAsync(
-                new AiCallRecord(
-                    callId, request.Caller, request.Feature, prompt.VersionLabel, options.Model, result.Outcome, answer?.Attempts ?? 0,
-                    input, output, cost, startedAt, (int)clock.ElapsedMilliseconds, fields),
-                CancellationToken.None); // a short insert; it must land even when the caller has gone
-            return result with { InputTokens = input, OutputTokens = output };
+            return new AiAgentResult(await FinishAsync(call, stopped, null), [], 0);
         }
+
+        var loop = new AgentLoop(chat, call.Prompt, options, request, log);
+        try
+        {
+            await loop.RunAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            await FinishAsync(call, call.Outcome(AiOutcome.Fallback, AiResult.FallbackMessage), loop.Spent(null));
+            throw;
+        }
+
+        var result = loop.Fields is null
+            ? call.Outcome(AiOutcome.Fallback, AiResult.FallbackMessage) with { Failure = loop.Failure }
+            : call.Outcome(AiOutcome.Suggested, null) with { Fields = loop.Fields };
+        return new AiAgentResult(await FinishAsync(call, result, loop.Spent(loop.Fields)), loop.ToolsRead, loop.Steps);
+    }
+
+    private Call Begin(string feature, AiCaller caller, string operation)
+    {
+        var prompt = prompts.Active(feature);
+        var callId = ids.NewId();
+        return new Call(callId, feature, caller, prompt, time.GetUtcNow(), Stopwatch.StartNew(), AiTelemetry.Start(prompt, options, callId, operation));
+    }
+
+    /// <summary>The checks before any model call, in this order: switch, budget, length. Null: go on.</summary>
+    private async Task<AiResult?> StoppedAsync(Call call, string input, CancellationToken cancellationToken)
+    {
+        if (options.Mode == AiMode.Off || !await switches.IsOnAsync(call.Caller.SiteId, call.Feature, cancellationToken))
+        {
+            return call.Outcome(AiOutcome.Off, AiResult.OffMessage);
+        }
+
+        var used = await calls.TokensTodayAsync(call.Caller, call.Feature, IstDay.StartOf(call.StartedAt), cancellationToken);
+        var limit = options.TokensPerDay(call.Feature);
+        if (used.ByUser >= limit.User || used.ByFeature >= limit.Feature)
+        {
+            return call.Outcome(AiOutcome.OverBudget, AiResult.OverBudgetMessage);
+        }
+
+        if (input.Length > options.MaxInputChars)
+        {
+            LogInputTooLong(log, call.Prompt.Id, input.Length);
+            return call.Outcome(AiOutcome.Fallback, AiResult.FallbackMessage) with { Failure = AiFailure.InputTooLong };
+        }
+
+        return null;
+    }
+
+    // Every outcome is logged, so the ledger and the budget count the same calls. Never the content.
+    private async Task<AiResult> FinishAsync(Call call, AiResult result, StructuredAnswer? answer)
+    {
+        var (input, output) = (answer?.InputTokens ?? 0, answer?.OutputTokens ?? 0);
+        IReadOnlyList<string> fields = result.Fields is { } suggested ? [.. suggested.Select(f => f.Key)] : [];
+        var cost = options.EstimateCostUsd(input, output);
+        AiTelemetry.Finish(call.Activity, call.Feature, result.Outcome, answer?.Attempts ?? 0, input, output, cost);
+        await calls.RecordAsync(
+            new AiCallRecord(
+                call.Id, call.Caller, call.Feature, call.Prompt.VersionLabel, options.Model, result.Outcome, answer?.Attempts ?? 0,
+                input, output, cost, call.StartedAt, (int)call.Clock.ElapsedMilliseconds, fields),
+            CancellationToken.None); // a short insert; it must land even when the caller has gone
+        return result with { InputTokens = input, OutputTokens = output };
+    }
+
+    /// <summary>One call to the gateway, from its first check to its row in the call log.</summary>
+    private sealed record Call(Guid Id, string Feature, AiCaller Caller, Prompt Prompt, DateTimeOffset StartedAt, Stopwatch Clock, Activity? Activity) : IDisposable
+    {
+        public AiResult Outcome(AiOutcome outcome, string? message) => new(Id, Feature, outcome, null, message, Prompt.VersionLabel);
+
+        public void Dispose() => Activity?.Dispose();
     }
 
     public async Task<AiEmbeddings> EmbedAsync(AiEmbeddingRequest request, CancellationToken cancellationToken)
@@ -144,7 +189,7 @@ internal sealed partial class AiGateway(
     }
 
     /// <summary>Puts this call's identifiers back into every string in the answer.</summary>
-    private static JsonNode Unmask(JsonNode node, MaskedText masked) => node switch
+    internal static JsonNode Unmask(JsonNode node, MaskedText masked) => node switch
     {
         JsonObject obj => new JsonObject(obj.Select(p => KeyValuePair.Create(p.Key, p.Value is null ? null : (JsonNode?)Unmask(p.Value, masked)))),
         JsonArray array => new JsonArray([.. array.Select(item => item is null ? null : Unmask(item, masked))]),

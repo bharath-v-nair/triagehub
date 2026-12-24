@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "shift-handover v1",
+  "description": "One turn of the shift handover agent: tools to read, or the final lines.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "read",
+    "lines"
+  ],
+  "properties": {
+    "read": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "string",
+        "enum": [
+          "triage_notes",
+          "doctor_notes",
+          "treatments"
+        ]
+      }
+    },
+    "lines": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "part",
+          "text",
+          "source",
+          "quote"
+        ],
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "situation",
+              "background",
+              "assessment"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "source": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 4
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
+        }
+      }
+    }
+  }
+}

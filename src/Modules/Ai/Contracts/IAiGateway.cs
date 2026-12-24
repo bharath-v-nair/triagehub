@@ -12,6 +12,13 @@ public interface IAiGateway
     Task<AiResult> SuggestAsync(AiRequest request, CancellationToken cancellationToken);
 
     /// <summary>
+    /// One agent run (ADR 0044): the model asks for the read-only tools it needs, step by step, then answers. The same
+    /// switch, budget, masking, schema check and call log as <see cref="SuggestAsync"/>, plus limits on steps, tokens and
+    /// time. A run that reaches a limit gives no lines.
+    /// </summary>
+    Task<AiAgentResult> RunAgentAsync(AiAgentRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Embeds texts for retrieval (ADR 0031): the same switch, masking, resilience and tracing as a chat call. Embedding
     /// calls are not written to the call log, which keeps one row per answer.
     /// </summary>
@@ -35,6 +42,17 @@ public sealed record AiRequest(
     /// <summary>The last sentence of the repair request after a failed <see cref="Check"/>.</summary>
     public string RepairHint { get; init; } = "Copy each quote exactly from its source, or answer not_found.";
 }
+
+/// <summary>A tool of an agent run. It only reads, and it takes no argument: the caller has fixed whose records it reads.</summary>
+/// <param name="Name">A value of the "read" list in the feature's schema.</param>
+public sealed record AiReadTool(string Name, Func<CancellationToken, Task<string>> ReadAsync);
+
+/// <param name="Input">What the model is told first. It is masked, as is everything that a tool returns.</param>
+public sealed record AiAgentRequest(string Feature, string Input, AiCaller Caller, KnownIdentifiers Identifiers, IReadOnlyList<AiReadTool> Tools);
+
+/// <param name="Answer">Its fields are <c>line1</c>, <c>line2</c> and so on, so each line is reviewed on its own in the suggestion ledger.</param>
+/// <param name="ToolsRead">The tools whose text the model has seen; the caller accepts no source outside them.</param>
+public sealed record AiAgentResult(AiResult Answer, IReadOnlyList<string> ToolsRead, int Steps);
 
 /// <summary>Texts to embed. Inputs are masked and length-checked unless the AI module itself marks them as its own documents.</summary>
 public sealed record AiEmbeddingRequest(string Feature, IReadOnlyList<string> Inputs, AiCaller Caller)
@@ -61,6 +79,9 @@ public enum AiFailure
 
     /// <summary>The input was longer than the configured limit.</summary>
     InputTooLong,
+
+    /// <summary>An agent run reached its limit of steps, tokens or time.</summary>
+    LimitReached,
 }
 
 public sealed record AiCaller(Guid StaffId, Guid SiteId);
@@ -116,5 +137,8 @@ public static class AiFeatures
     /// <summary>AI4: a question about the pilot to one read-only query over de-identified views, which a person approves.</summary>
     public const string DataAssistant = "data-assistant";
 
-    public static IReadOnlyList<string> All { get; } = [VoiceVitals, ProtocolAssistant, DataAssistant];
+    /// <summary>AI5: a few lines from a patient's notes for the shift handover, each with a quote that the server has checked (ADR 0044).</summary>
+    public const string ShiftHandover = "shift-handover";
+
+    public static IReadOnlyList<string> All { get; } = [VoiceVitals, ProtocolAssistant, DataAssistant, ShiftHandover];
 }
