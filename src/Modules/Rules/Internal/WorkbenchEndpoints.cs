@@ -364,6 +364,13 @@ internal static class WorkbenchEndpoints
             return Problems.Result(StatusCodes.Status409Conflict, "lint_failed", "The rules do not pass the safety checks");
         }
 
+        // The cases run here, not in the database, so this transaction is idle meanwhile. The role's limit of 30 s would end it on a
+        // slow server and every sign-off with it; the transaction keeps the draft locked, which is what a sign-off needs.
+        await using (var patience = transaction.CreateCommand("set local idle_in_transaction_session_timeout = '5min'"))
+        {
+            await patience.ExecuteNonQueryAsync(cancel);
+        }
+
         if (GoldenCases.Failures(evaluator, draft.Definition, expected) is { Count: > 0 } failed)
         {
             return Problems.Result(StatusCodes.Status409Conflict, "golden_cases_failed", $"{failed.Count} golden cases fail on the server, the first is {failed[0]}");
