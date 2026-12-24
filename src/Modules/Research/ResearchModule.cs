@@ -30,6 +30,7 @@ public static class ResearchModule
     {
         CopyEndpoints.Map(api);
         QualityEndpoints.Map(api);
+        QueryEndpoints.Map(api);
         return api;
     }
 }

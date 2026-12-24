@@ -6,7 +6,11 @@ namespace TriageHub.Modules.Research.Internal;
 /// </summary>
 /// <param name="Kind">missing, impossible, late or duplicate.</param>
 /// <param name="Value">The doubtful value as text; null SQL when the value is missing.</param>
-internal sealed record Check(string Code, string Kind, string Field, string Rule, string Value = "null::text");
+internal sealed record Check(string Code, string Kind, string Field, string Rule, string Value = "null::text")
+{
+    /// <summary>The rule, for a record whose question about it is not settled yet by a closed data query.</summary>
+    public string Found => $"({Rule}) and not ('{Code}' = any (v.resolved_checks))";
+}
 
 /// <summary>
 /// The check catalogue (LLD phase 2 §4). The checks read values, never the validation flags the application set: a check that
