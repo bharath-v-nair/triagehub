@@ -1,0 +1,291 @@
+<form
+  (submit)="submit($event)"
+  autocomplete="off"
+  novalidate
+  [inert]="busy()"
+  (keydown)="key($event)"
+>
+  <ng-content />
+  <section class="panel part" aria-labelledby="pf-top">
+    <h3 id="pf-top" class="sr-only">Top of the form</h3>
+    <div class="line">
+      <label class="tick">
+        <input
+          type="checkbox"
+          [disabled]="locked('nameBlank')"
+          [checked]="draft().nameBlank"
+          (change)="patch({ nameBlank: !draft().nameBlank })"
+        />
+        No name on the form
+      </label>
+      <div class="field" role="group" aria-labelledby="pf-age">
+        <span id="pf-age">Age</span>
+        <span class="pair">
+          <input
+            class="input num short"
+            inputmode="numeric"
+            aria-label="Age"
+            data-field="ageMonths"
+            [disabled]="locked('ageMonths')"
+            [value]="draft().age"
+            (input)="patch({ age: value($event) })"
+          />
+          <select
+            class="input"
+            aria-label="Age in years or months"
+            [disabled]="locked('ageMonths')"
+            (change)="patch({ ageUnit: value($event) === 'months' ? 'months' : 'years' })"
+          >
+            <option value="years" [selected]="draft().ageUnit === 'years'">years</option>
+            <option value="months" [selected]="draft().ageUnit === 'months'">months</option>
+          </select>
+        </span>
+      </div>
+      <ng-container
+        [ngTemplateOutlet]="choice"
+        [ngTemplateOutletContext]="{ $implicit: 'sex', name: 'Sex' }"
+      />
+      <label class="field">
+        <span>Date</span>
+        <input
+          id="pf-day"
+          data-field="day"
+          class="input num"
+          type="date"
+          [disabled]="locked('day')"
+          [value]="draft().day"
+          (input)="patch({ day: value($event) })"
+        />
+      </label>
+      <ng-container
+        [ngTemplateOutlet]="time"
+        [ngTemplateOutletContext]="{ $implicit: 'examinedAt', name: 'Time of examination' }"
+      />
+    </div>
+
+    <div class="line numbers" role="group" aria-label="Numbers written on the form">
+      @for (n of numbers; track n.field) {
+        <div class="field">
+          <label [for]="'pf-' + n.field"
+            >{{ n.label }}
+            @if (n.field !== 'temperatureC') {
+              <small>{{ n.unit }}</small>
+            }
+          </label>
+          <span class="pair">
+            <input
+              class="input num short"
+              inputmode="decimal"
+              [id]="'pf-' + n.field"
+              [attr.data-field]="n.field"
+              [disabled]="locked(n.field)"
+              [value]="draft().text[n.field] ?? ''"
+              (input)="write(n.field, value($event))"
+            />
+            @if (n.field === 'temperatureC') {
+              <select
+                class="input"
+                aria-label="Unit of the temperature"
+                [disabled]="locked(n.field)"
+                (change)="patch({ fahrenheit: value($event) === 'F' })"
+              >
+                <option value="C" [selected]="!draft().fahrenheit">°C</option>
+                <option value="F" [selected]="draft().fahrenheit">°F</option>
+              </select>
+            }
+          </span>
+        </div>
+      }
+      <ng-container
+        [ngTemplateOutlet]="choice"
+        [ngTemplateOutletContext]="{ $implicit: 'avpu', name: 'AVPU' }"
+      />
+    </div>
+  </section>
+
+  <section class="panel part" aria-labelledby="pf-boxes">
+    <div class="boxes-head">
+      <h3 id="pf-boxes" class="panel-title">Ticked boxes</h3>
+      <div class="find">
+        <label class="field">
+          <span>Find a box</span>
+          <input
+            id="pf-find"
+            class="input"
+            placeholder="Type a word, then Enter"
+            aria-describedby="pf-found"
+            [disabled]="locked('ticked')"
+            [value]="typed()"
+            (input)="typed.set(value($event))"
+            (keydown.enter)="tickFound($event)"
+            (keydown.arrowdown)="move($event, 1)"
+            (keydown.arrowup)="move($event, -1)"
+          />
+        </label>
+        <div id="pf-found">
+          @if (typed().trim()) {
+            @for (item of found(); track item; let i = $index) {
+              <p [class.first]="i === at()">
+                {{ label(item) }} <small>{{ place.get(item) }}</small>
+              </p>
+            } @empty {
+              <p class="hint">No box with this word</p>
+            }
+            @if (more() > 0) {
+              <p class="hint">{{ more() }} more: type another word</p>
+            }
+          }
+        </div>
+      </div>
+      <span class="count num">{{ draft().ticked.size }} ticked</span>
+    </div>
+    <p class="sr-only" role="status">{{ told() }}</p>
+    @if (ticked().length) {
+      <ul class="chosen" aria-label="Ticked so far">
+        @for (item of ticked(); track item) {
+          <li>
+            {{ label(item) }}
+            <button
+              type="button"
+              class="btn btn-ghost"
+              [attr.aria-label]="'Remove: ' + label(item)"
+              [disabled]="locked('ticked')"
+              (click)="toggle(item)"
+            >
+              Remove
+            </button>
+          </li>
+        }
+      </ul>
+    }
+    @for (band of bands; track band.zone) {
+      <div class="band" [attr.data-zone]="band.zone">
+        <h4><th-zone-chip [zone]="band.zone" /></h4>
+        <div class="groups">
+          @for (group of band.groups; track group.title) {
+            <fieldset [disabled]="locked('ticked')">
+              <legend>{{ group.title }}</legend>
+              @for (item of group.items; track item) {
+                <label class="tick" [class.on]="draft().ticked.has(item)">
+                  <!-- Out of the tab order: 80 boxes between two fields would make the keyboard useless. The search ticks them. -->
+                  <input
+                    type="checkbox"
+                    tabindex="-1"
+                    [checked]="draft().ticked.has(item)"
+                    (change)="toggle(item)"
+                  />
+                  {{ label(item) }}
+                </label>
+              }
+            </fieldset>
+          }
+          @if (band.zone === 'green') {
+            <p class="hint">Physiological: the same boxes as in Yellow. Tick them there.</p>
+          }
+        </div>
+      </div>
+    }
+    <div class="line written">
+      <ng-container
+        [ngTemplateOutlet]="choice"
+        [ngTemplateOutletContext]="{ $implicit: 'zone', name: 'Zone on the form' }"
+      />
+      <p class="hint">As written, also when you think it is wrong.</p>
+    </div>
+  </section>
+
+  <section class="panel part" aria-labelledby="pf-register">
+    <div>
+      <h3 id="pf-register" class="panel-title">From the hospital’s register</h3>
+      <p class="hint">Not on the form. Leave blank what the register does not say.</p>
+    </div>
+    <div class="line">
+      <ng-container
+        [ngTemplateOutlet]="time"
+        [ngTemplateOutletContext]="{ $implicit: 'arrivedAt', name: 'Arrival' }"
+      />
+      <ng-container
+        [ngTemplateOutlet]="choice"
+        [ngTemplateOutletContext]="{ $implicit: 'modeOfArrival', name: 'Came by' }"
+      />
+      <ng-container
+        [ngTemplateOutlet]="time"
+        [ngTemplateOutletContext]="{ $implicit: 'firstDoctorAt', name: 'Seen by a doctor' }"
+      />
+      <ng-container
+        [ngTemplateOutlet]="choice"
+        [ngTemplateOutletContext]="{ $implicit: 'disposition', name: 'Outcome' }"
+      />
+      <ng-container
+        [ngTemplateOutlet]="time"
+        [ngTemplateOutletContext]="{ $implicit: 'dispositionAt', name: 'Time of the outcome' }"
+      />
+    </div>
+  </section>
+
+  <div class="foot">
+    @if (problem(); as text) {
+      <p class="problem" role="alert"><svg thIcon="alert"></svg>{{ text }}</p>
+    }
+    @if (leaving()) {
+      <p class="problem" role="alert">Leave this form? Nothing of it is saved.</p>
+      <button type="button" class="btn btn-outline" (click)="cancelled.emit()">Leave</button>
+      <button type="button" class="btn btn-primary" (click)="stay()">Stay</button>
+    } @else {
+      <button id="pf-save" type="submit" class="btn btn-primary" [disabled]="busy()">
+        {{ action() }} <kbd class="kbd" aria-hidden="true">Ctrl ↵</kbd>
+      </button>
+      <button type="button" class="btn btn-outline" (click)="cancel()">Cancel</button>
+    }
+  </div>
+</form>
+
+<ng-template #choice let-field let-name="name">
+  <label class="field">
+    <span>{{ name }}</span>
+    <select
+      class="input"
+      [attr.data-field]="field"
+      [attr.aria-label]="name"
+      [disabled]="locked(field)"
+      (change)="write(field, value($event))"
+    >
+      <option value="" [selected]="!text(field)">Blank</option>
+      @for (o of options(field); track o[0]) {
+        <option [value]="o[0]" [selected]="text(field) === o[0]">{{ o[1] }}</option>
+      }
+    </select>
+  </label>
+</ng-template>
+
+<ng-template #time let-field let-name="name">
+  <div class="field">
+    <span aria-hidden="true">{{ name }}</span>
+    <span class="pair">
+      <input
+        class="input num short"
+        inputmode="numeric"
+        placeholder="14:05"
+        maxlength="5"
+        [attr.data-field]="field"
+        [attr.aria-label]="name"
+        [disabled]="locked(field)"
+        [value]="clockOf(field).time"
+        (input)="clock(field, { time: value($event) })"
+      />
+      @let days = daysFor(field, clockOf(field).plus);
+      @if (days.length > 1) {
+        <select
+          class="input"
+          [attr.aria-label]="name + ': which day'"
+          [disabled]="locked(field)"
+          (change)="clock(field, { plus: +value($event) })"
+        >
+          @for (d of days; track d) {
+            <option [value]="d" [selected]="clockOf(field).plus === d">{{ plusText(d) }}</option>
+          }
+        </select>
+      }
+    </span>
+  </div>
+</ng-template>

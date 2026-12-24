@@ -162,6 +162,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/research/results-screen').then((m) => m.ResultsScreen),
   },
   {
+    path: 'paper',
+    title: 'Paper forms',
+    canMatch: [roleGuard(ROUTE_ROLES.paper)],
+    loadComponent: () => import('./features/paper/paper-screen').then((m) => m.PaperScreen),
+  },
+  {
     path: 'queries',
     title: 'Data queries',
     canMatch: [roleGuard(ROUTE_ROLES.queries)],

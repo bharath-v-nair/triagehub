@@ -121,6 +121,8 @@ export const ROUTE_ROLES = {
   // Study results (S21): what the analysis of a freeze found.
   results: ['PI', 'Biostatistician', 'Analyst'],
   queries: ['DEO', 'HospitalManager'],
+  // The paper forms of the control period (S22, ADR 0045): keyed in at the hospital that wrote them.
+  paper: ['DEO', 'HospitalManager'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** Device kinds that are a paired TV (no staff sign-in). */
@@ -205,7 +207,8 @@ export const RAIL: readonly {
     | 'sync'
     | 'table'
     | 'training'
-    | 'clock';
+    | 'clock'
+    | 'keyboard';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
@@ -226,6 +229,7 @@ export const RAIL: readonly {
   { path: 'freezes', label: 'Data freezes', icon: 'lock' },
   { path: 'results', label: 'Study results', icon: 'intervals' },
   { path: 'queries', label: 'Data queries', icon: 'paper' },
+  { path: 'paper', label: 'Paper forms', icon: 'keyboard' },
 ];
 
 const AREA: Record<string, string> = {
