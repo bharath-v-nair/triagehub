@@ -120,7 +120,7 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
 
     // The paper forms of the control period (ADR 0045), the settled entry of a form or else the first. $1 to $3 are the sites and the
     // first and last day of their paper periods: a form outside them does not count. A blank field stays empty, and what a form cannot
-    // say (re-triages, the reason for a lowering) is null: unknown, never zero or "missing". Each form is a person of its own.
+    // say (re-triages, the reason for a lowering, a phone number) is null: unknown, never zero or "missing". Each form is a person of its own.
     private const string PaperRows = $"""
         insert into analytics.research_visit
                (research_id, person_id, site_id, day, week_start, arrived_at, period_index, site_mode, mode_of_arrival, sex, age_band,
@@ -129,7 +129,7 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
                 suggested_zone, zone, override_reason_missing, triage_count, first_doctor_at, disposition, disposition_at, source, entries_differ)
         select v.research_id, person.research_id, a.site_id, a.day, date_trunc('week', a.day)::date, (a.content ->> 'arrivedAt')::timestamptz,
                p.period_index, p.planned_mode, a.content ->> 'modeOfArrival', a.content ->> 'sex', {AgeBand},
-               coalesce(a.content ->> 'disposition' = 'brought_dead', false), coalesce((a.content ->> 'nameBlank')::boolean, false), false,
+               coalesce(a.content ->> 'disposition' = 'brought_dead', false), coalesce((a.content ->> 'nameBlank')::boolean, false), null,
                (a.content ->> 'examinedAt')::timestamptz, case when t.triaged then a.entered_at end,
                research.vital(a.content, 'respiratoryRate'), research.vital(a.content, 'spo2'), research.vital(a.content, 'heartRate'),
                research.vital(a.content, 'systolicBp'), research.vital(a.content, 'temperatureC'), false,

@@ -19,11 +19,17 @@ public class MigrationTests(PostgresFixture postgres)
     [Fact]
     public async Task Migrations_revert_to_an_empty_database_and_apply_again()
     {
-        var owner = (await postgres.CreateDatabaseAsync("reversible", migrateAndSeed: false)).Owner;
+        var database = await postgres.CreateDatabaseAsync("reversible", migrateAndSeed: false);
+        var owner = database.Owner;
 
         await Migrations.UpAsync(owner);
         Assert.NotEqual(0L, await CountAsync(owner, ObjectsSql));
 
+        // A paper row holds blanks that the older table refuses, and the owner sees no row of it under row-level security.
+        await Sql.ExecuteAsync(database.Superuser, """
+            insert into analytics.research_visit (research_id, person_id, site_id, day, week_start, brought_dead, unknown_patient, temperature_not_measured, triage_count, source)
+            values (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), '2026-08-03', '2026-08-03', false, false, false, 0, 'paper')
+            """);
         await Migrations.DownAsync(owner);
         Assert.Equal(0L, await CountAsync(owner, ObjectsSql));
         Assert.Equal(0L, await CountAsync(owner, "select count(*) from pg_default_acl"));

@@ -20,7 +20,7 @@ SUBGROUPS = (
 )
 SECONDARY = (
     ("complete", "All five vital signs recorded and possible", "triaged"),
-    ("left_unseen", "Left without being seen", "study"),
+    ("left_unseen", "Left without being seen", "ending"),
     ("lowered_no_reason", "Zone lowered without a reason", "reason"),
 )
 
@@ -83,7 +83,7 @@ def _cells(timed: pd.DataFrame) -> list[dict]:
 def _share(code: str, title: str, base: pd.DataFrame) -> dict:
     """§6: a difference in percentage points. With few events the counts stand alone."""
     if any(rows.empty for _, rows in _groups(base)):
-        return {"code": code, "title": title, "notAvailable": "In one group it is not known: the paper form does not ask for it."}
+        return {"code": code, "title": title, "notAvailable": "In one group there is no visit for which this is known."}
     row = {"code": code, "title": title}
     for group, rows in _groups(base):
         events = hidden(int(rows[code].sum()))
@@ -100,7 +100,8 @@ def _share(code: str, title: str, base: pd.DataFrame) -> dict:
 def _secondary(data: pd.DataFrame) -> list[dict]:
     triaged = data[data["triaged"]]
     # A paper form has no place for a reason, so it is not known if one is missing (§4).
-    bases = {"study": data, "triaged": triaged, "reason": triaged[triaged["override_reason_missing"].notna()]}
+    # Its outcome comes from the hospital's register: blank means not known. In the app it means not yet.
+    bases = {"triaged": triaged, "reason": triaged[triaged["override_reason_missing"].notna()], "ending": data[(data["source"] == "app") | data["disposition"].notna()]}
     return [_share(code, title, bases[base]) for code, title, base in SECONDARY] + [_retriage(data)]
 
 
@@ -140,6 +141,7 @@ def _sensitivity(data: pd.DataFrame, timed: pd.DataFrame) -> list[dict]:
 
 def _long_waits(data: pd.DataFrame) -> pd.DataFrame:
     """§7: a visit with no valid time gets the 95th percentile of its own hospital-period."""
+    data = data[data["arrived_at"].notna()]  # a blank on a paper form says nothing about the wait
     long = data.groupby(["site", "period"])["minutes"].transform(lambda m: m.quantile(0.95))
     return data.assign(log_minutes=np.log(data["minutes"].fillna(long)))
 

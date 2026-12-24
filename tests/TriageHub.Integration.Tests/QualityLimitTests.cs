@@ -47,7 +47,7 @@ public sealed class QualityLimitTests(SessionEnvironment env) : IClassFixture<Se
         await AddAsync(Guid.NewGuid(), ("temperature_c", "null"), ("temperature_not_measured", "true"));
 
         // Only a paper form can leave a time blank. One that shows no triage has no triage time to miss.
-        (string, string)[] paper = [("source", "'paper'"), ("override_reason_missing", "null")];
+        (string, string)[] paper = [("source", "'paper'"), ("override_reason_missing", "null"), ("phone_reason_missing", "null")];
         expected["arrival_time_missing"] = [await AddAsync(Guid.NewGuid(), [.. paper, ("arrived_at", "null")])];
         expected["triage_time_missing"] = [await AddAsync(Guid.NewGuid(), [.. paper, ("triaged_at", "null")])];
         var blank = await AddAsync(Guid.NewGuid(), [.. paper, ("triaged_at", "null"), ("spo2", "null"), ("resolved_checks", "array['triage_before_arrival']")]);

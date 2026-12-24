@@ -5275,7 +5275,7 @@ export interface paths {
         put?: never;
         /**
          * Ask a site about one record that a check finds (ADR 0033)
-         * @description Data analyst or biostatistician. The server takes the doubtful value from the copy. 409 when an unfinished query asks the same, or when a paper form still waits for its second entry.
+         * @description Data analyst or biostatistician. The server takes the doubtful value from the copy. 409 when an unfinished query asks the same, when a paper form still waits for its second entry, or when its two entries differ and the question is about something else.
          */
         post: {
             parameters: {

@@ -11,7 +11,7 @@ public sealed partial class PaperFormTests
     private const string SiteQueries = "/api/v1/research/site-queries";
 
     /// <summary>What must differ: ids, the way of entry, and what a form cannot say.</summary>
-    private const string OnlyHow = "array['research_id', 'person_id', 'source', 'received_at', 'override_reason_missing', 'retriage_due', 'retriage_on_time']";
+    private const string OnlyHow = "array['research_id', 'person_id', 'source', 'received_at', 'override_reason_missing', 'phone_reason_missing', 'retriage_due', 'retriage_on_time']";
 
     [Theory]
     [InlineData("green", "green", "fever")]
@@ -78,7 +78,7 @@ public sealed partial class PaperFormTests
         // A lowering without a reason is a fault in the app. The paper has no place for a reason: not known, and never found by the check.
         Assert.Equal($"{(suggested == "yellow" ? "true" : "false")}|paper unknown", await env.ScalarAsync($"""
             select string_agg(case source when 'app' then override_reason_missing::text
-                                          else case when override_reason_missing is null and retriage_due is null and retriage_on_time is null then 'paper unknown' end end, '|' order by source)
+                                          else case when override_reason_missing is null and phone_reason_missing is null and retriage_due is null and retriage_on_time is null then 'paper unknown' end end, '|' order by source)
               from analytics.research_visit where site_id = '{site}'
             """));
     }
@@ -125,7 +125,7 @@ public sealed partial class PaperFormTests
         Assert.Equal("second_entry_waiting", await Browser.CodeAsync(await AskAsync(analyst, record, "arrival_time_missing")));
         Assert.Equal(HttpStatusCode.OK, (await SecondAsync(other, id, form.DeepClone().AsObject())).StatusCode);
 
-        foreach (var (check, value) in new[] { ("arrival_time_missing", "2026-08-03T09:50:00+05:30"), ("triage_time_missing", "2026-08-03T10:05:00+05:30") })
+        foreach (var (check, wrong, value) in new[] { ("arrival_time_missing", "2025-08-03T09:50:00+05:30", "2026-08-03T09:50:00+05:30"), ("triage_time_missing", "2026-08-05T00:00:00+05:30", "2026-08-03T10:05:00+05:30") })
         {
             var finding = Assert.Single(await FindingsAsync(analyst, check, site));
             Assert.Equal(("2026-08-03", JsonValueKind.Null), (finding.GetProperty("day").GetString(), finding.GetProperty("arrivedAt").ValueKind));
@@ -133,6 +133,7 @@ public sealed partial class PaperFormTests
             var asked = (await Browser.JsonAsync(await desk.GetAsync(SiteQueries))).GetProperty("queries").EnumerateArray().Single(q => q.GetProperty("query").GetProperty("id").GetGuid() == query);
             Assert.Equal(("B-7", "2026-08-03", JsonValueKind.Null),
                 (asked.GetProperty("formNo").GetString(), asked.GetProperty("day").GetString(), asked.GetProperty("token").ValueKind));
+            Assert.Equal(HttpStatusCode.BadRequest, (await desk.PostAsync($"{SiteQueries}/{query}/answer", new { answer = "corrected", value = wrong })).StatusCode);
             Assert.Equal(HttpStatusCode.NoContent, (await desk.PostAsync($"{SiteQueries}/{query}/answer", new { answer = "corrected", value })).StatusCode);
             Assert.Equal(HttpStatusCode.NoContent, (await analyst.PostAsync($"{Queries}/{query}/close")).StatusCode);
             Assert.Empty(await FindingsAsync(analyst, check, site));
@@ -146,12 +147,14 @@ public sealed partial class PaperFormTests
     {
         var (site, desk) = await SiteWithDeskAsync();
         var other = await StaffAsync("HospitalManager", site);
-        var id = await AddAsync(desk, "1", Form());
+        var id = await AddAsync(desk, "1", Form(f => { f["spo2"] = 98; f["heartRate"] = 900; }));
         await SecondAsync(other, id, Form(f => f["spo2"] = 89));
         var analyst = await env.CentralAsync("Analyst");
         Assert.Equal("98|true", await CopyAsync(site, "min(spo2) || '|' || bool_or(entries_differ)"));
         var record = Assert.Single(await FindingsAsync(analyst, "paper_entries_differ", site)).GetProperty("researchId").GetGuid();
 
+        // An answer about the first entry would override the settled one later.
+        Assert.Equal("entries_differ", await Browser.CodeAsync(await AskAsync(analyst, record, "heart_rate_impossible")));
         var query = (await Browser.JsonAsync(await AskAsync(analyst, record, "paper_entries_differ"))).GetProperty("id").GetGuid();
         Assert.Equal(HttpStatusCode.BadRequest, (await other.PostAsync($"{SiteQueries}/{query}/answer", new { answer = "not_available" })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await other.PostAsync($"{SiteQueries}/{query}/answer", new { answer = "confirmed" })).StatusCode);

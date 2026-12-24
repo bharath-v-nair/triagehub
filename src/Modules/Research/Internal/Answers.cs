@@ -44,6 +44,13 @@ internal static partial class Answers
         return allowed && string.IsNullOrWhiteSpace(value) ? (answer!, null) : null;
     }
 
+    /// <summary>The limits of keying in a paper form: the arrival on its day, the examination on that day or the next, in Indian time.</summary>
+    public static bool OnFormDay(string field, string time, DateOnly day)
+    {
+        var at = DateOnly.FromDateTime(DateTimeOffset.Parse(time, CultureInfo.InvariantCulture).ToOffset(new TimeSpan(5, 30, 0)).DateTime);
+        return at >= day && at <= day.AddDays(field == "arrived_at" ? 0 : 1);
+    }
+
     [GeneratedRegex(@"^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,7})?)?(Z|[+-]\d\d:\d\d)$", RegexOptions.CultureInvariant)]
     private static partial Regex Offset();
 

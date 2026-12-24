@@ -8,7 +8,7 @@ from study import PAPER_PLAN_VERSION
 BANNER = "Demonstration on demo data"
 PAPER_CHANGE = (
     "\n<li><b>1.5</b> adds rules for keyed-in paper forms. The form has no place for the reason of a lowered zone, so a missing reason is not known on paper. "
-    "Paper forms are left out of that comparison, and of the counts of late entries and of times of the next triage. No main analysis changed.</li>"
+    "Paper forms are left out of that comparison, and of the counts of late entries and of times of the next triage. A form without an outcome is left out of the patients who left without being seen, and one without an arrival time out of check S6. No main analysis changed.</li>"
 )
 TICKS = (0.4, 0.5, 0.7, 1.0)
 GROUP = {"control": "Paper", "triagehub": "TriageHub"}

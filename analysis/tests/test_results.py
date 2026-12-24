@@ -6,7 +6,7 @@ import pytest
 
 from study import freeze
 from study.clean import study_set
-from study.results import _counts, _quality, _retriage, _secondary, _share, build, hidden, number
+from study.results import _counts, _long_waits, _quality, _retriage, _secondary, _share, build, hidden, number
 
 ROOT = Path(__file__).parent.parent
 
@@ -93,7 +93,20 @@ def test_a_missing_reason_is_not_known_on_paper_so_paper_is_in_no_count_of_it(vi
 def test_when_a_whole_group_is_on_paper_the_missing_reason_is_not_compared(visit):
     data, _ = study_set(pd.DataFrame([visit(**PAPER), visit(site_mode="triagehub", period_index=1)]))
     row = {r["code"]: r for r in _secondary(data)}["lowered_no_reason"]
-    assert "not known" in row["notAvailable"] and "control" not in row
+    assert "no visit for which this is known" in row["notAvailable"] and "control" not in row
+
+
+def test_a_paper_form_without_an_outcome_is_not_counted_as_a_patient_who_stayed(visit):
+    app = {"site_mode": "triagehub", "period_index": 1}
+    rows = [visit(**PAPER), visit(**PAPER | {"disposition": "absconded", "first_doctor_at": None}), visit(**PAPER | {"disposition": None}), visit(**app), visit(**app, disposition=None)]
+    row = {r["code"]: r for r in _secondary(study_set(pd.DataFrame(rows))[0])}["left_unseen"]
+    assert (row["control"]["base"], row["triagehub"]["base"]) == (2, 2)
+
+
+def test_a_blank_arrival_time_on_paper_is_not_turned_into_a_long_wait(visit):
+    data, _ = study_set(pd.DataFrame([visit(), visit(triaged_at=None, triage_count=0), visit(**PAPER | {"arrived_at": None})]))
+    waits = _long_waits(data)
+    assert len(waits) == 2 and waits["log_minutes"].notna().all()
 
 
 def test_what_a_paper_form_cannot_say_is_no_data_fault(visit):

@@ -148,6 +148,7 @@ internal static class FreezeBuild
 
         Line($"Included: every visit up to {cutoff:yyyy-MM-dd} at {set.PerSite.Count} sites. Training visits are left out.");
         Line($"Visits: {set.Visits.Rows} of {set.People} people ({string.Join(", ", set.PerSite.Select(s => $"{s.Key} {s.Value}"))}).");
+        Line($"Visits of one patient on paper forms cannot be linked: each form counts as a person of its own.");
         Line($"A visit that was still going on at the refresh, or that a tablet without network had not sent yet, is incomplete or not here.");
         Line($"Answers to data queries closed after the refresh are included.");
         Line($"Data queries not closed yet: {set.OpenQueries}. Their values are the ones from the site's record.");

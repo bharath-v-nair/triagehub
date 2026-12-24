@@ -52,7 +52,7 @@ The flow table shows the count at each step, by group.
 |---|---|---|
 | **Main:** door-to-triage | `triaged_at` − `arrived_at`, in minutes. Under half a minute counts as half a minute, because the model uses the logarithm | Main outcome set |
 | Completeness | All five vital signs (respiratory rate, SpO2, heart rate, systolic pressure, temperature) recorded and possible for a person | Triaged visits |
-| Left without being seen | `disposition` = `absconded` and no `first_doctor_at` | Study set |
+| Left without being seen | `disposition` = `absconded` and no `first_doctor_at` | Study set, without paper forms that have no `disposition`: their outcome is not known. `absconded` on paper with no doctor time counts as not seen, because the register is where a contact would be written |
 | Zone lowered without a reason | `override_reason_missing` = 1 | Triaged visits recorded in TriageHub. The paper form has no place for a reason, so for a paper row it is **not known**, never "missing". Paper rows are left out of the count and of the comparison. If a group then has no visit, the outcome is not available |
 | Re-triage on time | `retriage_on_time` ÷ `retriage_due`. A re-triage is due when its due time came while the patient was in the department. It is on time when the next triage was made by then. Without 5 or more patients behind each count, it is not shown | Re-triages due, of the study set. A visit with a due time that was not stored is left out and counted in the data quality table |
 
@@ -81,9 +81,9 @@ If an outcome has fewer than 10 events in total, only the counts are shown, with
 ## 7. Missing data
 - The report shows how many times and vital signs are missing, by group.
 - The main analysis uses visits with a valid time. This is right if a missing time does not depend on the time itself. That cannot be proved from the data.
-- Limit check: every triaged visit whose time cannot be true, and every untriaged visit that was not brought dead, gets the 95th percentile of its own hospital-period. The report shows if the conclusion changes.
+- Limit check: every triaged visit whose time cannot be true, and every untriaged visit that was not brought dead, gets the 95th percentile of its own hospital-period. A paper form without an arrival time is left out: the blank says nothing about the wait. The report shows if the conclusion changes.
 - Missing vital signs count as not complete. Nothing is filled in.
-- Three things are not known for a paper form, and paper rows are left out of their counts: the reason for a lowered zone, the time of the next triage, and a late entry (every form is keyed in later).
+- Not known for a paper form, so paper rows are left out of these counts: the reason for a lowered zone, a phone number and its reason, the time of the next triage, and a late entry (every form is keyed in later). A paper form with no outcome is left out of "left without being seen".
 
 ## 8. Sensitivity checks
 Each one answers "does the result depend on this choice?"
@@ -133,7 +133,7 @@ Python with pinned versions, `pandas` and `statsmodels`, in `analysis/`. One com
 | 1.2 | 24 Dec 2026 | §8 S7: states the degrees of freedom. §9: one hidden count also hides a second one. The program now fits the main model from the totals of each hospital-period, because the general routine could stop at a wrong optimum in small subgroups; the model is the same. Made after a review that had seen the first results |
 | 1.3 | 24 Dec 2026 | §10: a second set of 400 trials with the effect (seeds 1001 to 1400) and the score of check S1 on all trials, to explain a small bias seen in the first set. §10 harder data and §11: the simulations are analysed as check S1, because it takes one step where the main model takes a search. No change to any analysis of the freeze. Made after the results were seen |
 | 1.4 | 24 Dec 2026 | **Added after the first results were seen.** §4, §6: re-triage on time is now analysed. Version 1.0 named the outcome, but the freeze did not hold the due times, so its exact definition (what counts as due and as on time) and its analysis were written only now. The application now stores the due time of each triage, and a new freeze replaces the first one: the same generated visits, with their re-triages added. The size of this effect in the demo data was already public in the generator's parameters. No change to the main model or to any other outcome |
-| 1.5 | 24 Dec 2026 | **Added after the first results were seen.** Rules for keyed-in paper forms (`source` = `paper`), which the freeze can now hold. §3: a visit without an arrival time. §4, §7: a missing reason for a lowered zone is not known on paper, so paper rows are left out of that count and comparison, and of the counts of late entries and of times of the next triage. §8 S5: paper forms stay in. The committed freeze holds no paper rows, so none of its results changed. It still carries version 1.4 |
+| 1.5 | 24 Dec 2026 | **Added after the first results were seen.** Rules for keyed-in paper forms (`source` = `paper`), which the freeze can now hold. §3: a visit without an arrival time. §4, §7: a missing reason for a lowered zone is not known on paper, so paper rows are left out of that count and comparison, and of the counts of late entries and of times of the next triage. A paper form without an outcome is left out of "left without being seen", and one without an arrival time out of check S6. §8 S5: paper forms stay in. The committed freeze holds no paper rows, so none of its results changed. It still carries version 1.4 |
 
 ## Sources
 1. Gamble C, et al. Guidelines for the content of statistical analysis plans in clinical trials. *JAMA* 2017;318:2337. <https://doi.org/10.1001/jama.2017.18556>

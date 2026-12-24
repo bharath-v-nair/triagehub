@@ -33,7 +33,7 @@ internal static class Dictionary
         new("age_band", "f.age_band", Codes, "0-4, 5-9 … 85-89, 90+", "Age in years on the arrival day. Empty when unknown, or left out for privacy (see README)"),
         Flag("brought_dead", "The patient was dead on arrival"),
         Flag("unknown_patient", "Registered without a known identity"),
-        Flag("phone_reason_missing", "No phone number, and no reason for that"),
+        Flag("phone_reason_missing", "No phone number, and no reason for that. Empty for a paper form: no phone number is keyed in, so it is not known. Leave paper out of any count or comparison"),
         At("triaged_at", "First triage, by clinical time, or the time the site corrected it to. Empty when not triaged (triage_count = 0), when a paper form has no time of examination, or when the site could not say the right time (resolved_checks has triage_before_arrival)"),
         At("received_at", "When the server received that triage. Later than triaged_at for a tablet that was offline. For a paper form: when it was keyed in"),
         Number("respiratory_rate", "breaths per minute", "Respiratory rate at first triage"),

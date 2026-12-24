@@ -16,16 +16,16 @@ In the study each hospital first triages on paper, then switches to TriageHub. T
 - **One form, one entry.** The form number is unique per hospital. A form with the same content under another number is refused until the person confirms that it is another patient.
 - **Second entry for a sample.** The server draws it: the first 10 forms of each hospital, then 1 in 10 at random. Another person keys the form without seeing the first entry. Differences are settled field by field from the paper, with a reason, by someone other than the first person.
 - **Append-only.** The first, second and settled entries are rows of their own. The settled entry counts, else the first. A later correction is a data query (ADR 0033).
-- **Research copy:** the same row as an app visit, with `source` = `paper`. A form whose entries differ is found by a data check until it is settled; an answer to a data query does not end that. A site is not asked about a form that still waits for its second entry, because the question would show the first one.
+- **Research copy:** the same row as an app visit, with `source` = `paper`. A form whose entries differ is found by a data check until it is settled; an answer to a data query does not end that. A site is not asked about a form that still waits for its second entry, because the question would show the first one. While the entries differ, the only question is to settle them, so no answer about the first entry can override the settled one. A corrected time must belong to the date of the form.
 - **Who:** the data entry operator and the hospital manager of the site. A central role writes nothing at a site (ADR 0006).
 
 ## Consequences
 - A second reading may show a day outside the paper period, and a recorded switch may move the period later. The form is kept and marked; the research copy leaves it out.
 - Rule version 2 asks about the cervical spine, and the paper has no box for "no". A calm form is then "incomplete", not Green. The missing answers are stored, so an analysis can tell.
 - The check for equal content can tell that a hidden first entry has the same values. It does not name the waiting form, and each refusal is in the audit log.
-- Visits of one person on paper cannot be linked: each form is its own person.
+- Visits of one person on paper cannot be linked: each form is its own person. The number of people in a freeze is then too high, and the rule that hides small groups can count one patient more than once.
 - The G.O. form has one examination, so re-triage on time is unknown on paper, not zero.
-- The form has no place for the reason of a lowered zone. In the research copy a missing reason is then **not known**, never "missing": paper rows are in no count or comparison of missing reasons (analysis plan 1.5).
+- The form has no place for the reason of a lowered zone. In the research copy a missing reason is then **not known**, never "missing": paper rows are in no count or comparison of missing reasons (analysis plan 1.5). The same holds for a missing phone number.
 - Arrival time, first doctor and outcome are not on the G.O. form. They come from the hospital's register when it has them.
 - The late-entry check skips paper forms: they are all entered later.
 

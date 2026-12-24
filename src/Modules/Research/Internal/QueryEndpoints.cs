@@ -86,16 +86,20 @@ internal static class QueryEndpoints
         }
 
         var id = ids.NewId();
-        var waiting = false;
+        string? form = null;
         var raised = await scopes.SystemWriteAsync(actor, async (system, audit) =>
         {
-            // The question would show the first entry to the person who must key the second one without seeing it (ADR 0045).
-            await using var form = system.CreateCommand("""
-                select exists (select 1 from paper.current_form f join research.pseudonym p on p.source_id = f.id where p.research_id = $1 and f.status = 'waiting')
-                """, body.ResearchId);
-            if (await form.ExecuteScalarAsync(cancel) is true)
+            // A paper form that waits (ADR 0045): the question would show the first entry to the person who must key the second one without
+            // seeing it. One whose entries differ: an answer about the first entry would later override the settled one.
+            await using (var paper = system.CreateCommand("""
+                select f.status from paper.current_form f join research.pseudonym p on p.source_id = f.id where p.research_id = $1
+                """, body.ResearchId))
             {
-                waiting = true;
+                form = await paper.ExecuteScalarAsync(cancel) as string;
+            }
+
+            if (form is "waiting" || form is "differs" && check.Code != Checks.EntriesDiffer)
+            {
                 return false;
             }
 
@@ -115,13 +119,12 @@ internal static class QueryEndpoints
             await audit.WriteAsync([Entry("research.query.raise", id, record[0].SiteId, null, new JsonObject { ["check"] = check.Code, ["value"] = record[0].Value, ["question"] = question })], cancel);
             return true;
         }, cancel);
-        if (waiting)
-        {
-            return Problems.Result(StatusCodes.Status409Conflict, "second_entry_waiting", "This paper form waits for its second entry. Ask when it is in.");
-        }
-
         return raised
             ? TypedResults.Created($"/api/v1/research/queries/{id}", new { id })
+            : form is "waiting"
+            ? Problems.Result(StatusCodes.Status409Conflict, "second_entry_waiting", "This paper form waits for its second entry. Ask when it is in.")
+            : form is "differs" && check.Code != Checks.EntriesDiffer
+            ? Problems.Result(StatusCodes.Status409Conflict, "entries_differ", "The two entries of this paper form differ. Ask the site to settle them first.")
             : Problems.Result(StatusCodes.Status409Conflict, "already_asked", "The site already has an unfinished query about this");
     }
 
@@ -235,8 +238,8 @@ internal static class QueryEndpoints
         });
     }
 
-    private static async Task<IResult> AnswerAsync(Guid id, AnswerBody body, RequestSession session, RequestTransaction transaction, AuditWriter audit, TimeProvider time,
-        CancellationToken cancel)
+    private static async Task<IResult> AnswerAsync(Guid id, AnswerBody body, RequestSession session, RequestActor actor, RequestTransaction transaction,
+        IServiceScopeFactory scopes, AuditWriter audit, TimeProvider time, CancellationToken cancel)
     {
         if (!IsSiteStaff(session))
         {
@@ -252,6 +255,21 @@ internal static class QueryEndpoints
         if (Answers.Accept(query.Check, query.Field, body.Answer, body.Value, time.GetUtcNow()) is not { } accepted)
         {
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_answer", "This answer or value is not possible for this question");
+        }
+
+        if (accepted.NewValue is { } corrected && query.Field is ("arrived_at" or "triaged_at"))
+        {
+            var day = await scopes.SystemWriteAsync(actor, async (system, _) =>
+            {
+                await using var form = system.CreateCommand("""
+                    select f.day from paper.current_form f join research.pseudonym p on p.source_id = f.id where p.research_id = $1 and f.site_id = $2
+                    """, query.ResearchId, query.SiteId);
+                return await form.ExecuteScalarAsync(cancel) as DateOnly?;
+            }, cancel);
+            if (day is { } written && !Answers.OnFormDay(query.Field, corrected, written))
+            {
+                return Problems.Result(StatusCodes.Status400BadRequest, "invalid_answer", "This time does not belong to the date of the paper form");
+            }
         }
 
         await using var update = transaction.CreateCommand("""
