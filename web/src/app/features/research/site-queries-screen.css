@@ -45,7 +45,8 @@ li + li {
 }
 .visit-id {
   display: grid;
-  min-width: 7rem;
+  flex: 0 0 8.5rem;
+  overflow-wrap: anywhere;
 }
 .token {
   font-size: var(--text-page);
@@ -61,7 +62,7 @@ li + li {
 form {
   display: grid;
   gap: 12px;
-  padding: 12px 0 4px calc(7rem + 16px);
+  padding: 12px 0 4px calc(8.5rem + 16px);
 }
 fieldset {
   display: grid;
