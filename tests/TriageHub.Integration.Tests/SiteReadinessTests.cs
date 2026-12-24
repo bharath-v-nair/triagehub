@@ -146,6 +146,7 @@ public sealed class SiteReadinessTests(SessionEnvironment env) : IClassFixture<S
         Assert.Equal(4, decision.GetProperty("openFacts").GetArrayLength());
         Assert.Equal("Test FieldCoordinator", decision.GetProperty("by").GetString());
 
+        env.Clock.Now += TimeSpan.FromMinutes(1); // the later record counts
         Assert.Equal(HttpStatusCode.NoContent, (await DecideAsync(who, site, new { ready = false })).StatusCode);
         Assert.False((await SiteAsync(who, site)).GetProperty("decision").GetProperty("ready").GetBoolean());
         Assert.Equal("2", await env.ScalarAsync($"select count(*) from trial.readiness_decision where site_id = '{site}'"));
