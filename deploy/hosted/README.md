@@ -77,6 +77,16 @@ The live feed (`tools/Synthetic live`) starts 12 hours before the last arrival i
 database, at most 48), so a morning wake-up shows a full ED;
 each hour is generated from the seed and the hour, and every write skips rows already there, so restarts add nothing twice.
 
+With the analyst password set, two loads follow in the background, once per database, with a limited number of tries: the pilot's 13 weeks
+([ADR 0030](../../docs/adr/0030-simulated-pilot-b.md)) into a second database, `<database>_pilot`, then the study's rows. The
+pilot has its own database because its weeks would clash with the study's at the same hospital. Its file is generated with the
+image and streamed in, because generating it here would need too much memory. A new version migrates that database too. The
+database gets its name when it is complete; until then the Pilot data screen says the data is not ready.
+
+Measured with the cold-start test on 24 December 2026, on a laptop: the pilot's database is 74 MB, both databases together
+225 MB with 12 hours of the live feed (the free limit is 1 GB; the live feed adds rows every day). The container used at most about 205 MB of its 512 MB
+(sampled every second, without the file cache), and the memory limit stopped no process.
+
 ## Run it locally (the same image)
 
 ```bash

@@ -15,7 +15,7 @@
           class="input ask-box"
           rows="2"
           placeholder="How many Red patients came by ambulance at night in week 12?"
-          aria-describedby="dq-count"
+          aria-describedby="dq-count dq-privacy"
           [attr.aria-invalid]="tooLong() ? 'true' : null"
           [value]="question()"
           (input)="question.set(value($event))"
@@ -38,6 +38,21 @@
             {{ busy() === 'ask' ? 'Writing the query…' : 'Write the query' }}
           </button>
         </div>
+        <p id="dq-privacy" class="hint">Do not type a patient's name, phone or number.</p>
+        @if (!draft()) {
+          <div class="examples">
+            <h3 id="dq-examples" class="hint">Example questions</h3>
+            <ul aria-labelledby="dq-examples">
+              @for (example of examples; track example) {
+                <li>
+                  <button type="button" class="example" data-example (click)="useExample(example)">
+                    {{ example }}
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        }
       </form>
 
       <p class="sr-only" role="status">{{ status() }}</p>
