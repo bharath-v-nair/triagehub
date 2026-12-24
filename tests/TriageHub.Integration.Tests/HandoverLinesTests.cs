@@ -99,12 +99,14 @@ public sealed class HandoverLinesTests(SessionEnvironment env) : IClassFixture<S
 
         object Line(string text, string? edited = null) => new { part = "background", text, source = "N1", quote = "Crepitations right base", edited };
         Assert.Equal(HttpStatusCode.BadRequest, (await ApproveAsync(nurse, arrival, Line("Crepitations both bases"))).StatusCode);
-        Assert.Equal(HttpStatusCode.Created, (await ApproveAsync(nurse, arrival, Line("Crepitations right base", "Creps right, on oxygen"))).StatusCode);
+        var approved = await ApproveAsync(nurse, arrival, Line("Crepitations right base", "Creps right, on oxygen"));
+        Assert.Equal(HttpStatusCode.Created, approved.StatusCode);
+        var id = (await Browser.JsonAsync(approved)).GetProperty("id").GetGuid();
 
         var latest = await Browser.JsonAsync(await nurse.GetAsync("/api/v1/handover/latest?areas=all", activity: true));
         Assert.Contains("Creps right, on oxygen", latest.GetRawText(), StringComparison.Ordinal);
         Assert.Contains("Crepitations right base", latest.GetRawText(), StringComparison.Ordinal);
-        var audit = await env.ScalarAsync("select after::text from audit.audit_log where action = 'handover.approve' order by occurred_at desc limit 1");
+        var audit = await env.ScalarAsync($"select after::text from audit.audit_log where action = 'handover.approved' and entity_id = '{id}'");
         Assert.Contains("\"linesEdited\": 1", audit, StringComparison.Ordinal);
         Assert.DoesNotContain("Creps", audit, StringComparison.Ordinal);
     }
