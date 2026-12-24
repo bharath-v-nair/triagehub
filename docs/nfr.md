@@ -35,7 +35,7 @@
 | N14 | Availability (production target; not measurable on the demo) | 99.5% monthly (≤ 3.6 h down), ED is 24×7; paper Triage Format is the documented fallback | uptime monitor; runbook drill |
 | N15 | Recovery from API crash under load | serving again < 30 s; 0 lost triage records | resilience test (kill container during k6) |
 | N16 | Database restart under load | clients recover without user action; 0 lost records | resilience test |
-| N17 | Backup | prod RPO 15 min (WAL archiving), RTO 1 h; demo RPO 24 h | restore drill, timed and written up |
+| N17 | Backup | prod RPO 15 min (WAL archiving), RTO 1 h; demo RPO 24 h | two restore drills in CI, a dump and a restore to a chosen second, timed (runbook § 6, ADR 0047) |
 | **Security** | | | |
 | N18 | Session | idle hide ≤ device setting (ADR 0009); server re-auth after 15 min idle (CERT-In §5.6.1) | integration test with clock control |
 | N19 | Site isolation | 0 cross-site rows for site roles on every endpoint; every site-scoped table has an RLS policy | isolation tests in CI (ADR 0006) |

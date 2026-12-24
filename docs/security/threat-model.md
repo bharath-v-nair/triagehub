@@ -61,7 +61,7 @@ Likelihood (L) and impact (I) 1–5; risk = L × I before controls. Status: P1 =
 | T14 | Availability | D | Request flood at one site; slow queries starve others | 3×4 | Rate limits per device and IP; query timeouts; indexes; spike test (N4); WAF at KSDC | k6 spike | P1 + Ops |
 | T15 | Supply chain | T | Compromised npm/NuGet package | 3×5 | Lock files; dependency + container scans; Dependabot; pinned versions; few dependencies | CI gates (N20) | P1 |
 | T16 | Secrets | I | Connection string committed to the repo | 3×5 | Env vars only; gitleaks in CI; `private/` git-ignored | CI | P1 |
-| T17 | Backups | I | Unencrypted backup copied off KSDC | 2×5 | Encrypted backups (AES-256); access logged; restore drill | drill write-up | P3 + Ops |
+| T17 | Backups | I | Unencrypted backup copied off KSDC | 2×5 | Continuous backups encrypted with AES-256 (ADR 0047), passphrase kept apart from them; **a hand-made dump of `backup.sh` is not encrypted**; access logged; restore drill | drill in CI, also with a wrong passphrase | P3 + Ops |
 | T18 | Research export | I | Re-identification from rare combinations | 3×4 | De-identified views; age bands; date shifting; small-cell suppression; linkage key held separately; export log; IEC-approved field list | de-identification tests (N24) | P2 |
 | T19 | Text-to-SQL / AI | I, E | Prompt injection makes the model query identifiers or write data | 3×4 | Read-only role on allow-listed de-identified views; row limits; PII redaction before calls; output validation; no clinical decisions (ADR 0013) | AI eval + red-team set | P4 |
 | T20 | KSDC operators | I, T | Insider with VM access reads the DB | 2×5 | Least privilege; DB access audited; encryption at rest; separate admin accounts; contract terms | Ops review | Ops |
