@@ -100,7 +100,7 @@ Schema `platform`, owned by BuildingBlocks (`PlatformDbContext`, migration bundl
 | `audit.audit_log` | id, at, actor_id, role, site_id, device_id, action, entity, entity_id, before jsonb, after jsonb, row_hash (SHA-256) | Audit module schema; insert only for the runtime roles (own `audit_insert` policy, ADR 0015 S7); monthly partitions Oct 2026 – Dec 2028 + default; `row_hash` set by trigger from the stored columns (`audit.row_hash(...)` recomputes it); one row per changed row (insert: new row, update: changed columns before/after, delete: old row); identifying columns stored as `[identifying]`, the row referenced by entity + id (ADR 0011) |
 | `audit.chain_link` | chain (the site; zeros for none), seq, audit_id, audit_at, row_hash, prev_hash, link_hash | one chain per site over the audit log (ADR 0038); written only by `audit.link_rows` |
 | `audit.chain_queue` | audit_id, audit_at | rows not linked yet; filled by trigger |
-| `audit.chain_check` | id, at, links, problems, first_problem, heads jsonb | one row per nightly check |
+| `audit.chain_check` | id, at, links, problems, first_problem, heads jsonb, closed_at, closed_note | one row per nightly check |
 
 ### ai
 Schema `ai`, owned by the Ai module (`AiDbContext`, migration bundle `29-ai`; ADR 0029). Built in AI0. No prompt or answer text is stored.

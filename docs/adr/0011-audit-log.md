@@ -33,3 +33,4 @@ A clinical trial system must show who did what, when, and what the value was bef
 
 ## Revisions
 - 25 Oct 2026: **ADR 0015** (Phase 0 review resolutions) overrides conflicting text here.
+- 24 Dec 2026: **ADR 0038** builds the hash chain as its own table, linked after the write; the log rows hold no previous hash.
