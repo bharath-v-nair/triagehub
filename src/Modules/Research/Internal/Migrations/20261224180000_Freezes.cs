@@ -27,6 +27,7 @@ namespace TriageHub.Modules.Research.Internal.Migrations
               previous_id uuid references research.freeze (id),
               created_by uuid not null,
               created_at timestamptz not null);
+            create unique index ux_freeze_label on research.freeze (lower(label));
             create table research.freeze_file (
               freeze_id uuid not null references research.freeze (id),
               name text not null,

@@ -67,7 +67,7 @@ public sealed class FreezeTests(QualityTests.Environment env) : IClassFixture<Qu
         var known = int.Parse(await env.Session.ScalarAsync($"select count(age_band) from analytics.research_visit where day <= '{LastDay}'"));
         var hidden = known - visits.Count(v => v["age_band"] != "");
         Assert.True(hidden > 0, "No small group in the data: the test proves nothing");
-        Assert.Contains($"{hidden} visits have an empty age band", Encoding.UTF8.GetString(await DownloadAsync(id, "README.txt")), StringComparison.Ordinal);
+        Assert.Contains($"{hidden} visits have their age band left out", Encoding.UTF8.GetString(await DownloadAsync(id, "README.txt")), StringComparison.Ordinal);
 
         var all = new StringBuilder();
         foreach (var name in new[] { "visits.csv", "data-queries.csv", "README.txt" })
@@ -187,8 +187,85 @@ public sealed class FreezeTests(QualityTests.Environment env) : IClassFixture<Qu
     }
 
     [Fact]
-    public void A_cell_with_a_comma_a_quote_or_a_line_break_stays_one_cell() =>
-        Assert.Equal("a,b\r\n\"1,\"\"2\"\"\",\"x\ny\"\r\n,z\r\n", Csv.Of(["a", "b"], [["1,\"2\"", "x\ny"], [null, "z"]]));
+    public void A_cell_with_a_comma_a_quote_or_a_line_break_stays_one_cell()
+    {
+        var file = FreezeFile.Table("x.csv", ["a", "b"], [["1,\"2\"", "x\ny"], [null, "z"]]);
+        using var text = new StreamReader(FreezeFile.Plain(file.Content));
+        Assert.Equal("a,b\r\n\"1,\"\"2\"\"\",\"x\ny\"\r\n,z\r\n", text.ReadToEnd());
+        Assert.Equal(2, file.Rows);
+    }
+
+    [Fact]
+    public void A_person_in_a_small_group_loses_the_age_band_on_every_visit_and_so_do_groups_that_become_small()
+    {
+        var people = Enumerable.Range(0, 12).Select(_ => Guid.NewGuid()).ToArray();
+        // One person turned 90. Without that person 85-89 has only four; 60-64 keeps its five.
+        var visits = people[..5].Select(p => (p, (string?)"male", "85-89")).Append((people[0], "male", "90+"))
+            .Concat(people[5..10].Select(p => (p, (string?)"male", "60-64")));
+        Assert.Equal(people[..5].Order(), SmallGroups.People(visits, 5).Order());
+    }
+
+    [Fact]
+    public async Task Answers_to_data_queries_reach_the_files_and_later_visits_do_not()
+    {
+        var closed = await RaiseAsync($"spo2 > 100 and day <= '{LastDay}'", "spo2_impossible");
+        var open = await RaiseAsync($"heart_rate is null and triaged_at is not null and day <= '{LastDay}'", "heart_rate_missing");
+        var later = await RaiseAsync($"systolic_bp is null and triaged_at is not null and day > '{LastDay}'", "systolic_bp_missing");
+        await Sql.ExecuteAsync(env.Session.Database.Superuser, $"update research.data_query set status = 'answered', answer = 'corrected', new_value = '96', answered_at = now(), answered_by = raised_by where id = '{closed.Query}'");
+        Assert.Equal(HttpStatusCode.NoContent, (await env.Analyst.PostAsync($"/api/v1/research/queries/{closed.Query}/close")).StatusCode);
+
+        var (id, number) = await FreezeAsync("With queries");
+        var rows = await RowsAsync(id, "data-queries.csv");
+        Assert.DoesNotContain(rows, r => r["query_id"] == later.Query.ToString());
+        var (first, second) = (rows.Single(r => r["query_id"] == closed.Query.ToString()), rows.Single(r => r["query_id"] == open.Query.ToString()));
+        Assert.Equal(("closed", "96", "1"), (first["status"], first["new_value"], first["applied"]));
+        Assert.Equal(("open", "", "0"), (second["status"], second["new_value"], second["applied"]));
+
+        var visit = (await RowsAsync(id, "visits.csv")).Single(v => v["research_id"] == closed.Record.ToString());
+        Assert.Equal(("96", "spo2_impossible"), (visit["spo2"], visit["resolved_checks"]));
+        var notClosed = rows.Count(r => r["status"] != "closed");
+        Assert.Equal(notClosed, (await ListAsync()).Single(f => f.GetProperty("number").GetInt32() == number).GetProperty("openQueries").GetInt32());
+        Assert.Contains($"Data queries not closed yet: {notClosed}.", Encoding.UTF8.GetString(await DownloadAsync(id, "README.txt")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_label_is_used_once()
+    {
+        await FreezeAsync("Final analysis");
+        var again = await env.Analyst.PostAsync(Freezes, new { label = "final Analysis", cutoff = LastDay });
+        Assert.Equal((HttpStatusCode.Conflict, "label_used"), (again.StatusCode, (await Browser.JsonAsync(again)).GetProperty("code").GetString()));
+    }
+
+    /// <summary>The day must be over, in Indian time, when the copy was made.</summary>
+    [Theory]
+    [InlineData("2026-10-21T18:29:00Z", HttpStatusCode.BadRequest)]
+    [InlineData("2026-10-21T18:31:00Z", HttpStatusCode.Created)]
+    public async Task The_last_day_ends_at_midnight_in_India(string refreshedAt, HttpStatusCode expected)
+    {
+        await Sql.ExecuteAsync(env.Session.Database.Superuser, $"""
+            create table if not exists research.kept_run as select id, started_at from research.refresh_run;
+            update research.refresh_run set started_at = '{refreshedAt}';
+            """);
+        try
+        {
+            Assert.Equal(expected, (await env.Analyst.PostAsync(Freezes, new { label = $"Midnight {refreshedAt}", cutoff = "2026-10-21" })).StatusCode);
+        }
+        finally
+        {
+            await Sql.ExecuteAsync(env.Session.Database.Superuser, """
+                update research.refresh_run r set started_at = k.started_at from research.kept_run k where k.id = r.id;
+                drop table research.kept_run;
+                """);
+        }
+    }
+
+    private async Task<(Guid Query, Guid Record)> RaiseAsync(string where, string check)
+    {
+        var record = Guid.Parse(await env.Session.ScalarAsync($"select research_id from analytics.research_visit where {where} order by research_id limit 1"));
+        var response = await env.Analyst.PostAsync("/api/v1/research/queries", new { researchId = record, check, question = "Please check the paper record." });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return ((await Browser.JsonAsync(response)).GetProperty("id").GetGuid(), record);
+    }
 
     private async Task<(Guid Id, int Number)> FreezeAsync(string label, Guid? replaces = null)
     {

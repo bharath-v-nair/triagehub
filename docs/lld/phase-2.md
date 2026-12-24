@@ -70,13 +70,14 @@ Any other role gets 403. Without the setting `ConnectionStrings__Analyst` every 
 | File | Content |
 |---|---|
 | `visits.csv` | the copy up to the last day, one row per visit, site as its code |
-| `data-queries.csv` | each query on those visits: check, old value, answer, new value, times; without the question text |
+| `data-queries.csv` | each query on those visits: check, old value, answer, new value, whether the copy uses the answer, times; without the question text |
 | `data-dictionary.csv` | each column of `visits.csv`: type, unit or codes, meaning |
 | `README.txt` | what is included, the counts, open queries, hidden age bands, what the checks still find, how to check a file |
 | `manifest.json` | rows, size and SHA-256 of the other files |
 
 - `visits.csv` and the dictionary are built from one list in code (`Dictionary.cs`), and a test compares it with the table and with the codes the database allows.
 - The last day must be over when the copy was refreshed. A freeze holds the refresh lock, so every file comes from one state of the copy.
+- The visits are compressed and hashed while they are read, one row at a time: the text of a whole trial would not fit in the hosted server's memory.
 - The SHA-256 is of the file a person gets; the database keeps it compressed. A download is checked against the hash first. The user sees the hash on the screen and in the manifest.
 
 ## 7. Build order
