@@ -161,6 +161,24 @@ test.describe('S17 training mode', () => {
     expect(await outbox(page)).toEqual([]);
   });
 
+  test('fits a phone without sideways scrolling', async ({ page }) => {
+    await training(page, 'Nurse', ['chest-pain']);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, 'phone-list');
+    const wide = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(wide).toBeLessThanOrEqual(0);
+    await page.getByRole('button', { name: /P1/ }).first().click();
+    await expect(page.getByRole('complementary', { name: 'The practice patient' })).toBeVisible();
+    await shot(page, 'phone-form');
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+  });
+
   test('the registration desk checks its connection and sees no practice patients', async ({
     page,
   }) => {
