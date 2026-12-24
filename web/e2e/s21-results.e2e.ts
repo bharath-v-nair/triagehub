@@ -42,6 +42,10 @@ test('the investigator reads the answer, its checks and its limits', async ({ pa
   await expect(other.getByRole('row', { name: /Re-triage on time/ })).toContainText(
     'Not available',
   );
+  await expect(page.getByRole('link', { name: 'Download the study report' })).toHaveAttribute(
+    'href',
+    '/api/v1/research/results/report',
+  );
   // The investigator has no freezes screen: the freeze is named, not linked.
   await expect(page.getByText('Data freeze 2: Final analysis.')).toBeVisible();
   await expect(page.getByRole('link', { name: /Data freeze 2/ })).toHaveCount(0);
