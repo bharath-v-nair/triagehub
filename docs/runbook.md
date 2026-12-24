@@ -20,7 +20,14 @@ Terms. **RPO** (recovery point objective): how much recent data we may lose. **R
 
 What a short database stop looks like (practice, 24 Dec 2026): warnings `Request answered 503: no database connection` in the API log for about a second (a 500 is always a fault of the program), `/health/ready` unhealthy, then all of it back without help. If it is not back after a minute, it is not this case. Write-up: `docs/incidents/2026-12-24-database-restart.md`.
 
-Automatic alerts (a scheduled check of `/health/ready` and the deployed version) are planned as P4a item 4; today the check is manual.
+**Who tells you.** `deploy/ops/watch-ready.sh` asks `/health/ready`, which needs the web server, the API and the database. It sends one message when it stops answering for a minute, one every hour while it is down, and one when it is back.
+- **Hosted demo:** `.github/workflows/watch-demo.yml` runs it hourly from 08:47 to 19:47 IST. A failed run is the alert, and GitHub mails it. GitHub can start a scheduled run late, and stops the schedule of a public repository after 60 days without activity.
+- **A real deployment:** run it every 2 minutes from **another** machine, because a dead server cannot report itself. Send the messages to the chat of the person on call:
+  ```bash
+  */2 * * * * ALERT_URL='https://<chat webhook>' /opt/triagehub/watch-ready.sh https://<address>
+  ```
+- **Test the alert, not only the script:** when you set it up, stop the API for two minutes and check that the message reaches a person.
+- It does not see a slow app, a full disk or a failed backup.
 
 ## 2. A bad release
 
