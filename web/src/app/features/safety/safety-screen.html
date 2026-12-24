@@ -2,7 +2,7 @@
   <label>
     <span>Sign</span>
     <select #k class="input" [value]="kind()" (change)="choose(k.value, site(), status())">
-      <option value="">All signs{{ trend() ? ' (' + total() + ')' : '' }}</option>
+      <option value="">All except long delays{{ trend() ? ' (' + total() + ')' : '' }}</option>
       @for (x of kinds; track x) {
         <option [value]="x">
           {{ KINDS[x] }}{{ trend() ? ' (' + trend()!.notClosed[x] + ')' : '' }}
@@ -67,9 +67,9 @@
         }
       </ul>
       @if (l.more) {
-        <p class="hint">
-          Only the newest 200 are shown. Choose a sign or a hospital to see others.
-        </p>
+        <button type="button" class="btn" [attr.aria-disabled]="busy() || null" (click)="older()">
+          Show older cases
+        </button>
       }
     } @else if (!problem()) {
       <p class="hint" role="status">Loading the cases…</p>
@@ -133,6 +133,7 @@
           <button type="button" class="btn" (click)="close()">Back to the trend</button>
         </header>
         <p class="fact">{{ sentence(d.case) }}</p>
+        <p class="hint">From the records as they were on {{ dayTime(d.case.foundAt) }}.</p>
         <p class="ask">{{ QUESTIONS[d.case.sign] }}</p>
 
         <h3>Notes</h3>
@@ -165,7 +166,14 @@
           <form (submit)="$event.preventDefault()">
             <label>
               <span>What you found</span>
-              <textarea #text class="input" rows="4" maxlength="1000"></textarea>
+              <textarea
+                #text
+                class="input"
+                rows="4"
+                maxlength="1000"
+                [value]="draft()"
+                (input)="draft.set(text.value)"
+              ></textarea>
             </label>
             <p class="hint">No names of patients or staff. A note cannot be changed later.</p>
             <div class="row">

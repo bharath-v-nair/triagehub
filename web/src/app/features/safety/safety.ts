@@ -7,6 +7,11 @@ export type Trend = Schemas['SafetyTrend'];
 export type Kind = Schemas['SafetyKind'];
 export type Status = Schemas['SafetyStatus'];
 export type Finding = Schemas['SafetyFinding'];
+const DAY = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  day: 'numeric',
+  month: 'short',
+});
 type Note = CaseDetail['notes'][number];
 
 export const KINDS: Readonly<Record<Kind, string>> = {
@@ -102,22 +107,28 @@ const ZONE: Readonly<Record<string, string>> = {
 const zone = (z: string | null | undefined): string => ZONE[z ?? ''] ?? 'not known';
 const who = (role: string | undefined): string => (role ?? 'person').toLowerCase();
 
+/** The server fills in "other" where a reason is missing, so the missing part is said first. */
+function why(f: SafetyCase['facts']): string {
+  if (f.missing === 'reason') return 'No reason was given.';
+  if (f.missing === 'code') return 'The reason is in the old free text of the record.';
+  const reason = REASONS[f.reason ?? ''] ?? f.reason ?? 'none';
+  return `Reason: ${reason}${f.missing === 'note' ? ', without the note that it needs' : ''}.`;
+}
+
 /** One sentence that says what the records show, and no more than that. */
 export function sentence(c: Pick<SafetyCase, 'sign' | 'facts'>): string {
   const f = c.facts;
   const time = duration(f.minutes ?? 0);
   // The wait is measured against the more urgent of the two zones (ADR 0019 §5).
   const urgent =
-    f.given === 'red' || (f.target ?? 0) > 10 === (f.given === 'yellow')
+    f.given === 'red' || (f.given === 'yellow' && (f.target ?? 0) > 10)
       ? zone(f.given)
       : `${zone(f.given)} given, more urgent by the rules`;
   switch (c.sign) {
     case 'red_lowered':
-      return `The rules said Red, the ${who(f.role)} gave ${zone(f.given)}. Reason: ${
-        f.reason ? (REASONS[f.reason] ?? f.reason) : 'none'
-      }.`;
+      return `The rules said Red, the ${who(f.role)} gave ${zone(f.given)}. ${why(f)}`;
     case 'no_reason':
-      return `The rules said ${zone(f.rules)}, the ${who(f.role)} gave ${zone(f.given)}. The reason or its note is missing.`;
+      return `The rules said ${zone(f.rules)}, the ${who(f.role)} gave ${zone(f.given)}. ${why(f)}`;
     case 'rules_disagree':
       return `The server's rules said ${zone(f.rules)}. The device said ${zone(f.device)}, and the ${who(f.role)} gave ${zone(f.given)}.`;
     case 'then_died':
@@ -144,8 +155,11 @@ export const hazard = (n: string | undefined): string => {
   return title ? `${n}, ${title.toLowerCase()}` : (n ?? 'no hazard number');
 };
 
-export const patient = (c: Pick<SafetyCase, 'facts'>): string | null =>
-  c.facts.token ? `Token ${c.facts.token}` : null;
+/** A token starts again each day, and a sign can be from the day after: so the token always has its own day. */
+export const patient = ({ facts }: Pick<SafetyCase, 'facts'>): string | null =>
+  facts.token && facts.day
+    ? `Token ${facts.token} of ${DAY.format(new Date(`${facts.day}T12:00:00+05:30`))}`
+    : null;
 
 export function noteTitle(n: Pick<Note, 'kind' | 'finding'>): string {
   if (n.kind === 'closed') return `Closed: ${FINDINGS[n.finding!].toLowerCase()}`;

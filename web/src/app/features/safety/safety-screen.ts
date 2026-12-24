@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -64,7 +64,7 @@ export class SafetyScreen {
   protected readonly kind = signal<Kind | ''>('');
   protected readonly kindTitle = computed(() => {
     const kind = this.kind();
-    return kind ? KINDS[kind] : 'All signs';
+    return kind ? KINDS[kind] : 'All except long delays';
   });
   protected readonly site = signal('');
   protected readonly status = signal<Status | ''>('');
@@ -77,6 +77,8 @@ export class SafetyScreen {
   protected readonly problem = signal<string | null>(null);
   protected readonly done = signal('');
   protected readonly busy = signal(false);
+  /** What the reviewer is writing: it stays when someone else's note comes in between. */
+  protected readonly draft = signal('');
 
   protected readonly open = computed(() => {
     const d = this.detail();
@@ -84,7 +86,10 @@ export class SafetyScreen {
   });
   protected readonly rows = computed(() => (this.trend() ? trendRows(this.trend()!) : []));
   protected readonly total = computed(() =>
-    Object.values(this.trend()?.notClosed ?? {}).reduce((n, v) => n + v, 0),
+    Object.entries(this.trend()?.notClosed ?? {}).reduce(
+      (n, [kind, v]) => (kind === 'long_delay' ? n : n + v),
+      0,
+    ),
   );
 
   protected readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
@@ -119,7 +124,9 @@ export class SafetyScreen {
           }),
         ),
         firstValueFrom(
-          this.#http.get<Trend>(`${API_BASE}/safety/trend`, { params: { ...(kind && { kind }) } }),
+          this.#http.get<Trend>(`${API_BASE}/safety/trend`, {
+            params: { ...(kind && { kind }), ...(site && { site }) },
+          }),
         ),
       ]);
       if (!current()) return;
@@ -131,7 +138,35 @@ export class SafetyScreen {
     }
   }
 
+  protected async older(): Promise<void> {
+    const list = this.list();
+    const last = list?.cases.at(-1);
+    if (!list || !last || this.busy()) return;
+    const [kind, site, status] = [this.kind(), this.site(), this.status()];
+    this.busy.set(true);
+    try {
+      const next = await firstValueFrom(
+        this.#http.get<Schemas['SafetyCases']>(`${API_BASE}/safety/cases`, {
+          params: {
+            ...(kind && { kind }),
+            ...(site && { site }),
+            ...(status && { status }),
+            after: last.id,
+          },
+        }),
+      );
+      // Another choice or a fresh list has taken its place.
+      if (this.list() === list)
+        this.list.set({ more: next.more, cases: [...list.cases, ...next.cases] });
+    } catch (e) {
+      if (this.list() === list) this.problem.set(failureText(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   protected async show(id: string): Promise<void> {
+    if (id !== this.wanted()) this.draft.set('');
     this.wanted.set(id);
     this.reporting.set(false);
     this.problem.set(null);
@@ -174,6 +209,7 @@ export class SafetyScreen {
     };
     const saved = await this.#send(`${API_BASE}/safety/cases/${id}/notes`, body, () => id);
     if (!saved) return;
+    this.draft.set('');
     if (this.wanted() === id) this.done.set('Saved');
     await Promise.all([this.#read(id), this.load()]);
   }
@@ -198,7 +234,11 @@ export class SafetyScreen {
       await firstValueFrom(this.#http.post(url, body));
       return true;
     } catch (e) {
-      if (this.wanted() === forCase()) this.problem.set(failureText(e));
+      const id = forCase();
+      if (this.wanted() !== id) return false;
+      this.problem.set(failureText(e));
+      if (id && e instanceof HttpErrorResponse && e.error?.code === 'case_changed')
+        await this.#read(id);
       return false;
     } finally {
       this.busy.set(false);

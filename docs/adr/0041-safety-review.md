@@ -17,9 +17,9 @@ The boards show danger now. Nobody looked at the patterns afterwards: a Red that
    | Kind | Signs |
    |---|---|
    | Red lowered | the rules on the device said Red, the person gave less |
-   | Lowered without a clear reason | no reason, or the note that the reason needs is missing |
+   | Lowered without a clear reason | from Yellow to Green, with no reason or without the note that the reason needs. A Red without a reason is under "Red lowered", which says so |
    | Possible under-triage | Green, then Red or intensive care; Green or Yellow, then death in the ED; the server's rules more urgent than both the device and the person |
-   | Long delay | Red or Yellow, and the doctor came after twice the target, or the patient left unseen |
+   | Long delay | Red or Yellow at the first triage, and the doctor came after twice the target, or the patient left unseen |
    | Incident | a zone conflict between two devices, or an event that a reviewer reports with its hazard number |
 
 3. **A sign is a question, not a finding.** The screen says "possible". A person closes the case with one of six findings and a reason.
@@ -29,7 +29,10 @@ The boards show danger now. Nobody looked at the patterns afterwards: a Red that
 7. The review never changes a triage, a zone or a rule. A finding "the rule needs a change" goes to the rules workbench (ADR 0035) by a person.
 
 ## Consequences
-- A wait is judged when it is over, or after 24 hours. A patient who waits now is on the board, not here.
+- A wait is judged once, 24 hours after the arrival. By then a "seen" entry from an offline tablet has normally come in. A patient who waits now is on the board, not here.
+- The facts of a case are from the records at the moment it was found, and the screen gives that moment. Data that comes later does not change the case; the reviewer closes it as "the record is wrong".
+- Long delays are many: about one in twenty arrivals in the demo data. The list and the trend leave them out until the reviewer chooses them. A doctor who does not tap "seen" makes a delay look longer, because the decision's time counts then.
+- A patient who became more urgent after the first triage and then waited is not a long delay here. The re-triage timer on the board covers that.
 - Data that arrives more than 12 weeks after the arrival is not looked at.
 - The limits (twice the target, the list of signs) are ours, and provisional until the trial's protocol sets them.
 - The reviewer's text is free text. The page asks for no names; nothing checks it.

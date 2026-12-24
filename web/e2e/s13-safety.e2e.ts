@@ -21,6 +21,7 @@ const one = (
   sign,
   siteCode,
   occurredAt: at,
+  foundAt: '2026-12-09T06:00:00Z',
   facts: { token: `10${n}`, day: '2026-12-08', role: 'Nurse', ...facts },
   status,
   notes: 0,
@@ -72,7 +73,16 @@ async function open(page: Page) {
   }
   let conflict = false;
   api.answers.set(`POST /safety/cases/${cases[0].id}/notes`, () => {
-    if (conflict)
+    if (conflict) {
+      conflict = false;
+      notes.push({
+        id: 77,
+        kind: 'comment',
+        finding: null,
+        text: 'The probe was new',
+        person: 'Dr Ravi N',
+        at,
+      });
       return {
         status: 409,
         body: {
@@ -80,6 +90,7 @@ async function open(page: Page) {
           title: 'Someone wrote about this case since you opened it. Read that first',
         },
       };
+    }
     const sent = api.sent('POST', `/safety/cases/${cases[0].id}/notes`).at(-1)!
       .body as Schemas['WriteSafetyNote'];
     notes.push({
@@ -98,7 +109,7 @@ async function open(page: Page) {
   await new FakeHub().attach(page, api);
   await page.goto('/');
   await page.getByRole('link', { name: 'Safety' }).click();
-  await expect(page.getByRole('heading', { name: 'All signs by week' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All except long delays by week' })).toBeVisible();
   return { api, cross: () => (conflict = true) };
 }
 const list = (page: Page) => page.getByRole('region', { name: 'Cases', exact: true });
@@ -149,6 +160,11 @@ test.describe('S13 safety review', () => {
     await page.getByRole('button', { name: 'Add as a comment' }).click();
     await expect(page.getByRole('alert')).toHaveText(/Someone wrote about this case/);
     await expect(page.getByLabel('What you found')).toHaveValue('Same as last week');
+    // The other person's note is there to read, and the same text can go out again.
+    await expect(page.getByText('The probe was new')).toBeVisible();
+    await page.getByRole('button', { name: 'Add as a comment' }).click();
+    await expect(page.getByText('Same as last week')).toBeVisible();
+    await expect(page.getByLabel('What you found')).toHaveValue('');
   });
 
   test('an incident needs a hospital, a hazard and what happened', async ({ page }) => {

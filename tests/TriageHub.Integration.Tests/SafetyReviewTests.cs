@@ -28,8 +28,28 @@ public sealed class SafetyReviewTests(SessionEnvironment env) : IClassFixture<Se
         // Every delay is past twice the target or an unseen patient, and is measured against Red or Yellow.
         Assert.Equal(0L, await CountAsync("reporting.safety_case where kind = 'long_delay' and sign = 'late_doctor' and (facts ->> 'minutes')::int <= 2 * (facts ->> 'target')::int"));
         Assert.Equal(0L, await CountAsync("reporting.safety_case where kind = 'long_delay' and facts ->> 'target' not in ('10', '30')"));
+        // Every long delay of the rows is there, counted another way: by the first triage, a day or more after the arrival.
+        foreach (var (sign, unseen) in new[] { ("late_doctor", false), ("left_unseen", true) })
+        {
+            var expected = await env.ScalarAsync($"""
+                select count(*) from (
+                  select distinct on (a.id) a.arrived_at, coalesce(s.first_doctor_at, e.at, d.at, '2026-11-10T14:00+05:30') as until,
+                         coalesce(e.kind = 'lwbs', false) or coalesce(d.kind = 'absconded' and s.first_doctor_at is null, false) as unseen,
+                         case when 'red' in (t.confirmed_zone, t.suggested_zone, coalesce(t.server_zone, '')) then 10
+                              when t.confirmed_zone = 'yellow' or t.suggested_zone in ('yellow', 'incomplete') or coalesce(t.server_zone, '') in ('yellow', 'incomplete') then 30 end as target
+                    from registration.arrival a join triage.triage t on t.arrival_id = a.id
+                    left join triage.disposition d on d.arrival_id = a.id left join triage.ed_exit e on e.arrival_id = a.id left join triage.arrival_state s on s.arrival_id = a.id
+                   where not a.is_training and a.arrived_at between '2026-08-18T14:00+05:30' and '2026-11-09T14:00+05:30' and coalesce(d.kind, '') <> 'brought_dead'
+                   order by a.id, t.clinical_at, t.seq) v
+                 where target is not null and unseen = {unseen} and (unseen or floor(extract(epoch from until - arrived_at) / 60) > 2 * target)
+                """);
+            Assert.NotEqual("0", expected);
+            Assert.Equal(expected, await env.ScalarAsync($"select count(*) from reporting.safety_case where sign = '{sign}'"));
+        }
+
+        Assert.Equal(0L, await CountAsync("reporting.safety_case c join registration.arrival a on a.id = c.arrival_id where c.kind = 'long_delay' and a.arrived_at > '2026-11-09T14:00+05:30'"));
         // No name, note or staff id in the facts.
-        string[] allowed = ["day", "device", "given", "held", "minutes", "outcome", "reason", "role", "rules", "seen", "target", "token"];
+        string[] allowed = ["day", "device", "given", "held", "minutes", "missing", "outcome", "reason", "role", "rules", "seen", "target", "token"];
         var keys = await env.ScalarAsync("select string_agg(distinct k, ',') from reporting.safety_case, jsonb_object_keys(facts) k where sign <> 'reported'");
         Assert.Empty(keys!.Split(',').Except(allowed));
     }
@@ -94,6 +114,57 @@ public sealed class SafetyReviewTests(SessionEnvironment env) : IClassFixture<Se
 
         await Assert.ThrowsAsync<PostgresException>(() => Sql.ExecuteAsync(env.Database.System, $"delete from reporting.safety_note where case_id = '{id}'"));
         await Assert.ThrowsAsync<PostgresException>(() => Sql.ExecuteAsync(env.Database.Superuser, $"update reporting.safety_case set kind = 'incident' where id = '{id}'"));
+    }
+
+    [Fact]
+    public async Task Long_delays_are_shown_only_when_asked_and_older_cases_can_be_reached()
+    {
+        await LoadAsync();
+        var pi = await env.CentralAsync("PI");
+        var all = (await Browser.JsonAsync(await pi.GetAsync("/api/v1/safety/cases"))).GetProperty("cases").EnumerateArray().Select(c => c.GetProperty("kind").GetString()).ToList();
+        Assert.NotEmpty(all);
+        Assert.DoesNotContain("long_delay", all);
+
+        var trend = await Browser.JsonAsync(await pi.GetAsync("/api/v1/safety/trend?site=S02"));
+        var count = trend.GetProperty("notClosed").GetProperty("long_delay").GetInt32();
+        Assert.Equal(await CountAsync($"reporting.safety_case where kind = 'long_delay' and site_id = '{SessionEnvironment.Site2}'"), count);
+
+        List<string?> seen = [];
+        var more = true;
+        while (more)
+        {
+            var after = seen.Count == 0 ? "" : $"&after={seen[^1]}";
+            var page = await Browser.JsonAsync(await pi.GetAsync($"/api/v1/safety/cases?kind=long_delay{after}"));
+            seen.AddRange(page.GetProperty("cases").EnumerateArray().Select(c => c.GetProperty("id").GetString()));
+            more = page.GetProperty("more").GetBoolean();
+        }
+
+        Assert.True(seen.Count > 200, $"the data has only {seen.Count} long delays, so no second page was read");
+        Assert.Equal(seen.Count, seen.Distinct().Count());
+        Assert.Equal(await CountAsync("reporting.safety_case where kind = 'long_delay'"), seen.Count + await CountAsync("""
+            (select distinct on (case_id) case_id, kind from reporting.safety_note where kind <> 'comment' order by case_id, id desc) n
+             join reporting.safety_case c on c.id = n.case_id where n.kind = 'closed' and c.kind = 'long_delay'
+            """));
+    }
+
+    [Fact]
+    public async Task A_missing_reason_is_said_and_a_delay_stays_one_case()
+    {
+        await LoadAsync();
+        var lowered = await env.ScalarAsync("select source_id from reporting.safety_case where kind = 'red_lowered' and facts ->> 'missing' is null limit 1");
+        var late = await env.ScalarAsync("select arrival_id from reporting.safety_case where sign = 'late_doctor' and arrival_id not in (select arrival_id from triage.ed_exit) limit 1");
+        await Sql.ExecuteAsync(env.Database.Superuser, $"""
+            set session_replication_role = replica;
+            delete from reporting.safety_note where case_id in (select id from reporting.safety_case where source_id = '{lowered}');
+            delete from reporting.safety_case where source_id = '{lowered}';
+            update triage.triage set override_reason_code = 'other', validation_flags = array['override_reason_missing'] where id = '{lowered}';
+            update triage.arrival_state set first_doctor_at = null where arrival_id = '{late}';
+            update triage.disposition set kind = 'absconded' where arrival_id = '{late}';
+            reset session_replication_role;
+            """);
+        Assert.Equal(1, await FindAsync());
+        Assert.Equal("reason", await env.ScalarAsync($"select facts ->> 'missing' from reporting.safety_case where source_id = '{lowered}'"));
+        Assert.Equal(1L, await CountAsync($"reporting.safety_case where arrival_id = '{late}' and kind = 'long_delay'"));
     }
 
     [Fact]

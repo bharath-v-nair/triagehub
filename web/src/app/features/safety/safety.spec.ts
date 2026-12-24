@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noteTitle, rate, sentence, trendRows, type SafetyCase } from './safety';
+import { noteTitle, patient, rate, sentence, trendRows, type SafetyCase } from './safety';
 
 describe('what the records show, in one sentence', () => {
   it.each<[SafetyCase['sign'], SafetyCase['facts'], string]>([
@@ -10,13 +10,13 @@ describe('what the records show, in one sentence', () => {
     ],
     [
       'red_lowered',
-      { given: 'green', rules: 'red', role: 'Doctor', reason: null },
-      'The rules said Red, the doctor gave Green. Reason: none.',
+      { given: 'green', rules: 'red', role: 'Doctor', reason: 'other', missing: 'reason' },
+      'The rules said Red, the doctor gave Green. No reason was given.',
     ],
     [
       'no_reason',
-      { given: 'green', rules: 'incomplete', role: 'Nurse' },
-      'The rules said not enough data (at least Yellow), the nurse gave Green. The reason or its note is missing.',
+      { given: 'green', rules: 'incomplete', role: 'Nurse', reason: 'other', missing: 'note' },
+      'The rules said not enough data (at least Yellow), the nurse gave Green. Reason: other, without the note that it needs.',
     ],
     [
       'then_died',
@@ -40,6 +40,11 @@ describe('what the records show, in one sentence', () => {
       'Yellow given, more urgent by the rules. A doctor came after 25 min; the target is 10 min.',
     ],
     [
+      'late_doctor',
+      { given: 'green', rules: 'red', minutes: 25, target: 10, seen: true },
+      'Green given, more urgent by the rules. A doctor came after 25 min; the target is 10 min.',
+    ],
+    [
       'left_unseen',
       { given: 'green', rules: 'yellow', minutes: 130, target: 30, seen: false },
       'Green given, more urgent by the rules. Left after 2 h 10 without being seen; the target is 30 min.',
@@ -47,6 +52,9 @@ describe('what the records show, in one sentence', () => {
     ['reported', { hazard: 'H5' }, 'Reported by a reviewer: H5, re-triage not done.'],
   ])('%s', (sign, facts, text) => expect(sentence({ sign, facts })).toBe(text));
 });
+
+it('a token has the day it belongs to, also when the sign is from the next day', () =>
+  expect(patient({ facts: { token: '101', day: '2026-12-08' } })).toBe('Token 101 of 8 Dec'));
 
 it('a closed case says its finding', () => {
   expect(noteTitle({ kind: 'closed', finding: 'rule' })).toBe(
