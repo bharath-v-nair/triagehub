@@ -1,9 +1,10 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE, type Schemas } from '../../core/api/api';
 import { failureText } from '../../core/api/failure';
 import { Icon } from '../../ui/icon';
+import { keepFocus } from './focus';
 import {
   type Answer,
   answerText,
@@ -30,6 +31,7 @@ type SiteQuery = Schemas['SiteDataQueryList']['queries'][number];
 })
 export class SiteQueriesScreen {
   readonly #http = inject(HttpClient);
+  readonly #focus = keepFocus();
 
   protected readonly checkLabel = checkLabel;
   protected readonly dayTime = dayTime;
@@ -73,6 +75,12 @@ export class SiteQueriesScreen {
     this.typed.set('');
     this.problem.set(null);
     this.done.set('');
+    this.#focus.to('form [type="radio"]');
+  }
+
+  protected cancel(): void {
+    this.#focus.to(`[data-answer="${this.current()}"]`);
+    this.current.set(null);
   }
 
   protected choose(answer: Answer): void {
@@ -96,9 +104,15 @@ export class SiteQueriesScreen {
       this.done.set('Answer sent.');
       await this.#load();
     } catch (err) {
+      // Somebody else was first: the list shows what is true now, with the reason above it.
+      if (err instanceof HttpErrorResponse && err.status === 409) {
+        this.current.set(null);
+        await this.#load();
+      }
       this.problem.set(failureText(err));
     } finally {
       this.busy.set(false);
+      this.#focus.ifLost('[data-answer]', '#sq-open');
     }
   }
 

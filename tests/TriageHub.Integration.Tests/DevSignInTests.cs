@@ -241,7 +241,7 @@ public sealed class DevSignInTests(PostgresFixture postgres)
         await browser.PostAsync("/api/v1/dev/device", new { kind = "tablet" });
 
         Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/device", new { kind = "workstation" })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/session", new { role = "PI" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/session", new { role = "FieldCoordinator" })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsync("/api/v1/dev/session", new { role = "Nurse" })).StatusCode);
     }
 

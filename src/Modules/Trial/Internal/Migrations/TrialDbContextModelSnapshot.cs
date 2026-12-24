@@ -23,6 +23,93 @@ namespace TriageHub.Modules.Trial.Internal.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("TriageHub.Modules.Trial.Internal.ScheduleChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecidedByName")
+                        .HasColumnType("text")
+                        .HasColumnName("decided_by_name");
+
+                    b.Property<DateOnly?>("FromDate")
+                        .HasColumnType("date")
+                        .HasColumnName("from_date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<string>("RequestedByName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("requested_by_name");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<DateOnly>("ToDate")
+                        .HasColumnType("date")
+                        .HasColumnName("to_date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SiteId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ux_schedule_change_pending")
+                        .HasFilter("status = 'pending'");
+
+                    b.ToTable("schedule_change", "trial", t =>
+                        {
+                            t.HasCheckConstraint("ck_schedule_change_decided", "(status = 'pending') = (decided_at is null) and (decided_at is null) = (decided_by is null)");
+
+                            t.HasCheckConstraint("ck_schedule_change_kind", "kind in ('plan', 'actual')");
+
+                            t.HasCheckConstraint("ck_schedule_change_note", "char_length(note) <= 300 and (reason_code <> 'other' or note is not null)");
+
+                            t.HasCheckConstraint("ck_schedule_change_reason", "reason_code in ('as_planned', 'site_not_ready', 'training_incomplete', 'staff_shortage', 'technical_problem', 'approval_delay', 'date_correction', 'other')");
+
+                            t.HasCheckConstraint("ck_schedule_change_second_person", "case status when 'pending' then true when 'withdrawn' then decided_by = requested_by else decided_by <> requested_by end");
+
+                            t.HasCheckConstraint("ck_schedule_change_status", "status in ('pending', 'approved', 'rejected', 'withdrawn')");
+                        });
+                });
+
             modelBuilder.Entity("TriageHub.Modules.Trial.Internal.Site", b =>
                 {
                     b.Property<Guid>("Id")
@@ -170,6 +257,15 @@ namespace TriageHub.Modules.Trial.Internal.Migrations
 
                             t.HasCheckConstraint("ck_site_mode_period_mode", "planned_mode in ('control', 'transition', 'triagehub', 'training')");
                         });
+                });
+
+            modelBuilder.Entity("TriageHub.Modules.Trial.Internal.ScheduleChange", b =>
+                {
+                    b.HasOne("TriageHub.Modules.Trial.Internal.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TriageHub.Modules.Trial.Internal.SiteDaySummary", b =>

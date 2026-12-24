@@ -91,9 +91,9 @@ test.describe('app shell', () => {
   });
 
   test('a role with one screen gets no rail; Lock sits in the top bar', async ({ page }) => {
-    await new FakeApi(sessionFor('DEO')).attach(page);
+    await new FakeApi(sessionFor('ClinicalArchitect')).attach(page);
     await signIn(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'Registration' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Screens' })).toHaveCount(0);
     await expect(
       page.getByRole('banner').getByRole('button', { name: 'Lock / Switch user' }),

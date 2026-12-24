@@ -31,8 +31,8 @@ internal static class QueryEndpoints
     internal sealed record DataQuery(Guid Id, Guid SiteId, Guid ResearchId, string Check, string Field, string? OldValue, string Question, string Status,
         DateTimeOffset RaisedAt, string? Answer, string? NewValue, DateTimeOffset? AnsweredAt, DateTimeOffset? ClosedAt);
 
-    /// <summary>What the site sees: the token and time that lead staff to the paper or the screen of that visit.</summary>
-    internal sealed record SiteQuery(DataQuery Query, string? Token, DateTimeOffset? ArrivedAt);
+    /// <summary>What the site sees: the token and time that lead staff to the paper of that visit, and the saved triage time when the question is about it.</summary>
+    internal sealed record SiteQuery(DataQuery Query, string? Token, DateTimeOffset? ArrivedAt, DateTimeOffset? TriagedAt);
 
     private const string Columns =
         "q.id, q.site_id, q.research_id, q.check_code, q.field, q.old_value, q.question, q.status, q.raised_at, q.answer, q.new_value, q.answered_at, q.closed_at";
@@ -188,14 +188,18 @@ internal static class QueryEndpoints
         var visits = queries.Count == 0 ? [] : await scopes.SystemWriteAsync(actor, async (system, _) =>
         {
             await using var command = system.CreateCommand("""
-                select p.research_id, a.token, a.arrived_at from research.pseudonym p join registration.arrival a on a.id = p.source_id
-                 where p.research_id = any ($1) and a.site_id = $2
-                """, queries.Select(q => q.ResearchId).ToArray(), session.SiteId!.Value);
+                select q.id, a.token, a.arrived_at, t.clinical_at
+                  from research.data_query q
+                  join research.pseudonym p on p.research_id = q.research_id
+                  join registration.arrival a on a.id = p.source_id
+                  left join triage.triage t on t.site_id = a.site_id and t.id = q.triage_id and q.check_code in ('late_entry', 'triage_before_arrival')
+                 where q.id = any ($1) and a.site_id = $2
+                """, queries.Select(q => q.Id).ToArray(), session.SiteId!.Value);
             await using var reader = await command.ExecuteReaderAsync(cancel);
-            var found = new Dictionary<Guid, (string Token, DateTimeOffset ArrivedAt)>();
+            var found = new Dictionary<Guid, (string Token, DateTimeOffset ArrivedAt, DateTimeOffset? TriagedAt)>();
             while (await reader.ReadAsync(cancel))
             {
-                found[reader.GetGuid(0)] = (reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2));
+                found[reader.GetGuid(0)] = (reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2), reader.IsDBNull(3) ? null : reader.GetFieldValue<DateTimeOffset>(3));
             }
 
             return found;
@@ -203,7 +207,7 @@ internal static class QueryEndpoints
         await audit.WriteAsync([Viewed(queries, session.SiteId)], cancel);
         return TypedResults.Ok(new
         {
-            queries = queries.Select(q => visits.TryGetValue(q.ResearchId, out var v) ? new SiteQuery(q, v.Token, v.ArrivedAt) : new SiteQuery(q, null, null)),
+            queries = queries.Select(q => visits.TryGetValue(q.Id, out var v) ? new SiteQuery(q, v.Token, v.ArrivedAt, v.TriagedAt) : new SiteQuery(q, null, null, null)),
         });
     }
 

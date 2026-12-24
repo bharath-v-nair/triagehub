@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import type { Routes } from '@angular/router';
+import type { RouterStateSnapshot, Routes } from '@angular/router';
 import { displayGuard, roleGuard } from './core/session/role.guard';
 import { ROUTE_ROLES, homeFor } from './core/session/roles';
 import { SessionService } from './core/session/session.service';
@@ -19,6 +19,11 @@ export const routes: Routes = [
     path: 'registration',
     title: 'Registration',
     canMatch: [roleGuard(ROUTE_ROLES.registration)],
+    canDeactivate: [
+      (screen: RegistrationScreen, _: unknown, __: unknown, next: RouterStateSnapshot) =>
+        // A lock or a sign-out never waits for an answer.
+        next.url.startsWith('/signin') || screen.mayLeave(),
+    ],
     component: RegistrationScreen,
   },
   {
@@ -68,6 +73,13 @@ export const routes: Routes = [
       import('./features/overview/overview-screen').then((m) => m.OverviewScreen),
   },
   {
+    path: 'trial',
+    title: 'Trial control',
+    canMatch: [roleGuard(ROUTE_ROLES.trial)],
+    loadComponent: () =>
+      import('./features/trial-control/control-screen').then((m) => m.ControlScreen),
+  },
+  {
     // The data assistant (ADR 0032): a question becomes SQL that a person reads and approves before it runs.
     path: 'data',
     title: 'Ask the pilot data',
@@ -76,7 +88,7 @@ export const routes: Routes = [
   },
   {
     path: 'quality',
-    title: 'Data quality',
+    title: 'Data checks',
     canMatch: [roleGuard(ROUTE_ROLES.quality)],
     loadComponent: () => import('./features/research/quality-screen').then((m) => m.QualityScreen),
   },

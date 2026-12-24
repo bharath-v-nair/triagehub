@@ -123,7 +123,12 @@ export class ResearchServer {
       ok({
         queries: this.queries
           .filter((q) => q.status !== 'closed')
-          .map((q, i) => ({ query: q, token: `0${62 + i}`, arrivedAt: '2026-10-18T04:35:00Z' })),
+          .map((q, i) => ({
+            query: q,
+            token: `0${62 + i}`,
+            arrivedAt: '2026-10-18T04:35:00Z',
+            triagedAt: q.check === 'late_entry' ? '2026-10-18T04:50:00Z' : null,
+          })),
       }),
     );
     const copy = {
@@ -179,7 +184,7 @@ export async function openResearch(page: Page, role: 'Analyst' | 'DEO', ...queri
   await new FakeHub().attach(page, api);
   await signIn(page);
   const [link, title] =
-    role === 'DEO' ? ['Data queries', 'Data queries'] : ['Data checks', 'Data quality'];
+    role === 'DEO' ? ['Data queries', 'Data queries'] : ['Data checks', 'Data checks'];
   await page.getByRole('link', { name: link }).click();
   await page.getByRole('heading', { level: 1, name: title }).waitFor();
   return server;

@@ -47,6 +47,7 @@ internal static class DevEndpoints
         ["Coordinator"] = "central.coordinator",
         ["Analyst"] = "central.analyst",
         ["Biostatistician"] = "central.biostatistician",
+        ["PI"] = "central.pi",
     };
 
     public static bool Enabled(IHostEnvironment environment, IConfiguration configuration) =>
@@ -267,8 +268,9 @@ internal static class DevEndpoints
               <button type="button" class="small" data-role="Coordinator">Coordinator</button>
               <button type="button" class="small" data-role="Analyst">Data analyst</button>
               <button type="button" class="small" data-role="Biostatistician">Biostatistician</button>
+              <button type="button" class="small" data-role="PI">Principal investigator</button>
             </div>
-            <p>Admin, Coordinator, Data analyst and Biostatistician are central roles: use a Laptop browser; the lock screen asks for the password <strong>dev-only-pass</strong>.</p>
+            <p>Admin, Coordinator, Principal investigator, Data analyst and Biostatistician are central roles: use a Laptop browser; the lock screen asks for the password <strong>dev-only-pass</strong>.</p>
           </details>
           <p><a href="/signin?manual=1">Use the real sign-in screen instead</a> (user name, password and PIN).</p>
         </main>

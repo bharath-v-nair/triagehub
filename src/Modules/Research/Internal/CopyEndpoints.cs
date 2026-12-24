@@ -61,22 +61,39 @@ internal static class ResearchAccess
 /// <summary>One state of the reporting copy, open for several reads.</summary>
 internal sealed class CopySnapshot(NpgsqlConnection connection, NpgsqlTransaction transaction)
 {
+    private const int LongSeconds = 100;
+    private int? _seconds;
+
+    /// <summary>For the reads of a freeze: a whole trial takes longer than the few seconds a screen may use.</summary>
+    public async Task AllowLongReadsAsync(CancellationToken cancel)
+    {
+        _seconds = LongSeconds;
+        await using var command = new NpgsqlCommand($"set local statement_timeout = '{LongSeconds}s'", connection, transaction);
+        await command.ExecuteNonQueryAsync(cancel);
+    }
+
     public async Task<List<T>> RowsAsync<T>(string sql, Func<NpgsqlDataReader, T> row, CancellationToken cancel, params object[] values)
     {
+        var rows = new List<T>();
+        await EachAsync(sql, r => rows.Add(row(r)), cancel, values);
+        return rows;
+    }
+
+    /// <summary>One row at a time, for a read too large to keep.</summary>
+    public async Task EachAsync(string sql, Action<NpgsqlDataReader> row, CancellationToken cancel, params object[] values)
+    {
         await using var command = new NpgsqlCommand(sql, connection, transaction);
+        command.CommandTimeout = _seconds ?? command.CommandTimeout;
         foreach (var value in values)
         {
             command.Parameters.Add(value as NpgsqlParameter ?? new NpgsqlParameter { Value = value });
         }
 
         await using var reader = await command.ExecuteReaderAsync(cancel);
-        var rows = new List<T>();
         while (await reader.ReadAsync(cancel))
         {
-            rows.Add(row(reader));
+            row(reader);
         }
-
-        return rows;
     }
 }
 

@@ -1,7 +1,3 @@
-using System.Globalization;
-using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -22,10 +18,7 @@ namespace TriageHub.Modules.Research.Internal;
 internal static class FreezeEndpoints
 {
     private const int MaxLabel = 100;
-    private const int SmallGroup = 5;
     private const int MaxDownloads = 500;
-
-    private static readonly JsonSerializerOptions Readable = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     internal sealed record FreezeBody(string? Label, DateOnly? Cutoff, Guid? Replaces);
 
@@ -35,24 +28,6 @@ internal static class FreezeEndpoints
         IReadOnlyList<FileInfo> Files);
 
     internal sealed record Download(DateTimeOffset At, int Freeze, string File, string Person);
-
-    // The frozen set: visits up to the cut-off, without the age band where fewer than five people share it with that sex.
-    private static readonly string Frozen = $"""
-        with chosen as (select * from analytics.research_visit where day <= $1),
-        small as (select sex, age_band from chosen where age_band is not null group by 1, 2 having count(distinct person_id) < {SmallGroup}),
-        f as (select c.*, k.age_band is not null as hidden from chosen c left join small k on k.age_band = c.age_band and k.sex is not distinct from c.sex)
-        """;
-
-    private static readonly string VisitsSql = $"""
-        {Frozen}
-        select f.hidden, f.person_id, v.code, {string.Join(", ", Dictionary.Visits.Select(v =>
-            v.Name == "age_band" ? "case when f.hidden then null else f.age_band end" : v.Sql.Replace("s.code", "v.code", StringComparison.Ordinal)))}
-          from f cross join lateral (select $2::jsonb ->> f.site_id::text as code) v
-         order by f.arrived_at, f.research_id
-        """;
-
-    private static readonly string[] QueryHeader =
-        ["query_id", "research_id", "site", "check", "field", "old_value", "status", "answer", "new_value", "raised_at", "answered_at", "closed_at"];
 
     public static void Map(IEndpointRouteBuilder api)
     {
@@ -110,135 +85,25 @@ internal static class FreezeEndpoints
                 return Problems.Result(StatusCodes.Status400BadRequest, "invalid_freeze", "The freeze to replace does not exist");
             }
 
+            // A label is used once. It also stops a second copy when a slow request seems to fail and the person tries again.
+            if (freezes.Any(f => string.Equals(f.Label, label, StringComparison.OrdinalIgnoreCase)))
+            {
+                return Problems.Result(StatusCodes.Status409Conflict, "label_used", "A freeze with this label exists already. Look for it in the list, or choose another label.");
+            }
+
             var (id, number, created) = (ids.NewId(), freezes.Select(f => f.Number).DefaultIfEmpty().Max() + 1, time.GetUtcNow());
-            var set = await BuildAsync(system, connections, cutoff, cancel);
-            if (set.Rows.Count == 0)
+            var set = await FreezeBuild.ReadAsync(system, connections, cutoff, cancel);
+            if (set.Visits.Rows == 0)
             {
                 return Problems.Result(StatusCodes.Status400BadRequest, "no_visits", "No visits up to this day");
             }
 
-            var files = Files(number, label, cutoff, refreshed.Value, created, previous?.Number, set);
+            var files = FreezeBuild.Files(number, label, cutoff, refreshed.Value, created, previous?.Number, set);
             await InsertAsync(system, id, number, label, cutoff, refreshed.Value, created, body.Replaces, session.StaffId!.Value, set, files, cancel);
             await audit.WriteAsync([new AuditEntry("research.freeze.create", "research.freeze", id.ToString(), null, null,
-                new JsonObject { ["number"] = number, ["cutoff"] = cutoff.ToString("O"), ["visits"] = set.Rows.Count })], cancel);
+                new JsonObject { ["number"] = number, ["cutoff"] = cutoff.ToString("O"), ["visits"] = set.Visits.Rows })], cancel);
             return TypedResults.Created($"/api/v1/research/freezes/{id}", new { id, number });
         }, cancel);
-    }
-
-    /// <summary>What goes into the files, read once.</summary>
-    private sealed record FrozenSet(List<string?[]> Rows, int People, int Hidden, SortedDictionary<string, int> PerSite, List<string?[]> Queries, int OpenQueries,
-        List<(string Check, long Count)> StillFound);
-
-    private static async Task<FrozenSet> BuildAsync(RequestTransaction system, DatabaseConnections connections, DateOnly cutoff, CancellationToken cancel)
-    {
-        string codes;
-        await using (var command = system.CreateCommand("select jsonb_object_agg(id, code)::text from trial.site"))
-        {
-            codes = (string)(await command.ExecuteScalarAsync(cancel))!;
-        }
-
-        var people = new HashSet<Guid>();
-        var hidden = 0;
-        var perSite = new SortedDictionary<string, int>(StringComparer.Ordinal);
-        var (rows, found) = await connections.ReadCopyAsync(async copy => (
-            await copy.RowsAsync(VisitsSql, r =>
-            {
-                hidden += r.GetBoolean(0) ? 1 : 0;
-                people.Add(r.GetGuid(1));
-                perSite[r.GetString(2)] = perSite.GetValueOrDefault(r.GetString(2)) + 1;
-                return Cells(r, 3);
-            }, cancel, cutoff, new NpgsqlParameter { Value = codes, NpgsqlDbType = NpgsqlDbType.Text }),
-            await copy.RowsAsync($"""
-                select c.code, count(*) from analytics.research_visit v
-                  cross join lateral (values {string.Join(", ", Checks.All.Select(c => $"('{c.Code}', {c.Found})"))}) c (code, hit)
-                 where c.hit and v.day <= $1 group by 1 order by 1
-                """, r => (r.GetString(0), r.GetInt64(1)), cancel, cutoff)), cancel);
-
-        const string At = "'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'";
-        await using var read = system.CreateCommand($"""
-            select q.id::text, q.research_id::text, s.code, q.check_code, q.field, q.old_value, q.status, q.answer, q.new_value,
-                   to_char(q.raised_at at time zone 'utc', {At}), to_char(q.answered_at at time zone 'utc', {At}), to_char(q.closed_at at time zone 'utc', {At})
-              from research.data_query q
-              join trial.site s on s.id = q.site_id
-              join analytics.research_visit v on v.research_id = q.research_id
-             where v.day <= $1
-             order by q.raised_at, q.id
-            """, cutoff);
-        await using var reader = await read.ExecuteReaderAsync(cancel);
-        var queries = new List<string?[]>();
-        while (await reader.ReadAsync(cancel))
-        {
-            queries.Add(Cells(reader, 0));
-        }
-
-        return new(rows, people.Count, hidden, perSite, queries, queries.Count(q => q[6] != "closed"), found);
-    }
-
-    private static string?[] Cells(NpgsqlDataReader reader, int from) =>
-        [.. Enumerable.Range(from, reader.FieldCount - from).Select(i => reader.IsDBNull(i) ? null : reader.GetString(i))];
-
-    private static List<FreezeFile> Files(int number, string label, DateOnly cutoff, DateTimeOffset refreshed, DateTimeOffset created, int? replaces, FrozenSet set)
-    {
-        var files = new List<FreezeFile>
-        {
-            FreezeFile.Of("visits.csv", set.Rows.Count, Csv.Of(Dictionary.Visits.Select(v => v.Name), set.Rows)),
-            FreezeFile.Of("data-queries.csv", set.Queries.Count, Csv.Of(QueryHeader, set.Queries)),
-            FreezeFile.Of("data-dictionary.csv", Dictionary.Visits.Count,
-                Csv.Of(["variable", "type", "values", "meaning"], Dictionary.Visits.Select(v => new[] { v.Name, v.Type, v.Values, v.Meaning }))),
-        };
-        files.Add(FreezeFile.Of("README.txt", null, Readme(number, label, cutoff, refreshed, created, replaces, set)));
-        files.Add(FreezeFile.Of("manifest.json", null, new JsonObject
-        {
-            ["freeze"] = number,
-            ["label"] = label,
-            ["lastDay"] = cutoff.ToString("O"),
-            ["dataRefreshedAt"] = refreshed.ToString("O"),
-            ["createdAt"] = created.ToString("O"),
-            ["replaces"] = replaces,
-            ["files"] = new JsonArray([.. files.Select(f => (JsonNode)new JsonObject { ["name"] = f.Name, ["rows"] = f.Rows, ["bytes"] = f.Bytes, ["sha256"] = f.Sha256 })]),
-        }.ToJsonString(Readable) + "\n"));
-        return files;
-    }
-
-    private static string Readme(int number, string label, DateOnly cutoff, DateTimeOffset refreshed, DateTimeOffset created, int? replaces, FrozenSet set)
-    {
-        static string Ist(DateTimeOffset at) => at.ToOffset(TimeSpan.FromHours(5.5)).ToString("yyyy-MM-dd HH:mm 'IST'", CultureInfo.InvariantCulture);
-        var text = new StringBuilder();
-        void Line(FormattableString line) => text.Append(line.ToString(CultureInfo.InvariantCulture)).Append('\n');
-        Line($"TriageHub data freeze {number}: {label}");
-        Line($"Generated demo data. No real patient is in these files.");
-        Line($"");
-        Line($"Made: {Ist(created)}, from the study data of {Ist(refreshed)}.");
-        if (replaces is { } old)
-        {
-            Line($"Replaces freeze {old}. Use this one.");
-        }
-
-        Line($"Included: every visit up to {cutoff:yyyy-MM-dd} at {set.PerSite.Count} sites. Training visits are left out.");
-        Line($"Visits: {set.Rows.Count} of {set.People} people ({string.Join(", ", set.PerSite.Select(s => $"{s.Key} {s.Value}"))}).");
-        Line($"Data queries not closed yet: {set.OpenQueries}. Their values are the ones from the site's record.");
-        Line($"");
-        Line($"Files");
-        Line($"  visits.csv           one row for each visit, first triage only");
-        Line($"  data-queries.csv     each question to a site and its answer; closed answers are already in visits.csv");
-        Line($"  data-dictionary.csv  what each column of visits.csv means, its unit and its codes");
-        Line($"  manifest.json        rows, size and SHA-256 of each file");
-        Line($"Text is UTF-8. An empty cell is a missing value.");
-        Line($"");
-        Line($"Privacy");
-        Line($"  No name, phone, address, hospital number, birth date or staff name. Ids are random.");
-        Line($"  Exact times are kept, because the study measures minutes. So the files are still personal data: do not share them.");
-        Line($"  Age is in 5-year bands. {set.Hidden} visits have an empty age band, because fewer than {SmallGroup} people share that sex and age band.");
-        Line($"");
-        Line($"Values the checks still find (not corrected, no closed query)");
-        foreach (var (check, count) in set.StillFound)
-        {
-            Line($"  {check}: {count}");
-        }
-
-        Line($"");
-        Line($"To check a file: shasum -a 256 visits.csv, then compare with manifest.json.");
-        return text.ToString();
     }
 
     private static async Task InsertAsync(RequestTransaction system, Guid id, int number, string label, DateOnly cutoff, DateTimeOffset refreshed, DateTimeOffset created,
@@ -249,10 +114,10 @@ internal static class FreezeEndpoints
             insert into research.freeze (id, number, label, cutoff, criteria, counts, open_queries, previous_id, created_by, created_at)
             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
             """, id, number, label, cutoff,
-            Json(new JsonObject { ["lastDay"] = cutoff.ToString("O"), ["sites"] = "all", ["training"] = false, ["dataRefreshedAt"] = refreshed.ToString("O"), ["smallGroupUnder"] = SmallGroup }),
+            Json(new JsonObject { ["lastDay"] = cutoff.ToString("O"), ["sites"] = "all", ["training"] = false, ["dataRefreshedAt"] = refreshed.ToString("O"), ["smallGroupUnder"] = FreezeBuild.SmallGroup }),
             Json(new JsonObject
             {
-                ["visits"] = set.Rows.Count,
+                ["visits"] = set.Visits.Rows,
                 ["people"] = set.People,
                 ["ageBandHidden"] = set.Hidden,
                 ["perSite"] = new JsonObject(set.PerSite.Select(s => KeyValuePair.Create(s.Key, (JsonNode?)s.Value))),
@@ -294,7 +159,7 @@ internal static class FreezeEndpoints
                 file = (reader.GetInt32(0), reader.GetString(1), reader.GetFieldValue<byte[]>(2));
             }
 
-            if (FreezeFile.Open(file.Content, file.Sha256) is not { } bytes)
+            if (!FreezeFile.Matches(file.Content, file.Sha256))
             {
                 return Problems.Result(StatusCodes.Status500InternalServerError, "file_changed", "This file no longer matches its SHA-256. Do not use this freeze.");
             }
@@ -306,7 +171,7 @@ internal static class FreezeEndpoints
             }
 
             await audit.WriteAsync([new AuditEntry("research.freeze.download", "research.freeze", id.ToString(), null, null, new JsonObject { ["file"] = name })], cancel);
-            return TypedResults.File(bytes, "application/octet-stream", $"triagehub-freeze-{file.Number}-{name}");
+            return TypedResults.Stream(FreezeFile.Plain(file.Content), "application/octet-stream", $"triagehub-freeze-{file.Number}-{name}");
         }, cancel);
     }
 

@@ -27,6 +27,7 @@ namespace TriageHub.Modules.Research.Internal.Migrations
               previous_id uuid references research.freeze (id),
               created_by uuid not null,
               created_at timestamptz not null);
+            create unique index ux_freeze_label on research.freeze (lower(label));
             create table research.freeze_file (
               freeze_id uuid not null references research.freeze (id),
               name text not null,
@@ -53,11 +54,14 @@ namespace TriageHub.Modules.Research.Internal.Migrations
             create trigger locked before update or delete or truncate on research.download for each statement execute function research.refuse_change();
 
             revoke all on research.freeze, research.freeze_file, research.download from {SiteIsolationMigrations.AppRole}, {SiteIsolationMigrations.SystemRole};
+            -- The refresh updates the planner's statistics of the copy it has just written.
+            grant maintain on analytics.research_visit to {SiteIsolationMigrations.SystemRole};
             grant select, insert on research.freeze, research.freeze_file, research.download to {SiteIsolationMigrations.SystemRole};
             """);
 
         /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
+        protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql($"""
+            revoke maintain on analytics.research_visit from {SiteIsolationMigrations.SystemRole};
             drop table research.download, research.freeze_file, research.freeze;
             drop function research.refuse_change;
             """);

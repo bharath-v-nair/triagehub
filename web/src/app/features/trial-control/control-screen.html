@@ -1,0 +1,319 @@
+@if (data(); as c) {
+  <div class="page">
+    <section class="head" aria-labelledby="tc-title">
+      <div>
+        <p class="eyebrow">Stepped-wedge trial · schedule locked at the start</p>
+        <h2 id="tc-title">{{ switched() }} of {{ c.sites.length }} sites have switched</h2>
+      </div>
+      <p class="promise">
+        <svg thIcon="lock"></svg>
+        The locked plan is never edited. Each change needs a reason and a second person.
+      </p>
+    </section>
+
+    @if (loadError(); as text) {
+      <div class="alert" data-tone="warning" role="alert">
+        <svg thIcon="alert"></svg>
+        <p>{{ text }} The dates below may be old.</p>
+      </div>
+    }
+    <div id="tc-message" class="said" tabindex="-1" role="status">
+      @if (message(); as m) {
+        <div class="alert" [attr.data-tone]="m.tone">
+          <svg [thIcon]="m.tone === 'info' ? 'info' : 'alert'"></svg>
+          <p>{{ m.text }}</p>
+        </div>
+      }
+    </div>
+
+    @if (pending().length) {
+      <section class="panel" aria-labelledby="tc-pending" data-pending>
+        <div class="panel-head">
+          <h3 id="tc-pending" class="panel-title">Waiting for a second person</h3>
+          <span class="hint num">{{ pending().length }}</span>
+        </div>
+        <ul class="queue">
+          @for (p of pending(); track p.id) {
+            <li>
+              <span class="code">{{ code(p.siteId) }}</span>
+              <div class="ask">
+                <p class="what">{{ changeText(p) }}</p>
+                <p class="hint">
+                  {{ reasonLabel(p.reason) }} · asked by {{ p.mine ? 'you' : p.requestedBy }},
+                  {{ p.requestedAt | date: 'd MMM, HH:mm' : '+0530' }}
+                </p>
+                @if (p.note) {
+                  <p class="note">{{ p.note }}</p>
+                }
+              </div>
+              @if (c.canChange) {
+                <div class="acts">
+                  @if (p.mine) {
+                    <span class="hint">Another person decides</span>
+                    <button
+                      type="button"
+                      class="btn btn-outline"
+                      [attr.aria-label]="'Withdraw the change for ' + code(p.siteId)"
+                      [attr.aria-disabled]="busy() || null"
+                      (click)="decide(p, 'withdraw')"
+                    >
+                      Withdraw
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn btn-outline"
+                      [attr.aria-label]="'Reject the change for ' + code(p.siteId)"
+                      [attr.aria-disabled]="busy() || null"
+                      (click)="decide(p, 'reject')"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-primary"
+                      [attr.aria-label]="'Approve the change for ' + code(p.siteId)"
+                      [attr.aria-disabled]="busy() || null"
+                      (click)="decide(p, 'approve')"
+                    >
+                      Approve
+                    </button>
+                  }
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <section class="panel" aria-labelledby="tc-sites">
+      <div class="panel-head">
+        <h3 id="tc-sites" class="panel-title">Switch dates</h3>
+        <ul class="marks">
+          <li><i class="k-control"></i>Control</li>
+          <li><i class="k-on"></i>TriageHub</li>
+          <li><i class="k-planned"></i>Planned</li>
+          <li><i class="k-locked"></i>Locked plan</li>
+          <li><i class="k-now"></i>Today</li>
+        </ul>
+      </div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Switch dates by site">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Site</th>
+              <th scope="col">Now</th>
+              <th scope="col" class="wedge">
+                <span class="axis" aria-hidden="true">
+                  <b [style.left.%]="line()!.today">Today</b>
+                  @for (m of line()!.months; track $index) {
+                    <span [style.left.%]="m.at">{{ m.label }}</span>
+                  }
+                </span>
+                <span class="sr-only">Against the plan</span>
+              </th>
+              <th scope="col">Locked plan</th>
+              <th scope="col">Plan now</th>
+              <th scope="col">Switched on</th>
+              @if (c.canChange) {
+                <th scope="col"><span class="sr-only">Change</span></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of c.sites; track s.siteId) {
+              <tr [attr.data-site]="s.code">
+                <th scope="row" class="code">{{ s.code }}</th>
+                <td>
+                  <span class="state" [attr.data-state]="s.state">{{ stateLabel(s.state) }}</span>
+                </td>
+                <td class="wedge">
+                  @if (line()!.rows.get(s.siteId); as t) {
+                    <span class="bar" aria-hidden="true">
+                      <i
+                        class="on"
+                        [class.planned]="t.actual === null"
+                        [style.left.%]="t.actual ?? t.now"
+                      ></i>
+                      <i class="locked" [style.left.%]="t.locked"></i>
+                      <i class="today" [style.left.%]="line()!.today"></i>
+                    </span>
+                  }
+                  <span class="drift">{{ driftText(s, c.today) }}</span>
+                </td>
+                <td class="num">{{ dayText(s.lockedPlan) }}</td>
+                <td class="num" [class.moved]="s.planNow !== s.lockedPlan">
+                  {{ dayText(s.planNow) }}
+                </td>
+                <td class="num" [class.moved]="s.switchedOn && s.switchedOn !== s.lockedPlan">
+                  {{ dayText(s.switchedOn) }}
+                </td>
+                @if (c.canChange) {
+                  <td>
+                    @if (s.lockedPlan) {
+                      <button
+                        type="button"
+                        class="btn"
+                        [class.btn-primary]="s.state === 'due'"
+                        [class.btn-quiet]="s.state !== 'due'"
+                        [attr.data-change]="s.code"
+                        [attr.aria-label]="
+                          (s.state === 'due' ? 'Record switch of ' : 'Change ') + s.code
+                        "
+                        (click)="open(s)"
+                      >
+                        {{ s.state === 'due' ? 'Record switch' : 'Change' }}
+                      </button>
+                    }
+                  </td>
+                }
+              </tr>
+              @if (site()?.siteId === s.siteId) {
+                <tr class="edit">
+                  <td [attr.colspan]="7">
+                    <h4 id="tc-form-title" tabindex="-1">Change {{ s.code }}</h4>
+                    <form class="form" aria-labelledby="tc-form-title" (submit)="submit($event)">
+                      <fieldset>
+                        <legend>What happened?</legend>
+                        @if (s.state !== 'triagehub') {
+                          <label class="choice">
+                            <input
+                              type="radio"
+                              name="tc-kind"
+                              [checked]="kind() === 'plan'"
+                              (change)="choose('plan')"
+                            />
+                            The planned date moves
+                          </label>
+                        }
+                        <label class="choice">
+                          <input
+                            type="radio"
+                            name="tc-kind"
+                            [checked]="kind() === 'actual'"
+                            (change)="choose('actual')"
+                          />
+                          {{
+                            s.switchedOn
+                              ? 'The recorded switch date is wrong'
+                              : 'The site has switched'
+                          }}
+                        </label>
+                      </fieldset>
+                      <label class="field">
+                        <span>{{
+                          kind() === 'plan' ? 'New planned date' : 'Date of the switch'
+                        }}</span>
+                        <input
+                          type="date"
+                          class="input"
+                          [min]="minDate() ?? ''"
+                          [max]="maxDate() ?? ''"
+                          [value]="date()"
+                          (input)="date.set(value($event))"
+                        />
+                      </label>
+                      <label class="field">
+                        <span>Reason</span>
+                        <select class="input" (change)="reason.set($any(value($event)))">
+                          <option value="" [selected]="!reason()">Choose…</option>
+                          @for (r of reasons(); track r.code) {
+                            <option [value]="r.code" [selected]="r.code === reason()">
+                              {{ r.label }}
+                            </option>
+                          }
+                        </select>
+                      </label>
+                      <label class="field wide">
+                        <span
+                          >Note{{ reason() === 'other' ? '' : ' (optional)' }}. No names of patients
+                          or staff.</span
+                        >
+                        <input
+                          class="input"
+                          maxlength="300"
+                          [value]="note()"
+                          (input)="note.set(value($event))"
+                        />
+                      </label>
+                      <div class="send">
+                        <span id="tc-missing" class="hint">{{
+                          missing() ?? 'A second person must approve it.'
+                        }}</span>
+                        <button type="button" class="btn btn-outline" (click)="close()">
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          class="btn btn-primary"
+                          aria-describedby="tc-missing"
+                          [attr.aria-disabled]="missing() || busy() ? 'true' : null"
+                        >
+                          Send for approval
+                        </button>
+                      </div>
+                    </form>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="tc-history">
+      <div class="panel-head">
+        <h3 id="tc-history" class="panel-title">History</h3>
+        <span class="hint">Kept as decided. A wrong entry is corrected by a new change.</span>
+      </div>
+      @if (decided().length) {
+        <div class="scroll" tabindex="0" role="region" aria-label="Decided changes">
+          <table class="history">
+            <thead>
+              <tr>
+                <th scope="col">Site</th>
+                <th scope="col">Change</th>
+                <th scope="col">Reason</th>
+                <th scope="col">Asked by</th>
+                <th scope="col">Decision</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (h of decided(); track h.id) {
+                <tr>
+                  <th scope="row" class="code">{{ code(h.siteId) }}</th>
+                  <td>{{ changeText(h) }}</td>
+                  <td>
+                    {{ reasonLabel(h.reason) }}
+                    @if (h.note) {
+                      <span class="note">{{ h.note }}</span>
+                    }
+                  </td>
+                  <td>{{ h.requestedBy }}</td>
+                  <td>
+                    <span class="decision">{{ h.status }}</span> by {{ h.decidedBy }},
+                    {{ h.decidedAt | date: 'd MMM y' : '+0530' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="empty">No change has been decided yet.</p>
+      }
+    </section>
+  </div>
+} @else if (loadError(); as text) {
+  <div class="page">
+    <div class="alert" data-tone="warning" role="alert">
+      <svg thIcon="alert"></svg>
+      <p>{{ text }}</p>
+    </div>
+    <button type="button" class="btn btn-outline retry" (click)="load()">Try again</button>
+  </div>
+} @else {
+  <p class="empty" role="status">Loading the schedule…</p>
+}
