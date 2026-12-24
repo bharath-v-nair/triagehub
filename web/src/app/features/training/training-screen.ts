@@ -1,6 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { firstValueFrom, lastValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { API_BASE } from '../../core/api/api';
 import type { Schemas } from '../../core/api/api';
@@ -41,6 +51,9 @@ export class TrainingScreen {
   readonly #http = inject(HttpClient);
   readonly #session = inject(SessionService);
   readonly #commands = inject(PracticeCommands);
+  readonly #injector = inject(Injector);
+  readonly #host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  readonly #form = viewChild(TriageForm);
 
   protected readonly requests = CHECK_REQUESTS;
   protected readonly triager = hasAnyRole(this.#session.session(), ['Nurse', 'Doctor']);
@@ -116,6 +129,8 @@ export class TrainingScreen {
   }
 
   protected start(c: PracticeCase): void {
+    // A half-filled form is never wiped without a question.
+    if (this.#form()?.mayLeave() === false) return;
     this.result.set(null);
     this.#commands.caseId.set(c.id);
     // A copy, so "Try again" on the same patient also starts from an empty form.
@@ -126,11 +141,21 @@ export class TrainingScreen {
     const id = this.open()?.id;
     if (this.result()?.passed)
       this.cases.update((all) => all.map((c) => (c.id === id ? { ...c, passed: true } : c)));
+    this.#focus('#tr-result');
   }
 
   protected close(): void {
+    const id = this.open()?.id;
     this.open.set(null);
     this.result.set(null);
+    this.#focus(`[data-case="${id}"]`);
+  }
+
+  /** The pane that held the focus is gone: it moves to what took its place. */
+  #focus(selector: string): void {
+    afterNextRender(() => this.#host.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.#injector,
+    });
   }
 
   protected who(c: PracticeCase): string {

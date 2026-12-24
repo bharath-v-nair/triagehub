@@ -5,7 +5,7 @@
   flex-direction: column;
   flex: 1 1 0;
   min-height: 34rem;
-  container: tr / inline-size;
+  container: tri / inline-size; /* the name the triage form asks for, to show "Back to list" */
 }
 .banner {
   display: flex;
@@ -218,6 +218,7 @@ th-triage-form {
   margin: 4px 0 0;
 }
 .diff {
+  list-style: disc;
   margin: 0;
   padding-left: 1.25rem;
 }
@@ -230,8 +231,25 @@ th-triage-form {
   align-items: center;
   gap: 12px;
 }
+/* The registration desk practises nothing here: only its connection, at the top. */
+.solo {
+  grid-template-columns: minmax(0, 44rem);
+}
+.solo .side {
+  border-right: 0;
+  background: none;
+}
+.solo .head {
+  border-bottom: 0;
+  padding: 24px 24px 0;
+}
+.solo .net {
+  margin-top: 0;
+  border-top: 0;
+  padding: 12px 24px 24px;
+}
 /* Portrait tablet: one pane at a time, as on the triage screen. */
-@container tr (width < 1100px) {
+@container tri (width < 1100px) {
   .panes {
     grid-template-columns: minmax(0, 1fr);
     overflow: auto;
