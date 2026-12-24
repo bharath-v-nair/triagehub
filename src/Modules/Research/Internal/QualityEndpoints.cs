@@ -20,6 +20,8 @@ internal static class QualityEndpoints
 
     internal sealed record CheckInfo(string Code, string Kind, string Field);
 
+    internal sealed record SiteCode(Guid SiteId, string Code);
+
     internal sealed record WeekTotal(Guid SiteId, DateOnly WeekStart, long Visits, long Triaged);
 
     internal sealed record WeekCount(string Check, Guid SiteId, DateOnly WeekStart, long Count);
@@ -41,11 +43,22 @@ internal static class QualityEndpoints
         api.MapGet("/research/quality/findings", FindingsAsync);
     }
 
-    private static async Task<IResult> CountsAsync(RequestSession session, ReportingCopy copy, DatabaseConnections connections, CancellationToken cancel)
+    private static async Task<IResult> CountsAsync(RequestSession session, RequestTransaction transaction, ReportingCopy copy, DatabaseConnections connections,
+        CancellationToken cancel)
     {
         if (session.Refusal(connections) is { } refusal)
         {
             return refusal;
+        }
+
+        var sites = new List<SiteCode>();
+        await using (var command = transaction.CreateCommand("select id, code from trial.site order by code"))
+        await using (var reader = await command.ExecuteReaderAsync(cancel))
+        {
+            while (await reader.ReadAsync(cancel))
+            {
+                sites.Add(new(reader.GetGuid(0), reader.GetString(1)));
+            }
         }
 
         // Read first: if a refresh ends in between, the time shown is too old, never too new.
@@ -59,6 +72,7 @@ internal static class QualityEndpoints
         return TypedResults.Ok(new
         {
             refreshedAt,
+            sites,
             checks = Checks.All.Select(c => new CheckInfo(c.Code, c.Kind, c.Field)),
             totals,
             counts,

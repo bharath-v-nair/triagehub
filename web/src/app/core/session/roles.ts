@@ -98,6 +98,9 @@ export const ROUTE_ROLES = {
   rules: ['ClinicalArchitect', 'PI'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
   data: ['Doctor', 'Admin'],
+  // Research data (ADR 0033): the analyst's checks and questions, and the site office's answers.
+  quality: ['Analyst', 'Biostatistician'],
+  queries: ['DEO', 'HospitalManager'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** Device kinds that are a paired TV (no staff sign-in). */
@@ -161,7 +164,16 @@ export const RAIL: readonly {
   path: keyof typeof ROUTE_ROLES;
   label: string;
   icon:
-    'register' | 'activity' | 'stethoscope' | 'gauge' | 'chart' | 'database' | 'columns' | 'rules';
+    | 'register'
+    | 'activity'
+    | 'stethoscope'
+    | 'gauge'
+    | 'chart'
+    | 'columns'
+    | 'database'
+    | 'shield'
+    | 'paper'
+    | 'rules';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
@@ -171,6 +183,8 @@ export const RAIL: readonly {
   { path: 'trial', label: 'Trial control', icon: 'columns' },
   { path: 'rules', label: 'Rules', icon: 'rules' },
   { path: 'data', label: 'Pilot data', icon: 'database' },
+  { path: 'quality', label: 'Data checks', icon: 'shield' },
+  { path: 'queries', label: 'Data queries', icon: 'paper' },
 ];
 
 const AREA: Record<string, string> = {

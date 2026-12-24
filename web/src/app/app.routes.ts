@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import type { Routes } from '@angular/router';
+import type { RouterStateSnapshot, Routes } from '@angular/router';
 import { displayGuard, roleGuard } from './core/session/role.guard';
 import { ROUTE_ROLES, homeFor } from './core/session/roles';
 import { SessionService } from './core/session/session.service';
@@ -19,6 +19,11 @@ export const routes: Routes = [
     path: 'registration',
     title: 'Registration',
     canMatch: [roleGuard(ROUTE_ROLES.registration)],
+    canDeactivate: [
+      (screen: RegistrationScreen, _: unknown, __: unknown, next: RouterStateSnapshot) =>
+        // A lock or a sign-out never waits for an answer.
+        next.url.startsWith('/signin') || screen.mayLeave(),
+    ],
     component: RegistrationScreen,
   },
   {
@@ -86,6 +91,19 @@ export const routes: Routes = [
     title: 'Ask the pilot data',
     canMatch: [roleGuard(ROUTE_ROLES.data)],
     loadComponent: () => import('./features/data-assistant/data-screen').then((m) => m.DataScreen),
+  },
+  {
+    path: 'quality',
+    title: 'Data checks',
+    canMatch: [roleGuard(ROUTE_ROLES.quality)],
+    loadComponent: () => import('./features/research/quality-screen').then((m) => m.QualityScreen),
+  },
+  {
+    path: 'queries',
+    title: 'Data queries',
+    canMatch: [roleGuard(ROUTE_ROLES.queries)],
+    loadComponent: () =>
+      import('./features/research/site-queries-screen').then((m) => m.SiteQueriesScreen),
   },
   {
     // The UI kit specimen (docs/design/DESIGN.md): no patient data, so no sign-in; full screen like a kiosk.

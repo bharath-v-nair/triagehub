@@ -168,13 +168,14 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
   const rail = (roles: string[]) =>
     RAIL.filter((r) => hasAnyRole(staff(roles), ROUTE_ROLES[r.path])).map((r) => r.label);
   it.each([
-    [['DEO'], ['Register']],
+    [['DEO'], ['Register', 'Data queries']],
     [['Nurse'], ['Triage', 'Board']],
     [['Doctor'], ['Triage', 'Board', 'Pilot data']],
     [['Admin'], ['Live ops', 'Overview', 'Pilot data']],
-    [['HospitalManager'], ['Live ops']],
+    [['HospitalManager'], ['Live ops', 'Data queries']],
     [['Coordinator'], ['Overview', 'Trial control']],
-    [['Analyst'], ['Overview']],
+    [['Analyst'], ['Overview', 'Data checks']],
+    [['Biostatistician'], ['Overview', 'Trial control', 'Data checks']],
     [[], []],
   ])('%j sees %j', (roles, labels) => expect(rail(roles)).toEqual(labels));
 });
