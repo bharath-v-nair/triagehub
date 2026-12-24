@@ -34,6 +34,8 @@ public static class ReportingModule
         HospitalEndpoints.Map(api);
         ReportEndpoints.Map(api);
         SafetyEndpoints.Map(api);
+        TimelineEndpoints.Map(api);
+        AuditSearchEndpoints.Map(api);
         return api;
     }
 }

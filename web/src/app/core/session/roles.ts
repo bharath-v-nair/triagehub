@@ -85,6 +85,8 @@ export const ROUTE_ROLES = {
   board: ['Nurse', 'Doctor'],
   // Sync status and conflicts (S19, ADR 0037): everyone whose device keeps work.
   sync: ['DEO', 'Nurse', 'Doctor'],
+  // Training mode (S17, ADR 0043): practice patients for those who triage, the connection check for every ED device.
+  training: ['Nurse', 'Doctor', 'DEO'],
   // The hospital dashboard (S9, ADR 0039): the manager's own hospital.
   hospital: ['HospitalManager'],
   // The stored reports (S16, ADR 0040): the own hospital's for the manager, all for the study's coordinator and PI.
@@ -101,10 +103,16 @@ export const ROUTE_ROLES = {
   ],
   // Trial control (ADR 0034): the coordinator and the PI change it, the others read it.
   trial: ['PI', 'Coordinator', 'FieldCoordinator', 'Biostatistician'],
+  // Site readiness (S17, ADR 0043): the field coordinator and the coordinator record it, the PI reads it.
+  readiness: ['FieldCoordinator', 'Coordinator', 'PI'],
   // The rules workbench (ADR 0035): the architect writes, a second architect or the PI signs off.
   rules: ['ClinicalArchitect', 'PI'],
   // The safety review (S13, ADR 0041): cases of all hospitals, without names.
   safety: ['ClinicalArchitect', 'PI'],
+  // One visit, event by event, with its audit rows (S10, ADR 0042).
+  timeline: ['Doctor', 'Admin', 'ClinicalArchitect'],
+  // The audit search beside it (ADR 0046): who did what, over days.
+  auditLog: ['Admin', 'ClinicalArchitect'],
   // Users, devices and sites (ADR 0036): the API asks for the central admin.
   setup: ['CentralAdmin'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
@@ -115,6 +123,8 @@ export const ROUTE_ROLES = {
   // Study results (S21): what the analysis of a freeze found.
   results: ['PI', 'Biostatistician', 'Analyst'],
   queries: ['DEO', 'HospitalManager'],
+  // The paper forms of the control period (S22, ADR 0045): keyed in at the hospital that wrote them.
+  paper: ['DEO', 'HospitalManager'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** Device kinds that are a paired TV (no staff sign-in). */
@@ -197,18 +207,25 @@ export const RAIL: readonly {
     | 'intervals'
     | 'users'
     | 'sync'
-    | 'table';
+    | 'table'
+    | 'training'
+    | 'check'
+    | 'clock'
+    | 'keyboard';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
   { path: 'board', label: 'Board', icon: 'stethoscope' },
   { path: 'sync', label: 'Sync', icon: 'sync' },
+  { path: 'training', label: 'Training', icon: 'training' },
   { path: 'hospital', label: 'Hospital', icon: 'chart' },
   { path: 'ops', label: 'Live ops', icon: 'gauge' },
   { path: 'overview', label: 'Overview', icon: 'chart' },
   { path: 'trial', label: 'Trial control', icon: 'columns' },
+  { path: 'readiness', label: 'Site readiness', icon: 'check' },
   { path: 'reports', label: 'Reports', icon: 'table' },
   { path: 'safety', label: 'Safety', icon: 'shield' },
+  { path: 'timeline', label: 'Timeline', icon: 'clock' },
   { path: 'rules', label: 'Rules', icon: 'rules' },
   { path: 'setup', label: 'Setup', icon: 'users' },
   { path: 'data', label: 'Pilot data', icon: 'database' },
@@ -216,6 +233,7 @@ export const RAIL: readonly {
   { path: 'freezes', label: 'Data freezes', icon: 'lock' },
   { path: 'results', label: 'Study results', icon: 'intervals' },
   { path: 'queries', label: 'Data queries', icon: 'paper' },
+  { path: 'paper', label: 'Paper forms', icon: 'keyboard' },
 ];
 
 const AREA: Record<string, string> = {

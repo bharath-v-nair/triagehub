@@ -138,6 +138,10 @@ public sealed class DataQueryTests(QualityTests.Environment env) : IClassFixture
             env.Session.Clock.Now += TimeSpan.FromSeconds(1); // The later answer counts.
             Assert.Equal(found, (await FindingsAsync("triage_before_arrival")).Any(f => f.Id == record.Id));
         }
+
+        // The re-triages were counted from the wrong time.
+        Assert.Equal("unknown", await env.Session.ScalarAsync(
+            $"select case when retriage_due is null and retriage_on_time is null then 'unknown' else 'counted' end from analytics.research_visit where research_id = '{record.Id}'"));
     }
 
     [Fact]
@@ -181,6 +185,11 @@ public sealed class DataQueryTests(QualityTests.Environment env) : IClassFixture
     [InlineData("late_entry", "received_at", "corrected", "2027-10-01T10:05:00+05:30", false, null)]
     [InlineData("duplicate_registration", "arrived_at", "corrected", "2026-10-01T10:05:00+05:30", false, null)]
     [InlineData("duplicate_registration", "arrived_at", "not_available", null, false, null)]
+    [InlineData("arrival_time_missing", "arrived_at", "corrected", "2026-10-01T10:05:00+05:30", true, "2026-10-01T04:35:00.0000000+00:00")]
+    [InlineData("arrival_time_missing", "arrived_at", "confirmed", null, false, null)]
+    [InlineData("paper_entries_differ", "paper_form", "confirmed", null, true, null)]
+    [InlineData("paper_entries_differ", "paper_form", "corrected", "97", false, null)]
+    [InlineData("paper_entries_differ", "paper_form", "not_available", null, false, null)]
     [InlineData("late_entry", "received_at", "confirmed", "a note", false, null)]
     [InlineData("late_entry", "received_at", "corrected", "2026-10-01T10:05:00.000", false, null)]
     [InlineData("late_entry", "received_at", "confirmed", null, true, null)]

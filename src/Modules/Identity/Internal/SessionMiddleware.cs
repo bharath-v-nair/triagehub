@@ -52,7 +52,7 @@ internal static class SessionMiddleware
                 "device_revoked" => "This device is no longer registered",
                 "device_required" => "This device is not registered",
                 _ => "Sign in first",
-            });
+            }, failure == "device_revoked" ? null : outcome.Device?.Kind);
             return;
         }
 
@@ -117,7 +117,7 @@ internal static class SessionMiddleware
         var central = outcome.Roles.Any(r => r.SiteId is null);
         var roles = outcome.Roles.Select(r => r.Role).Distinct().ToList();
         var limits = services.GetRequiredService<RateLimits>();
-        var write = !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method);
+        var write = Access.IsWrite(context);
         var limit = write ? limits.WritesPerMinute : limits.ReadsPerMinute;
         var kind = write ? "w" : "r";
         if (!limits.TryAcquire($"device:{device.Id}:{kind}", limit, out var retry) || !limits.TryAcquire($"staff:{staff.Id}:{kind}", limit, out retry))

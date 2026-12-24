@@ -9,7 +9,7 @@ const SCREENS = [
   ['tablet', 'Nurse', ['board', 'board/retriage', 'board/attention', 'sync-conflicts']],
   ['laptop', 'Admin', ['ops/summary', 'ops/devices', 'overview/sites']],
   ['laptop', 'ClinicalArchitect', ['overview/triagers']],
-  ['laptop', 'Analyst', ['research/queries', 'research/quality', 'research/quality/findings']],
+  ['laptop', 'Analyst', ['research/queries', 'research/quality', 'research/quality/findings?check=late_entry']],
   ['laptop', 'Coordinator', ['trial/control']],
   ['desk', 'HospitalManager', ['research/site-queries']],
 ];

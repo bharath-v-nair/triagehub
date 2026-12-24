@@ -1,6 +1,14 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE, type Session } from '../../core/api/api';
@@ -8,10 +16,13 @@ import { DemoInfoService, demoStartFor } from '../../core/session/demo-info';
 import { deviceLabel, homeFor } from '../../core/session/roles';
 import { SessionService } from '../../core/session/session.service';
 import { EdPulse, type PulseCounts, pulseCounts } from '../../ui/ed-pulse';
+import { DeviceCode } from './device-code';
 import { SignInForm } from './sign-in-form';
 
 /** How often the pulse asks again: slow and calm, it is context, not a monitor. */
 const PULSE_EVERY_MS = 30_000;
+/** The kinds of device GET /pulse answers (PulseEndpoints). */
+const ED_DEVICES = ['tablet', 'desk', 'workstation'];
 
 /**
  * S1 route (docs/design/DESIGN.md §Sign-in): a split layout, the product panel with this ED's pulse on the left and the
@@ -19,7 +30,7 @@ const PULSE_EVERY_MS = 30_000;
  */
 @Component({
   selector: 'th-sign-in-page',
-  imports: [SignInForm, EdPulse],
+  imports: [SignInForm, DeviceCode, EdPulse],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="split">
@@ -52,7 +63,11 @@ const PULSE_EVERY_MS = 30_000;
         </p>
       </header>
       <main class="main">
-        <th-sign-in-form (signedIn)="go($event)" />
+        @if (unknownDevice()) {
+          <th-device-code (connected)="deviceConnected()" />
+        } @else {
+          <th-sign-in-form (signedIn)="go($event)" />
+        }
       </main>
     </div>
   `,
@@ -140,8 +155,10 @@ export class SignInPage {
   readonly #session = inject(SessionService);
   readonly #demo = inject(DemoInfoService);
   readonly #document = inject(DOCUMENT);
+  readonly #injector = inject(Injector);
   protected readonly pulse = signal<PulseCounts | null>(null);
   protected readonly device = signal('');
+  protected readonly unknownDevice = this.#session.unknownDevice;
   #unavailable = false;
 
   constructor() {
@@ -168,14 +185,24 @@ export class SignInPage {
     });
   }
 
+  protected deviceConnected(): void {
+    this.#session.deviceConnected();
+    // The focused code field is gone: go on in the form that takes its place.
+    afterNextRender(
+      () => this.#document.querySelector<HTMLElement>('th-sign-in-form input')?.focus(),
+      { injector: this.#injector },
+    );
+  }
+
   protected go(session: Session): void {
     void this.#router.navigateByUrl(homeFor(session));
   }
 
   /** Counts and longest waits only, from this device's site; none (the mark alone) when this device cannot read them. */
   async #readPulse(): Promise<void> {
-    // A TV (waiting-room display, wall board) reads its own display endpoints only.
-    if (this.#session.session()?.deviceKind === 'display') return;
+    // Counts are for the ED's own devices. A central team's laptop and a TV may not read them, so they never ask.
+    const kind = this.#session.deviceKind();
+    if (kind && !ED_DEVICES.includes(kind)) return;
     if (this.#unavailable) return;
     try {
       this.pulse.set(
@@ -183,7 +210,7 @@ export class SignInPage {
       );
     } catch (err) {
       this.pulse.set(null);
-      // No such endpoint, or no counts for this kind of device (a laptop, a paired screen): stop asking; the mark stays alone.
+      // No such endpoint, or no counts for this kind of device (the kind was not known): stop asking; the mark stays alone.
       if (err instanceof HttpErrorResponse && (err.status === 404 || err.status === 403))
         this.#unavailable = true;
     }

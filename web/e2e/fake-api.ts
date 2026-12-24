@@ -64,6 +64,8 @@ export interface Received {
  */
 export class FakeApi {
   signedIn: FakeSession | null = null;
+  /** The code an admin made for this browser, which the server does not know yet; null = a registered device. */
+  deviceCode: string | null = null;
   readonly received: Received[] = [];
   /** Overrides by "METHOD /path" (path after /api/v1, without the query). */
   readonly answers = new Map<string, (req: Request) => { status: number; body?: unknown }>();
@@ -139,13 +141,22 @@ export class FakeApi {
       body: { status, code, title: code },
     });
     if (method === 'GET' && path === '/session')
-      return this.signedIn ? { status: 200, body: this.signedIn } : problem(401, 'no_session');
+      return this.signedIn
+        ? { status: 200, body: this.signedIn }
+        : problem(401, this.deviceCode ? 'device_required' : 'no_session');
+    if (method === 'POST' && path === '/devices/enrol') {
+      if (body.code !== this.deviceCode) return problem(400, 'code_invalid');
+      this.deviceCode = null;
+      return { status: 201, body: { deviceId: 'd', siteId: 's', kind: 'desk', label: 'Desk 1' } };
+    }
     if (method === 'POST' && path === '/session') {
       if (body.password !== TEST_PASSWORD || body.userName !== 'test.user')
         return problem(401, 'sign_in_failed');
       this.signedIn = this.account;
       return { status: 201, body: this.account };
     }
+    if (method === 'POST' && path === '/session/resume' && this.deviceCode)
+      return problem(401, 'device_revoked');
     if (method === 'POST' && path === '/session/resume')
       return body.pin === TEST_PIN
         ? { status: 200, body: this.account }
@@ -154,7 +165,7 @@ export class FakeApi {
     // The step-up before a death (ADR 0027 §2): the signed-in person's own PIN again.
     if (method === 'POST' && path === '/session/confirm-pin')
       return body.pin === TEST_PIN ? { status: 204 } : problem(403, 'pin_rejected');
-    if (method === 'GET' && path === '/patients/search')
+    if (method === 'POST' && path === '/patients/search')
       return {
         status: 200,
         body: { items: this.searchResults, directoryAvailable: this.directoryAvailable },

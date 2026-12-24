@@ -1,0 +1,157 @@
+<th-record-views />
+<form class="bar" (submit)="$event.preventDefault(); find(s.value, d.value, t.value)">
+  <label [hidden]="!central()">
+    <span>Hospital code</span>
+    <input #s class="input code" autocomplete="off" placeholder="S01" [value]="search().site" />
+  </label>
+  <label>
+    <span>Day of the token</span>
+    <input #d class="input" type="date" [max]="today" [value]="search().day || today" />
+  </label>
+  <label>
+    <span>Token</span>
+    <input #t class="input code" autocomplete="off" [value]="search().token" />
+  </label>
+  <button type="submit" class="btn btn-primary">Show the visit</button>
+</form>
+
+@if (problem(); as text) {
+  <div class="alert" data-tone="warning" role="alert">
+    <svg thIcon="alert"></svg>
+    <p>{{ text }}</p>
+  </div>
+}
+
+@if (timeline(); as x) {
+  <div class="page">
+    <section tabindex="0" aria-labelledby="tl-events">
+      <header>
+        <h2 id="tl-events">Token {{ x.visit.token }}, {{ x.visit.siteCode }}</h2>
+        <p>
+          Arrived {{ dayTime(x.visit.arrivedAt) }}.
+          @if (x.visit.zone) {
+            Last zone <th-zone-chip [zone]="x.visit.zone" [text]="true" />.
+          } @else {
+            Never triaged.
+          }
+          {{ x.visit.outcome ? outcome(x.visit.outcome) + '.' : 'No decision recorded.' }}
+        </p>
+      </header>
+      <ol class="events">
+        @for (e of steps(); track $index) {
+          @if (e.gap) {
+            <li class="gap">{{ e.gap }}</li>
+          }
+          @if (e.day) {
+            <li class="day">{{ e.day }}</li>
+          }
+          <li [attr.data-kind]="e.kind">
+            <time [attr.datetime]="e.at">{{ time(e.at) }}</time>
+            <div>
+              <h3>
+                {{ title(e) }}
+                @if (e.facts.zone) {
+                  <th-zone-chip [zone]="e.facts.zone" />
+                }
+              </h3>
+              @if (by(e); as who) {
+                <p class="who">{{ who }}</p>
+              }
+              @for (r of remarks(e); track r) {
+                <p class="remark">{{ r }}</p>
+              }
+              @if (e.facts.note) {
+                <p>Note: {{ e.facts.note }}</p>
+              }
+              @if (e.facts.remark) {
+                <p>Remark: {{ e.facts.remark }}</p>
+              }
+              @if (readings(e, e.before); as list) {
+                @if (list.length) {
+                  <dl>
+                    @for (f of list; track f.key) {
+                      <div>
+                        <dt>{{ f.label }}</dt>
+                        <dd [class.changed]="f.was">
+                          {{ f.value }}
+                          @if (f.unit) {
+                            <small>{{ f.unit }}</small>
+                          }
+                          @if (f.was) {
+                            <span>(was {{ f.was }})</span>
+                          }
+                        </dd>
+                      </div>
+                    }
+                  </dl>
+                }
+              }
+            </div>
+          </li>
+        }
+      </ol>
+      @if (!x.readings) {
+        <p class="hint">Readings and notes are not shown to the system admin.</p>
+      }
+    </section>
+
+    <section tabindex="0" aria-labelledby="tl-changes">
+      <header>
+        <h2 id="tl-changes">Who changed or opened it</h2>
+        <p>
+          From the audit log, by the server's clock.
+          @if (x.changes.length && !broken()) {
+            Every row shown passes its integrity check.
+          }
+        </p>
+        @if (broken()) {
+          <p class="bad broken-note" role="alert">
+            {{ broken() }}
+            {{
+              broken() === 1
+                ? 'row may have been altered after it was written. Do not rely on it.'
+                : 'rows may have been altered after they were written. Do not rely on them.'
+            }}
+            Tell the system admin.
+          </p>
+        }
+        @if (x.changes.length > 1) {
+          <p class="order">Newest first</p>
+        }
+      </header>
+      <ul class="changes">
+        @for (c of x.changes; track $index) {
+          <li [class.broken]="!c.intact">
+            <time [attr.datetime]="c.at">{{ dayTime(c.at) }}</time>
+            <div>
+              <b>{{ changeText(c) }}</b>
+              @if (by(c); as who) {
+                <span class="who">{{ who }}</span>
+              } @else {
+                <span class="who">by the system</span>
+              }
+              @if (c.fields.length) {
+                <p class="fields">{{ fieldText(c) }}</p>
+              }
+              @if (!c.intact) {
+                <p class="bad">This row fails its integrity check.</p>
+              }
+            </div>
+          </li>
+        } @empty {
+          <li class="hint">No audit row for this visit.</li>
+        }
+      </ul>
+      @if (x.more) {
+        <p class="hint">Only the newest 500 are shown.</p>
+      }
+    </section>
+  </div>
+} @else if (loading()) {
+  <p class="hint empty" role="status">Loading the visit…</p>
+} @else if (!problem()) {
+  <p class="hint empty">
+    A token starts again each day, so give the day and the token. The patient's name is not shown
+    here.
+  </p>
+}

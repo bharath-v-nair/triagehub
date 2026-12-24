@@ -17,6 +17,9 @@ internal sealed class Staff
     /// <summary>Base32 TOTP secret, central roles only (ADR 0009); null until the admin enrols one.</summary>
     public string? TotpSecret { get; init; }
 
+    /// <summary>The 30-second step of the last one-time code that signed in; that code and older ones are refused.</summary>
+    public long? TotpStep { get; init; }
+
     public DateTimeOffset CreatedAt { get; init; }
 }
 

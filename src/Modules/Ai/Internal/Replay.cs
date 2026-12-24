@@ -14,7 +14,8 @@ internal sealed record RecordedTurn(IReadOnlyList<RecordedMessage> Messages, str
 internal sealed record RecordedMessage(string Role, string Text);
 
 /// <summary>A recordings file, <c>Recordings/&lt;prompt id&gt;.json</c>: every turn recorded for one prompt version.</summary>
-internal sealed record Recording(string PromptId, string Model, IReadOnlyList<RecordedTurn> Turns);
+/// <param name="Note">Where the answers come from: which model run and when, or that a person wrote them.</param>
+internal sealed record Recording(string PromptId, string Model, IReadOnlyList<RecordedTurn> Turns, string? Note = null);
 
 /// <summary>
 /// The replay key (ADR 0029): prompt id plus a SHA-256 of the masked conversation. The prompt text is pinned by the

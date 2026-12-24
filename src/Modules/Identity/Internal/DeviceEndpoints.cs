@@ -350,7 +350,7 @@ internal static class DeviceEndpoints
             }
 
             userName = staff.UserName;
-            await using var update = t.CreateCommand("update identity.staff set totp_secret = $1 where id = $2", secret, id);
+            await using var update = t.CreateCommand("update identity.staff set totp_secret = $1, totp_step = null where id = $2", secret, id);
             await update.ExecuteNonQueryAsync(cancel);
             return null;
         }, () => TypedResults.Ok(new { secret, otpauthUri = $"otpauth://totp/TriageHub:{Uri.EscapeDataString(userName)}?secret={secret}&issuer=TriageHub" }), cancel);

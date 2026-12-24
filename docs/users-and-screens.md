@@ -35,17 +35,20 @@ Outside recipients (no login; receive reports): DHS / DME (monthly triage report
 | S8 Seven-site overview: per-site mode, today's volume, key times, completeness, stepped-wedge heatmap | PI, coordinator | 1 |
 | Ask the pilot data (`/data`, ADR 0032): a question becomes SQL that the person reads and approves before it runs on de-identified views; weekly pilot report | doctor, admin (own site) | 1 |
 | S9 Hospital ED dashboard (`/hospital`, ADR 0039): live census by zone, waits vs targets, arrivals by hour vs typical, LWBS, dispositions | hospital manager | 2 |
-| S10 Patient timeline + audit trail | doctor, admin, clinical architect | 2 |
+| S10 Patient timeline + audit trail (`/timeline`, ADR 0042) | doctor, admin, clinical architect | 2 |
+| S10 Audit search: who did what, by days, person, role and kind of action (`/timeline/log`, ADR 0046) | admin, clinical architect | 2 |
 | S11 Trial control: site mode (control / TriageHub), locked switch dates, schedule | coordinator | 2 |
 | S12 Rules workbench: versioned rule sets, test cases, publish with sign-off | clinical architect | 2 |
 | S13 Safety review (`/safety`, ADR 0041): overrides, possible under-triage, critical delays, hazard events | clinical architect, PI | 2 |
 | S14 Data checks: missing, impossible, late and duplicate values by site and week; data queries raised, answered and closed | analyst, biostatistician; sites answer (registration desk, hospital manager) | 2 |
 | S15 Data freezes: locked de-identified files with a hash for each, data dictionary, download log | biostatistician, analyst | 2 |
 | S16 Reports: scheduled daily / weekly / monthly (DHS/DME) PDFs, sent-reports inbox | coordinator, manager, PI | 2 |
-| S17 Site readiness + training mode (sandbox with fake patients) | field coordinator, coordinator | 2 |
+| S17 Site readiness (`/readiness`, ADR 0043): per hospital the people, devices, training and network checks, computed at each reading, and who recorded it as ready | field coordinator, coordinator; PI reads | 2 |
+| S17 Training mode (`/training`, ADR 0043): made-up patients on the real triage form, scored by the rules, kept out of every patient table; the device's connection check | nurse, doctor; registration desk (connection check only) | 2 |
 | S18 Users, devices, sites setup | you | 2 |
 | S19 Offline sync status + conflict resolution | nurse, admin | 3 |
-| S20 Self-service analytics (Metabase or Superset, open source, on the read-only reporting copy) | analyst | 2–3 |
+| S20 Self-service analytics: covered by the data assistant, which answers questions in plain words from read-only views (ADR 0032). No Metabase or Superset | analyst | 2–3 |
+| S22 Paper forms of the control period: key in, second entry, settle a difference (ADR 0045) | DEO, hospital manager | 2 |
 | S21 Study results: what the analysis of a data freeze found. The main result, its checks, by hospital and period, other outcomes, data completeness, how good the method is, limits. Download of the study report | PI, biostatistician, analyst | 2 |
 
 ## 2a. S2, S3 and S5 in detail (ADR 0017)

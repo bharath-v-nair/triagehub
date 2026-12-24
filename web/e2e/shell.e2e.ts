@@ -97,7 +97,7 @@ test.describe('app shell', () => {
     await signIn(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
     const rail = page.getByRole('navigation', { name: 'Screens' });
-    await expect(rail.getByRole('link')).toHaveText(['Overview', 'Safety', 'Rules']);
+    await expect(rail.getByRole('link')).toHaveText(['Overview', 'Safety', 'Timeline', 'Rules']);
     await expect(
       page.getByRole('banner').getByRole('button', { name: 'Lock / Switch user' }),
     ).toBeVisible();
@@ -109,7 +109,7 @@ test.describe('app shell', () => {
     await new FakeApi(sessionFor('Nurse')).attach(page);
     await signIn(page);
     const rail = page.getByRole('navigation', { name: 'Screens' });
-    await expect(rail.getByRole('link')).toHaveText(['Triage', 'Board', 'Sync']);
+    await expect(rail.getByRole('link')).toHaveText(['Triage', 'Board', 'Sync', 'Training']);
     await expect(rail.getByRole('link', { name: 'Triage' })).toHaveAttribute(
       'aria-current',
       'page',

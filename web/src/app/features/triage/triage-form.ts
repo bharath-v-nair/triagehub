@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -221,10 +223,13 @@ export class TriageForm {
   readonly #session = inject(SessionService);
   readonly #live = inject(LiveConnection);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
+  readonly #injector = inject(Injector);
   readonly patient = input.required<TriagePatient>();
   readonly ruleVersion = input<Record<string, unknown> | null>(null);
   /** The site's default temperature unit (ADR 0019 §9), pre-selected on every new entry. */
   readonly unit = input<TempUnit>('F');
+  /** Training mode (ADR 0043): the confirm step says that the patient is not real. */
+  readonly practice = input(false);
   readonly saved = output<TriageSaved>();
   /** "Back to list" (portrait, one pane at a time): the screen shows the list again; nothing is saved. */
   readonly closed = output<void>();
@@ -252,7 +257,11 @@ export class TriageForm {
   /** The form as it opened, to tell whether anything was entered since. */
   readonly #opened = signal<Form | null>(null);
   protected readonly dirty = computed(
-    () => JSON.stringify(this.form()) !== JSON.stringify(this.#opened()),
+    () =>
+      this.chosenZone() !== null ||
+      this.reason() !== null ||
+      this.note() !== '' ||
+      JSON.stringify(this.form()) !== JSON.stringify(this.#opened()),
   );
 
   protected readonly groups = computed(() => complaintGroups(this.ruleVersion()));
@@ -417,8 +426,38 @@ export class TriageForm {
   }
 
   protected back(): void {
-    if (this.dirty() && !this.leaving()) this.leaving.set(true);
+    if (this.dirty() && !this.leaving()) this.#ask();
     else this.closed.emit();
+  }
+
+  /** For the screen, before it opens another patient here: true when nothing would be lost, else the form asks (or just stays, without `ask`). */
+  mayLeave(ask = true): boolean {
+    // "Is this the right patient?" is open over the form: that question comes first.
+    if (this.pending()) return false;
+    if (this.dirty() && ask) this.#ask();
+    else this.leaving.set(false);
+    return !this.dirty();
+  }
+
+  protected stay(): void {
+    this.leaving.set(false);
+    this.#focus('#tf-title');
+  }
+
+  /** The question gets the focus on its safe answer, so Enter keeps the readings. */
+  #ask(): void {
+    this.leaving.set(true);
+    this.#focus('#tf-stay');
+  }
+
+  #focus(selector: string): void {
+    afterNextRender(
+      () =>
+        this.#host.nativeElement
+          .querySelector<HTMLElement>(selector)
+          ?.focus({ preventScroll: selector === '#tf-title' }),
+      { injector: this.#injector },
+    );
   }
 
   protected value(e: Event): string {

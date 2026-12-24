@@ -34,6 +34,18 @@ async function answer(http: HttpTestingController, body: Session): Promise<void>
 }
 
 describe('SessionService.refresh', () => {
+  it('knows the kind of device from the refusal when nobody is signed in', async () => {
+    const { service, http } = setup();
+    const done = service.refresh();
+    (await vi.waitFor(() => http.expectOne('/api/v1/session'))).flush(
+      { code: 'session_required', deviceKind: 'laptop' },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+    await done;
+    expect(service.session()).toBeNull();
+    expect(service.deviceKind()).toBe('laptop');
+  });
+
   it('adds a person the server says is signed in here to the lock roster (dev sign-in, E1 note)', async () => {
     const { service, http } = setup();
     const fresh = session();
@@ -54,5 +66,20 @@ describe('SessionService.refresh', () => {
     const roster = await service.roster();
     expect(roster).toHaveLength(1);
     expect(roster[0].signedInAt).toBe(1000);
+  });
+
+  it.each([
+    ['device_required', true],
+    ['device_revoked', true],
+    ['session_required', false],
+  ])('a 401 with %s: the device is unknown = %s', async (code, unknown) => {
+    const { service, http } = setup();
+    const done = service.refresh();
+    (await vi.waitFor(() => http.expectOne((r) => r.url.endsWith('/session')))).flush(
+      { code },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+    await done;
+    expect(service.unknownDevice()).toBe(unknown);
   });
 });

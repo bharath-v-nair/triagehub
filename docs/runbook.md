@@ -18,6 +18,8 @@ Terms. **RPO** (recovery point objective): how much recent data we may lose. **R
 5. Is the data damaged or gone? Do § 4.
 6. Nurses on a real deployment: the tablets keep working offline and queue saves (outbox). Paper triage is the fallback; nothing is lost while the outbox stays on the tablet. After recovery, check Ops → devices for stuck backlogs.
 
+What a short database stop looks like (practice, 24 Dec 2026): `57P01` in the API log, a second of 500 answers, `/health/ready` unhealthy, then all of it back without help. If it is not back after a minute, it is not this case. Write-up: `docs/incidents/2026-12-24-database-restart.md`.
+
 Automatic alerts (a scheduled check of `/health/ready` and the deployed version) are planned as P4a item 4; today the check is manual.
 
 ## 2. A bad release
@@ -65,7 +67,23 @@ DATABASE_URL='<admin url, direct not pooled>' APP_VERSION=<commit SHA> deploy/op
 ```
 Run it on a quiet database (no writes during the dump), or the manifest counts will not match. It must be the admin role: the app roles are filtered by row-level security and would produce an incomplete dump. Free-tier note: a dump counts toward Neon's monthly data transfer.
 
-**Real deployment (KSDC VMs, ADR 0004):** continuous WAL archiving to a second site gives point-in-time recovery to within the RPO below; the same restore drill runs monthly on a copy.
+**C. A deployment on our own servers: restore to any minute of the last 14 days** (ADR 0047; not the hosted demo, which uses A and B). PostgreSQL writes every change to a log file first (the WAL). With `deploy/backup/compose.yaml` those files go to the backup folder, encrypted, at least every 60 seconds while there is work, beside one full backup a week and one small one a day.
+
+Below, `dc` stands for `docker compose -f compose.yaml -f deploy/backup/compose.yaml`, with `BACKUP_PASSPHRASE` and `BACKUP_PATH` set as in the deployment.
+
+1. **Mistake (a bad delete, a bad release):** stop the writes first: `dc stop web api`. Find the time just before the mistake, in the audit log or the API log. If it was only a moment ago, wait two minutes: the last log file must be sent first.
+   **Machine lost:** go to a new machine that can read the backup folder. You need the passphrase and the deployment's settings file: the restored database keeps its old passwords. Use `latest` as the time.
+2. Restore into a new volume. The running database is not touched. Write the time with its offset (`+05:30`):
+   ```bash
+   RESTORE_VOLUME=triagehub_restored dc run --rm restore '2026-12-24 10:42:00+05:30'
+   ```
+   It refuses a volume that holds data and a time without an offset. It checks that row-level security is forced and that the audit log matches its chain. Any `FAIL` line means do not go live. A time that the log files do not reach is an error, not a silent earlier state. After a failed try, use a new volume name.
+3. Go live: set `POSTGRES_VOLUME=triagehub_restored` in the deployment's settings, then `dc up -d`. **After a bad release, check out the version before it first:** `up` runs the migrations of the version you have. Keep the old volume until somebody has looked at what was entered after the chosen time: those rows are only there.
+4. Check: `dc exec backup /opt/backup/status.sh` prints `ok`, and `/health/ready` is `Healthy`. Then make a new full backup: `dc exec backup pgbackrest --stanza=triagehub --type=full backup`.
+
+**Before the first use on a stack that already has data:** `docker volume ls` must show the volume named in `POSTGRES_VOLUME` (default `triagehub_postgres-data`). Another name would start an empty database beside the old one.
+
+**Every day:** the `backup` service must be healthy (`dc ps`). It turns unhealthy when the newest backup is older than 26 hours, or a log file waits more than 5 minutes. Nothing sends a message by itself: connect this to the hospital's monitoring. Do not ignore the second one: PostgreSQL keeps the files it cannot send, so the disk fills and the database stops.
 
 ## 5. Incident clock (a real deployment, not the demo)
 
@@ -75,12 +93,31 @@ If the incident may involve personal data or a security breach: CERT-In Directio
 
 | | Claimed (`docs/nfr.md` N17) | Measured / true today |
 |---|---|---|
-| Production RPO | 15 min (WAL archiving) | **Not built.** Only designed. |
-| Production RTO | 1 h | Restore step measured below; the rest (VM, DNS, people) not measured |
+| Production RPO | 15 min (WAL archiving) | Built (ADR 0047), for a deployment on our own servers. Drill: **41 to 43 s** lost when the machine is gone |
+| Production RTO | 1 h | Restore steps measured below; the rest (VM, DNS, people) not measured |
 | Demo RPO | 24 h | In practice: 6 h of Neon history, otherwise the last manual dump (none scheduled). Honest answer: demo data is synthetic and regenerates, so RPO is not needed |
 | Demo RTO | n/a | Rollback in Render: minutes; empty-database rebuild: one redeploy (`start.sh` migrates and seeds) |
 
-Restore drill (runs in CI on every build: `RestoreDrillTests`, postgres:18 container, synthetic data; the job summary shows the numbers). First measurement, 11 Dec 2026, on a laptop: 72 synthetic arrivals plus the seed, **backup 0.2 s, restore 0.3 s**. That is a tiny database. The number shows the procedure works; it does not predict the time for a year of real data. Plan: re-measure on the 1,000-patient-day replay (P4a item 2) before quoting an RTO to anyone.
+Restore drill (runs in CI on every build: `RestoreDrillTests`, postgres:18 container, synthetic data; the job summary shows the numbers). First measurement, 11 Dec 2026, on a laptop: 72 synthetic arrivals plus the seed, **backup 0.2 s, restore 0.3 s**. That is a tiny database. The number shows the procedure works; it does not predict the time for a year of real data.
+
+Second measurement, 24 Dec 2026, on a MacBook Air M4 (16 GB, PostgreSQL 18 in Docker), demo data of 120 days × 7 sites: 137,680 arrivals, 399 MB, 11,100 audit chain links.
+
+| Step | Time |
+|---|---|
+| `backup.sh` (dump of 48 MB and its manifest) | 6.5 s |
+| `restore.sh` into an empty database, all five checks passed | 9.7 s |
+
+The Mac was still busy from the load test before it (load average 17 on 10 cores), so a quiet machine should not be slower. Both databases were on one disk: copying the dump to another machine, making the server and changing the address are not in these times. They show that the restore step is a small part of the 1 h RTO at this size. They do not prove the RTO.
+
+**Restore to a chosen time** (`deploy/backup/drill.sh`, in CI on every build; the job summary shows the numbers). The drill writes a mark every second, deletes all devices "by mistake", goes on writing for 90 seconds, kills the database and deletes its volume. Then it restores. Measured on 24 Dec 2026 on the same MacBook Air, both volumes on one disk:
+
+| Database | Lost with the machine | Restore to a time | Restore to the newest state |
+|---|---|---|---|
+| 14 MB | 43 s | 6 s | 10 s |
+| 462 MB, first run | 42 s | 3 s | 4 s |
+| 462 MB, second run | 41 s | 4 s | 4 s |
+
+What this does not show: a backup folder on another machine over a network, a database under full load, and the time that people need to decide. The drill's backup folder is a volume on the same machine; a real deployment must set `BACKUP_PATH` to another machine, or a lost disk takes both.
 
 ## 7. The audit log was changed
 You are here because live ops says "The audit log was changed", or `verify-audit.sh` or a restore printed FAIL for the audit log.

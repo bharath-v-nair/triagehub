@@ -222,6 +222,14 @@ _Avoid_: Test patient, sample
 Whether a site is currently in the control period (paper triage, keyed in later) or the TriageHub period (live use).
 _Avoid_: Arm, phase
 
+**Paper form**:
+A triage form that a hospital filled in on paper in its control period and that is keyed in later (ADR 0045). It is not an arrival and never shows on a live screen.
+_Avoid_: Retrospective arrival, backlog entry
+
+**Second entry**:
+Another person keys the same paper form without seeing the first entry. Drawn by the server for a sample. A difference is **settled** from the paper, with a reason.
+_Avoid_: Double check, verification
+
 **Switch date**:
 The day a site moves from control to TriageHub. Three dates that are never mixed: the **locked plan** (set by the stepped-wedge schedule, never edited), the **plan now** (after approved moves) and the **actual switch** (the day it happened, recorded by one person and approved by a second).
 
@@ -237,7 +245,15 @@ The counts of one closed day at one site (arrivals, door-to-triage minutes, data
 _Avoid_: Snapshot, cache
 
 **Training mode**:
-A sandbox at a site with fake patients for practice; never counted in trial data.
+Made-up patients on the real triage form, for practice; kept in their own table, never an arrival, never counted in trial data.
+
+**Practice patient**:
+One of the made-up patients of training mode, with a token P1, P2, …
+_Avoid_: Test patient, demo patient, training arrival
+
+**Site readiness**:
+The four checks of a hospital before it switches: people, devices, training, network.
+_Avoid_: Checklist, go-live status
 
 ## Data for research
 

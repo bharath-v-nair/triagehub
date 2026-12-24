@@ -13,11 +13,11 @@ def visit():
     def make(**changes) -> dict:
         n = next(counter)
         return {
-            "research_id": f"v{n:04}", "person_id": f"p{n:04}", "site": "S01", "day": "2026-07-01", "arrived_at": "2026-07-01T10:00:00+05:30",
+            "source": "app", "research_id": f"v{n:04}", "person_id": f"p{n:04}", "site": "S01", "day": "2026-07-01", "arrived_at": "2026-07-01T10:00:00+05:30",
             "period_index": 0, "site_mode": "control", "mode_of_arrival": "walk_in", "sex": "female", "age_band": "30-34", "brought_dead": 0,
             "triaged_at": "2026-07-01T10:20:00+05:30", "received_at": "2026-07-01T10:20:10+05:30", "respiratory_rate": 16.0, "spo2": 98.0,
             "heart_rate": 80.0, "systolic_bp": 120.0, "temperature_c": 37.0, "zone": "green", "override_reason_missing": 0,
-            "first_doctor_at": "2026-07-01T11:00:00+05:30", "disposition": "discharged", "duplicate_confirmed": 0, "triage_count": 1, "resolved_checks": None,
+            "first_doctor_at": "2026-07-01T11:00:00+05:30", "disposition": "discharged", "duplicate_confirmed": 0, "triage_count": 1, "retriage_due": 0, "retriage_on_time": 0, "resolved_checks": None,
         } | changes
 
     return make

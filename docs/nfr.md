@@ -35,7 +35,7 @@
 | N14 | Availability (production target; not measurable on the demo) | 99.5% monthly (≤ 3.6 h down), ED is 24×7; paper Triage Format is the documented fallback | uptime monitor; runbook drill |
 | N15 | Recovery from API crash under load | serving again < 30 s; 0 lost triage records | resilience test (kill container during k6) |
 | N16 | Database restart under load | clients recover without user action; 0 lost records | resilience test |
-| N17 | Backup | prod RPO 15 min (WAL archiving), RTO 1 h; demo RPO 24 h | restore drill, timed and written up |
+| N17 | Backup | prod RPO 15 min (WAL archiving), RTO 1 h; demo RPO 24 h | two restore drills in CI, a dump and a restore to a chosen second, timed (runbook § 6, ADR 0047) |
 | **Security** | | | |
 | N18 | Session | idle hide ≤ device setting (ADR 0009); server re-auth after 15 min idle (CERT-In §5.6.1) | integration test with clock control |
 | N19 | Site isolation | 0 cross-site rows for site roles on every endpoint; every site-scoped table has an RLS policy | isolation tests in CI (ADR 0006) |
@@ -82,6 +82,55 @@
 Planned peak is 25 req/s, so the system has headroom of roughly 1.6× on this machine, not the 10× that N3 asks for.
 
 **Where it breaks first: PostgreSQL CPU, not the API.** During stress and spike the database container used 500–1,060% CPU (of 1,000%) while the API stayed near 120%. The heavy query is the board's open-arrivals list (`src/Modules/Triage/Internal/OpenArrivals.cs`). It starts from `registration.arrival`, left-joins `triage.arrival_state`, and keeps rows where the state is not `closed`. No index can serve that condition, so each board read scans all of a site's history: `EXPLAIN ANALYZE` showed parallel sequential scans of `arrival` (about 36,000 rows for the site, out of 69,000) and `arrival_state` (about 139,000 rows), 28–48 ms of database time per read at 120 days of data. Cost grows with history, not with open patients. This is not a one-line index fix: it needs the query rewritten to start from the partial index `IX_arrival_state_site_id_next_retriage_due_at` (open rows only) or a site-scoped open-arrivals table. Changed on 24 Dec 2026: the board now reads the open states and `triage.arrival_without_state` (arrivals nobody has triaged yet, kept by triggers), both by index. The numbers in this table are from before that change. Second caveat: the load script never closes the arrivals it creates, so the open board grew by about 1,100 rows during a run; stress and spike were re-run after closing the earlier test rows.
+
+### 24 Dec 2026: before and after the board change
+
+Same machine and method as above, local only. Data: 120 days × 7 sites of demo data, 134,989 arrivals, 134,579 triages, 354 MB, 65 open patients. "Before" is commit `e735c94`, "after" is the board that reads open patients by index (ADR 0018, change of 24 Dec 2026), on the same database, minutes apart. No other test ran. Load average of the Mac (10 cores) just before: 5.8.
+
+**N6, volume.** One request at a time, 30 per screen after 2 warm-up requests, so this is the time of the query, not of a queue.
+
+| Screen | Before, p95 | After, p95 | Target | Result |
+|---|---|---|---|---|
+| Board | 114 ms | 14 ms | < 500 ms | met |
+| Attention banner | 106 ms | 8 ms | < 2 s | met |
+| Re-triage list | 4 ms | 6 ms | < 2 s | met |
+| Seven-site overview | 633 ms | 682 ms | < 2 s | met; not touched by the change |
+| Triagers overview | 671 ms | 669 ms | < 2 s | met; not touched by the change |
+| Ops summary | 59 ms | 35 ms | < 2 s | met |
+
+This is 120 days, **not the 2 years** N6 asks for: the target is met only at this size. Both overviews read the history and will grow with it. The board does not. Two years need about 7 GB of disk, which this Mac did not have free.
+
+**N3 and N4, stress and spike.**
+
+| ID | Before | After | Result |
+|---|---|---|---|
+| N3 stress (ramp to 600 per second, stops at p95 1 s or 1% errors) | stopped at 22 s: p95 2.2 s, 2.9% errors, 36 requests/s served | stopped at 94 s: p95 1.07 s, **0 errors** in 8,333 requests, 89 requests/s served on average; the ramp stood at about 140 per second | better, still **not met** (target 250 per second) |
+| N4 spike (25 → 125 per second for 2 min, one site) | not run again; 11 Dec: p95 9.3 s, 3.2% errors | p95 6.1 s, 0 errors in 16,459 requests, 4,839 iterations not started | **not met** |
+
+Read these with two limits. Everything runs on one laptop, k6 too, and the load average reached 48 in the spike. And the profiles never close a patient: a stress run leaves about 900 open patients on one board and a spike more, so each board answer gets longer during the run. No hospital's board does that. What the numbers do show: the server slows down and no longer refuses.
+
+**N15 and N16, crash under load.** 25 requests/s for 2 minutes, stopped after 45 s. The script starts the container again at once, so this is start-up time and not the time to notice a fault.
+
+| ID | Ready again | Failed requests | Confirmed records missing | Load average | Result |
+|---|---|---|---|---|---|
+| N15 API killed | 1.2 s | 20 of 3,382, within about 1 s | 0 of 376 arrivals, 0 of 376 triages | 2 | met (< 30 s, 0 lost) |
+| N16 database stopped without warning | 0.7 s | 12 of 3,339, within 1 s | 0 of 334 arrivals, 0 of 334 triages | 7 | met; nobody had to act |
+
+Timeline and actions: `docs/incidents/2026-12-24-database-restart.md`.
+
+**N5, soak: 40 minutes, not the 2 hours of the target.** 25 iterations/s, about 170 open patients on the board (`close.sh` closes the older ones), load average 2.7.
+
+| | First 10 min | Last 10 min |
+|---|---|---|
+| Reads, p95 | 12 ms | 12 ms |
+| Writes, p95 | 49 ms | 48 ms |
+| API memory, mean | 276 MB | 284 MB |
+| Database memory, mean | 198 MB | 246 MB (second quarter 233, third 242) |
+| Database connections of the app and its jobs, mean | 8 | 7 |
+
+67,101 requests, none failed. No connection leak, and the API's memory grew 3%. The database's memory grew 24%, most of it early and slower each quarter, which fits a cache that fills. 40 minutes cannot prove that, so the "< 10% growth" of N5 is **not shown yet**; a 2-hour run follows.
+
+**The board's time follows the open patients, not the history.** With about 380 more open patients on one board (left over from the crash test) the same single request took 43 ms at p95 instead of 14 ms.
 
 ## To confirm with the clinical team
 Real arrivals/day and peak hour per site; re-triage interval per zone; retention period for records and audit; device counts; whether the TV is smart.

@@ -11,6 +11,8 @@ import {
   answersFor,
   checkLabel,
   dayTime,
+  paperName,
+  visitTime,
   doubtful,
   toApiValue,
   valueInput,
@@ -35,6 +37,8 @@ export class SiteQueriesScreen {
 
   protected readonly checkLabel = checkLabel;
   protected readonly dayTime = dayTime;
+  protected readonly paperName = paperName;
+  protected readonly visitTime = visitTime;
   protected readonly doubtful = doubtful;
   protected readonly answerText = answerText;
   protected readonly answersFor = answersFor;

@@ -12,9 +12,13 @@ internal sealed partial class OptionalSettingsCheck(DatabaseConnections connecti
 {
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        if (!connections.HasAnalyst)
+        if (!connections.HasPilot)
         {
             FeatureOff(log, "Pilot data (data assistant and weekly report) and research data", "ConnectionStrings__Analyst");
+        }
+        else if (!connections.HasAnalyst)
+        {
+            FeatureOff(log, "Research data", "ConnectionStrings__Analyst");
         }
 
         if (options.KeyMissing)

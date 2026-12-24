@@ -24,6 +24,12 @@ internal sealed class TriageRecord
 
     public DateTimeOffset ReceivedAt { get; init; }
 
+    /// <summary>
+    /// When this triage asked for the next one, kept because the state holds only the newest due time (study outcome "re-triage on
+    /// time"). Null on a triage saved before 24 Dec 2026, and on a slip's triage not yet linked to a patient.
+    /// </summary>
+    public DateTimeOffset? RetriageDueAt { get; set; }
+
     /// <summary>Who recorded the triage: a nurse or a doctor (ADR 0022 §2).</summary>
     public Guid TriagedBy { get; init; }
 

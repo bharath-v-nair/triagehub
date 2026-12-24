@@ -63,14 +63,15 @@ public sealed class OpenArrivalsMigrationTests(PostgresFixture postgres)
     public async Task The_migration_carries_over_every_arrival_that_has_no_state()
     {
         var database = await postgres.CreateDatabaseAsync("openarrivals", migrateAndSeed: true);
+        // The generator writes today's columns, so the data goes in before the step back.
+        var now = new DateTimeOffset(2026, 11, 10, 10, 30, 0, TimeSpan.FromHours(5.5));
+        await TriageHub.Synthetic.Outputs.LoadAsync(TriageHub.Synthetic.Parameters.Load(), "snapshot", 3, now, database.System, poolSize: 2);
         var triage = Migrations.Modules().Single(m => m.ContextType.Name == "TriageDbContext");
         await using (var context = triage.CreateForMigrations(database.Owner))
         {
             await context.GetService<IMigrator>().MigrateAsync("20261224010128_TriageDevice", TestContext.Current.CancellationToken);
         }
 
-        var now = new DateTimeOffset(2026, 11, 10, 10, 30, 0, TimeSpan.FromHours(5.5));
-        await TriageHub.Synthetic.Outputs.LoadAsync(TriageHub.Synthetic.Parameters.Load(), "snapshot", 3, now, database.System, poolSize: 2);
         await Sql.ExecuteAsync(database.Superuser, "delete from triage.arrival_state where arrival_id in (select distinct on (site_id) arrival_id from triage.arrival_state where status <> 'closed' order by site_id, arrival_id)");
         const string Waiting = "select string_agg(a.id || ' ' || a.site_id, ',' order by a.id) from registration.arrival a where not exists (select 1 from triage.arrival_state s where s.arrival_id = a.id)";
         var before = await Sql.ScalarAsync<string>(database.Superuser, Waiting);

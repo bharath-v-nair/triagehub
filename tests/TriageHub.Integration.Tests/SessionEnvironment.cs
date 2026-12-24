@@ -18,6 +18,11 @@ namespace TriageHub.Integration.Tests;
 public sealed class SessionEnvironment(PostgresFixture postgres) : IAsyncLifetime
 {
     public const string Password = "Synthetic-Pass-1";
+
+    /// <summary>One hash for the whole run, with the app's own rounds, so a sign-in in a test never has to upgrade it.</summary>
+    private static readonly Lazy<string> PasswordHash = new(() =>
+        new PasswordHasher<string>(Microsoft.Extensions.Options.Options.Create(new PasswordHasherOptions { IterationCount = 210_000 })).HashPassword("staff", Password));
+
     public const string TotpSecret = "JBSWY3DPEHPK3PXP";
     public static readonly Guid Site1 = Seed.Site1;
     public static readonly Guid Site2 = Seed.Site2;
@@ -33,7 +38,7 @@ public sealed class SessionEnvironment(PostgresFixture postgres) : IAsyncLifetim
     public async ValueTask InitializeAsync()
     {
         Database = await postgres.CreateDatabaseAsync("session", migrateAndSeed: true);
-        var hash = new PasswordHasher<string>().HashPassword("staff", Password);
+        var hash = PasswordHash.Value;
         await Sql.ExecuteAsync(Database.Superuser, $"""
             update identity.staff set password_hash = '{hash}';
             update identity.staff set totp_secret = '{TotpSecret}' where user_name in ('central.coordinator', 'central.admin');
@@ -89,7 +94,7 @@ public sealed class SessionEnvironment(PostgresFixture postgres) : IAsyncLifetim
     internal async Task<Guid> NewStaffAsync(string role, Guid? siteId, string? totp = null)
     {
         var id = Guid.CreateVersion7();
-        var hash = new PasswordHasher<string>().HashPassword("staff", Password);
+        var hash = PasswordHash.Value;
         await Sql.ExecuteAsync(Database.Superuser, $"""
             insert into identity.staff (id, user_name, display_name, is_active, password_hash, totp_secret)
             values ('{id}', 'user.{id:N}', 'Test {role}', true, '{hash}', {(totp is null ? "null" : $"'{totp}'")});
@@ -106,6 +111,19 @@ public sealed class SessionEnvironment(PostgresFixture postgres) : IAsyncLifetim
         var (browser, _) = await DeviceBrowserAsync(Site1, "laptop");
         var signIn = await browser.SignInAsync(UserName(staff), totp: TotpAt(Clock.GetUtcNow()));
         return signIn.IsSuccessStatusCode ? browser : throw new InvalidOperationException($"Sign-in as {role} failed: {signIn.StatusCode}");
+    }
+
+    /// <summary>One person with a central role and a role at the second hospital. The setup screen never makes one: these are rows in the database.</summary>
+    internal async Task<Browser> BothAsync(string central, string atSite)
+    {
+        var staff = await NewStaffAsync(central, null, TotpSecret);
+        await Sql.ExecuteAsync(Database.Superuser, $"""
+            insert into identity.staff_role (id, staff_id, role, site_id, valid_from)
+            values ('{Guid.CreateVersion7()}', '{staff}', '{atSite}', '{Site2}', '2026-01-01+05:30')
+            """);
+        var (browser, _) = await DeviceBrowserAsync(Site2, "laptop");
+        var signIn = await browser.SignInAsync(UserName(staff), totp: TotpAt(Clock.GetUtcNow()));
+        return signIn.IsSuccessStatusCode ? browser : throw new InvalidOperationException($"Sign-in as {central} and {atSite} failed: {signIn.StatusCode}");
     }
 
     internal async Task<string> ScalarAsync(string sql) => Convert.ToString(await Sql.ScalarAsync<object>(Database.Superuser, sql)) ?? "";

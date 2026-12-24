@@ -193,7 +193,7 @@ internal static class ModelClients
                 ? throw new InvalidOperationException("Ai:Mode is Live but no key is configured (Ai:ApiKey).")
                 : new OpenAIClient(
                         new ApiKeyCredential(apiKey),
-                        new OpenAIClientOptions { Endpoint = options.Endpoint, RetryPolicy = new ClientRetryPolicy(maxRetries: 0), NetworkTimeout = options.Resilience.TotalTimeout })
+                        ClientOptions(options))
                     .GetEmbeddingClient(options.EmbeddingModel)
                     .AsIEmbeddingGenerator(AiOptions.EmbeddingDimensions)
                     .AsBuilder()
@@ -212,13 +212,25 @@ internal static class ModelClients
             .Build();
     }
 
+    /// <summary>One attempt, our own time limit, and no redirect: the text goes to the address that is set, or nowhere (ASVS 15.3.2).</summary>
+    private static OpenAIClientOptions ClientOptions(AiOptions options) => new()
+    {
+        Endpoint = options.Endpoint,
+        RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
+        NetworkTimeout = options.Resilience.TotalTimeout,
+        Transport = new HttpClientPipelineTransport(NoRedirects),
+    };
+
+    // The pipeline's NetworkTimeout and Polly own the time limits, as with the SDK's own shared client.
+    private static readonly HttpClient NoRedirects = new(new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = Timeout.InfiniteTimeSpan };
+
     private static IChatClient Provider(AiOptions options, string? apiKey) =>
         string.IsNullOrWhiteSpace(apiKey)
             ? throw new InvalidOperationException($"Ai:Mode is {options.Mode} but no key is configured (Ai:ApiKey, or the Keychain item '{Keychain.GeminiKeyService}' in Record mode).")
             // Polly owns the per-attempt cut; the SDK's own timeout is only a backstop at the whole-call limit.
             : new OpenAIClient(
                     new ApiKeyCredential(apiKey),
-                    new OpenAIClientOptions { Endpoint = options.Endpoint, RetryPolicy = new ClientRetryPolicy(maxRetries: 0), NetworkTimeout = options.Resilience.TotalTimeout })
+                    ClientOptions(options))
                 .GetChatClient(options.Model)
                 .AsIChatClient()
                 .AsBuilder()

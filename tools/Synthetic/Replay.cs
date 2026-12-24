@@ -98,7 +98,7 @@ public static class Replay
     /// so a re-run writes nothing twice. An open stay with no <paramref name="openUntil"/> gets none: how long it lasts is not
     /// known yet.
     /// </summary>
-    public static IEnumerable<SyntheticTriage> Retriages(SyntheticArrival a, DateTimeOffset? openUntil = null)
+    public static IEnumerable<SyntheticTriage> Retriages(SyntheticArrival a, DateTimeOffset? openUntil = null, double lateShare = LateShare)
     {
         if (a.Triage is not { } first || (a.Disposition?.At ?? openUntil) is not { } end)
         {
@@ -111,7 +111,7 @@ public static class Replay
         for (var seq = 2; ; seq++)
         {
             var due = last + interval;
-            var at = rng.Chance(LateShare) ? due.AddMinutes(rng.Between(LateMin, LateMax)) : due.AddMinutes(-rng.Between(0, 4));
+            var at = rng.Chance(lateShare) ? due.AddMinutes(rng.Between(LateMin, LateMax)) : due.AddMinutes(-rng.Between(0, 4));
             at = at > last ? at : last.AddMinutes(1);
             if (at >= end)
             {

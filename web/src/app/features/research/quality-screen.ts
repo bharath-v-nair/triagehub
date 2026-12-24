@@ -18,6 +18,7 @@ import {
   answerText,
   checkLabel,
   dayTime,
+  visitTime,
   doubtful,
   matrix,
   shortId,
@@ -53,6 +54,7 @@ export class QualityScreen {
   protected readonly STATUS = STATUS;
   protected readonly checkLabel = checkLabel;
   protected readonly dayTime = dayTime;
+  protected readonly visitTime = visitTime;
   protected readonly weekLabel = weekLabel;
   protected readonly shortId = shortId;
   protected readonly doubtful = doubtful;

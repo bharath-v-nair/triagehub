@@ -7,7 +7,8 @@ export interface PinRecord {
 }
 
 export const MAX_PIN_FAILURES = 5;
-const ITERATIONS = 210_000;
+/** OWASP ASVS 5.0, appendix C, for HMAC-SHA-256. A record holds its own number, so an older one still checks. */
+const ITERATIONS = 600_000;
 
 const b64 = (bytes: ArrayBuffer | Uint8Array) =>
   btoa(String.fromCharCode(...new Uint8Array(bytes)));

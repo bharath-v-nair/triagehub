@@ -135,7 +135,7 @@
                       <b>{{ doubtful(s.check, field(), r.value) }}</b>
                       <span class="hint"
                         >{{ s.siteId ? 'Arrived' : site(r.siteId) + ' · arrived' }}
-                        {{ dayTime(r.arrivedAt) }}</span
+                        {{ visitTime(r) }}</span
                       >
                     </span>
                     @if (unfinished().has(r.researchId + '|' + s.check)) {

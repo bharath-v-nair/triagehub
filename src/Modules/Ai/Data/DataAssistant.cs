@@ -9,6 +9,7 @@ using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
 using TriageHub.Modules.Ai.Contracts;
 using TriageHub.Modules.Ai.Internal;
+using TriageHub.Modules.Ai.Protocol;
 
 namespace TriageHub.Modules.Ai.Data;
 
@@ -51,10 +52,12 @@ internal static class DataMessages
     public const string NoSafeQuery = "No safe query for this question. Ask it in other words.";
     public const string Unavailable = "The data assistant is unavailable. The weekly report may still work.";
     public const string NotAvailable = "Pilot data is not available on this server. The rest of TriageHub works as usual.";
+    public const string NotReady = "The pilot data is not ready. Try again in a minute.";
     public const string NoModel = "The data assistant is not set up on this server. The weekly report still works.";
     public const string Off = "The data assistant is off at this site. The weekly report still works.";
     public const string OverBudget = "The data assistant has reached today's limit. The weekly report still works.";
     public const string Empty = "No rows to show.";
+    public const string FirstHidden = "The first 200 groups had fewer than 5 patients each, so none is shown. Ask for fewer groups.";
     public const string AllHidden = "Every group had fewer than 5 patients, so none is shown.";
     public const string Timeout = "The query took longer than 5 seconds and was stopped. Ask for fewer weeks or groups.";
     public const string Failed = "The database could not run this query. Ask the question in other words.";
@@ -75,7 +78,7 @@ internal sealed partial class DataAssistant(
     public const int MaxQuestionChars = 300;
 
     /// <summary>Whether this server can read the pilot data at all: without the analyst connection nothing here can work.</summary>
-    public DataStatus Status => connections.HasAnalyst ? new(true, null) : new(false, DataMessages.NotAvailable);
+    public DataStatus Status => connections.HasPilot ? new(true, null) : new(false, DataMessages.NotAvailable);
 
     private string OffMessage => options.KeyMissing ? DataMessages.NoModel : DataMessages.Off;
 
@@ -83,7 +86,7 @@ internal sealed partial class DataAssistant(
     {
         var clock = Stopwatch.StartNew();
         var prompt = prompts.Active(AiFeatures.DataAssistant);
-        if (!connections.HasAnalyst)
+        if (!connections.HasPilot)
         {
             // No draft could ever run, so no model call is paid for.
             var refused = new LogRow("ask", DataOutcomes.Unavailable, clock) { PromptVersion = prompt.VersionLabel };
@@ -91,6 +94,7 @@ internal sealed partial class DataAssistant(
             return new(refused.Id, DataOutcomes.Unavailable, null, null, DataMessages.NotAvailable);
         }
 
+        question = ProtocolGuard.CleanQuestion(question); // the marks that frame it as data cannot be typed
         var check = new DraftCheck(question, prompt.Text);
         AiResult result;
         try
@@ -152,7 +156,7 @@ internal sealed partial class DataAssistant(
         // Checked again: the switch or the guard may have changed since the draft was written.
         var check = SqlGuard.Check(sql);
         var on = options.Mode != AiMode.Off && await switches.IsOnAsync(caller.SiteId, AiFeatures.DataAssistant, cancellationToken);
-        var run = !connections.HasAnalyst ? Nothing(DataOutcomes.Unavailable, DataMessages.NotAvailable)
+        var run = !connections.HasPilot ? Nothing(DataOutcomes.Unavailable, DataMessages.NotAvailable)
             : !on ? Nothing(DataOutcomes.Off, OffMessage)
             : !check.Allowed ? Nothing(DataOutcomes.NoSafeQuery, DataMessages.NoSafeQuery)
             : null;
@@ -160,11 +164,11 @@ internal sealed partial class DataAssistant(
         {
             try
             {
-                var data = await new DataQueryRunner(connections.Analyst).RunAsync(check, caller.SiteId, cancellationToken);
+                var data = await new DataQueryRunner(connections.Pilot).RunAsync(check, caller.SiteId, cancellationToken);
                 var empty = data.Rows.Count == 0;
                 run = new(empty ? DataOutcomes.Empty : DataOutcomes.Ran, data.Columns, [.. data.Rows.Select(r => r.Select(Cell).ToArray())],
                     check.Ordered, data.More, data.HiddenCells, data.HiddenRows,
-                    !empty ? null : data.HiddenRows > 0 ? DataMessages.AllHidden : DataMessages.Empty);
+                    !empty ? null : data.More ? DataMessages.FirstHidden : data.HiddenRows > 0 ? DataMessages.AllHidden : DataMessages.Empty);
             }
             catch (Exception e)
             {
@@ -194,7 +198,7 @@ internal sealed partial class DataAssistant(
     {
         var clock = Stopwatch.StartNew();
         DataReport report;
-        if (!connections.HasAnalyst)
+        if (!connections.HasPilot)
         {
             report = new(DataOutcomes.Unavailable, null, DataMessages.NotAvailable);
             await LogAsync(caller, new LogRow("report", report.Outcome, clock) { Week = week });
@@ -203,12 +207,13 @@ internal sealed partial class DataAssistant(
 
         try
         {
-            var measures = await PilotReport.RunAsync(new DataQueryRunner(connections.Analyst), caller.SiteId, week, week, cancellationToken);
+            var measures = await PilotReport.RunAsync(new DataQueryRunner(connections.Pilot), caller.SiteId, week, week, cancellationToken);
             report = measures.Arrivals is null ? new(DataOutcomes.Empty, null, DataMessages.NoReport) : new(DataOutcomes.Ran, measures, null);
         }
         catch (Exception e)
         {
-            report = new(Failure(e).Outcome, null, DataMessages.ReportUnavailable);
+            var (outcome, message) = Failure(e);
+            report = new(outcome, null, message == DataMessages.NotReady ? message : DataMessages.ReportUnavailable);
         }
 
         await LogAsync(caller, new LogRow("report", report.Outcome, clock) { Views = ["analytics.incident", "analytics.visit"], Week = week });
@@ -225,6 +230,9 @@ internal sealed partial class DataAssistant(
         return e switch
         {
             PostgresException { SqlState: PostgresErrorCodes.QueryCanceled } => (DataOutcomes.Timeout, DataMessages.Timeout),
+            // The hosted demo loads the pilot's database after it starts, and brings its views up to date after a new version.
+            PostgresException { SqlState: PostgresErrorCodes.InvalidCatalogName or PostgresErrorCodes.UndefinedTable or PostgresErrorCodes.InvalidSchemaName } =>
+                (DataOutcomes.Unavailable, DataMessages.NotReady),
             PostgresException { SqlState: PostgresErrorCodes.InsufficientPrivilege } => (DataOutcomes.Unavailable, DataMessages.Unavailable),
             PostgresException or InvalidCastException or OverflowException => (DataOutcomes.Failed, DataMessages.Failed),
             _ => (DataOutcomes.Unavailable, DataMessages.Unavailable),

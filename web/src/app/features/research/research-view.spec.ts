@@ -12,6 +12,8 @@ import {
   toApiValue,
   valueInput,
   weekLabel,
+  paperName,
+  visitTime,
 } from './research-view';
 
 const S1 = '00000000-0000-0000-0000-000000000001';
@@ -48,6 +50,9 @@ const CODES = [
   'systolic_bp_missing',
   'phone_reason_missing',
   'override_reason_missing',
+  'arrival_time_missing',
+  'triage_time_missing',
+  'paper_entries_differ',
   'temperature_impossible',
   'respiratory_rate_impossible',
   'spo2_impossible',
@@ -84,7 +89,23 @@ describe('words', () => {
     expect(checkLabel(code)).not.toBe(code);
     expect(suggestedQuestion(code).length).toBeGreaterThan(10);
     expect(suggestedQuestion(code).length).toBeLessThanOrEqual(300);
-    expect(answersFor(code).length).toBeGreaterThan(1);
+    expect(answersFor(code).length).toBeGreaterThan(code === 'paper_entries_differ' ? 0 : 1);
+  });
+
+  it('leads the desk to a paper form by its number and day, also without a time', () => {
+    expect(paperName({ token: '062', formNo: null })).toBe('062');
+    expect(paperName({ token: null, formNo: 'B-7' })).toBe('Form B-7');
+    expect(paperName({ token: null, formNo: null })).toBe('–');
+    expect(visitTime({ day: '2026-08-03', arrivedAt: null })).toBe('3 Aug 2026, no time');
+    expect(visitTime({ day: '2026-08-03', arrivedAt: '2026-08-03T04:30:00Z' })).toBe(
+      '3 Aug, 10:00',
+    );
+    expect(visitTime({ day: null, arrivedAt: null })).toBe('');
+  });
+
+  it('asks to settle two paper entries, not to give a value', () => {
+    expect(answersFor('paper_entries_differ').map((a) => a.answer)).toEqual(['confirmed']);
+    expect(doubtful('paper_entries_differ', 'paper_form', null)).toBe('Not settled');
   });
 
   it('says what is doubtful', () => {
@@ -108,6 +129,16 @@ describe('words', () => {
     expect(answerText(q({ field: 'received_at', answer: 'confirmed' }))).toBe(
       'The triage time is right',
     );
+    expect(
+      answerText(
+        q({
+          check: 'arrival_time_missing',
+          field: 'arrived_at',
+          answer: 'corrected',
+          newValue: '2026-08-03T04:20:00Z',
+        }),
+      ),
+    ).toBe('Arrived 3 Aug, 09:50');
     expect(weekLabel('2026-08-03')).toBe('Week of 3 Aug');
   });
 

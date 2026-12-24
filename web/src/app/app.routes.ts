@@ -93,6 +93,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/rules/workbench-screen').then((m) => m.WorkbenchScreen),
   },
   {
+    path: 'readiness',
+    title: 'Site readiness',
+    canMatch: [roleGuard(ROUTE_ROLES.readiness)],
+    loadComponent: () =>
+      import('./features/readiness/readiness-screen').then((m) => m.ReadinessScreen),
+  },
+  {
     path: 'sync',
     title: 'Sync',
     canMatch: [roleGuard(ROUTE_ROLES.sync)],
@@ -105,10 +112,30 @@ export const routes: Routes = [
     loadComponent: () => import('./features/reports/reports-screen').then((m) => m.ReportsScreen),
   },
   {
+    path: 'training',
+    title: 'Training',
+    canMatch: [roleGuard(ROUTE_ROLES.training)],
+    loadComponent: () =>
+      import('./features/training/training-screen').then((m) => m.TrainingScreen),
+  },
+  {
     path: 'safety',
     title: 'Safety review',
     canMatch: [roleGuard(ROUTE_ROLES.safety)],
     loadComponent: () => import('./features/safety/safety-screen').then((m) => m.SafetyScreen),
+  },
+  {
+    path: 'timeline/log',
+    title: 'Audit log',
+    canMatch: [roleGuard(ROUTE_ROLES.auditLog)],
+    loadComponent: () => import('./features/timeline/audit-screen').then((m) => m.AuditScreen),
+  },
+  {
+    path: 'timeline',
+    title: 'Patient timeline',
+    canMatch: [roleGuard(ROUTE_ROLES.timeline)],
+    loadComponent: () =>
+      import('./features/timeline/timeline-screen').then((m) => m.TimelineScreen),
   },
   {
     path: 'setup',
@@ -140,6 +167,12 @@ export const routes: Routes = [
     title: 'Study results',
     canMatch: [roleGuard(ROUTE_ROLES.results)],
     loadComponent: () => import('./features/research/results-screen').then((m) => m.ResultsScreen),
+  },
+  {
+    path: 'paper',
+    title: 'Paper forms',
+    canMatch: [roleGuard(ROUTE_ROLES.paper)],
+    loadComponent: () => import('./features/paper/paper-screen').then((m) => m.PaperScreen),
   },
   {
     path: 'queries',

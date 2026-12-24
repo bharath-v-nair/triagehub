@@ -490,11 +490,21 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
 
   /patients/search:
-    get:
+    post:
       tags: [Registration]
-      summary: Search patients by UHID, name or phone (local + eHealth adapter); no match → register with "UHID pending" (ADR 0017)
+      summary: Search patients by UHID, name or phone (local + eHealth adapter); no match → register with "UHID pending" (ADR 0017). Reads only; the text is in the body, never in the address
       parameters:
-        - { name: q, in: query, required: true, schema: { type: string, minLength: 3 } }
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [q]
+              properties:
+                q: { type: string, minLength: 3, maxLength: 100, description: "A name, a UHID or a phone number" }
       responses:
         '200':
           content:
@@ -1898,6 +1908,70 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /timeline:
+    get:
+      tags: [Reporting]
+      summary: Find a visit by hospital, day and token (S10, ADR 0042)
+      description: Doctor (own hospital), system admin or clinical architect. A role of one hospital finds that hospital's visits only.
+      parameters:
+        - { name: site, in: query, required: false, description: The hospital's code; required for a role of all hospitals, schema: { type: string } }
+        - { name: day, in: query, required: true, description: The day of the token, schema: { type: string, format: date } }
+        - { name: token, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [arrivalId]
+                properties:
+                  arrivalId: { type: string, format: uuid }
+          description: The visit
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /timeline/{arrivalId}:
+    parameters:
+      - { name: arrivalId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Reporting]
+      summary: One visit, event by event, and the audit rows of its records (S10)
+      description: >-
+        Audited. Never the patient's name. Readings and notes only for a doctor and the clinical architect; names of staff only for a doctor
+        and the admin. The audit rows name the changed fields, not the values.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Timeline' }
+          description: The visit; its events by clinical time; the changes from the newest
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /audit/search:
+    get:
+      tags: [Reporting]
+      summary: Search the audit log by days, hospital, person, role and kind of action (S10, ADR 0046)
+      description: >-
+        System admin (own hospital, or all) or clinical architect. The newest 200 rows: who, when, what and which fields, never a value and
+        never a patient's name. Only the admin searches by person and gets names. Every search is an audit row, also one that finds nothing.
+      parameters:
+        - { name: from, in: query, required: true, description: 'First day (IST)', schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, description: 'Last day (IST), at most 31 days in all', schema: { type: string, format: date } }
+        - { name: site, in: query, required: false, description: The hospital's code, schema: { type: string } }
+        - { name: kind, in: query, required: false, schema: { $ref: '#/components/schemas/AuditKind' } }
+        - { name: role, in: query, required: false, description: The role that the person acted in, schema: { type: string } }
+        - { name: person, in: query, required: false, description: 'Part of a name of staff, at least two letters; admin only', schema: { type: string } }
+        - { name: before, in: query, required: false, description: 'For older rows: the time of the last row shown, with beforeId', schema: { type: string, format: date-time } }
+        - { name: beforeId, in: query, required: false, description: The id of the last row shown, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditSearch' }
+          description: The rows, newest first
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /trial/control:
     get:
       tags: [Trial]
@@ -1910,6 +1984,106 @@ paths:
               schema: { $ref: '#/components/schemas/TrialControl' }
           description: Every site, S01 first, and every change, newest first
         '403': { $ref: '#/components/responses/Problem' }
+  /training/practice:
+    get:
+      tags: [Trial]
+      summary: 'Training mode (S17, ADR 0043): the made-up patients, which of them you passed, and this device''s last connection check'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Practice' }
+          description: The hospital's own staff. The cases are for nurses and doctors; other roles get an empty list
+        '403': { $ref: '#/components/responses/Problem' }
+  /training/practice/{caseId}:
+    post:
+      tags: [Trial]
+      summary: 'Score a practice triage against the rules in effect; saved apart from every real patient (ADR 0043)'
+      description: 'Nurse or doctor. No Idempotency-Key: a repeat is one more attempt.'
+      parameters:
+        - { name: caseId, in: path, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [inputs, confirmedZone]
+              properties:
+                inputs: { type: object, additionalProperties: true, description: 'The rule inputs, as POST /arrivals/{arrivalId}/triages sends them' }
+                confirmedZone: { type: string, enum: [red, yellow, green] }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PracticeResult' }
+          description: Scored
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /training/network-check:
+    post:
+      tags: [Trial]
+      summary: 'Save the connection check this device just ran (ADR 0043)'
+      description: 'From a desk, tablet or workstation. Passed: no request lost and 95% answered within 500 ms.'
+      parameters:
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sent, failed, p95Ms]
+              properties:
+                sent: { type: integer, minimum: 20, maximum: 200 }
+                failed: { type: integer, minimum: 0 }
+                p95Ms: { type: integer, nullable: true, description: Null when no request was answered }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NetworkCheck' }
+          description: Saved
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /trial/readiness:
+    get:
+      tags: [Trial]
+      summary: 'Is each hospital ready to switch: people, devices, training and network, computed now (S17, ADR 0043)'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Readiness' }
+          description: Every hospital, S01 first. Field coordinator, coordinator and PI
+        '403': { $ref: '#/components/responses/Problem' }
+  /trial/readiness/{siteId}:
+    post:
+      tags: [Trial]
+      summary: 'Record a hospital as ready, or not ready, in your name (ADR 0043)'
+      description: 'Field coordinator or coordinator. The server checks the facts again: "ready" with one open needs a note (409 facts_open). No Idempotency-Key: the newest record counts.'
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ready]
+              properties:
+                ready: { type: boolean }
+                note: { type: string, nullable: true, maxLength: 300 }
+      responses:
+        '204': { description: Recorded }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /trial/changes:
     post:
       tags: [Trial]
@@ -1964,6 +2138,134 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ScheduleChangeState' }
           description: Decided
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /paper/forms:
+    get:
+      tags: [Trial]
+      summary: 'Paper forms of the control period at this site, newest first, at most 100 (ADR 0045)'
+      description: Data entry operator and hospital manager. The day and the zones of a form that waits for its second entry are null.
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/PaperFormStatus' } }
+        - { name: formNo, in: query, schema: { type: string }, description: The start of a form number }
+      responses:
+        '200':
+          description: The paper period, the count per status, and the forms
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaperFormList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Trial]
+      summary: 'Key in a paper form: the first entry (ADR 0045)'
+      description: >
+        No Idempotency-Key: the form number is unique at the site. 409 already_entered; not_paper_period (trial control decides);
+        same_content (another form says exactly the same: send otherPatient after checking); no_rule_version.
+      parameters:
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [formNo, values]
+              properties:
+                formNo: { type: string, maxLength: 20, description: Written on the paper }
+                values: { $ref: '#/components/schemas/PaperValues' }
+                otherPatient: { type: boolean, default: false }
+      responses:
+        '201':
+          description: Entered, or waiting for a second entry when the server drew it
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { $ref: '#/components/schemas/PaperFormStatus' }
+                  writtenZone: { type: string, nullable: true }
+                  ruleZone: { type: string, nullable: true }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /paper/forms/{id}:
+    get:
+      tags: [Trial]
+      summary: 'One paper form with its entries (ADR 0045)'
+      description: 403 second_entry_waiting while the form waits, so that the second entry is blind.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The form
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaperFormDetail' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /paper/forms/{id}/second:
+    post:
+      tags: [Trial]
+      summary: 'The second entry, by another person who has not seen the first (ADR 0045)'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [values]
+              properties:
+                values: { $ref: '#/components/schemas/PaperValues' }
+      responses:
+        '200':
+          description: matched, or differs with the names of the fields
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { $ref: '#/components/schemas/PaperFormStatus' }
+                  differs: { type: array, items: { type: string } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /paper/forms/{id}/settle:
+    post:
+      tags: [Trial]
+      summary: 'Settle the differing fields from the paper, with a reason (ADR 0045)'
+      description: Anyone who may key forms, but not the person who made the first entry. Only the differing fields may change.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [values, reason]
+              properties:
+                values: { $ref: '#/components/schemas/PaperValues' }
+                reason: { $ref: '#/components/schemas/PaperSettleReason' }
+      responses:
+        '200':
+          description: Settled; this entry counts from now on
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { $ref: '#/components/schemas/PaperFormStatus' }
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
@@ -2130,7 +2432,7 @@ paths:
     post:
       tags: [Research]
       summary: 'Ask a site about one record that a check finds (ADR 0033)'
-      description: Data analyst or biostatistician. The server takes the doubtful value from the copy. 409 when an unfinished query asks the same.
+      description: Data analyst or biostatistician. The server takes the doubtful value from the copy. 409 when an unfinished query asks the same, when a paper form still waits for its second entry, or when its two entries differ and the question is about something else.
       requestBody:
         required: true
         content:
@@ -2689,10 +2991,12 @@ components:
           type: array
           items:
             type: object
-            required: [query, token, arrivedAt, triagedAt]
+            required: [query, token, formNo, day, arrivedAt, triagedAt]
             properties:
               query: { $ref: '#/components/schemas/DataQuery' }
-              token: { type: string, nullable: true }
+              token: { type: string, nullable: true, description: Null for a paper form }
+              formNo: { type: string, nullable: true, description: The number written on the paper form; null for an app visit }
+              day: { type: string, format: date, nullable: true }
               arrivedAt: { type: string, format: date-time, nullable: true }
               triagedAt: { type: string, format: date-time, nullable: true, description: The saved triage time when the question is about it }
     RaiseDataQuery:
@@ -2765,11 +3069,12 @@ components:
           type: array
           items:
             type: object
-            required: [researchId, siteId, arrivedAt, value]
+            required: [researchId, siteId, day, arrivedAt, value]
             properties:
               researchId: { type: string, format: uuid }
               siteId: { type: string, format: uuid }
-              arrivedAt: { type: string, format: date-time }
+              day: { type: string, format: date }
+              arrivedAt: { type: string, format: date-time, nullable: true, description: Null when a paper form has no arrival time }
               value: { type: string, nullable: true, description: The doubtful value as text; null when it is missing }
     ReportingCopy:
       type: object
@@ -3216,6 +3521,104 @@ components:
           type: object
           description: Count per disposition kind
           additionalProperties: { type: integer }
+    AuditKind:
+      type: string
+      enum: [changed, opened, searched, signed_in, refused, setup]
+    AuditSearch:
+      type: object
+      required: [more, rows]
+      properties:
+        more: { type: boolean, description: There are more than the 200 rows given }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [id, at, site, device, role, person, action, entity, fields, intact, visit]
+            properties:
+              id: { type: string, format: uuid }
+              at: { type: string, format: date-time }
+              site: { type: string, nullable: true, description: The hospital's code }
+              device: { type: string, nullable: true, description: The name of the device }
+              role: { type: string, nullable: true }
+              person: { type: string, nullable: true }
+              action: { type: string }
+              entity: { type: string }
+              fields: { type: array, items: { type: string } }
+              intact: { type: boolean, description: The row matches its own hash }
+              visit:
+                type: object
+                nullable: true
+                required: [arrivalId, token, day]
+                properties:
+                  arrivalId: { type: string, format: uuid }
+                  token: { type: string }
+                  day: { type: string, format: date }
+    Timeline:
+      type: object
+      required: [visit, readings, events, more, changes]
+      properties:
+        visit:
+          type: object
+          required: [siteCode, token, day, arrivedAt, zone, outcome, left]
+          properties:
+            siteCode: { type: string }
+            token: { type: string }
+            day: { type: string, format: date }
+            arrivedAt: { type: string, format: date-time }
+            zone: { type: string, nullable: true, description: The zone of the last triage by clinical time }
+            outcome: { type: string, nullable: true }
+            left: { type: string, nullable: true }
+        readings: { type: boolean, description: This role gets the readings and notes }
+        events:
+          type: array
+          items:
+            type: object
+            required: [at, receivedAt, kind, role, person, facts]
+            properties:
+              at: { type: string, format: date-time, description: The clinical time }
+              receivedAt: { type: string, format: date-time }
+              kind:
+                type: string
+                enum: [arrived, triaged, retriaged, called, still_here, doctor_seen, assessed, treated, mlc_raised, mlc_confirmed, mlc_cleared, decided, left, conflict, conflict_resolved]
+              role: { type: string, nullable: true }
+              person: { type: string, nullable: true }
+              facts:
+                type: object
+                description: Which ones depends on the kind
+                properties:
+                  mode: { type: string }
+                  zone: { type: string }
+                  rules: { type: string }
+                  server: { type: string, nullable: true }
+                  reason: { type: string, nullable: true }
+                  note: { type: string, nullable: true }
+                  offline: { type: boolean }
+                  flags: { type: array, items: { type: string } }
+                  inputs: { type: object, additionalProperties: true }
+                  applied: { type: boolean }
+                  amended: { type: boolean }
+                  outcome: { type: string, nullable: true }
+                  how: { type: string }
+                  conflict: { type: string }
+                  held: { type: string, nullable: true }
+                  missing: { type: string, nullable: true, enum: [reason, note, code, null], description: What a lowering lacks }
+                  remark: { type: string, nullable: true, description: 'The remark of a re-triage, for the doctors of the hospital only' }
+                  doctor: { type: string, description: 'The doctor who saw the patient' }
+                  givenBy: { type: string }
+        more: { type: boolean, description: Older changes were left out }
+        changes:
+          type: array
+          items:
+            type: object
+            required: [at, role, person, action, entity, fields, intact]
+            properties:
+              at: { type: string, format: date-time }
+              role: { type: string, nullable: true }
+              person: { type: string, nullable: true }
+              action: { type: string }
+              entity: { type: string }
+              fields: { type: array, items: { type: string }, description: The changed fields of an update }
+              intact: { type: boolean, description: The row still matches its own hash }
     SafetyKind: { type: string, enum: [red_lowered, no_reason, under_triage, long_delay, incident] }
     SafetyStatus: { type: string, enum: [open, reviewing, closed] }
     SafetyFinding: { type: string, enum: [care_correct, process, training, rule, system, record_wrong] }
@@ -3740,6 +4143,85 @@ components:
                 presumedLeft: { type: boolean }
                 callable: { type: boolean, description: 'Call and LWBS are allowed: not Red, not no signs of life, not doctor-seen, not decided, not left' }
             ehealthLink: { type: string, format: uri, nullable: true, description: '"Open in eHealth" by UHID; null while UHID pending' }
+    PaperFormList:
+      type: object
+      required: [period, counts, forms]
+      properties:
+        period:
+          type: object
+          required: [from, to]
+          nullable: true
+          description: The days this hospital worked on paper, by trial control; null when it has none
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date, description: The day before the switch }
+        counts: { type: object, additionalProperties: { type: integer } }
+        forms:
+          type: array
+          items:
+            type: object
+            required: [id, formNo, day, outsidePeriod, status, zone, ruleZone, enteredBy, enteredAt, mine]
+            properties:
+              id: { type: string, format: uuid }
+              formNo: { type: string }
+              day: { type: string, format: date, nullable: true, description: Null while the form waits for its second entry }
+              outsidePeriod: { type: boolean, description: The day is no longer in the paper period; the study does not count the form }
+              status: { $ref: '#/components/schemas/PaperFormStatus' }
+              zone: { type: string, nullable: true, description: As written on the form }
+              ruleZone: { type: string, nullable: true }
+              enteredBy: { type: string }
+              enteredAt: { type: string, format: date-time }
+              mine: { type: boolean, description: The caller made the first entry }
+    PaperFormDetail:
+      type: object
+      required: [id, formNo, status, canSettle, entries]
+      properties:
+        id: { type: string, format: uuid }
+        formNo: { type: string }
+        status: { $ref: '#/components/schemas/PaperFormStatus' }
+        canSettle: { type: boolean }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [kind, values, ruleZone, differs, reason, enteredBy, enteredAt]
+            properties:
+              kind: { type: string, enum: [first, second, settled] }
+              values: { $ref: '#/components/schemas/PaperValues' }
+              ruleZone: { type: string, nullable: true }
+              differs: { type: array, items: { type: string }, description: Fields in which the second entry differs from the first }
+              reason: { type: string, nullable: true }
+              enteredBy: { type: string }
+              enteredAt: { type: string, format: date-time }
+    PaperSettleReason: { type: string, enum: [typing_error, misread, unclear_writing, left_out] }
+    PaperFormStatus: { type: string, enum: [entered, waiting, matched, differs, settled] }
+    PaperValues:
+      type: object
+      required: [day]
+      description: What the paper says. A blank field is null or left out, and is not stored. Any other field in a request is not stored.
+      properties:
+        day: { type: string, format: date, description: Inside the paper period of the hospital }
+        arrivedAt: { type: string, format: date-time, nullable: true, description: From the register; not on the G.O. form }
+        examinedAt: { type: string, format: date-time, nullable: true }
+        ageMonths: { type: integer, nullable: true }
+        sex: { type: string, enum: [male, female, other], nullable: true }
+        nameBlank: { type: boolean, nullable: true, description: The form has no name }
+        modeOfArrival: { type: string, enum: [walk_in, ambulance, referral, police, other], nullable: true }
+        respiratoryRate: { type: integer, nullable: true }
+        spo2: { type: integer, nullable: true }
+        heartRate: { type: integer, nullable: true }
+        systolicBp: { type: integer, nullable: true }
+        diastolicBp: { type: integer, nullable: true }
+        avpu: { type: string, enum: [alert, voice, pain, unresponsive], nullable: true }
+        gcs: { type: integer, nullable: true }
+        singleBreathCount: { type: integer, nullable: true }
+        temperatureC: { type: number, nullable: true }
+        grbsMgDl: { type: integer, nullable: true }
+        ticked: { type: array, items: { type: string }, nullable: true, description: Boxes of the G.O. form by id }
+        zone: { type: string, enum: [red, yellow, green], nullable: true, description: As written }
+        firstDoctorAt: { type: string, format: date-time, nullable: true }
+        disposition: { $ref: '#/components/schemas/DispositionKind', nullable: true }
+        dispositionAt: { type: string, format: date-time, nullable: true }
     TriageInputs:
       type: object
       description: G.O. 998/2020 Triage Format plus the inputs the rule versions need (ADR 0007, ADR 0017; version 2 from step R1). Missing = unknown. A new triage never copies an earlier triage's values. Each version reads only the inputs it declares and ignores the rest.
@@ -4144,6 +4626,99 @@ components:
       additionalProperties: false
       properties:
         version: { type: integer, format: int64 }
+    PracticeCase:
+      type: object
+      description: A made-up patient. The expected zone is not sent
+      required: [id, token, age, ageUnit, sex, story, found, passed]
+      properties:
+        id: { type: string }
+        token: { type: string, description: 'P1, P2, …; no real token looks like it' }
+        age: { type: integer }
+        ageUnit: { type: string, enum: [years, months] }
+        sex: { type: string, enum: [male, female] }
+        story: { type: string }
+        found: { type: array, items: { type: string } }
+        passed: { type: boolean, description: You passed it at least once }
+    NetworkCheck:
+      type: object
+      required: [at, sent, failed, p95Ms, passed]
+      properties:
+        at: { type: string, format: date-time }
+        sent: { type: integer }
+        failed: { type: integer }
+        p95Ms: { type: integer, nullable: true }
+        passed: { type: boolean }
+    Practice:
+      type: object
+      required: [cases, lastCheck, canCheck]
+      properties:
+        cases: { type: array, items: { $ref: '#/components/schemas/PracticeCase' } }
+        lastCheck:
+          type: object
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/NetworkCheck' }]
+        canCheck: { type: boolean, description: 'This is a desk, tablet or workstation' }
+    PracticeResult:
+      type: object
+      required: [passed, chosenZone, expectedZone, firedRules, differences]
+      properties:
+        passed: { type: boolean, description: 'The expected zone, and every reading and finding as given' }
+        chosenZone: { type: string, enum: [red, yellow, green] }
+        expectedZone: { type: string, enum: [red, yellow, green] }
+        firedRules: { type: array, items: { type: string } }
+        differences:
+          type: array
+          items:
+            type: object
+            required: [field, given, entered]
+            properties:
+              field: { type: string }
+              given: { type: string, nullable: true }
+              entered: { type: string, nullable: true }
+    ReadinessFact:
+      type: object
+      required: [kind, ok, lines]
+      properties:
+        kind: { type: string, enum: [people, devices, training, network] }
+        ok: { type: boolean, description: 'Every line is ok, and there is at least one' }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [what, ok, detail]
+            properties:
+              what: { type: string }
+              ok: { type: boolean }
+              detail: { type: string }
+    SiteReadiness:
+      type: object
+      required: [siteId, code, name, planNow, switchedOn, facts, decision]
+      properties:
+        siteId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        planNow: { type: string, format: date, nullable: true, description: The planned switch day after approved moves }
+        switchedOn: { type: string, format: date, nullable: true }
+        facts: { type: array, items: { $ref: '#/components/schemas/ReadinessFact' } }
+        decision:
+          type: object
+          nullable: true
+          description: The newest record
+          allOf:
+            - type: object
+              required: [ready, openFacts, note, by, at]
+              properties:
+                ready: { type: boolean }
+                openFacts: { type: array, items: { type: string } }
+                note: { type: string, nullable: true }
+                by: { type: string }
+                at: { type: string, format: date-time }
+    Readiness:
+      type: object
+      required: [canDecide, sites]
+      properties:
+        canDecide: { type: boolean }
+        sites: { type: array, items: { $ref: '#/components/schemas/SiteReadiness' } }
     Problem:
       type: object
       properties:
@@ -4151,6 +4726,7 @@ components:
         title: { type: string }
         status: { type: integer }
         code: { type: string, description: 'Machine-readable reason for sign-in and pipeline refusals, e.g. csrf, device_required, device_revoked, session_required, session_idle, session_expired, pin_blocked, rate_limited' }
+        deviceKind: { type: string, description: 'On a 401 from a registered device: its kind, so the app asks nothing that kind of device may not read' }
         detail: { type: string }
         traceId: { type: string }
         errors:
