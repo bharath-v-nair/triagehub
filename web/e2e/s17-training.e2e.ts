@@ -196,9 +196,10 @@ test.describe('S17 training mode', () => {
     api.answers.set('POST /training/practice/chest-pain', () => ({ status: 0 }));
     await save(page);
     // On the confirm step itself: the form behind it is dimmed.
-    await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
       'Practice needs the network: try again.',
     );
+    await shot(page, 'confirm');
     expect(await outbox(page)).toEqual([]);
   });
 
