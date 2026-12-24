@@ -49,6 +49,7 @@ RUN set -e; \
     bundle Modules/Integration IntegrationDbContext 28-integration; \
     bundle Modules/Ai AiDbContext 29-ai; \
     bundle Modules/Research ResearchDbContext 29-research; \
+    bundle Modules/Paper PaperDbContext 29-paper; \
     bundle Modules/Reporting ReportingDbContext 29-reporting; \
     bundle Modules/Audit AuditDbContext 30-audit
 COPY tools/EhealthStandIn/ tools/EhealthStandIn/
