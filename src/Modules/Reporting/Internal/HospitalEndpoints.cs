@@ -62,37 +62,43 @@ internal static class HospitalEndpoints
         });
     }
 
-    private static object Now(IReadOnlyList<OpenArrival> open, Dictionary<Guid, DateTimeOffset> arrived, DateTimeOffset now)
+    internal sealed record ZoneNow(string Zone, int Here, int Waiting, int OverTarget, int? LongestWaitMinutes, int TargetMinutes);
+
+    /// <summary>Waits that count against the Red target, in whichever zone the patient is: Red as given, or Red by the rules only.</summary>
+    internal sealed record RedNow(int Over, int OverByRulesOnly, int? LongestWaitMinutes);
+
+    internal sealed record NowFigures(int Open, IReadOnlyList<ZoneNow> Zones, RedNow Red, int RetriageOverdue, int WaitingForBed, int? LongestBedWaitMinutes,
+        int AwaitingDeathConfirmation, int Deceased, int OpenOver24h);
+
+    /// <summary>Who is here, in the groups of the board (ADR 0024 §1, ADR 0027 §8), so the two screens agree.</summary>
+    internal static NowFigures Now(IReadOnlyList<OpenArrival> open, IReadOnlyDictionary<Guid, DateTimeOffset> arrived, DateTimeOffset now)
     {
-        // A patient whose arrival time is not known counts as waiting for 0 minutes, but always counts.
-        var all = open.Select(a => (Open: a, Minutes: arrived.TryGetValue(a.ArrivalId, out var at) ? Targets.Minutes(at, now) : 0)).ToList();
-        var deaths = all.Where(a => a.Open.Status == "awaiting_death_confirmation").ToList();
-        var stuck = all.Except(deaths).Where(a => a.Open.Decision is null && a.Minutes > StuckAfter.TotalMinutes).ToList();
-        var active = all.Except(deaths).Except(stuck).ToList();
+        // An arrival whose time is not known has no minutes: it is never set aside, and it counts as over its target.
+        var all = open.Select(a => (Open: a, Minutes: arrived.TryGetValue(a.ArrivalId, out var at) ? Targets.Minutes(at, now) : (int?)null,
+            Measured: Targets.Measured(a.Zone, [.. a.RulesZones ?? [], a.Alert?.ServerZone]))).ToList();
+        var toConfirm = all.Where(a => a.Open.Status == "awaiting_death_confirmation").ToList();
+        var deceased = all.Except(toConfirm).Where(a => a.Open.Decision?.Kind is "died_in_ed" or "brought_dead").ToList();
+        // Never a Red, given or by the rules: a Red without a decision stays in front of everyone.
+        var stuck = all.Except(toConfirm).Except(deceased)
+            .Where(a => a.Open.Decision is null && a.Minutes > StuckAfter.TotalMinutes && a.Measured != "red").ToList();
+        var active = all.Except(toConfirm).Except(deceased).Except(stuck).ToList();
+        var waiting = active.Where(a => a.Open.FirstDoctorAt is null && a.Open.Decision is null).ToList();
         var beds = active.Where(a => a.Open.Decision?.Kind is "admitted_ward" or "admitted_icu").ToList();
-        return new
-        {
-            open = active.Count,
-            zones = new[] { null, "red", "yellow", "green" }.Select(zone =>
+        var red = waiting.Where(a => a.Measured == "red" && Over(a.Minutes, "red")).ToList();
+        return new(active.Count,
+            [.. new[] { null, "red", "yellow", "green" }.Select(zone =>
             {
-                // Anything that is not Red, Yellow or Green goes with "not triaged", never with Green.
-                var inZone = active.Where(a => (Targets.Zones.Contains(a.Open.Zone) ? a.Open.Zone : null) == zone).ToList();
-                var waiting = inZone.Where(a => zone is null || (a.Open.FirstDoctorAt is null && a.Open.Decision is null)).ToList();
-                return new
-                {
-                    zone = zone ?? "none",
-                    here = inZone.Count,
-                    waiting = waiting.Count,
-                    overTarget = waiting.Count(a => a.Minutes > (zone is null ? Targets.Triage : Targets.Doctor(Targets.Measured(zone, a.Open.Alert?.ServerZone)))),
-                    longestWaitMinutes = waiting.Count == 0 ? (int?)null : waiting.Max(a => a.Minutes),
-                    targetMinutes = Targets.Doctor(zone) ?? Targets.Triage,
-                };
-            }),
-            retriageOverdue = active.Count(a => a.Open.Decision is null && a.Open.TimerState is "overdue" or "critical"),
-            waitingForBed = beds.Count,
-            longestBedWaitMinutes = beds.Count == 0 ? (int?)null : beds.Max(a => Targets.Minutes(a.Open.Decision!.At, now)),
-            awaitingDeathConfirmation = deaths.Count,
-            openOver24h = stuck.Count,
-        };
+                var here = waiting.Where(a => Shown(a.Open.Zone) == zone).ToList();
+                return new ZoneNow(zone ?? "none", active.Count(a => Shown(a.Open.Zone) == zone), here.Count, here.Count(a => Over(a.Minutes, a.Measured)),
+                    here.Max(a => a.Minutes), Targets.Doctor(zone) ?? Targets.Triage);
+            })],
+            new(red.Count, red.Count(a => a.Open.Zone != "red"), red.Max(a => a.Minutes)),
+            // The timer runs until the patient has left, also after a decision (ADR 0025 §7).
+            active.Count(a => a.Open.TimerState is "overdue" or "critical"),
+            beds.Count, beds.Max(a => (int?)Targets.Minutes(a.Open.Decision!.At, now)), toConfirm.Count, deceased.Count, stuck.Count);
+
+        // Anything that is not Red, Yellow or Green goes with "not triaged", never with Green.
+        static string? Shown(string? zone) => Targets.Zones.Contains(zone) ? zone : null;
+        static bool Over(int? minutes, string? measured) => minutes is not { } m || m > (Targets.Doctor(measured) ?? Targets.Triage);
     }
 }

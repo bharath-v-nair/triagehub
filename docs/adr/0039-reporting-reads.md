@@ -16,14 +16,16 @@ A hospital manager asks "how is my ED right now, and today?". The answer needs a
 3. **What is true "now" comes from the module that owns it:** who is open, in which zone, with which timer (`IOpenArrivals`). That state has fail-safe rules, and a second copy of them would drift.
 4. **One set of figures.** `SiteFigures` holds the definitions; the dashboard and every report use it, so two screens cannot show two answers.
    - The zone is the one of the first triage by clinical time. A wait runs from arrival.
-   - The target is the one of the more urgent of the zone given and the zone of the rules; rules that could not decide count as Yellow at least.
+   - The target is the one of the most urgent of the zone given and the zone of the rules, on the device and on the server; rules that could not decide count as Yellow at least.
    - A wait is within the target, over it, or not decided yet. A patient who left before being seen counts as over: leaving must not improve the figure.
 5. **A typical day** is the mean number of arrivals of the closed days in the last 28 days, spread over the hours as in the last 180 days. With fewer than 7 closed days, or 100 arrivals, the screen says that there is no typical day yet.
-6. **Patients open over 24 hours without a decision are counted apart**, as on the boards. One forgotten record would otherwise be the longest wait for days.
+6. **The groups are those of the board.** Patients open over 24 hours without a decision are counted apart, because one forgotten record would otherwise be the longest wait for days; a Red never is. "No signs of life" and recorded deaths have their own counts. A wait past the Red target comes first, also when only the rules said Red.
 
 ## Consequences
 - A change of a clinical table can break a report. The integration tests run the real SQL against the real schema, so CI finds it.
 - The targets are written twice, here and in the web board. They move to the rule version when the protocol sets them.
+- The typical day needs the daily rollup. The demo data has one; no job in the API writes it yet. Without it the screen says that there is no typical day.
+- Door-to-triage uses the first triage by clinical time here, and the first received on the overview. After a late offline triage the two can differ.
 - The typical day does not know weekdays or festivals. The screen calls a difference real only when it is more than twice the spread that chance gives.
 - The dashboard writes no audit row: it holds counts of one hospital, for that hospital's manager, and it asks again every minute.
 

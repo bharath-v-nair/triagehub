@@ -13,10 +13,11 @@ export interface Headline {
   detail: string;
 }
 
-/** The one thing to act on first: Red waiting too long, then anyone too long, then late re-triage, then nothing. */
+/** The one thing to act on first: no signs of life, Red waiting too long, anyone too long, late re-triage, then nothing. */
 export function headline(now: Now): Headline {
   const over = now.zones.filter((z) => z.overTarget > 0);
-  const red = over.find((z) => z.zone === 'red');
+  const red = now.red;
+  const redTitle = `${plural(red.over, 'Red patient has', 'Red patients have')} waited over 10 min for a doctor`;
   const total = over.reduce((n, z) => n + z.overTarget, 0);
   const rest = [
     now.retriageOverdue ? `${plural(now.retriageOverdue, 're-triage', 're-triages')} overdue` : '',
@@ -24,11 +25,23 @@ export function headline(now: Now): Headline {
       ? `${plural(now.waitingForBed, 'patient waits', 'patients wait')} for a bed`
       : '',
   ].filter(Boolean);
-  if (red)
+  if (now.awaitingDeathConfirmation)
     return {
       tone: 'critical',
-      title: `${plural(red.overTarget, 'Red patient has', 'Red patients have')} waited over ${red.targetMinutes} min for a doctor`,
-      detail: [`Longest wait ${duration(red.longestWaitMinutes ?? 0)}`, ...rest].join(' · '),
+      title: `${plural(now.awaitingDeathConfirmation, 'patient', 'patients')} with no signs of life: doctor now`,
+      detail: [red.over ? redTitle : '', ...rest].filter(Boolean).join(' · '),
+    };
+  if (red.over)
+    return {
+      tone: 'critical',
+      title: redTitle,
+      detail: [
+        red.longestWaitMinutes === null ? '' : `Longest wait ${duration(red.longestWaitMinutes)}`,
+        red.overByRulesOnly ? `${red.overByRulesOnly} Red by the rules only` : '',
+        ...rest,
+      ]
+        .filter(Boolean)
+        .join(' · '),
     };
   if (total)
     return {
@@ -57,15 +70,15 @@ export function headline(now: Now): Headline {
 export const zoneName = (zone: string): string =>
   ({ red: 'Red', yellow: 'Yellow', green: 'Green' })[zone] ?? 'Not triaged';
 
-/** Share of the finished waits that met the target; null when none is finished. */
+/** Share of the finished waits that met the target, rounded down so that 100% means all; null when none is finished. */
 export function metShare(w: WaitFigure): number | null {
   const done = w.within + w.over;
-  return done ? Math.round((w.within / done) * 100) : null;
+  return done ? Math.floor((w.within / done) * 100) : null;
 }
 
 /** "42 so far, about 6 more than usual": the difference in people, and "as usual" inside the spread that chance alone gives. */
 export function againstTypical(a: HospitalToday['arrivals']): string {
-  if (a.typicalSoFar === null) return 'No typical day yet: it needs 7 closed days';
+  if (a.typicalSoFar === null) return 'No typical day yet: too little history';
   const diff = Math.round(a.soFar - a.typicalSoFar);
   // Arrivals by chance vary by about the square root of their number; two of those is a real difference.
   if (Math.abs(diff) <= 2 * Math.sqrt(Math.max(a.typicalSoFar, 1)))

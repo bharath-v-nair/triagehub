@@ -5295,7 +5295,7 @@ export interface components {
             arrivals: number;
             triaged: number;
             broughtDead: number;
-            /** @description Left without being seen */
+            /** @description Left without being seen, and absconded with no doctor contact */
             lwbs: number;
             triage: components["schemas"]["WaitFigure"];
             zones: {
@@ -5329,7 +5329,7 @@ export interface components {
                 provisional: boolean;
             };
             now: {
-                /** @description Patients in the ED, without the two groups counted apart below */
+                /** @description Patients in the ED, without the three groups counted apart below */
                 open: number;
                 zones: {
                     /**
@@ -5340,16 +5340,26 @@ export interface components {
                     here: number;
                     /** @description Waiting for a doctor; for `none`, waiting for triage */
                     waiting: number;
+                    /** @description Against the target of the most urgent zone, given or by the rules */
                     overTarget: number;
                     longestWaitMinutes: number | null;
                     targetMinutes: number;
                 }[];
+                /** @description Waits past the Red target, in whichever zone the patient is */
+                red: {
+                    over: number;
+                    /** @description Of these, Red by the rules but not by the zone given */
+                    overByRulesOnly: number;
+                    longestWaitMinutes: number | null;
+                };
                 retriageOverdue: number;
                 /** @description Admitted, still in the ED */
                 waitingForBed: number;
                 longestBedWaitMinutes: number | null;
                 awaitingDeathConfirmation: number;
-                /** @description No decision after 24 h; probably left (ADR 0024) */
+                /** @description A death is recorded; still in the ED (ADR 0027) */
+                deceased: number;
+                /** @description No decision after 24 h, never a Red; probably left (ADR 0024) */
                 openOver24h: number;
             };
             figures: components["schemas"]["SiteFigures"];

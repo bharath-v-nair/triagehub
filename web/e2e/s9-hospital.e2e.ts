@@ -27,7 +27,7 @@ test.describe('S9 hospital dashboard', () => {
     await expect(page.getByText('Longest wait 16 min · 2 re-triages overdue')).toBeVisible();
     await expect(page.getByText('19 more than usual by this time').first()).toBeVisible();
     await expect(page.getByText('Discharged')).toBeVisible();
-    await expect(page.getByRole('row', { name: /Red.*to a doctor.*67%.*6 of 9/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Red.*to a doctor.*66%.*6 of 9/ })).toBeVisible();
   });
 
   test('a day with no history and no arrivals says so and draws no typical line', async ({
@@ -59,7 +59,7 @@ test.describe('S9 hospital dashboard', () => {
         },
       },
     }));
-    await expect(page.getByText('No typical day yet: it needs 7 closed days')).toBeVisible();
+    await expect(page.getByText('No typical day yet: too little history')).toBeVisible();
     await expect(page.getByText("No doctor's decision yet today.")).toBeVisible();
     await expect(page.locator('path.typical')).toHaveCount(0);
   });
@@ -71,6 +71,24 @@ test.describe('S9 hospital dashboard', () => {
     up = true;
     await page.getByRole('button', { name: 'Try now' }).click();
     await expect(page.getByRole('heading', { name: 'In the ED now' })).toBeVisible();
+  });
+
+  test('a refresh that fails keeps the figures and says how old they are; a 403 removes them', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    let status = 200;
+    await open(page, () => ({ status, body: status === 200 ? HOSPITAL : {} }));
+    await expect(page.getByText('every minute')).toBeVisible();
+    status = 500;
+    await page.clock.runFor(61_000);
+    await expect(page.getByText(/Could not refresh · showing \d\d:\d\d/)).toBeVisible();
+    await expect(page.getByText('every minute')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'In the ED now' })).toBeVisible();
+    status = 403;
+    await page.clock.runFor(61_000);
+    await expect(page.getByText("This screen is for the hospital's manager")).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'In the ED now' })).toHaveCount(0);
   });
 
   for (const colorScheme of ['light', 'dark'] as const)

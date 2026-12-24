@@ -51,10 +51,12 @@ export const HOSPITAL: Hospital = {
         targetMinutes: 120,
       },
     ],
+    red: { over: 1, overByRulesOnly: 0, longestWaitMinutes: 16 },
     retriageOverdue: 2,
     waitingForBed: 5,
     longestBedWaitMinutes: 385,
     awaitingDeathConfirmation: 0,
+    deceased: 0,
     openOver24h: 1,
   },
   figures: {

@@ -2784,7 +2784,7 @@ components:
         arrivals: { type: integer }
         triaged: { type: integer }
         broughtDead: { type: integer }
-        lwbs: { type: integer, description: Left without being seen, and absconded with no doctor contact }
+        lwbs: { type: integer, description: 'Left without being seen, and absconded with no doctor contact' }
         triage: { $ref: '#/components/schemas/WaitFigure' }
         zones:
           type: array
@@ -2819,9 +2819,9 @@ components:
             provisional: { type: boolean, description: True until the trial protocol sets the targets }
         now:
           type: object
-          required: [open, zones, retriageOverdue, waitingForBed, longestBedWaitMinutes, awaitingDeathConfirmation, openOver24h]
+          required: [open, zones, red, retriageOverdue, waitingForBed, longestBedWaitMinutes, awaitingDeathConfirmation, deceased, openOver24h]
           properties:
-            open: { type: integer, description: 'Patients in the ED, without the two groups counted apart below' }
+            open: { type: integer, description: 'Patients in the ED, without the three groups counted apart below' }
             zones:
               type: array
               items:
@@ -2831,14 +2831,23 @@ components:
                   zone: { type: string, enum: [none, red, yellow, green], description: none = not triaged yet }
                   here: { type: integer }
                   waiting: { type: integer, description: 'Waiting for a doctor; for `none`, waiting for triage' }
-                  overTarget: { type: integer }
+                  overTarget: { type: integer, description: 'Against the target of the most urgent zone, given or by the rules' }
                   longestWaitMinutes: { type: integer, nullable: true }
                   targetMinutes: { type: integer }
+            red:
+              type: object
+              description: 'Waits past the Red target, in whichever zone the patient is'
+              required: [over, overByRulesOnly, longestWaitMinutes]
+              properties:
+                over: { type: integer }
+                overByRulesOnly: { type: integer, description: 'Of these, Red by the rules but not by the zone given' }
+                longestWaitMinutes: { type: integer, nullable: true }
             retriageOverdue: { type: integer }
             waitingForBed: { type: integer, description: 'Admitted, still in the ED' }
             longestBedWaitMinutes: { type: integer, nullable: true }
             awaitingDeathConfirmation: { type: integer }
-            openOver24h: { type: integer, description: No decision after 24 h; probably left (ADR 0024) }
+            deceased: { type: integer, description: 'A death is recorded; still in the ED (ADR 0027)' }
+            openOver24h: { type: integer, description: 'No decision after 24 h, never a Red; probably left (ADR 0024)' }
         figures: { $ref: '#/components/schemas/SiteFigures' }
         arrivals:
           type: object

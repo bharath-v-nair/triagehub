@@ -8,11 +8,12 @@
       <h2 id="ho-head">{{ h.title }}</h2>
       <p>{{ h.detail }}</p>
     </div>
-    <p class="updated" role="status">
+    <p class="updated">
       <b>{{ d.siteCode }}</b>
-      @if (state() === 'error') {
-        <span class="stale">Could not refresh · showing {{ updated() }}</span>
-      } @else {
+      <span role="status" class="stale">{{
+        stale() ? 'Could not refresh · showing ' + updated() : ''
+      }}</span>
+      @if (!stale()) {
         <span>Updated {{ updated() }} · every minute</span>
       }
     </p>
@@ -38,8 +39,7 @@
           </p>
           <p class="over">
             @if (z.overTarget) {
-              <svg thIcon="alert" aria-hidden="true"></svg>{{ z.overTarget }} over
-              {{ z.targetMinutes }} min
+              <svg thIcon="alert" aria-hidden="true"></svg>{{ z.overTarget }} over target
             } @else {
               <span class="hint">Target {{ z.targetMinutes }} min</span>
             }
@@ -65,6 +65,12 @@
         <div>
           <dt>No signs of life, doctor to confirm</dt>
           <dd class="num">{{ d.now.awaitingDeathConfirmation }}</dd>
+        </div>
+      }
+      @if (d.now.deceased) {
+        <div>
+          <dt>Died, still in the ED</dt>
+          <dd class="num">{{ d.now.deceased }}</dd>
         </div>
       }
       <div>
