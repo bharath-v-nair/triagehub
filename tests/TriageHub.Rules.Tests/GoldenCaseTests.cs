@@ -65,6 +65,10 @@ public class GoldenCaseTests
         Assert.Equal(cases.Select(c => Snapshots[version][c["id"]!.GetValue<string>()]), results.Select(r => r.Json));
     }
 
+    [Fact]
+    public void A_broken_version_is_refused_the_same_way_for_many_cases_as_for_one() =>
+        Assert.Throws<TriageHub.Modules.Rules.Contracts.RuleVersionInvalidException>(() => Evaluator.EvaluateAll("{}", Enumerable.Repeat("{}", 90)));
+
     [Theory]
     [MemberData(nameof(VersionNames))]
     public void Snapshot_covers_every_case(string version) =>

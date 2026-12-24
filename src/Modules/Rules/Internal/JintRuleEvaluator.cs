@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using Jint;
 using Jint.Runtime;
@@ -23,11 +24,21 @@ internal sealed class JintRuleEvaluator : IRuleEvaluator
     public IReadOnlyList<RuleEvaluation> EvaluateAll(string ruleVersionJson, IEnumerable<string> inputsJson)
     {
         // In parts, each in its own engine: the memory limit counts everything an engine ever allocated.
-        return [.. inputsJson.Chunk(40).SelectMany(part =>
+        // The parts run side by side, at most 4, so a sign-off does not hold the database for the whole run on one core.
+        try
         {
-            using var results = JsonDocument.Parse(Checked("evaluateAll", part.Length, ruleVersionJson, $"[{string.Join(',', part)}]"));
-            return results.RootElement.EnumerateArray().Select(Read).ToList();
-        })];
+            return [.. inputsJson.Chunk(40).AsParallel().AsOrdered().WithDegreeOfParallelism(4).SelectMany(part =>
+            {
+                using var results = JsonDocument.Parse(Checked("evaluateAll", part.Length, ruleVersionJson, $"[{string.Join(',', part)}]"));
+                return results.RootElement.EnumerateArray().Select(Read).ToList();
+            })];
+        }
+        catch (AggregateException e)
+        {
+            // Callers see the same exceptions as from a single call.
+            ExceptionDispatchInfo.Throw(e.InnerExceptions[0]);
+            throw;
+        }
     }
 
     private static string Checked(string function, int cases, string ruleVersionJson, string inputsJson)
