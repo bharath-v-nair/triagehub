@@ -40,7 +40,9 @@ namespace TriageHub.Modules.Audit.Internal.Migrations
               links bigint not null,
               problems integer not null,
               first_problem text,
-              heads jsonb not null
+              heads jsonb not null,
+              closed_at timestamptz, -- a person closed the case (audit.close_case); an open one keeps the alarm on
+              closed_note text
             );
 
             create function audit.queue_row() returns trigger language plpgsql security definer set search_path = pg_catalog
@@ -122,7 +124,8 @@ namespace TriageHub.Modules.Audit.Internal.Migrations
                  and not exists (select 1 from audit.chain_queue q where q.audit_id = a.id and q.audit_at = a.at)
             $$;
 
-            -- The nightly check: the problems, and whether the heads of the last check are still in the chain. Returns the number found.
+            -- The nightly check: the problems, and whether the heads of the last good or closed check are still in the chain. A bad check
+            -- never becomes the one to compare with. Returns the number found.
             create function audit.check_chains(checked_at timestamptz) returns integer language plpgsql security definer set search_path = pg_catalog
             as $$
             declare
@@ -134,7 +137,7 @@ namespace TriageHub.Modules.Audit.Internal.Migrations
               perform pg_advisory_xact_lock(hashtextextended('audit.chain', 0));
               select count(*), min(problem) into found_problems, first from audit.chain_problems();
               select count(*) into lost
-                from (select heads from audit.chain_check order by id desc limit 1) c, jsonb_each(c.heads) h
+                from (select heads from audit.chain_check where problems = 0 or closed_at is not null order by id desc limit 1) c, jsonb_each(c.heads) h
                where not exists (select 1 from audit.chain_link l
                                   where l.chain = h.key::uuid and l.seq = (h.value->>'seq')::bigint and encode(l.link_hash, 'hex') = h.value->>'hash');
               insert into audit.chain_check (at, links, problems, first_problem, heads)
@@ -143,9 +146,23 @@ namespace TriageHub.Modules.Audit.Internal.Migrations
               return found_problems + lost;
             end $$;
 
-            revoke execute on function audit.queue_row(), audit.link_rows(integer), audit.chain_heads(), audit.chain_problems(), audit.check_chains(timestamptz) from public;
+            -- Ends an alarm after a person has dealt with it (docs/runbook.md, section 7). For the owner role only, never the API.
+            create function audit.close_case(note text) returns integer language plpgsql security definer set search_path = pg_catalog
+            as $$
+            declare
+              closed integer;
+            begin
+              if coalesce(btrim(note), '') = '' then
+                raise exception 'write what was found and who decided';
+              end if;
+              update audit.chain_check set closed_at = now(), closed_note = note where problems > 0 and closed_at is null;
+              get diagnostics closed = row_count;
+              return closed;
+            end $$;
+
+            revoke execute on function audit.close_case(text), audit.queue_row(), audit.link_rows(integer), audit.chain_heads(), audit.chain_problems(), audit.check_chains(timestamptz) from public;
             grant execute on function audit.link_rows(integer), audit.chain_heads(), audit.check_chains(timestamptz) to {SystemRole};
-            grant select (id, at, problems) on audit.chain_check to {AppRole};
+            grant select (id, at, problems, closed_at) on audit.chain_check to {AppRole};
             -- The admin role that takes the backups (deploy/ops) is not always a superuser.
             grant execute on function audit.chain_heads(), audit.chain_problems() to pg_read_all_data;
             """);
@@ -153,6 +170,7 @@ namespace TriageHub.Modules.Audit.Internal.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql($"""
             drop trigger queue_row on audit.audit_log;
+            drop function audit.close_case(text);
             drop function audit.check_chains(timestamptz);
             drop function audit.chain_problems();
             drop function audit.chain_heads();

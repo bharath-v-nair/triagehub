@@ -186,6 +186,18 @@ describe('headline', () => {
     ).toBe('Live updates stopped');
   });
 
+  it.each([
+    ['broken', 'critical', 'The audit log was changed'],
+    ['unknown', 'warning', 'Audit log not checked'],
+  ] as const)('audit log %s: %s', (status, tone, title) =>
+    expect(
+      headline({
+        ...base,
+        health: { ...base.health, auditLog: { status, checkedAt: null } },
+      }),
+    ).toMatchObject({ tone, title }),
+  );
+
   it('never calls live updates fine when the server cannot say (fail safe)', () => {
     const h = headline({
       ...base,

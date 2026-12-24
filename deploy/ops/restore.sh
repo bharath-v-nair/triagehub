@@ -39,7 +39,8 @@ check "migration version per module" "$(want migration)" "$(migration_versions |
 check "row-level security (tables with a policy, of them forced)" "$(want rls)" "$(rls_state)"
 rls="$(rls_state)"
 [[ "${rls%%$'\t'*}" -gt 0 ]] || { echo "FAIL  no table has a policy: RLS is missing" >&2; fail=1; }
-if [[ "$(psql -qtA -c "select to_regclass('audit.chain_link') is not null")" == "t" ]]; then
+chain="$(has_audit_chain)"
+if [[ "$chain" == "t" ]]; then
   check_audit || fail=1
   check_heads "$manifest" || fail=1
 fi

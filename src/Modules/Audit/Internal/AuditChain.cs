@@ -37,8 +37,7 @@ internal sealed class AuditChain(IServiceScopeFactory scopes, DatabaseConnection
     }
 
     /// <summary>
-    /// Checks every row and link, stores the result and logs each chain's head: a log kept elsewhere is then a witness that
-    /// someone with full rights on this database cannot rewrite.
+    /// Checks every row and link and stores the result; an instance that comes second finds nothing due.
     /// </summary>
     /// <returns>The number of problems found.</returns>
     public async Task<int> CheckAsync(CancellationToken cancellationToken)
@@ -53,15 +52,6 @@ internal sealed class AuditChain(IServiceScopeFactory scopes, DatabaseConnection
             problems = (int)(await check.ExecuteScalarAsync(cancellationToken))!;
         }
 
-        await using (var heads = transaction.CreateCommand("select chain, seq, encode(link_hash, 'hex') from audit.chain_heads() order by chain"))
-        await using (var reader = await heads.ExecuteReaderAsync(cancellationToken))
-        {
-            while (await reader.ReadAsync(cancellationToken))
-            {
-                logger.LogInformation("Audit chain head: chain {Chain} seq {Seq} hash {Hash}", reader.GetGuid(0), reader.GetInt64(1), reader.GetString(2));
-            }
-        }
-
         await transaction.CommitAsync(cancellationToken);
         if (problems > 0)
         {
@@ -71,21 +61,38 @@ internal sealed class AuditChain(IServiceScopeFactory scopes, DatabaseConnection
         return problems;
     }
 
+    /// <summary>
+    /// Logs each chain's last link: a log kept elsewhere is then a witness that someone with full rights on this database cannot
+    /// rewrite. What was added and removed again between two of these lines is not seen.
+    /// </summary>
+    public async Task LogHeadsAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var transaction = scope.ServiceProvider.GetRequiredService<RequestTransaction>();
+        await transaction.BeginSystemAsync(cancellationToken);
+        await using var heads = transaction.CreateCommand("select chain, seq, encode(link_hash, 'hex') from audit.chain_heads() order by chain");
+        await using var reader = await heads.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            logger.LogInformation("Audit chain head: chain {Chain} seq {Seq} hash {Hash}", reader.GetGuid(0), reader.GetInt64(1), reader.GetString(2));
+        }
+    }
+
     public async Task<DateTimeOffset?> LastCheckAsync(CancellationToken cancellationToken) => (await LastAsync(cancellationToken))?.At;
 
     public async Task<AuditChainStatus> StatusAsync(CancellationToken cancellationToken) => await LastAsync(cancellationToken) switch
     {
-        // Found once stays found: a later check that passes does not clear it before the next night, a person does (runbook).
-        { Problems: > 0 } broken => new("broken", broken.At),
+        // Found once stays found: a later check that passes does not clear it, a person does (runbook, section 7).
+        { Open: true } broken => new("broken", broken.At),
         { } last when time.GetUtcNow() - last.At < Stale => new("ok", last.At),
         var none => new("unknown", none?.At),
     };
 
-    private async Task<(DateTimeOffset At, int Problems)?> LastAsync(CancellationToken cancellationToken)
+    private async Task<(DateTimeOffset At, bool Open)?> LastAsync(CancellationToken cancellationToken)
     {
-        await using var command = connections.Live.CreateCommand("select at, problems from audit.chain_check order by id desc limit 1");
+        await using var command = connections.Live.CreateCommand("select max(at), coalesce(bool_or(problems > 0 and closed_at is null), false) from audit.chain_check");
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        return await reader.ReadAsync(cancellationToken) ? (reader.GetFieldValue<DateTimeOffset>(0), reader.GetInt32(1)) : null;
+        return await reader.ReadAsync(cancellationToken) && !reader.IsDBNull(0) ? (reader.GetFieldValue<DateTimeOffset>(0), reader.GetBoolean(1)) : null;
     }
 
     private async Task<T> ScalarAsync<T>(string sql, CancellationToken cancellationToken, params object[] values)
@@ -100,11 +107,14 @@ internal sealed class AuditChain(IServiceScopeFactory scopes, DatabaseConnection
     }
 }
 
-/// <summary>Links every 30 s and checks once a night at 02:30 IST (<c>AuditChain:Enabled=false</c> stops both).</summary>
+/// <summary>Links every 30 s, logs the heads every hour and checks once a night at 02:30 IST (<c>AuditChain:Enabled=false</c> stops both).</summary>
 internal sealed class AuditChainService(AuditChain chain, TimeProvider time, ILogger<AuditChainService> logger) : BackgroundService
 {
     private static readonly TimeSpan Ist = new(5, 30, 0);
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
+    private DateTimeOffset _nextHeads;
+    private DateTimeOffset _nextTry;
 
     public static bool Enabled(IConfiguration configuration) => configuration.GetValue("AuditChain:Enabled", true);
 
@@ -126,8 +136,17 @@ internal sealed class AuditChainService(AuditChain chain, TimeProvider time, ILo
                 try
                 {
                     await chain.LinkAsync(stoppingToken);
-                    if (IsDue(await chain.LastCheckAsync(stoppingToken), time.GetUtcNow()))
+                    var now = time.GetUtcNow();
+                    if (now >= _nextHeads)
                     {
+                        _nextHeads = now + Hour;
+                        await chain.LogHeadsAsync(stoppingToken);
+                    }
+
+                    if (now >= _nextTry && IsDue(await chain.LastCheckAsync(stoppingToken), now))
+                    {
+                        // Set first: a check that fails or takes too long is tried again after an hour, not at every tick.
+                        _nextTry = now + Hour;
                         await chain.CheckAsync(stoppingToken);
                     }
                 }
