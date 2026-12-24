@@ -32,3 +32,6 @@ test-results/
 .venv/
 __pycache__/
 .pytest_cache/
+
+# The certificate and key of a server (docs/server-guide.md)
+deploy/server/certs/
