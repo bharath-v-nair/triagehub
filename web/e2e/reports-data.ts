@@ -18,10 +18,14 @@ const row = (
   revision: 1,
   createdAt: '2026-12-10T00:31:00Z',
   status: 'new',
+  forwardedRevision: null,
   ...more,
 });
 
-export const MONTH = row(1, 'monthly', '2026-11-01', '2026-11-30', { revision: 2 });
+export const MONTH = row(1, 'monthly', '2026-11-01', '2026-11-30', {
+  revision: 2,
+  forwardedRevision: 1,
+});
 export const FUNDER = row(5, 'funder', '2026-11-01', '2026-11-30');
 export const LIST: Schemas['ReportList'] = {
   more: false,

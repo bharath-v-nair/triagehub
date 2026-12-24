@@ -52,7 +52,7 @@ test.describe('S16 reports', () => {
     await expect(
       page.getByRole('heading', { name: 'Monthly consolidated triage report' }),
     ).toBeVisible();
-    await expect(page.getByText('detail from 70 of 3,120 arrivals')).toBeVisible();
+    await expect(page.getByText('Only 70 of 3,120 arrivals have a full record')).toBeVisible();
     await expect(page.getByText(/^SHA-256 9f86/)).toBeVisible();
     await expect(month).toContainText('Opened');
     expect(api.sent('POST', `/reports/${MONTH.id}/opened`)).toHaveLength(1);

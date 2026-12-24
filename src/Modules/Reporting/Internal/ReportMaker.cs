@@ -27,9 +27,10 @@ internal sealed class ReportMaker(IServiceScopeFactory scopes, TimeProvider time
          where last.sha256 is distinct from made.sha256
         """;
 
-    // The rollup where it exists, else the arrivals of that day (ADR 0040): old days may keep only a sample of their arrivals.
+    // The larger of the rollup and the arrivals of that day (ADR 0040): old days may keep only a sample of their arrivals, and an
+    // arrival that came in after the rollup is missing in it.
     private const string DayRows = """
-        select coalesce(s.day, a.day), coalesce(s.arrivals, a.arrivals), coalesce(s.triaged, a.triaged), s.complete, s.retriage_due, s.retriage_on_time
+        select coalesce(s.day, a.day), greatest(s.arrivals, a.arrivals), greatest(s.triaged, a.triaged), s.complete, s.retriage_due, s.retriage_on_time
           from (select day, arrivals, triaged, complete, retriage_due, retriage_on_time from trial.site_day_summary where site_id = $1 and day <= $2) s
           full join (select (v.arrived_at at time zone 'Asia/Kolkata')::date as day, count(*)::int as arrivals,
                             count(*) filter (where exists (select 1 from triage.triage t where t.site_id = v.site_id and t.arrival_id = v.id))::int as triaged
@@ -114,8 +115,10 @@ internal sealed class ReportMaker(IServiceScopeFactory scopes, TimeProvider time
         {
             Dictionary<DateOnly, DayFigure> days = [];
             await using (var command = transaction.CreateCommand(DayRows, id, to))
-            await using (var reader = await command.ExecuteReaderAsync(cancel))
             {
+                // Two years of a large hospital take longer than the usual 30 s limit allows for on a busy server.
+                command.CommandTimeout = 300;
+                await using var reader = await command.ExecuteReaderAsync(cancel);
                 while (await reader.ReadAsync(cancel))
                 {
                     var day = reader.GetFieldValue<DateOnly>(0);
@@ -177,13 +180,12 @@ internal sealed class ReportMaker(IServiceScopeFactory scopes, TimeProvider time
 internal sealed class MorningReports(ReportMaker maker, TimeProvider time, ILogger<MorningReports> logger) : BackgroundService
 {
     private static readonly TimeSpan Every = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan ReadyAt = TimeSpan.FromHours(6);
 
     /// <summary>The day that has begun for reports: before 06:00 IST it is still yesterday, so last night's report waits.</summary>
-    public static DateOnly Today(DateTimeOffset now) => ReportPeriod.DayOf(now - ReadyAt);
+    public static DateOnly Today(DateTimeOffset now) => ReportPeriod.DayOf(now - ReportPeriod.ReadyAt);
 
     /// <summary>Due when the last look was before the latest 06:00 IST, or there was none.</summary>
-    public static bool IsDue(DateTimeOffset? last, DateTimeOffset now) => last is not { } at || at < ReportPeriod.StartOf(Today(now)) + ReadyAt;
+    public static bool IsDue(DateTimeOffset? last, DateTimeOffset now) => last is not { } at || at < ReportPeriod.StartOf(Today(now)) + ReportPeriod.ReadyAt;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

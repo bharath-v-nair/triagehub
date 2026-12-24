@@ -3065,6 +3065,8 @@ export interface paths {
             parameters: {
                 query?: {
                     kind?: components["schemas"]["ReportKind"];
+                    /** @description How many of the newest to leave out */
+                    skip?: number;
                 };
                 header?: never;
                 path?: never;
@@ -5520,8 +5522,13 @@ export interface components {
                 revision: number;
                 /** Format: date-time */
                 createdAt: string;
-                /** @enum {string} */
+                /**
+                 * @description Opened by this person; forwarded by anyone
+                 * @enum {string}
+                 */
                 status: "new" | "opened" | "forwarded";
+                /** @description The last earlier revision that someone forwarded */
+                forwardedRevision: number | null;
             }[];
         };
         Report: {
@@ -5568,7 +5575,8 @@ export interface components {
                 arrivals: number;
             }[];
             figures: components["schemas"]["SiteFigures"];
-            stayedOver24h: number;
+            /** @description As known at 06:00 after the period; null in a daily report */
+            stayedOver24h: number | null;
             /** @description Null unless every day of the period has the count */
             retriage: {
                 due: number;

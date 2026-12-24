@@ -23,17 +23,19 @@ internal static class ReportEndpoints
 
     internal sealed record ForwardBody(string? Recipient);
 
-    // The last revision of each period. An older one is reached from it.
+    // The last revision of each period; an older one is reached from it. "Opened" is this person's own mark, "forwarded" anyone's.
     private const string ListRows = """
         select r.id, r.kind, s.code, r.period_from, r.period_to, r.revision, r.created_at,
-               exists (select 1 from reporting.report_event e where e.report_id = r.id and e.kind = 'opened'),
-               exists (select 1 from reporting.report_event e where e.report_id = r.id and e.kind = 'forwarded')
+               exists (select 1 from reporting.report_event e where e.report_id = r.id and e.kind = 'opened' and e.staff_id = $3),
+               exists (select 1 from reporting.report_event e where e.report_id = r.id and e.kind = 'forwarded'),
+               (select max(o.revision) from reporting.report o join reporting.report_event e on e.report_id = o.id and e.kind = 'forwarded'
+                 where o.kind = r.kind and o.site_id is not distinct from r.site_id and o.period_from = r.period_from and o.revision < r.revision)
           from reporting.report r left join trial.site s on s.id = r.site_id
          where ($1::text is null or r.kind = $1)
            and not exists (select 1 from reporting.report n where n.kind = r.kind and n.site_id is not distinct from r.site_id
                               and n.period_from = r.period_from and n.revision > r.revision)
          order by r.period_to desc, array_position(array['funder', 'monthly', 'weekly', 'daily'], r.kind), s.code nulls first
-         limit $2
+         offset $4 limit $2
         """;
 
     private const string OneRow = """
@@ -58,22 +60,22 @@ internal static class ReportEndpoints
     }
 
     private static IResult? Refusal(RequestSession session) =>
-        (session.InRole("HospitalManager") && session.SiteId is not null) || (session.IsCentral && (session.InRole("Coordinator") || session.InRole("PI")))
+        (!session.IsCentral && session.InRole("HospitalManager") && session.SiteId is not null) || (session.IsCentral && (session.InRole("Coordinator") || session.InRole("PI")))
             ? null : Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Reports are for the hospital's manager, the project coordinator and the PI");
 
-    private static async Task<IResult> ListAsync(string? kind, RequestSession session, RequestTransaction transaction, CancellationToken cancel)
+    private static async Task<IResult> ListAsync(string? kind, int? skip, RequestSession session, RequestTransaction transaction, CancellationToken cancel)
     {
         if (Refusal(session) is { } refusal)
         {
             return refusal;
         }
 
-        if (kind is not null && !Kinds.Contains(kind))
+        if ((kind is not null && !Kinds.Contains(kind)) || skip < 0)
         {
-            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_kind", "daily, weekly, monthly or funder");
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_kind", "daily, weekly, monthly or funder, and skip from 0");
         }
 
-        await using var command = transaction.CreateCommand(ListRows, kind, MaxRows + 1);
+        await using var command = transaction.CreateCommand(ListRows, kind, MaxRows + 1, session.StaffId!.Value, skip ?? 0);
         await using var reader = await command.ExecuteReaderAsync(cancel);
         List<object> reports = [];
         while (await reader.ReadAsync(cancel))
@@ -88,6 +90,7 @@ internal static class ReportEndpoints
                 revision = reader.GetInt32(5),
                 createdAt = reader.GetFieldValue<DateTimeOffset>(6),
                 status = reader.GetBoolean(8) ? "forwarded" : reader.GetBoolean(7) ? "opened" : "new",
+                forwardedRevision = reader.IsDBNull(9) ? (int?)null : reader.GetInt32(9),
             });
         }
 
@@ -157,7 +160,13 @@ internal static class ReportEndpoints
                 return NotFound();
             }
 
+            // Only the funder's report has no site.
             siteId = found as Guid?;
+        }
+
+        if (recipient is not null && (recipient == "funder") != (siteId is null))
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "invalid_recipient", "The progress report goes to the funder, a hospital's report never does");
         }
 
         await using var scope = scopes.CreateAsyncScope();

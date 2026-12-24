@@ -31,7 +31,7 @@ it('a share is never rounded up to all, and unknown is not a number', () => {
 it('says so when the detail comes from fewer records than arrivals', () => {
   const report = (rows: number) => ({ arrivals: 3120, figures: { arrivals: rows } }) as SiteReport;
   expect(detailNote(report(156))).toBe(
-    'Zones, waits and outcomes: detail from 156 of 3,120 arrivals.',
+    'Only 156 of 3,120 arrivals have a full record here. All other counts and waits come from those 156; re-triage covers all.',
   );
   expect(detailNote(report(3120))).toBeNull();
 });

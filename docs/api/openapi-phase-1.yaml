@@ -1401,6 +1401,7 @@ paths:
         all, and the funder's. `more` says that older ones were left out.
       parameters:
         - { name: kind, in: query, required: false, schema: { $ref: '#/components/schemas/ReportKind' } }
+        - { name: skip, in: query, required: false, description: How many of the newest to leave out, schema: { type: integer, minimum: 0 } }
       responses:
         '200':
           content:
@@ -2880,7 +2881,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, kind, siteCode, from, to, revision, createdAt, status]
+            required: [id, kind, siteCode, from, to, revision, createdAt, status, forwardedRevision]
             properties:
               id: { type: string, format: uuid }
               kind: { $ref: '#/components/schemas/ReportKind' }
@@ -2889,7 +2890,8 @@ components:
               to: { type: string, format: date }
               revision: { type: integer }
               createdAt: { type: string, format: date-time }
-              status: { type: string, enum: [new, opened, forwarded] }
+              status: { type: string, enum: [new, opened, forwarded], description: Opened by this person; forwarded by anyone }
+              forwardedRevision: { type: integer, nullable: true, description: The last earlier revision that someone forwarded }
     Report:
       type: object
       required: [id, kind, siteCode, from, to, revision, createdAt, sha256, content, revisions, events]
@@ -2943,7 +2945,7 @@ components:
               day: { type: string, format: date }
               arrivals: { type: integer }
         figures: { $ref: '#/components/schemas/SiteFigures' }
-        stayedOver24h: { type: integer }
+        stayedOver24h: { type: integer, nullable: true, description: 'As known at 06:00 after the period; null in a daily report' }
         retriage:
           type: object
           nullable: true

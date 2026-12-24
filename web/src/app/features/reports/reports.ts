@@ -64,10 +64,10 @@ export function share(part: number | null, whole: number): string {
   return part === null || whole <= 0 ? '–' : `${Math.floor((part / whole) * 100)}%`;
 }
 
-/** Said when the zones, waits and outcomes come from fewer records than there were arrivals. */
+/** Said when all but the arrivals and the re-triage comes from fewer records than there were arrivals. */
 export function detailNote(r: SiteReport): string | null {
   return r.figures.arrivals < r.arrivals
-    ? `Zones, waits and outcomes: detail from ${count(r.figures.arrivals)} of ${count(r.arrivals)} arrivals.`
+    ? `Only ${count(r.figures.arrivals)} of ${count(r.arrivals)} arrivals have a full record here. All other counts and waits come from those ${count(r.figures.arrivals)}; re-triage covers all.`
     : null;
 }
 

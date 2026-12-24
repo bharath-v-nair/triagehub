@@ -79,6 +79,8 @@ export class ReportsScreen {
   protected readonly outcomes = computed(() =>
     dispositionRows(this.site()?.figures.dispositions ?? {}),
   );
+  /** The report on screen is the one asked for last; until then its tools stay away. */
+  protected readonly ready = computed(() => this.report()?.id === this.wanted());
   protected readonly newest = computed(() => {
     const r = this.report();
     return !r || r.revisions[0]?.id === r.id ? null : r.revisions[0];
@@ -112,19 +114,33 @@ export class ReportsScreen {
 
   protected choose(kind: string): void {
     this.kind.set(kind as Kind | '');
+    // The old list is not of this kind.
+    this.list.set(null);
     void this.load();
   }
 
-  protected async load(): Promise<void> {
+  /** The first reports of the kind, or the ones after those on screen. */
+  protected async load(more = false): Promise<void> {
     const kind = this.kind();
+    const before = (more && this.list()?.reports) || [];
     try {
       const list = await firstValueFrom(
-        this.#http.get<Schemas['ReportList']>(`${API_BASE}/reports${kind ? `?kind=${kind}` : ''}`),
+        this.#http.get<Schemas['ReportList']>(`${API_BASE}/reports`, {
+          params: {
+            ...(kind ? { kind } : {}),
+            ...(before.length ? { skip: before.length } : {}),
+          },
+        }),
       );
       if (kind !== this.kind()) return;
-      this.list.set(list);
+      const known = new Set(before.map((r) => r.id));
+      this.list.set({
+        more: list.more,
+        reports: [...before, ...list.reports.filter((r) => !known.has(r.id))],
+      });
       this.problem.set(null);
     } catch (e) {
+      if (kind !== this.kind()) return;
       this.problem.set(failureText(e));
     }
   }
@@ -151,7 +167,7 @@ export class ReportsScreen {
 
   protected async forward(recipient: string): Promise<void> {
     const report = this.report();
-    if (!report || !recipient || this.busy()) return;
+    if (!report || !this.ready() || !recipient || this.busy()) return;
     this.busy.set(true);
     this.problem.set(null);
     try {
@@ -159,13 +175,15 @@ export class ReportsScreen {
         this.#http.post(`${API_BASE}/reports/${report.id}/forwarded`, { recipient }),
       );
       this.#status(report.id, 'forwarded');
+      if (this.wanted() !== report.id) return;
       this.done.set(`Recorded: forwarded to the ${RECIPIENTS[recipient as Recipient]}`);
+      // The mark is saved. When this read fails, only the list of marks is old.
       const fresh = await firstValueFrom(
         this.#http.get<Report>(`${API_BASE}/reports/${report.id}`),
-      );
-      if (this.wanted() === report.id) this.report.set(fresh);
+      ).catch(() => null);
+      if (fresh && this.wanted() === report.id) this.report.set(fresh);
     } catch (e) {
-      this.problem.set(failureText(e));
+      if (this.wanted() === report.id) this.problem.set(failureText(e));
     } finally {
       this.busy.set(false);
     }
