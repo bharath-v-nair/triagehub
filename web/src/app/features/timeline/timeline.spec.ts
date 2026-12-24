@@ -58,3 +58,28 @@ it('titles and people in words', () => {
     }),
   ).toBe('Board state: changed');
 });
+
+it('a missing reason is not read as the reason "other"', () => {
+  const lowered = { zone: 'green', rules: 'yellow', server: 'yellow', reason: 'other' };
+  expect(remarks(event('triaged', { ...lowered, missing: 'reason' }))).toEqual([
+    'The rules said Yellow. No reason was given.',
+  ]);
+  expect(remarks(event('triaged', { ...lowered, missing: 'note' }))).toEqual([
+    'The rules said Yellow. Reason: other, without the note that it needs.',
+  ]);
+});
+
+it('names the doctor when a nurse entered the contact, and how a conflict ended', () => {
+  const seen = {
+    ...event('doctor_seen', { applied: true, doctor: 'Dr Anil K' }),
+    person: 'Asha R',
+  };
+  expect(remarks(seen)).toEqual(['Doctor: Dr Anil K.']);
+  expect(remarks({ ...seen, person: 'Dr Anil K' })).toEqual([]);
+  expect(title(event('conflict_resolved', { conflict: 'stub_merge', outcome: 'linked' }))).toBe(
+    'A person linked that triage to this visit',
+  );
+  expect(title(event('conflict_resolved', { outcome: 'visit_ended' }))).toBe(
+    'Closed, because the visit ended',
+  );
+});

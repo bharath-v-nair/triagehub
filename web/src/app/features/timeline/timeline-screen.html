@@ -33,7 +33,7 @@
           } @else {
             Never triaged.
           }
-          {{ x.visit.outcome ? label(x.visit.outcome) + '.' : 'No decision recorded.' }}
+          {{ x.visit.outcome ? outcome(x.visit.outcome) + '.' : 'No decision recorded.' }}
         </p>
       </header>
       <ol class="events">
@@ -47,7 +47,7 @@
               <h3>
                 {{ title(e) }}
                 @if (e.facts.zone) {
-                  <th-zone-chip [zone]="e.facts.zone" size="sm" />
+                  <th-zone-chip [zone]="e.facts.zone" />
                 }
               </h3>
               @if (by(e); as who) {
@@ -58,6 +58,9 @@
               }
               @if (e.facts.note) {
                 <p>Note: {{ e.facts.note }}</p>
+              }
+              @if (e.facts.remark) {
+                <p>Remark: {{ e.facts.remark }}</p>
               }
               @if (readings(e); as list) {
                 @if (list.length) {
@@ -76,7 +79,7 @@
         }
       </ol>
       @if (!x.readings) {
-        <p class="hint">Readings and notes are shown to doctors only.</p>
+        <p class="hint">Readings and notes are not shown to the system admin.</p>
       }
     </section>
 

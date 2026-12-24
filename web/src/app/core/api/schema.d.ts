@@ -6069,6 +6069,16 @@ export interface components {
                     how?: string;
                     conflict?: string;
                     held?: string | null;
+                    /**
+                     * @description What a lowering lacks
+                     * @enum {string|null}
+                     */
+                    missing?: "reason" | "note" | "code" | null;
+                    /** @description The remark of a re-triage, for the doctors of the hospital only */
+                    remark?: string | null;
+                    /** @description The doctor who saw the patient */
+                    doctor?: string;
+                    givenBy?: string;
                 };
             }[];
             /** @description Older changes were left out */

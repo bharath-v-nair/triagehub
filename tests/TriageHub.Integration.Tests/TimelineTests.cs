@@ -88,6 +88,51 @@ public sealed class TimelineTests(SessionEnvironment env) : IClassFixture<Sessio
     }
 
     [Fact]
+    public async Task Free_text_about_the_patient_stays_in_the_hospital()
+    {
+        var (arrival, _, doctor) = await VisitAsync();
+        await Sql.ExecuteAsync(env.Database.Superuser, $$"""
+            set session_replication_role = replica;
+            update triage.triage set remark = 'Son Ravi came', override_note = 'Lowered after rest',
+                   inputs = inputs || '{"drugAllergy": "penicillin, says wife Latha", "otherComplaint": "fell at Latha house", "newField": "Latha"}' where arrival_id = '{{arrival}}';
+            reset session_replication_role;
+            """);
+        var own = (await OneAsync(doctor, arrival)).GetRawText();
+        Assert.All(new[] { "wife Latha", "Latha house", "Son Ravi", "Lowered after rest" }, t => Assert.Contains(t, own, StringComparison.Ordinal));
+        var architect = (await OneAsync(await env.CentralAsync("ClinicalArchitect"), arrival)).GetRawText();
+        Assert.All(new[] { "Latha", "Ravi" }, t => Assert.DoesNotContain(t, architect, StringComparison.Ordinal));
+        Assert.Contains("heartRate", architect, StringComparison.Ordinal);
+        Assert.Contains("Lowered after rest", architect, StringComparison.Ordinal);
+        var admin = (await OneAsync(await env.CentralAsync("Admin"), arrival)).GetRawText();
+        Assert.All(new[] { "Latha", "Ravi", "Lowered after rest", "heartRate" }, t => Assert.DoesNotContain(t, admin, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Opened_records_and_missing_reasons_are_said_and_the_board_zone_stands_at_the_top()
+    {
+        var (arrival, token, doctor) = await VisitAsync();
+        foreach (var path in new[] { "assessments", "treatments", "mlc" })
+        {
+            Assert.Equal(HttpStatusCode.OK, (await doctor.GetAsync($"/api/v1/arrivals/{arrival}/{path}", activity: true)).StatusCode);
+        }
+
+        await Sql.ExecuteAsync(env.Database.Superuser, $"""
+            set session_replication_role = replica;
+            update triage.triage set suggested_zone = 'red', override_reason_code = 'other', validation_flags = array['red_lowered_without_doctor', 'override_reason_missing'] where arrival_id = '{arrival}';
+            update triage.arrival_state set current_zone = 'red' where arrival_id = '{arrival}';
+            reset session_replication_role;
+            """);
+        var day = await env.ScalarAsync($"select token_day::text from registration.arrival where id = '{arrival}'");
+        Assert.Equal(HttpStatusCode.NotFound, (await doctor.GetAsync($"/api/v1/timeline?day={day}&token=none")).StatusCode);
+        var body = await OneAsync(doctor, arrival);
+        Assert.Equal((token, "red"), (Text(body.GetProperty("visit"), "token"), Text(body.GetProperty("visit"), "zone")));
+        Assert.All(body.GetProperty("events").EnumerateArray().Where(e => Text(e, "kind") is "triaged" or "retriaged"), e => Assert.Equal("reason", Text(e.GetProperty("facts"), "missing")));
+        var opened = body.GetProperty("changes").EnumerateArray().Where(c => Text(c, "action") == "record.view").Select(c => Text(c, "entity")).ToHashSet();
+        Assert.Contains("triage.mlc_event", opened);
+        Assert.Equal(1L, await Sql.CountAsync(env.Database.Superuser, $"audit.audit_log where action = 'timeline.search' and entity_id = '{day} none'"));
+    }
+
+    [Fact]
     public async Task A_changed_audit_row_is_marked()
     {
         var (arrival, _, doctor) = await VisitAsync();

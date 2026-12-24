@@ -17,6 +17,7 @@ dd {
   list-style: none;
 }
 .bar {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: end;

@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../../core/api/api';
 import { failureText } from '../../core/api/failure';
-import { label } from '../../core/labels';
+import { dispositionLabel } from '../board/labels';
 import { SessionService } from '../../core/session/session.service';
 import { Icon } from '../../ui/icon';
 import { ZoneChip } from '../../ui/zone-chip';
@@ -47,7 +47,7 @@ export class TimelineScreen {
   protected readonly changeText = changeText;
   protected readonly dayTime = dayTime;
   protected readonly fieldText = fieldText;
-  protected readonly label = label;
+  protected readonly outcome = dispositionLabel;
   protected readonly readings = readings;
   protected readonly remarks = remarks;
   protected readonly title = title;
@@ -78,7 +78,13 @@ export class TimelineScreen {
       this.search.set(search);
       const arrival = q.get('arrival');
       if (arrival || search.token) void this.#load(arrival, search);
-      else this.timeline.set(null);
+      else {
+        // An answer that is still on its way belongs to the address before.
+        this.#asked++;
+        this.loading.set(false);
+        this.problem.set(null);
+        this.timeline.set(null);
+      }
     });
   }
 

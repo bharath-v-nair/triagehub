@@ -21,16 +21,19 @@ After a complaint or a safety case, the question is "what happened to this patie
    |---|---|---|---|
    | Doctor | own hospital | yes | yes |
    | System admin | own hospital, or all | no | yes |
-   | Clinical architect | all | yes, without free text about the complaint | no, the role only |
+   | Clinical architect | all | numbers, codes and the lowering note; no other free text | no, the role only |
 
    Nobody sees the patient's name here. A visit is found by hospital, day and token.
-6. **Opening a timeline is an audit row** on the same visit, so it shows up in the list the next time.
+6. **Opening a timeline is an audit row** on the same visit, so it shows up in the list the next time. A search is a row of its own, also when it finds nothing.
+7. **The zone at the top is the board's zone.** A Red lowered without a doctor, or held in a conflict, stays Red.
 
 ## Consequences
 - Changes to the patient's own record (a UHID linked later) are not in the list, because that record can belong to visits at other hospitals.
 - The note that a nurse writes when lowering a zone is free text, and the architect can read it. The form asks for no names.
 - The text of an assessment or a treatment is not repeated here. The timeline says that it was written; the patient page has it.
 - The list of changes stops at 500 rows and says so.
+
+- A person without a role at the hospital, such as a central admin, shows with the role and no name.
 
 ## Considered options
 | Option | Why not |

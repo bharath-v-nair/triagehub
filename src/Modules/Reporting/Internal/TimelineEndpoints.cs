@@ -18,16 +18,26 @@ internal static class TimelineEndpoints
 {
     private const int MaxChanges = 500;
 
+    // What the clinical architect gets of the triage form: numbers, codes and yes/no. A new field stays hidden until it is named here.
+    private static readonly HashSet<string> CodedInputs =
+    [
+        "ageMonths", "pregnancy", "gestationWeeks", "gravida", "parity", "airway", "stridor", "burnBsaPercent", "fallStairs", "fallHeightMultiple", "respiratoryRate",
+        "spo2", "systolicBp", "diastolicBp", "singleBreathCount", "cervicalSpine", "cervicalSpineInjury", "heartRate", "noPulse", "temperatureC", "temperatureUnit",
+        "temperatureNotMeasured", "grbsMgDl", "knownDiabetic", "avpu", "gcs", "painScore", "fetalHeartRate", "complaints", "injuries", "mechanism",
+    ];
+
     private const string FindRow = """
         select a.id from registration.arrival a join trial.site s on s.id = a.site_id
          where a.token_day = $2 and a.token = $3 and s.code = coalesce($1::text, s.code)
          limit 2
         """;
 
+    // The zone is the board's: a Red lowered without a doctor, or held in a conflict, stays Red.
     private const string VisitRow = """
-        select s.code, a.site_id, a.token, a.token_day, a.arrived_at, t.confirmed_zone, d.kind, e.kind
+        select s.code, a.site_id, a.token, a.token_day, a.arrived_at, case when s2.current_zone in ('red', 'yellow', 'green') then s2.current_zone else t.confirmed_zone end, d.kind, e.kind
           from registration.arrival a join trial.site s on s.id = a.site_id
           left join lateral (select f.confirmed_zone from triage.triage f where f.site_id = a.site_id and f.arrival_id = a.id order by f.clinical_at desc, f.seq desc limit 1) t on true
+          left join triage.arrival_state s2 on s2.arrival_id = a.id
           left join triage.disposition d on d.arrival_id = a.id
           left join triage.ed_exit e on e.arrival_id = a.id
          where a.id = $1
@@ -43,20 +53,22 @@ internal static class TimelineEndpoints
           union all
           select t.clinical_at, t.received_at, case when row_number() over (order by t.clinical_at, t.seq) = 1 then 'triaged' else 'retriaged' end, t.triaged_by_role, t.triaged_by,
                  jsonb_build_object('zone', t.confirmed_zone, 'rules', t.suggested_zone, 'server', t.server_zone, 'reason', t.override_reason_code,
-                                    'offline', t.offline, 'flags', t.validation_flags, 'inputs', t.inputs, 'note', t.override_note),
+                                    'offline', t.offline, 'flags', t.validation_flags, 'inputs', t.inputs, 'note', t.override_note, 'remark', t.remark,
+                                    'missing', case when 'override_reason_missing' = any(t.validation_flags) then 'reason' when 'override_note_missing' = any(t.validation_flags) then 'note'
+                                                    when t.override_reason_code is null and t.override_reason is not null then 'code' end),
                  'triage.triage', t.id
             from triage.triage t where t.arrival_id = $1
           union all
           select c.at, c.received_at, c.action, c.role, c.by_staff_id, '{}', 'triage.patient_call', c.id from triage.patient_call c where c.arrival_id = $1
           union all
           select c.performed_at, c.received_at, 'doctor_seen', c.entered_by_role, c.entered_by,
-                 jsonb_build_object('applied', c.applied, 'amended', c.amends_id is not null), 'triage.doctor_contact', c.id
+                 jsonb_build_object('applied', c.applied, 'amended', c.amends_id is not null, 'doctor', c.doctor_id), 'triage.doctor_contact', c.id
             from triage.doctor_contact c where c.arrival_id = $1
           union all
           select s.performed_at, s.received_at, 'assessed', 'Doctor', s.doctor_id, jsonb_build_object('amended', s.supersedes_id is not null), 'triage.doctor_assessment', s.id
             from triage.doctor_assessment s where s.arrival_id = $1
           union all
-          select r.given_at, r.recorded_at, 'treated', null, r.recorded_by, jsonb_build_object('amended', r.amends_id is not null), 'triage.treatment_entry', r.id
+          select r.given_at, r.recorded_at, 'treated', null, r.recorded_by, jsonb_build_object('amended', r.amends_id is not null, 'givenBy', r.given_by), 'triage.treatment_entry', r.id
             from triage.treatment_entry r where r.arrival_id = $1
           union all
           select m.at, m.received_at, 'mlc_' || m.action, m.role, m.by_staff_id, '{}', 'triage.mlc_event', m.id from triage.mlc_event m where m.arrival_id = $1
@@ -68,10 +80,10 @@ internal static class TimelineEndpoints
             from triage.ed_exit e where e.arrival_id = $1
           union all
           select c.created_at, c.created_at, 'conflict', null, null, jsonb_build_object('conflict', c.kind, 'held', c.payload ->> 'heldZone'), 'platform.sync_conflict', c.id
-            from platform.sync_conflict c where c.arrival_id = $1
+            from platform.sync_conflict c where (c.arrival_id = $1 or (c.kind = 'stub_merge' and c.payload ->> 'mergedInto' = $1::text))
           union all
           select c.resolved_at, c.resolved_at, 'conflict_resolved', null, c.resolved_by, jsonb_build_object('conflict', c.kind, 'outcome', c.outcome), 'platform.sync_conflict', c.id
-            from platform.sync_conflict c where c.arrival_id = $1 and c.resolved_at is not null) e
+            from platform.sync_conflict c where (c.arrival_id = $1 or (c.kind = 'stub_merge' and c.payload ->> 'mergedInto' = $1::text)) and c.resolved_at is not null) e
          order by at, received_at, kind
         """;
 
@@ -90,7 +102,7 @@ internal static class TimelineEndpoints
             ? null : Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "The timeline is for the hospital's doctors, the system admin and the clinical architect");
 
     /// <summary>A token starts again each day at each site, so all three name one visit. A site role's own site is the only one it finds.</summary>
-    private static async Task<IResult> FindAsync(string? site, DateOnly? day, string? token, RequestSession session, RequestTransaction transaction, CancellationToken cancel)
+    private static async Task<IResult> FindAsync(string? site, DateOnly? day, string? token, RequestSession session, RequestTransaction transaction, AuditWriter audit, CancellationToken cancel)
     {
         if (Refusal(session) is { } refusal)
         {
@@ -103,7 +115,10 @@ internal static class TimelineEndpoints
         }
 
         await using var command = transaction.CreateCommand(FindRow, string.IsNullOrWhiteSpace(site) ? null : site.Trim().ToUpperInvariant(), day, token.Trim());
-        return await command.ExecuteScalarAsync(cancel) is Guid id
+        var found = await command.ExecuteScalarAsync(cancel);
+        // Every search is in the log, also one that finds nothing (ADR 0011).
+        await audit.WriteAsync([new AuditEntry("timeline.search", "timeline", $"{site} {day:yyyy-MM-dd} {token.Trim()}".Trim(), session.SiteId, null, null)], cancel);
+        return found is Guid id
             ? TypedResults.Ok(new { arrivalId = id })
             : Problems.Result(StatusCodes.Status404NotFound, "not_found", "No visit with this token on this day");
     }
@@ -145,7 +160,7 @@ internal static class TimelineEndpoints
         // The architect asks what happened, not who did it (ADR 0041); an admin's work is not the patient's health.
         var clinical = session.InRole("Doctor") || session.InRole("ClinicalArchitect");
         var names = session.InRole("Doctor") || session.InRole("Admin")
-            ? await staff.DisplayNamesAsync(siteId, [.. events.Select(e => e.StaffId).Concat(changes.Select(c => c.StaffId)).OfType<Guid>().Distinct()], cancel)
+            ? await staff.DisplayNamesAsync(siteId, [.. events.Select(e => e.StaffId).Concat(events.SelectMany(e => People.Select(f => Person(e, f)))).Concat(changes.Select(c => c.StaffId)).OfType<Guid>().Distinct()], cancel)
             : new Dictionary<Guid, string>();
         await audit.WriteAsync([new AuditEntry("timeline.view", "registration.arrival", arrivalId.ToString(), siteId, null, null)], cancel);
 
@@ -155,15 +170,33 @@ internal static class TimelineEndpoints
             readings = clinical,
             events = events.Select(e =>
             {
+                foreach (var field in People)
+                {
+                    var name = Name(Person(e, field));
+                    e.Facts.Remove(field);
+                    if (name is not null)
+                    {
+                        e.Facts[field] = name;
+                    }
+                }
+
                 if (!clinical)
                 {
                     e.Facts.Remove("inputs");
                     e.Facts.Remove("note");
                 }
-                else if (session.IsCentral && e.Facts["inputs"] is JsonObject inputs)
+
+                if (!clinical || session.IsCentral)
                 {
                     // Free text about the patient stays in the hospital; the readings are what the review needs.
-                    inputs.Remove("otherComplaint");
+                    e.Facts.Remove("remark");
+                    if (e.Facts["inputs"] is JsonObject inputs)
+                    {
+                        foreach (var field in inputs.Select(i => i.Key).Except(CodedInputs).ToList())
+                        {
+                            inputs.Remove(field);
+                        }
+                    }
                 }
 
                 return new { at = e.At, receivedAt = e.ReceivedAt, kind = e.Kind, role = e.Role, person = Name(e.StaffId), facts = e.Facts };
@@ -192,8 +225,20 @@ internal static class TimelineEndpoints
     private static async Task<List<Change>> ChangesAsync(RequestTransaction transaction, Guid arrivalId, List<Event> events, CancellationToken cancel)
     {
         var id = arrivalId.ToString();
+        List<(string, string)> summaries = [];
+        await using (var find = transaction.CreateCommand("select id from integration.ehealth_visit_summary where arrival_id = $1", arrivalId))
+        await using (var found = await find.ExecuteReaderAsync(cancel))
+        {
+            while (await found.ReadAsync(cancel))
+            {
+                summaries.Add(("integration.ehealth_visit_summary", found.GetGuid(0).ToString()));
+            }
+        }
+
+        // Opening the assessments, the treatments or the MLC notes is logged with the visit's id, a change with the row's own.
         var asked = events.Select(e => (e.Entity, e.EntityId))
-            .Concat([("triage.arrival_state", id), ("triage.previous_visit", id), ("integration.ehealth_visit_summary", id)]).Distinct().ToList();
+            .Concat([("triage.arrival_state", id), ("triage.previous_visit", id), ("integration.ehealth_visit_summary", id),
+                ("triage.doctor_assessment", id), ("triage.treatment_entry", id), ("triage.mlc_event", id)]).Concat(summaries).Distinct().ToList();
         List<Change> changes = [];
         await using var command = transaction.CreateCommand("select at, actor_id, role, action, entity, fields, intact from audit.entity_rows($1, $2, $3)",
             asked.Select(a => a.Item1).ToArray(), asked.Select(a => a.Item2).ToArray(), MaxChanges + 1);
@@ -206,6 +251,10 @@ internal static class TimelineEndpoints
 
         return changes;
     }
+
+    private static readonly string[] People = ["doctor", "givenBy"];
+
+    private static Guid? Person(Event e, string field) => Guid.TryParse(e.Facts[field]?.ToString(), out var id) ? id : null;
 
     private static string? Text(Npgsql.NpgsqlDataReader reader, int i) => reader.IsDBNull(i) ? null : reader.GetString(i);
 

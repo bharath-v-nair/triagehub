@@ -1,7 +1,7 @@
 import type { Schemas } from '../../core/api/api';
 import { label } from '../../core/labels';
 import { duration } from '../board/duration';
-import { triageFindings } from '../board/labels';
+import { dispositionLabel, triageFindings } from '../board/labels';
 
 export type Timeline = Schemas['Timeline'];
 export type Event = Timeline['events'][number];
@@ -66,10 +66,24 @@ const word = (zone: string | null | undefined): string =>
   zone === 'incomplete' ? 'not enough data (at least Yellow)' : label(zone ?? '');
 
 export function title(e: Event): string {
-  if (e.kind === 'decided') return `Doctor's decision: ${label(e.facts.outcome ?? '')}`;
+  if (e.kind === 'decided') return `Doctor's decision: ${dispositionLabel(e.facts.outcome)}`;
   if (e.kind === 'left')
     return e.facts.how === 'lwbs' ? 'Closed: left without being seen' : TITLES.left;
+  if (e.facts.conflict === 'stub_merge')
+    return e.kind === 'conflict'
+      ? 'A triage from a tablet matched no arrival'
+      : 'A person linked that triage to this visit';
+  if (e.kind === 'conflict_resolved' && e.facts.outcome === 'visit_ended')
+    return 'Closed, because the visit ended';
   return e.facts.amended ? `${TITLES[e.kind]}, corrected` : TITLES[e.kind];
+}
+
+/** The server stores "other" where a reason is missing, so the missing part is said first. */
+function reason(f: Event['facts']): string {
+  if (f.missing === 'reason') return 'No reason was given.';
+  if (f.missing === 'code') return 'The reason is in the old free text of the record.';
+  const given = f.reason ? (REASONS[f.reason] ?? f.reason) : 'none';
+  return `Reason: ${given}${f.missing === 'note' ? ', without the note that it needs' : ''}.`;
 }
 
 /** What a reader must not miss about this event, one short line each. */
@@ -79,8 +93,7 @@ export function remarks(e: Event): string[] {
   if (e.kind === 'triaged' || e.kind === 'retriaged') {
     const [given, rules, server] = [f.zone, f.rules, f.server].map((z) => RANK[z ?? ''] ?? 0);
     if (rules !== given) {
-      const why =
-        rules > given ? ` Reason: ${f.reason ? (REASONS[f.reason] ?? f.reason) : 'none'}.` : '';
+      const why = rules > given ? ` ${reason(f)}` : '';
       lines.push(`The rules said ${word(f.rules)}.${why}`);
     }
     if (server > 0 && server !== rules) lines.push(`The server's rules said ${word(f.server)}.`);
@@ -90,6 +103,8 @@ export function remarks(e: Event): string[] {
   if (e.kind === 'doctor_seen' && f.applied === false)
     lines.push('It breaks a rule, so the board did not use it.');
   if (e.kind === 'conflict' && f.held) lines.push(`The board kept ${word(f.held)}.`);
+  if (f.doctor && f.doctor !== e.person) lines.push(`Doctor: ${f.doctor}.`);
+  if (f.givenBy && f.givenBy !== e.person) lines.push(`Given by ${f.givenBy}.`);
   const late = minutesLate(e);
   if (late >= LATE)
     lines.push(

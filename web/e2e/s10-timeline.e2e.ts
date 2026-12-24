@@ -22,7 +22,13 @@ const event = (
   person,
   facts,
 });
-const inputs = { heartRate: 118, systolicBp: 104, spo2: 95, temperatureF: 101.2 };
+const inputs = {
+  heartRate: 118,
+  systolicBp: 104,
+  spo2: 95,
+  temperatureC: 38.4,
+  temperatureUnit: 'F',
+};
 const change = (
   entity: string,
   action: string,
@@ -95,7 +101,11 @@ const VISIT: Timeline = {
 };
 
 async function open(page: Page, role: 'Doctor' | 'ClinicalArchitect' = 'Doctor') {
-  const api = new FakeApi({ ...sessionFor(role, 'Dr Anil K'), deviceKind: 'laptop' });
+  const api = new FakeApi({
+    ...sessionFor(role, 'Dr Anil K'),
+    deviceKind: 'laptop',
+    central: role === 'ClinicalArchitect',
+  });
   api.signedIn = api.account;
   api.answers.set('GET /timeline', () => ({ status: 200, body: { arrivalId: ID } }));
   api.answers.set(`GET /timeline/${ID}`, () => ({ status: 200, body: VISIT }));
@@ -119,11 +129,11 @@ test.describe('S10 patient timeline', () => {
     await find(page);
     const events = page.getByRole('region', { name: 'Token 101, S01' });
     await expect(events.getByRole('heading', { level: 3 })).toHaveText([
-      /^Arrived/,
-      /^First triage/,
-      /^Re-triage/,
-      /^Seen by a doctor/,
-      /^Doctor's decision: /,
+      /Arrived/,
+      /First triage/,
+      /Re-triage/,
+      /Seen by a doctor/,
+      /Doctor's decision: Admitted · ICU/,
     ]);
     await expect(
       events.getByText('The rules said Yellow. Reason: normal for this patient.'),
@@ -131,7 +141,7 @@ test.describe('S10 patient timeline', () => {
     await expect(
       events.getByText('Written without a connection. The server got it 37 min later.'),
     ).toBeVisible();
-    await expect(events.getByText('1 h 06', { exact: true })).toBeVisible();
+    await expect(events.getByText(/^66 min$/)).toBeVisible();
     const changes = page.getByRole('region', { name: 'Who changed or opened it' });
     await expect(changes.getByText('Visit: timeline opened')).toBeVisible();
     await expect(changes.getByText('1 row does not match the stored hash')).toBeVisible();

@@ -24,7 +24,7 @@ export function headline(now: Now): Headline {
   const others = total - red.over;
   const othersLate = others > 0 ? `${plural(others, 'other', 'others')} past their target` : '';
   const old = now.openOver24h
-    ? `${plural(now.openOver24h, 'record', 'records')} open over 24 h: check if the patient is still here`
+    ? `${plural(now.openOver24h, 'record', 'records')} open over 24 h`
     : '';
   const rest = [
     now.retriageOverdue ? `${plural(now.retriageOverdue, 're-triage', 're-triages')} overdue` : '',
@@ -72,7 +72,7 @@ export function headline(now: Now): Headline {
   if (old)
     return {
       tone: 'warning',
-      title: old,
+      title: `${old}: check if the patient is still here`,
       detail: rest.length > 1 ? rest[0] : 'Nobody else waits past the target',
     };
   return {

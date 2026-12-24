@@ -3265,6 +3265,10 @@ components:
                   how: { type: string }
                   conflict: { type: string }
                   held: { type: string, nullable: true }
+                  missing: { type: string, nullable: true, enum: [reason, note, code, null], description: What a lowering lacks }
+                  remark: { type: string, nullable: true, description: 'The remark of a re-triage, for the doctors of the hospital only' }
+                  doctor: { type: string, description: 'The doctor who saw the patient' }
+                  givenBy: { type: string }
         more: { type: boolean, description: Older changes were left out }
         changes:
           type: array
