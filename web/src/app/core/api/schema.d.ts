@@ -7725,6 +7725,8 @@ export interface components {
             status?: number;
             /** @description Machine-readable reason for sign-in and pipeline refusals, e.g. csrf, device_required, device_revoked, session_required, session_idle, session_expired, pin_blocked, rate_limited */
             code?: string;
+            /** @description On a 401 from a registered device: its kind, so the app asks nothing that kind of device may not read */
+            deviceKind?: string;
             detail?: string;
             traceId?: string;
             errors?: {

@@ -34,6 +34,18 @@ async function answer(http: HttpTestingController, body: Session): Promise<void>
 }
 
 describe('SessionService.refresh', () => {
+  it('knows the kind of device from the refusal when nobody is signed in', async () => {
+    const { service, http } = setup();
+    const done = service.refresh();
+    (await vi.waitFor(() => http.expectOne('/api/v1/session'))).flush(
+      { code: 'session_required', deviceKind: 'laptop' },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+    await done;
+    expect(service.session()).toBeNull();
+    expect(service.deviceKind()).toBe('laptop');
+  });
+
   it('adds a person the server says is signed in here to the lock roster (dev sign-in, E1 note)', async () => {
     const { service, http } = setup();
     const fresh = session();

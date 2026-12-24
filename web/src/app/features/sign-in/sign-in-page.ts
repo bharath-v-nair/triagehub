@@ -12,6 +12,8 @@ import { SignInForm } from './sign-in-form';
 
 /** How often the pulse asks again: slow and calm, it is context, not a monitor. */
 const PULSE_EVERY_MS = 30_000;
+/** The kinds of device GET /pulse answers (PulseEndpoints). */
+const ED_DEVICES = ['tablet', 'desk', 'workstation'];
 
 /**
  * S1 route (docs/design/DESIGN.md §Sign-in): a split layout, the product panel with this ED's pulse on the left and the
@@ -174,8 +176,9 @@ export class SignInPage {
 
   /** Counts and longest waits only, from this device's site; none (the mark alone) when this device cannot read them. */
   async #readPulse(): Promise<void> {
-    // A TV (waiting-room display, wall board) reads its own display endpoints only.
-    if (this.#session.session()?.deviceKind === 'display') return;
+    // Counts are for the ED's own devices. A central team's laptop and a TV may not read them, so they never ask.
+    const kind = this.#session.deviceKind();
+    if (kind && !ED_DEVICES.includes(kind)) return;
     if (this.#unavailable) return;
     try {
       this.pulse.set(
@@ -183,7 +186,7 @@ export class SignInPage {
       );
     } catch (err) {
       this.pulse.set(null);
-      // No such endpoint, or no counts for this kind of device (a laptop, a paired screen): stop asking; the mark stays alone.
+      // No such endpoint, or no counts for this kind of device (the kind was not known): stop asking; the mark stays alone.
       if (err instanceof HttpErrorResponse && (err.status === 404 || err.status === 403))
         this.#unavailable = true;
     }
