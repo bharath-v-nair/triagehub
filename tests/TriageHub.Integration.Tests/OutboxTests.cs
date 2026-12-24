@@ -52,6 +52,25 @@ public class OutboxTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Only_a_commit_wakes_a_listening_dispatcher()
+    {
+        await using var listener = new Npgsql.NpgsqlConnection(_database.System);
+        await listener.OpenAsync(Cancel);
+        await using (var listen = new Npgsql.NpgsqlCommand($"listen {Outbox.WakeChannel}", listener))
+        {
+            await listen.ExecuteNonQueryAsync(Cancel);
+        }
+
+        using var failed = await _host.Client.SendAsync(
+            PlatformHost.Write(HttpMethod.Post, "/api/v1/failing-notes", Guid.CreateVersion7(), Seed.Site1, new NoteBody("chest pain", "Synthetic Person")), Cancel);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
+        Assert.False(await listener.WaitAsync(TimeSpan.FromMilliseconds(500), Cancel));
+
+        await AddNotesAsync(Seed.Site1, 1);
+        Assert.True(await listener.WaitAsync(TimeSpan.FromSeconds(10), Cancel));
+    }
+
+    [Fact]
     public async Task The_app_role_can_add_to_the_outbox_but_not_read_or_change_it()
     {
         foreach (var sql in new[] { "select count(*) from platform.outbox", "delete from platform.outbox", "update platform.outbox set attempts = 0" })

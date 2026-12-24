@@ -56,6 +56,7 @@ test.describe('Roles decide permissions (ADR 0022)', () => {
       'Board',
       'Sync',
       'Training',
+      'Timeline',
       'Pilot data',
     ]);
     await rail(page).getByRole('link', { name: 'Triage' }).click();

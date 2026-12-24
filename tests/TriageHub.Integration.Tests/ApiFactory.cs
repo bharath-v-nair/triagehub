@@ -30,6 +30,7 @@ internal sealed class ApiFactory(
             .UseSetting("EhealthSender:Enabled", "false")
             .UseSetting("ResearchCopy:Enabled", "false")
             .UseSetting("Reports:Enabled", "false")
+            .UseSetting("Safety:Enabled", "false")
             .UseSetting("AuditChain:Enabled", "false")
             .UseSetting("Logging:LogLevel:Default", logs is null ? "Error" : "Trace");
         foreach (var (name, value) in settings ?? new Dictionary<string, string>())
