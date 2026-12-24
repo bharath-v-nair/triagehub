@@ -4398,6 +4398,7 @@ components:
         switchedOn: { type: string, format: date, nullable: true }
         facts: { type: array, items: { $ref: '#/components/schemas/ReadinessFact' } }
         decision:
+          type: object
           nullable: true
           description: The newest record
           allOf:
