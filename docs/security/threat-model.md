@@ -85,7 +85,7 @@ Likelihood (L) and impact (I) 1–5; risk = L × I before controls. Status: P1 =
 | V15 Secure Coding and Architecture | Module boundaries; dependency scanning |
 | V16 Security Logging and Error Handling | Audit log, OpenTelemetry, problem details without stack traces; logs kept ≥ 1 year (N36) |
 | V17 WebRTC | Not used |
-A checklist file mapping each L2 requirement id to a test or a "gap" note is produced in Phase 3.
+Every Level 2 requirement with its test, setting or gap: [asvs-5.0-level-2.md](asvs-5.0-level-2.md). The product does not meet Level 2 today; the list says what comes first.
 
 ## 5. VAPT scope (yearly and after major changes, CERT-In Govt Entities §6.1.9)
 Authenticated tests per role, all APIs, site and role boundaries, patient search and exports, session and lock handling, offline queue replay and tampering, display data leakage, dependency and configuration review, KSDC network boundary, backups. Rules of engagement: staging with synthetic data only, KSDC written permission, no destructive DoS, retest of fixes. The certificate format follows KSDC's current procedure (no single national "safe to host" template found).
