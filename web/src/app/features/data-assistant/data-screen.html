@@ -39,18 +39,20 @@
           </button>
         </div>
         <p id="dq-privacy" class="hint">Do not type a patient's name, phone or number.</p>
-        <div class="examples">
-          <h3 id="dq-examples" class="hint">Example questions</h3>
-          <ul aria-labelledby="dq-examples">
-            @for (example of examples; track example) {
-              <li>
-                <button type="button" class="example" data-example (click)="useExample(example)">
-                  {{ example }}
-                </button>
-              </li>
-            }
-          </ul>
-        </div>
+        @if (!draft()) {
+          <div class="examples">
+            <h3 id="dq-examples" class="hint">Example questions</h3>
+            <ul aria-labelledby="dq-examples">
+              @for (example of examples; track example) {
+                <li>
+                  <button type="button" class="example" data-example (click)="useExample(example)">
+                    {{ example }}
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        }
       </form>
 
       <p class="sr-only" role="status">{{ status() }}</p>
