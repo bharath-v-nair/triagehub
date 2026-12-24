@@ -32,6 +32,7 @@ public static class ResearchModule
         QualityEndpoints.Map(api);
         QueryEndpoints.Map(api);
         FreezeEndpoints.Map(api);
+        ResultsEndpoints.Map(api);
         return api;
     }
 }
