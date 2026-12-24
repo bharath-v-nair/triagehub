@@ -29,6 +29,21 @@ public class HistoryTests
     }
 
     [Fact]
+    public void The_study_data_shares_no_patient_or_arrival_with_the_live_demo_data_beside_it()
+    {
+        // At these two times the profiles once drew the same UHID: they used the same random streams.
+        List<SyntheticArrival> Of(string profile, string now) => [.. new Generator(Real, new VitalsPool(Outputs.DefaultSeed, entriesPerCategory: 1), Outputs.DefaultSeed)
+            .Arrivals(Real.Profile(profile), DateTimeOffset.Parse(now, System.Globalization.CultureInfo.InvariantCulture))];
+        var demo = Of("demo", "2026-12-10T17:00+05:30");
+        var study = Of("study", "2026-12-25T09:00+05:30");
+
+        Assert.NotEmpty(demo);
+        Assert.Contains(study, a => a.ArrivedAt >= demo[0].ArrivedAt);
+        Assert.Empty(demo.Select(a => a.Id).Intersect(study.Select(a => a.Id)));
+        Assert.Empty(demo.Select(a => a.Patient.Uhid).OfType<string>().Intersect(study.Select(a => a.Patient.Uhid)));
+    }
+
+    [Fact]
     public void Rollups_cover_each_closed_day_follow_the_schedule_and_are_seeded()
     {
         var days = History.Days(Real, Outputs.DefaultSeed, Today).ToList();

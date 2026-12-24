@@ -3,9 +3,10 @@ using YamlDotNet.RepresentationModel;
 
 namespace TriageHub.Synthetic;
 
-/// <summary>A generation window: whole days ending on <see cref="EndDate"/>, or the last <see cref="Hours"/> before "now".</summary>
+/// <summary>A generation window: whole days ending on <see cref="EndDate"/>, the last <see cref="Hours"/> before "now", or from <see cref="StartDate"/> to yesterday.</summary>
+/// <param name="StartDate">Whole days from this one up to yesterday, whatever "now" is (the study profile); then no Days or Hours.</param>
 /// <param name="History">Also write the stepped-wedge schedule and the daily rollups of the closed trial days (S8).</param>
-public sealed record Profile(string Name, int? Days, int? Hours, double Scale, DateOnly? EndDate, int? Sites, bool History = false);
+public sealed record Profile(string Name, int? Days, int? Hours, double Scale, DateOnly? EndDate, int? Sites, bool History = false, DateOnly? StartDate = null);
 
 /// <summary>
 /// The labelled parameter file (ADR 0008). A number is either a scalar or <c>{ value, label }</c>; a mix is a map of
@@ -47,7 +48,7 @@ public sealed class Parameters
         string? Get(string key) => node.Children.TryGetValue(key, out var v) ? Key(v) : null;
         int? Int(string key) => Get(key) is { } s ? int.Parse(s, CultureInfo.InvariantCulture) : null;
         return new(name, Int("days"), Int("hours"), Parse(node["scale"]), Get("endDate") is { } d ? DateOnly.Parse(d, CultureInfo.InvariantCulture) : null, Int("sites"),
-            Get("history") == "true");
+            Get("history") == "true", Get("startDate") is { } start ? DateOnly.Parse(start, CultureInfo.InvariantCulture) : null);
     }
 
     /// <summary>Every labelled number, as <c>path → label</c>, in file order.</summary>

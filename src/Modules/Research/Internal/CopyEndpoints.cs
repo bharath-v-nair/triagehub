@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -12,23 +13,39 @@ internal static class ResearchAccess
 {
     public static bool IsResearcher(this RequestSession session) => session.IsCentral && (session.InRole("Analyst") || session.InRole("Biostatistician"));
 
-    public static IResult Forbidden() =>
-        Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Research data is for the data analyst and the biostatistician");
+    /// <summary>The refusal for a person who is not a researcher, or on a server without the read-only role's connection; else null.</summary>
+    public static IResult? Refusal(this RequestSession session, DatabaseConnections connections) =>
+        !session.IsResearcher() ? Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Research data is for the data analyst and the biostatistician")
+        : !connections.HasAnalyst ? Problems.Result(StatusCodes.Status503ServiceUnavailable, "not_available", "Research data is not available on this server. The rest of TriageHub works as usual.")
+        : null;
+
+    /// <summary>One read of the copy; see <see cref="ReadCopyAsync{T}(DatabaseConnections, Func{CopySnapshot, Task{T}}, CancellationToken)"/>.</summary>
+    public static Task<List<T>> ReadCopyAsync<T>(this DatabaseConnections connections, string sql, Func<NpgsqlDataReader, T> row, CancellationToken cancel,
+        params object[] values) => connections.ReadCopyAsync(copy => copy.RowsAsync(sql, row, cancel, values), cancel);
 
     /// <summary>
-    /// A read of the copy as the read-only role of ADR 0032, for all sites. That role has no right to a name or a clinical
-    /// table under this scope, so a mistake in a query cannot show one.
+    /// Reads of the copy as the read-only role of ADR 0032, for all sites. That role has no right to a name or a clinical
+    /// table under this scope, so a mistake in a query cannot show one. All reads see one state of the copy, also when a refresh
+    /// commits between them.
     /// </summary>
-    public static async Task<List<T>> ReadCopyAsync<T>(this DatabaseConnections connections, string sql, Func<NpgsqlDataReader, T> row, CancellationToken cancel,
-        params object[] values)
+    public static async Task<T> ReadCopyAsync<T>(this DatabaseConnections connections, Func<CopySnapshot, Task<T>> read, CancellationToken cancel)
     {
         await using var connection = await connections.Analyst.OpenConnectionAsync(cancel);
-        await using var transaction = await connection.BeginTransactionAsync(cancel);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancel);
         await using (var scope = new NpgsqlCommand("select set_config('app.scope', 'all', true)", connection, transaction))
         {
             await scope.ExecuteNonQueryAsync(cancel);
         }
 
+        return await read(new CopySnapshot(connection, transaction));
+    }
+}
+
+/// <summary>One state of the reporting copy, open for several reads.</summary>
+internal sealed class CopySnapshot(NpgsqlConnection connection, NpgsqlTransaction transaction)
+{
+    public async Task<List<T>> RowsAsync<T>(string sql, Func<NpgsqlDataReader, T> row, CancellationToken cancel, params object[] values)
+    {
         await using var command = new NpgsqlCommand(sql, connection, transaction);
         foreach (var value in values)
         {
@@ -60,14 +77,14 @@ internal static class CopyEndpoints
     }
 
     private static async Task<IResult> StateAsync(RequestSession session, ReportingCopy copy, DatabaseConnections connections, CancellationToken cancel) =>
-        session.IsResearcher() ? TypedResults.Ok(await DescribeAsync(copy, connections, cancel)) : ResearchAccess.Forbidden();
+        session.Refusal(connections) ?? TypedResults.Ok(await DescribeAsync(copy, connections, cancel));
 
     private static async Task<IResult> RefreshAsync(RequestSession session, RequestActor actor, ReportingCopy copy, DatabaseConnections connections,
         CancellationToken cancel)
     {
-        if (!session.IsResearcher())
+        if (session.Refusal(connections) is { } refusal)
         {
-            return ResearchAccess.Forbidden();
+            return refusal;
         }
 
         // Most refreshes finish while the person waits. A longer one goes on, and the screen reads the state until it is done.
