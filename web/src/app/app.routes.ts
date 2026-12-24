@@ -60,6 +60,13 @@ export const routes: Routes = [
       import('./features/wall-board/wall-board-screen').then((m) => m.WallBoardScreen),
   },
   {
+    path: 'hospital',
+    title: 'Hospital today',
+    canMatch: [roleGuard(ROUTE_ROLES.hospital)],
+    loadComponent: () =>
+      import('./features/hospital/hospital-screen').then((m) => m.HospitalScreen),
+  },
+  {
     path: 'ops',
     title: 'Live ops',
     canMatch: [roleGuard(ROUTE_ROLES.ops)],

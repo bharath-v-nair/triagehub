@@ -3010,6 +3010,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hospital/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The hospital's ED now and today (S9)
+         * @description For the hospital manager, own hospital only. Counts and minutes, no patients. A wait is measured from arrival against the more urgent of the zone given and the zone of the rules. `figures` is by the zone of the first triage, over everyone who arrived today.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Counts now, today's figures, and arrivals by hour against a typical day */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HospitalToday"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/overview/sites": {
         parameters: {
             query?: never;
@@ -5242,6 +5282,91 @@ export interface components {
                 endsOn: string;
             }[];
             sites: components["schemas"]["SiteOverview"][];
+        };
+        /** @description Waits against the target. `waiting` is neither met nor missed yet; leaving before the wait ended counts as `over`. */
+        WaitFigure: {
+            within: number;
+            over: number;
+            waiting: number;
+            /** @description Of the waits that ended; null when there is none */
+            medianMinutes: number | null;
+        };
+        SiteFigures: {
+            arrivals: number;
+            triaged: number;
+            broughtDead: number;
+            /** @description Left without being seen */
+            lwbs: number;
+            triage: components["schemas"]["WaitFigure"];
+            zones: {
+                /** @enum {string} */
+                zone: "red" | "yellow" | "green";
+                arrivals: number;
+                targetMinutes: number;
+                doctor: components["schemas"]["WaitFigure"];
+            }[];
+            /** @description Count per disposition kind */
+            dispositions: {
+                [key: string]: number;
+            };
+        };
+        HospitalToday: {
+            /** Format: date-time */
+            asOf: string;
+            /**
+             * Format: date
+             * @description The IST day
+             */
+            today: string;
+            siteCode: string;
+            siteName: string;
+            targets: {
+                triageMinutes: number;
+                red: number;
+                yellow: number;
+                green: number;
+                /** @description True until the trial protocol sets the targets */
+                provisional: boolean;
+            };
+            now: {
+                /** @description Patients in the ED, without the two groups counted apart below */
+                open: number;
+                zones: {
+                    /**
+                     * @description none = not triaged yet
+                     * @enum {string}
+                     */
+                    zone: "none" | "red" | "yellow" | "green";
+                    here: number;
+                    /** @description Waiting for a doctor; for `none`, waiting for triage */
+                    waiting: number;
+                    overTarget: number;
+                    longestWaitMinutes: number | null;
+                    targetMinutes: number;
+                }[];
+                retriageOverdue: number;
+                /** @description Admitted, still in the ED */
+                waitingForBed: number;
+                longestBedWaitMinutes: number | null;
+                awaitingDeathConfirmation: number;
+                /** @description No decision after 24 h; probably left (ADR 0024) */
+                openOver24h: number;
+            };
+            figures: components["schemas"]["SiteFigures"];
+            arrivals: {
+                soFar: number;
+                /** @description Null when there is too little history */
+                typicalSoFar: number | null;
+                typicalPerDay: number | null;
+                /** @description Closed days behind the level */
+                typicalDays: number | null;
+                hours: {
+                    hour: number;
+                    /** @description Null for an hour that has not come */
+                    count: number | null;
+                    typical: number | null;
+                }[];
+            };
         };
         SiteOverview: {
             /** Format: uuid */

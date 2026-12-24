@@ -1,0 +1,214 @@
+@if (data(); as d) {
+  @let h = head()!;
+  <section class="head" [attr.data-tone]="h.tone" aria-labelledby="ho-head">
+    <span class="glyph" aria-hidden="true"
+      ><svg [thIcon]="h.tone === 'ok' ? 'check' : 'alert'"></svg
+    ></span>
+    <div class="min-w-0">
+      <h2 id="ho-head">{{ h.title }}</h2>
+      <p>{{ h.detail }}</p>
+    </div>
+    <p class="updated" role="status">
+      <b>{{ d.siteCode }}</b>
+      @if (state() === 'error') {
+        <span class="stale">Could not refresh · showing {{ updated() }}</span>
+      } @else {
+        <span>Updated {{ updated() }} · every minute</span>
+      }
+    </p>
+  </section>
+
+  <section class="card" aria-labelledby="ho-now">
+    <header>
+      <h3 id="ho-now">In the ED now</h3>
+      <p class="hint">{{ d.now.open }} patients</p>
+    </header>
+    <ul class="zones">
+      @for (z of d.now.zones; track z.zone) {
+        <li [attr.data-over]="z.overTarget > 0">
+          <th-zone-chip [zone]="z.zone === 'none' ? null : z.zone" />
+          <p class="big num">{{ z.here }}</p>
+          <p>
+            @if (z.waiting) {
+              {{ z.waiting }} waiting for {{ z.zone === 'none' ? 'triage' : 'a doctor' }}, longest
+              {{ duration(z.longestWaitMinutes ?? 0) }}
+            } @else {
+              Nobody waiting for {{ z.zone === 'none' ? 'triage' : 'a doctor' }}
+            }
+          </p>
+          <p class="over">
+            @if (z.overTarget) {
+              <svg thIcon="alert" aria-hidden="true"></svg>{{ z.overTarget }} over
+              {{ z.targetMinutes }} min
+            } @else {
+              <span class="hint">Target {{ z.targetMinutes }} min</span>
+            }
+          </p>
+        </li>
+      }
+    </ul>
+    <dl class="also">
+      <div>
+        <dt>Re-triage overdue</dt>
+        <dd class="num">{{ d.now.retriageOverdue }}</dd>
+      </div>
+      <div>
+        <dt>Waiting for a bed</dt>
+        <dd>
+          <span class="num">{{ d.now.waitingForBed }}</span>
+          @if (d.now.longestBedWaitMinutes !== null) {
+            <small>longest {{ duration(d.now.longestBedWaitMinutes) }}</small>
+          }
+        </dd>
+      </div>
+      @if (d.now.awaitingDeathConfirmation) {
+        <div>
+          <dt>No signs of life, doctor to confirm</dt>
+          <dd class="num">{{ d.now.awaitingDeathConfirmation }}</dd>
+        </div>
+      }
+      <div>
+        <dt>Open over 24 h, check if still here</dt>
+        <dd class="num">{{ d.now.openOver24h }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  <div class="two">
+    <section class="card" aria-labelledby="ho-hours">
+      <header>
+        <h3 id="ho-hours">Arrivals by hour today</h3>
+        <p class="hint">{{ usual() }}</p>
+      </header>
+      <p class="sum">
+        <span class="big num">{{ d.arrivals.soFar }}</span> so far
+        @if (d.arrivals.typicalSoFar !== null) {
+          <span class="hint">usually {{ d.arrivals.typicalSoFar | number: '1.0-0' }} by now</span>
+        }
+      </p>
+      <svg
+        class="hours"
+        [attr.viewBox]="'0 0 ' + W + ' ' + (H + 22)"
+        role="img"
+        [attr.aria-label]="'Arrivals by hour today: ' + d.arrivals.soFar + ' so far. ' + usual()"
+      >
+        <line x1="0" [attr.y1]="H" [attr.x2]="W" [attr.y2]="H" class="axis" />
+        @for (b of chart().bars; track b.hour) {
+          <rect [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" rx="2" />
+        }
+        @if (chart().typical; as line) {
+          <path [attr.d]="line" class="typical" />
+        }
+        @for (t of [0, 6, 12, 18]; track t) {
+          <text [attr.x]="(t * W) / 24" [attr.y]="H + 17">{{ t }}:00</text>
+        }
+      </svg>
+      <p class="legend">
+        <span class="key today"></span>Today
+        @if (chart().typical) {
+          <span class="key usual"></span>Typical day, from the last {{ d.arrivals.typicalDays }}
+          closed days
+        }
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="ho-out">
+      <header>
+        <h3 id="ho-out">Outcomes of today's arrivals</h3>
+      </header>
+      @if (outcomes().length) {
+        <ul class="bars">
+          @for (o of outcomes(); track o.kind) {
+            <li>
+              <span>{{ o.label }}</span
+              ><span class="num">{{ o.count }}</span>
+              <span class="track" aria-hidden="true"><i [style.width.%]="o.pct"></i></span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="hint">No doctor's decision yet today.</p>
+      }
+      <p class="lwbs">
+        <span class="big num">{{ d.figures.lwbs }}</span> left without being seen by a doctor
+      </p>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="ho-waits">
+    <header>
+      <h3 id="ho-waits">Today's waits against the targets</h3>
+      @if (d.targets.provisional) {
+        <p class="hint">Targets are provisional until the trial's protocol sets them</p>
+      }
+    </header>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Wait from arrival</th>
+            <th scope="col" class="r">Target</th>
+            <th scope="col" class="r">Median</th>
+            <th scope="col">Within target</th>
+            <th scope="col" class="r">Over</th>
+            <th scope="col" class="r">Still waiting</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (w of waits(); track w.zone) {
+            <tr>
+              <th scope="row">
+                @if (w.zone) {
+                  <th-zone-chip [zone]="w.zone" size="sm" /> to a doctor
+                } @else {
+                  To triage
+                }
+              </th>
+              <td class="r num">{{ w.target }} min</td>
+              <td class="r num">
+                {{ w.wait.medianMinutes === null ? '–' : duration(w.wait.medianMinutes) }}
+              </td>
+              <td>
+                @if (w.met !== null) {
+                  <span class="met"
+                    ><span class="track" aria-hidden="true"><i [style.width.%]="w.met"></i></span
+                    ><span class="num">{{ w.met }}%</span
+                    ><small>{{ w.wait.within }} of {{ w.wait.within + w.wait.over }}</small></span
+                  >
+                } @else {
+                  –
+                }
+              </td>
+              <td class="r num">{{ w.wait.over }}</td>
+              <td class="r num">{{ w.wait.waiting }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">
+      By the zone of the first triage. When the rules said a more urgent zone, its target counts. A
+      patient who left before being seen counts as over.
+    </p>
+  </section>
+} @else {
+  @switch (state()) {
+    @case ('loading') {
+      <p class="hint" role="status">Loading the hospital's figures…</p>
+    }
+    @case ('forbidden') {
+      <p class="alert" data-tone="warning" role="alert">
+        This screen is for the hospital's manager. Sign in with that account.
+      </p>
+    }
+    @default {
+      <div class="alert" data-tone="warning" role="alert">
+        <div>
+          <div class="alert-title">The figures did not load</div>
+          The boards are not affected. This screen tries again every minute.
+          <button type="button" class="btn" (click)="refresh()">Try now</button>
+        </div>
+      </div>
+    }
+  }
+}

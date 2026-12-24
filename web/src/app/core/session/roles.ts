@@ -16,7 +16,8 @@ const HOME: readonly { roles: readonly string[]; path: string }[] = [
     ],
     path: '/overview',
   },
-  { roles: ['Admin', 'HospitalManager'], path: '/ops' },
+  { roles: ['HospitalManager'], path: '/hospital' },
+  { roles: ['Admin'], path: '/ops' },
 ];
 
 const ROLE_LABELS: Record<string, string> = {
@@ -84,6 +85,8 @@ export const ROUTE_ROLES = {
   board: ['Nurse', 'Doctor'],
   // Sync status and conflicts (S19, ADR 0037): everyone whose device keeps work.
   sync: ['DEO', 'Nurse', 'Doctor'],
+  // The hospital dashboard (S9, ADR 0039): the manager's own hospital.
+  hospital: ['HospitalManager'],
   ops: ['Admin', 'HospitalManager'],
   overview: [
     'PI',
@@ -192,6 +195,7 @@ export const RAIL: readonly {
   { path: 'triage', label: 'Triage', icon: 'activity' },
   { path: 'board', label: 'Board', icon: 'stethoscope' },
   { path: 'sync', label: 'Sync', icon: 'sync' },
+  { path: 'hospital', label: 'Hospital', icon: 'chart' },
   { path: 'ops', label: 'Live ops', icon: 'gauge' },
   { path: 'overview', label: 'Overview', icon: 'chart' },
   { path: 'trial', label: 'Trial control', icon: 'columns' },

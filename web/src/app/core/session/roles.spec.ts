@@ -25,7 +25,7 @@ describe('role routing', () => {
     [['DEO'], '/registration'],
     [['Doctor'], '/board'],
     [['PI'], '/overview'],
-    [['HospitalManager'], '/ops'],
+    [['HospitalManager'], '/hospital'],
     [['Admin'], '/ops'],
   ])('%j lands on %s', (roles, path) => {
     expect(homeFor(staff(roles))).toBe(path);
@@ -174,7 +174,7 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
     [['Nurse'], ['Triage', 'Board', 'Sync']],
     [['Doctor'], ['Triage', 'Board', 'Sync', 'Pilot data']],
     [['Admin'], ['Live ops', 'Overview', 'Setup', 'Pilot data']],
-    [['HospitalManager'], ['Live ops', 'Data queries']],
+    [['HospitalManager'], ['Hospital', 'Live ops', 'Data queries']],
     [['Coordinator'], ['Overview', 'Trial control']],
     [['Analyst'], ['Overview', 'Data checks', 'Data freezes']],
     [['Biostatistician'], ['Overview', 'Trial control', 'Data checks', 'Data freezes']],
