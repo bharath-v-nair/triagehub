@@ -19,20 +19,23 @@ internal static class Secrets
 
     public static string NewTotpSecret() => Base32Encode(RandomNumberGenerator.GetBytes(20));
 
-    /// <summary>RFC 6238 (HMAC-SHA1, 30 s steps, 6 digits), accepting the previous and next step for clock drift.</summary>
-    public static bool VerifyTotp(string secret, string? code, DateTimeOffset now)
+    /// <summary>RFC 6238 (HMAC-SHA1, 30 s steps, 6 digits), accepting the previous and next step for clock drift. Returns the step of the code, or null when it is wrong.</summary>
+    public static long? TotpStep(string secret, string? code, DateTimeOffset now)
     {
         if (code is not { Length: 6 } || !code.All(char.IsAsciiDigit) || Base32Decode(secret) is not { } key)
         {
-            return false;
+            return null;
         }
 
         var step = now.ToUnixTimeSeconds() / 30;
-        var matched = false;
+        long? matched = null;
         for (var offset = -1; offset <= 1; offset++)
         {
             // Compare every step so the time taken does not show which one matched.
-            matched |= CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(TotpCode(key, step + offset)), Encoding.ASCII.GetBytes(code));
+            if (CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(TotpCode(key, step + offset)), Encoding.ASCII.GetBytes(code)))
+            {
+                matched = step + offset;
+            }
         }
 
         return matched;

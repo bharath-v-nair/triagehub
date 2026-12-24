@@ -270,7 +270,9 @@ test.describe('S2 registration', () => {
     await page.getByRole('button', { name: 'Retry' }).click();
     await expect(page.getByText('eHealth did not answer')).toHaveCount(0);
     await expect(page.getByRole('option', { name: /Synthetic Rajan/ })).toBeVisible();
-    expect(api.sent('GET', '/patients/search')).toHaveLength(2);
+    const searches = api.sent('POST', '/patients/search');
+    expect(searches).toHaveLength(2);
+    expect((searches[0].body as { q: string }).q).toBeTruthy();
   });
 
   test('Esc closes the F4 dialog without registering', async ({ page }) => {
@@ -356,7 +358,7 @@ test.describe('S2 registration', () => {
 
   test('a failed search says so and never reads as "no match"', async ({ page }) => {
     const api = await fakeApiFor(page, 'DEO');
-    api.answers.set('GET /patients/search', () => ({ status: 500, body: { status: 500 } }));
+    api.answers.set('POST /patients/search', () => ({ status: 500, body: { status: 500 } }));
     await signIn(page);
     await search(page).fill('Meera');
     await expect(page.getByText('Search failed')).toBeVisible();

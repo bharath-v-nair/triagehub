@@ -122,6 +122,9 @@ internal static class DevEndpoints
         TimeProvider time, IdentityDbContext db, AuditWriter audit, IIdGenerator ids, HttpContext http, CancellationToken cancel) =>
         SignInCoreAsync(body, UserNames.Keys, currentDevice, tx, actor, work, rules, time, db, audit, ids, http, cancel);
 
+    // Everyone knows this PIN, so one hash per process is enough, and a visitor of the small demo server does not wait for it.
+    private static readonly Lazy<string> DevPinHash = new(() => SessionEndpoints.HashPin("dev", DevPin));
+
     /// <summary>The sign-in both the dev page and the hosted demo page use; <paramref name="allowedRoles"/> is what the caller's page offers.</summary>
     internal static async Task<IResult> SignInCoreAsync(
         DevSignInRequest body, IReadOnlyCollection<string> allowedRoles, CurrentDevice currentDevice, RequestTransaction tx, RequestActor actor, SystemWork work, SessionRules rules,
@@ -143,7 +146,7 @@ internal static class DevEndpoints
         }
 
         var central = roles.Any(r => r.SiteId is null);
-        var dto = await SessionEndpoints.StartShiftAsync(staff!, roles, device, central ? null : SessionEndpoints.HashPin(staff!.UserName, DevPin), null, db, actor, audit, ids, rules, now, http, cancel);
+        var dto = await SessionEndpoints.StartShiftAsync(staff!, roles, device, central ? null : DevPinHash.Value, null, db, actor, audit, ids, rules, now, http, cancel);
         return TypedResults.Created("/api/v1/session", dto);
     }
 

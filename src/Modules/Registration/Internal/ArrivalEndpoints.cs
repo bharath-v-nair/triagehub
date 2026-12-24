@@ -239,7 +239,6 @@ internal static partial class ArrivalEndpoints
             return Problems.Result(StatusCodes.Status404NotFound, "not_found", "Arrival not found");
         }
 
-        http.Response.Headers.CacheControl = "no-store";
         return TypedResults.Content(SlipPage.Render(arrival.Token, arrival.ArrivedAt), "text/html; charset=utf-8");
     }
 

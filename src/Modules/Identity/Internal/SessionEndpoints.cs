@@ -33,7 +33,7 @@ internal sealed record ScreenSessionDto(string[] Roles, Guid SiteId, string Devi
 /// </summary>
 internal static partial class SessionEndpoints
 {
-    private static readonly PasswordHasher<string> Hasher = new();
+    private static readonly PasswordHasher<string> Hasher = Passwords.Hasher;
     private static readonly string DummyHash = Hasher.HashPassword("staff", "not-a-real-password");
 
     /// <summary>The device PIN hash a shift keeps; shared with the Development quick sign-in.</summary>
@@ -88,11 +88,21 @@ internal static partial class SessionEndpoints
         }
 
         var staff = await work.RunAsync((_, t) => Lookups.FindStaffByUserNameAsync(t, body.UserName, now, cancel), null, cancel);
-        var (failure, roles) = Check(staff, body, device, now);
+        var (failure, roles, codeStep, oldHash) = Check(staff, body, device, now);
+        if (failure is null && codeStep is { } step && !await work.RunAsync((_, t) => UseCodeAsync(t, staff!, step, cancel), null, cancel))
+        {
+            failure = "totp_used";
+        }
+
         if (failure is not null)
         {
             await audit.WriteAsync([new AuditEntry("session.sign_in_failed", "identity.device", device.Id.ToString(), device.SiteId, null, new JsonObject { ["reason"] = failure })], cancel);
             return Problems.Result(StatusCodes.Status401Unauthorized, "sign_in_failed", "User name, password or code not accepted");
+        }
+
+        if (oldHash)
+        {
+            await work.RunAsync((_, t) => RehashAsync(t, staff!, body.Password, cancel), null, cancel);
         }
 
         var central = roles.Any(r => r.SiteId is null);
@@ -142,35 +152,56 @@ internal static partial class SessionEndpoints
             CareAreas.Effective(device.CareAreas), rules.TemperatureUnit(device.SiteId), roles.Any(r => r.SiteId is null));
     }
 
-    private static (string? Failure, IReadOnlyList<RoleInfo> Roles) Check(StaffInfo? staff, SignInRequest body, DeviceInfo device, DateTimeOffset now)
+    /// <summary>
+    /// Spends a one-time code (ASVS 6.5.1): true for the first sign-in with this time step or a later one. The row lock of the
+    /// update puts two requests of the same moment in order. In its own transaction, so a code stays spent when the rest fails.
+    /// </summary>
+    private static async Task<bool> UseCodeAsync(RequestTransaction t, StaffInfo staff, long step, CancellationToken cancel)
+    {
+        await using var use = t.CreateCommand(
+            "update identity.staff set totp_step = $2 where id = $1 and totp_secret = $3 and (totp_step is null or totp_step < $2)", staff.Id, step, staff.TotpSecret!);
+        return await use.ExecuteNonQueryAsync(cancel) == 1;
+    }
+
+    /// <summary>Stores the password just typed with today's rounds, unless an admin has set another one since it was read.</summary>
+    private static async Task<int> RehashAsync(RequestTransaction t, StaffInfo staff, string password, CancellationToken cancel)
+    {
+        await using var update = t.CreateCommand(
+            "update identity.staff set password_hash = $2 where id = $1 and password_hash = $3", staff.Id, Hasher.HashPassword(staff.UserName, password), staff.PasswordHash!);
+        return await update.ExecuteNonQueryAsync(cancel);
+    }
+
+    private static (string? Failure, IReadOnlyList<RoleInfo> Roles, long? CodeStep, bool OldHash) Check(StaffInfo? staff, SignInRequest body, DeviceInfo device, DateTimeOffset now)
     {
         // Always spend the same hashing time, so an unknown user costs what a wrong password costs.
-        var verified = Hasher.VerifyHashedPassword(staff?.UserName ?? "staff", staff?.PasswordHash ?? DummyHash, body.Password!) != PasswordVerificationResult.Failed;
-        if (staff is not { IsActive: true } || staff.PasswordHash is null || !verified)
+        var verified = Hasher.VerifyHashedPassword(staff?.UserName ?? "staff", staff?.PasswordHash ?? DummyHash, body.Password!);
+        if (staff is not { IsActive: true } || staff.PasswordHash is null || verified == PasswordVerificationResult.Failed)
         {
-            return ("bad_credentials", []);
+            return ("bad_credentials", [], null, false);
         }
 
         var roles = staff.EligibleOn(device);
         if (roles.Count == 0)
         {
-            return ("no_role", []);
+            return ("no_role", [], null, false);
         }
 
+        long? codeStep = null;
         if (roles.Any(r => r.SiteId is null))
         {
             if (staff.TotpSecret is null)
             {
-                return ("totp_not_enrolled", []);
+                return ("totp_not_enrolled", [], null, false);
             }
 
-            if (!Secrets.VerifyTotp(staff.TotpSecret, body.Totp, now))
+            codeStep = Secrets.TotpStep(staff.TotpSecret, body.Totp, now);
+            if (codeStep is null)
             {
-                return ("bad_totp", []);
+                return ("bad_totp", [], null, false);
             }
         }
 
-        return (null, roles);
+        return (null, roles, codeStep, verified == PasswordVerificationResult.SuccessRehashNeeded);
     }
 
     private static async Task<IResult> ResumeAsync(

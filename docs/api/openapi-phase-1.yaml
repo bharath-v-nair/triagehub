@@ -490,11 +490,21 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
 
   /patients/search:
-    get:
+    post:
       tags: [Registration]
-      summary: Search patients by UHID, name or phone (local + eHealth adapter); no match → register with "UHID pending" (ADR 0017)
+      summary: Search patients by UHID, name or phone (local + eHealth adapter); no match → register with "UHID pending" (ADR 0017). Reads only; the text is in the body, never in the address
       parameters:
-        - { name: q, in: query, required: true, schema: { type: string, minLength: 3 } }
+        - $ref: '#/components/parameters/UserActivity'
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [q]
+              properties:
+                q: { type: string, minLength: 3, maxLength: 100, description: A name, a UHID or a phone number }
       responses:
         '200':
           content:

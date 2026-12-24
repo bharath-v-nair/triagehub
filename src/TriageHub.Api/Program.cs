@@ -6,12 +6,14 @@ using TriageHub.Modules.Ops;
 
 var builder = WebApplication.CreateBuilder(args);
 
+DefaultPasswords.Refuse(builder.Configuration, builder.Environment);
 builder.AddTelemetry();
 builder.Services.AddPersistence(builder.Configuration).AddPlatform(builder.Configuration);
 builder.Services.AddModules(builder.Configuration).AddLiveHub();
 
 var app = builder.Build();
 
+app.UseNoStore();
 app.UseRequestStats();
 app.UsePlatformErrors();
 app.UseTraceparentResponseHeader();

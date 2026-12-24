@@ -236,10 +236,12 @@ public sealed class ReportingCopyTests(ReportingCopyTests.Environment env) : ICl
     [Theory]
     [InlineData("Analyst", "/api/v1/board")]
     [InlineData("Biostatistician", "/api/v1/board")]
-    [InlineData("Analyst", "/api/v1/patients/search?name=Anu")]
-    [InlineData("Biostatistician", "/api/v1/patients/search?name=Anu")]
-    public async Task A_researcher_cannot_open_a_patient_screen(string role, string path) =>
-        Assert.Equal(HttpStatusCode.Forbidden, (await (await SignedInAsync(role, null)).GetAsync(path)).StatusCode);
+    public async Task A_researcher_cannot_open_a_patient_screen(string role, string path)
+    {
+        var browser = await SignedInAsync(role, null);
+        Assert.Equal(HttpStatusCode.Forbidden, (await browser.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await browser.PostAsync("/api/v1/patients/search", new { q = "Anu" })).StatusCode);
+    }
 
     [Fact]
     public async Task The_read_only_role_reads_the_copy_for_all_sites_and_nothing_behind_it()

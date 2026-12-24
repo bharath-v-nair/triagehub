@@ -385,7 +385,7 @@ public sealed partial class RegistrationTests(SessionEnvironment env) : IClassFi
         System.Diagnostics.ActivitySource.AddActivityListener(listener);
         var (desk, _) = await DeskAsync(env);
 
-        await desk.GetAsync("/api/v1/patients/search?q=Zztracecheck");
+        await desk.GetAsync("/api/v1/board?q=Zztracecheck");
 
         Assert.DoesNotContain(tags, t => t.Contains("Zztracecheck", StringComparison.Ordinal));
         Assert.Contains("url.query=[redacted]", tags);
@@ -401,8 +401,8 @@ public sealed partial class RegistrationTests(SessionEnvironment env) : IClassFi
         var uhid = $"SYN-L-{Random.Shared.Next(100000, 999999)}";
 
         await PostAsync(desk, "/api/v1/arrivals", Register(newPatient: Known(name, "00000 77123", "Synthetic Lane 77", uhid)));
-        await desk.GetAsync($"/api/v1/patients/search?q={name}");
-        await desk.GetAsync($"/api/v1/patients/search?q={uhid}");
+        await desk.PostAsync("/api/v1/patients/search", new { q = name });
+        await desk.PostAsync("/api/v1/patients/search", new { q = uhid });
 
         foreach (var secret in new[] { name, "77123", "Synthetic Lane 77", uhid })
         {
