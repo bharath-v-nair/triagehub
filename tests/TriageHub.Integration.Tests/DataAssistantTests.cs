@@ -171,6 +171,25 @@ public sealed class DataAssistantTests(PilotBDatabase pilot) : IClassFixture<Pil
     }
 
     [Fact]
+    public async Task The_pilots_own_database_is_read_when_it_is_set_and_the_analysts_otherwise()
+    {
+        async Task<DataReport> ReportAsync(string analyst, string? own)
+        {
+            await using var api = new ApiFactory(pilot.Database.App, pilot.Database.System,
+                settings: new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["ConnectionStrings:Pilot"] = own ?? "" },
+                analystConnectionString: analyst);
+            return await WithAsync(api, a => a.ReportAsync(NewCaller(), 12, Cancel));
+        }
+
+        Assert.Equal(DataOutcomes.Ran, (await ReportAsync(ApiFactory.UnreachableDatabase, pilot.Database.Analyst)).Outcome);
+        Assert.Equal(DataOutcomes.Ran, (await ReportAsync(pilot.Database.Analyst, null)).Outcome);
+        var notThere = new NpgsqlConnectionStringBuilder(pilot.Database.Analyst) { Database = "not_there" }.ConnectionString;
+        // Set but not there yet (the hosted demo's first minutes): it says so, and never shows the other database's rows.
+        var early = await ReportAsync(pilot.Database.Analyst, notThere);
+        Assert.Equal((DataOutcomes.Unavailable, DataMessages.NotReady), (early.Outcome, early.Message));
+    }
+
+    [Fact]
     public async Task Live_ai_without_a_key_starts_with_ai_off_and_a_log_line()
     {
         var logs = new LogCapture();
