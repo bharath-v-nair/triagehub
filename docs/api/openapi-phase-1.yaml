@@ -1392,6 +1392,75 @@ paths:
               schema: { $ref: '#/components/schemas/HospitalToday' }
           description: Counts now, today's figures, and arrivals by hour against a typical day
         '403': { $ref: '#/components/responses/Problem' }
+  /reports:
+    get:
+      tags: [Reporting]
+      summary: The reports inbox (S16)
+      description: >-
+        The last revision of each period, newest first. A hospital manager gets the own hospital's reports; the coordinator and the PI get
+        all, and the funder's. `more` says that older ones were left out.
+      parameters:
+        - { name: kind, in: query, required: false, schema: { $ref: '#/components/schemas/ReportKind' } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportList' }
+          description: At most 200 reports
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /reports/{reportId}:
+    parameters:
+      - { name: reportId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Reporting]
+      summary: One stored report (S16)
+      description: The stored content is checked against its SHA-256 first. When they differ the answer is 409 report_changed, without the content.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+          description: The report, its revisions, and who opened or forwarded it
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /reports/{reportId}/opened:
+    parameters:
+      - { name: reportId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Reporting]
+      summary: Mark a report as opened by this person
+      description: Counts once per person, so it needs no idempotency key.
+      parameters:
+        - $ref: '#/components/parameters/Xsrf'
+      responses:
+        '204': { description: Marked }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /reports/{reportId}/forwarded:
+    parameters:
+      - { name: reportId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Reporting]
+      summary: Record that this person has forwarded a report
+      description: TriageHub sends nothing itself. Counts once per person and recipient, so it needs no idempotency key.
+      parameters:
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipient]
+              properties:
+                recipient: { $ref: '#/components/schemas/ReportRecipient' }
+      responses:
+        '204': { description: Recorded }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /overview/sites:
     get:
       tags: [Trial]
@@ -2800,6 +2869,114 @@ components:
           type: object
           description: Count per disposition kind
           additionalProperties: { type: integer }
+    ReportKind: { type: string, enum: [daily, weekly, monthly, funder] }
+    ReportRecipient: { type: string, enum: [dhs, dme, institution, funder], description: 'Directorate of Health Services, Directorate of Medical Education, the hospital itself, or the study funder' }
+    ReportList:
+      type: object
+      required: [more, reports]
+      properties:
+        more: { type: boolean }
+        reports:
+          type: array
+          items:
+            type: object
+            required: [id, kind, siteCode, from, to, revision, createdAt, status]
+            properties:
+              id: { type: string, format: uuid }
+              kind: { $ref: '#/components/schemas/ReportKind' }
+              siteCode: { type: string, nullable: true, description: Null for the funder report }
+              from: { type: string, format: date }
+              to: { type: string, format: date }
+              revision: { type: integer }
+              createdAt: { type: string, format: date-time }
+              status: { type: string, enum: [new, opened, forwarded] }
+    Report:
+      type: object
+      required: [id, kind, siteCode, from, to, revision, createdAt, sha256, content, revisions, events]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/ReportKind' }
+        siteCode: { type: string, nullable: true }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        revision: { type: integer }
+        createdAt: { type: string, format: date-time }
+        sha256: { type: string }
+        content:
+          description: FunderReport when the kind is funder, else SiteReport
+          oneOf:
+            - $ref: '#/components/schemas/SiteReport'
+            - $ref: '#/components/schemas/FunderReport'
+        revisions:
+          type: array
+          items:
+            type: object
+            required: [id, revision, createdAt]
+            properties:
+              id: { type: string, format: uuid }
+              revision: { type: integer }
+              createdAt: { type: string, format: date-time }
+        events:
+          type: array
+          items:
+            type: object
+            required: [kind, recipient, person, at]
+            properties:
+              kind: { type: string, enum: [opened, forwarded] }
+              recipient: { type: string, nullable: true, enum: [dhs, dme, institution, funder] }
+              person: { type: string }
+              at: { type: string, format: date-time }
+    SiteReport:
+      type: object
+      required: [layout, siteCode, siteName, arrivals, days, figures, stayedOver24h, retriage, triageTargetMinutes]
+      properties:
+        layout: { type: integer }
+        siteCode: { type: string }
+        siteName: { type: string }
+        arrivals: { type: integer, description: 'All arrivals of the period; `figures.arrivals` is how many of them have a record to count from' }
+        days:
+          type: array
+          items:
+            type: object
+            required: [day, arrivals]
+            properties:
+              day: { type: string, format: date }
+              arrivals: { type: integer }
+        figures: { $ref: '#/components/schemas/SiteFigures' }
+        stayedOver24h: { type: integer }
+        retriage:
+          type: object
+          nullable: true
+          description: Null unless every day of the period has the count
+          required: [due, onTime]
+          properties:
+            due: { type: integer }
+            onTime: { type: integer }
+        triageTargetMinutes: { type: integer }
+    FunderReport:
+      type: object
+      required: [layout, arrivals, arrivalsToDate, days, sites]
+      properties:
+        layout: { type: integer }
+        arrivals: { type: integer }
+        arrivalsToDate: { type: integer }
+        days: { type: integer }
+        sites:
+          type: array
+          items:
+            type: object
+            required: [siteCode, siteName, plannedSwitch, planNow, switched, arrivals, arrivalsToDate, triaged, complete, daysWithArrivals]
+            properties:
+              siteCode: { type: string }
+              siteName: { type: string }
+              plannedSwitch: { type: string, format: date, nullable: true, description: The plan the study started with }
+              planNow: { type: string, format: date, nullable: true, description: The plan after approved moves }
+              switched: { type: string, format: date, nullable: true, description: The recorded switch day }
+              arrivals: { type: integer }
+              arrivalsToDate: { type: integer }
+              triaged: { type: integer }
+              complete: { type: integer, nullable: true, description: 'Records with every required item; null when not known for every day' }
+              daysWithArrivals: { type: integer }
     HospitalToday:
       type: object
       required: [asOf, today, siteCode, siteName, targets, now, figures, arrivals]
