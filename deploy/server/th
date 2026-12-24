@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# docker compose for this server: the right files, in the right order, with the settings of deploy/server/.env.
+#   deploy/server/th ps        deploy/server/th logs -f api        deploy/server/th up -d --build --wait
+# The backup file (ADR 0047) is added when BACKUP_PASSPHRASE is set.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+[[ -f deploy/server/.env ]] || { echo "deploy/server/.env is missing: docs/server-guide.md, step 2" >&2; exit 1; }
+files=(-f deploy/server/compose.yaml)
+if grep -qE '^BACKUP_PASSPHRASE=.+' deploy/server/.env; then
+  files+=(-f deploy/backup/compose.yaml)
+else
+  echo "Warning: BACKUP_PASSPHRASE is not set, so nothing is backed up" >&2
+fi
+exec docker compose --project-directory . --env-file deploy/server/.env "${files[@]}" "$@"
