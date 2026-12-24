@@ -40,7 +40,7 @@ public class ReplayAndTracingTests
                 Cancel);
 
             Assert.Equal(AiOutcome.Suggested, result.Outcome);
-            Assert.Equal(38.4m, result.Fields!["temperatureC"]!["value"]!.GetValue<decimal>());
+            Assert.Equal(38.4m, result.Fields!["temperature"]!["value"]!.GetValue<decimal>());
         }
     }
 
@@ -82,7 +82,7 @@ public class ReplayAndTracingTests
 
             Assert.Equal(AiOutcome.Suggested, (await GatewayTests.Gateway(recorder).SuggestAsync(request, Cancel)).Outcome);
 
-            var file = await File.ReadAllTextAsync(Path.Combine(directory, "voice-vitals@v1.json"), Cancel);
+            var file = await File.ReadAllTextAsync(Path.Combine(directory, "voice-vitals@v2.json"), Cancel);
             Assert.DoesNotContain("Ravi", file);
             Assert.DoesNotContain("9847012345", file);
             var recording = JsonSerializer.Deserialize<Recording>(file, ReplayKey.Json)!;
@@ -141,8 +141,8 @@ public class ReplayAndTracingTests
         // Other tests run at the same time: keep this call's trace only.
         var gateway = Assert.Single(spans, s => Equals(s.GetTagItem("triagehub.ai.call_id"), result.CallId));
         var trace = spans.Where(s => s.TraceId == gateway.TraceId).ToList();
-        Assert.Equal("voice-vitals@v1", gateway.GetTagItem("triagehub.ai.prompt.id"));
-        Assert.Equal("v1", gateway.GetTagItem("triagehub.ai.prompt.version"));
+        Assert.Equal("voice-vitals@v2", gateway.GetTagItem("triagehub.ai.prompt.id"));
+        Assert.Equal("v2", gateway.GetTagItem("triagehub.ai.prompt.version"));
         Assert.Equal("suggested", gateway.GetTagItem("triagehub.ai.outcome"));
         Assert.Equal(100L, gateway.GetTagItem("triagehub.ai.usage.input_tokens"));
         Assert.Equal(20L, gateway.GetTagItem("triagehub.ai.usage.output_tokens"));

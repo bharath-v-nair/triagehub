@@ -92,7 +92,7 @@ public class ControlsTests
         Assert.Equal(result.CallId, call.CallId);
         Assert.Equal((100L, 20L, 1), (call.InputTokens, call.OutputTokens, call.Attempts));
         Assert.Equal(0.00008m, call.EstimatedCostUsd); // 100 × 0.30 + 20 × 2.50 per million
-        Assert.Equal("v1", call.PromptVersion);
+        Assert.Equal("v2", call.PromptVersion);
         Assert.Equal(AiOptions.DefaultModel, call.Model);
     }
 

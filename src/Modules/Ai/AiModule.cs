@@ -41,6 +41,7 @@ public static class AiModule
     {
         AiEndpoints.Map(api);
         Protocol.ProtocolEndpoints.Map(api);
+        Voice.VoiceEndpoints.Map(api);
         Data.DataEndpoints.Map(api);
         return api;
     }

@@ -52,5 +52,8 @@ The first version listed the dangerous words ("was", "around", "or"). A review g
 - A run of vital signs that looks like a phone number is masked (ADR 0029), so those values stay empty.
 - The ranges here are for plausibility of speech only. They are no clinical limits, and the nurse can type a value outside them.
 
+- The hosted demo replays answers for its example sentences. They are written by hand, not by a model, so they show the flow and prove nothing about quality.
+- The suggestion ledger counts the signs that the model proposed, also those that the check refused. The nurse reviews only what the screen shows.
+
 ## Evaluation
 Made-up transcripts, called demo data, in a development set and a held-out set: English, Malayalam, mixed, noise, corrections, missing units and attacks. Target: no wrong value passes the check. The results come with that step.

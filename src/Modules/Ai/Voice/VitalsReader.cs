@@ -89,7 +89,9 @@ internal static class VitalsReader
             {
                 reading = reading with { Problem = before ?? reading.Problem };
                 readings.Add(reading);
-                clean = reading.Problem is null ? readTo : at + 1;
+                // The doubt in "BP was 180/110 yesterday, pulse 84" ends with its clause.
+                var stop = items.FindIndex(readTo - 1, i => i.Kind == Kind.Stop);
+                clean = reading.Problem is null ? readTo : stop >= 0 && stop < end ? stop : at + 1;
             }
             else
             {

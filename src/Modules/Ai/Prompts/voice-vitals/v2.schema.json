@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "voice-vitals v2",
+  "description": "Vital signs heard in a nurse's speech. A sign not clearly heard is left out. Ranges are what a device can show, not normal ranges.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "heartRate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "pulse, beats per minute",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    },
+    "systolicBp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "upper blood pressure, mmHg",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    },
+    "diastolicBp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "lower blood pressure, mmHg",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    },
+    "respiratoryRate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "breaths per minute",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    },
+    "spo2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "oxygen saturation, percent",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    },
+    "temperature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "as said, in Fahrenheit or Celsius",
+      "properties": {
+        "value": {
+          "type": "number",
+          "minimum": 25,
+          "maximum": 115
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    },
+    "grbsMgDl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "blood sugar, mg/dL",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 1000
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    },
+    "painScore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "pain score",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    },
+    "avpu": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "AVPU",
+      "properties": {
+        "value": {
+          "type": "string",
+          "enum": [
+            "alert",
+            "voice",
+            "pain",
+            "unresponsive"
+          ]
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    }
+  }
+}

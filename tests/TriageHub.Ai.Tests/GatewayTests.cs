@@ -22,7 +22,7 @@ public class GatewayTests
 
         Assert.Equal(AiOutcome.Suggested, result.Outcome);
         Assert.Equal(112, (int)result.Fields!["heartRate"]!["value"]!);
-        Assert.Equal("v1", result.PromptVersion);
+        Assert.Equal("v2", result.PromptVersion);
         Assert.Single(model.Calls);
     }
 

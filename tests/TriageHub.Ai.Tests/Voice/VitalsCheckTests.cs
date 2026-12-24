@@ -63,6 +63,8 @@ public class VitalsCheckTests
     [InlineData("pulse 98, sorry, saturation 97", "hr=98 & spo2=97", "hr=taken_back spo2=97")]
     [InlineData("pulse 98 scratch that", "hr=98", "hr=taken_back")]
     [InlineData("pulse was 120, now 98", "hr=98", "hr=98")]
+    [InlineData("BP was 180/110 yesterday, pulse 84", "sys=180 & dia=110 & hr=84", "sys=not_sure dia=not_sure hr=84")]
+    [InlineData("BP 180/110, yesterday, pulse 84", "sys=180 & hr=84", "sys=not_sure hr=not_sure")]
     [InlineData("pulse 90, saturation 95, pulse 96", "hr=96 & spo2=95", "hr=said_twice spo2=95")]
     public void The_last_value_counts_only_when_the_words_correct_it(string transcript, string model, string expected) => Assert.Equal(expected, Run(transcript, model));
 
