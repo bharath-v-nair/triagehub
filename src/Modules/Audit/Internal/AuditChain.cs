@@ -37,7 +37,7 @@ internal sealed class AuditChain(IServiceScopeFactory scopes, DatabaseConnection
     }
 
     /// <summary>
-    /// Checks every row and link and stores the result; an instance that comes second finds nothing due.
+    /// Checks every row and link and stores the result. Two instances may both find a check due: the second waits, then checks once more.
     /// </summary>
     /// <returns>The number of problems found.</returns>
     public async Task<int> CheckAsync(CancellationToken cancellationToken)
@@ -84,15 +84,19 @@ internal sealed class AuditChain(IServiceScopeFactory scopes, DatabaseConnection
     {
         // Found once stays found: a later check that passes does not clear it, a person does (runbook, section 7).
         { Open: true } broken => new("broken", broken.At),
-        { } last when time.GetUtcNow() - last.At < Stale => new("ok", last.At),
+        // A time in the future comes from a wrong clock; it must not count as a check for as long as the clock was ahead.
+        { } last when time.GetUtcNow() - last.At < Stale && !InFuture(last.At, time.GetUtcNow()) => new("ok", last.At),
         var none => new("unknown", none?.At),
     };
 
+    public static bool InFuture(DateTimeOffset checkedAt, DateTimeOffset now) => checkedAt > now + TimeSpan.FromMinutes(5);
+
+    // The last one stored, not the latest time: one check with a wrong clock would hide every later one.
     private async Task<(DateTimeOffset At, bool Open)?> LastAsync(CancellationToken cancellationToken)
     {
-        await using var command = connections.Live.CreateCommand("select max(at), coalesce(bool_or(problems > 0 and closed_at is null), false) from audit.chain_check");
+        await using var command = connections.Live.CreateCommand("select at, exists (select 1 from audit.chain_check where problems > 0 and closed_at is null) from audit.chain_check order by id desc limit 1");
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        return await reader.ReadAsync(cancellationToken) && !reader.IsDBNull(0) ? (reader.GetFieldValue<DateTimeOffset>(0), reader.GetBoolean(1)) : null;
+        return await reader.ReadAsync(cancellationToken) ? (reader.GetFieldValue<DateTimeOffset>(0), reader.GetBoolean(1)) : null;
     }
 
     private async Task<T> ScalarAsync<T>(string sql, CancellationToken cancellationToken, params object[] values)
@@ -123,7 +127,7 @@ internal sealed class AuditChainService(AuditChain chain, TimeProvider time, ILo
     {
         var latest = new DateTimeOffset(now.ToOffset(Ist).Date.AddMinutes(150), Ist);
         latest = latest > now ? latest.AddDays(-1) : latest;
-        return lastCheck is not { } last || last < latest;
+        return lastCheck is not { } last || last < latest || AuditChain.InFuture(last, now);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -133,34 +137,43 @@ internal sealed class AuditChainService(AuditChain chain, TimeProvider time, ILo
         {
             do
             {
-                try
+                // Each on its own: when linking fails, the heads and above all the check still have to run.
+                await TryAsync("link", () => chain.LinkAsync(stoppingToken));
+                var now = time.GetUtcNow();
+                if (now >= _nextHeads)
                 {
-                    await chain.LinkAsync(stoppingToken);
-                    var now = time.GetUtcNow();
-                    if (now >= _nextHeads)
-                    {
-                        _nextHeads = now + Hour;
-                        await chain.LogHeadsAsync(stoppingToken);
-                    }
+                    _nextHeads = now + Hour;
+                    await TryAsync("heads", () => chain.LogHeadsAsync(stoppingToken));
+                }
 
+                await TryAsync("check", async () =>
+                {
                     if (now >= _nextTry && IsDue(await chain.LastCheckAsync(stoppingToken), now))
                     {
                         // Set first: a check that fails or takes too long is tried again after an hour, not at every tick.
                         _nextTry = now + Hour;
                         await chain.CheckAsync(stoppingToken);
                     }
-                }
-                catch (Exception e) when (e is not OperationCanceledException)
-                {
-                    // The rows keep waiting in the queue; the next tick tries again. Type only: a database message can quote a value.
-                    logger.LogError("Audit chain run failed: {ExceptionType}", e.GetType().Name);
-                }
+                });
             }
             while (await timer.WaitForNextTickAsync(stoppingToken));
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             // Shutting down.
+        }
+    }
+
+    private async Task TryAsync(string step, Func<Task> run)
+    {
+        try
+        {
+            await run();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Rows keep waiting in the queue; the next tick tries again. Type only: a database message can quote a value.
+            logger.LogError("Audit chain {Step} failed: {ExceptionType}", step, e.GetType().Name);
         }
     }
 }

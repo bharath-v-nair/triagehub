@@ -34,7 +34,7 @@ pg_restore --list "$base.dump.partial" > /dev/null
   table_counts | sed 's/^/rows\t/'
   migration_versions | sed 's/^/migration\t/'
   rls_state | sed 's/^/rls\t/'
-  [[ "$chain" != "t" ]] || echo "audit-chain"
+  [[ "$chain" != "t" ]] || printf 'audit-chain\t%s\n' "$(grep -c . <<< "$heads" || true)"
   [[ -z "$heads" ]] || sed 's/^/audit\t/' <<< "$heads"
 } > "$base.manifest.partial"
 mv "$base.manifest.partial" "$base.manifest"

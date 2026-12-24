@@ -56,7 +56,7 @@ Pick the smallest recovery that works.
    ```bash
    DATABASE_URL='<admin url of the empty database>' deploy/ops/restore.sh path/to/triagehub-<time>-<version>.dump
    ```
-   It refuses a database that is not empty, then checks row counts per table, migration version per module and that row-level security is still forced. Any `FAIL` line means do not go live.
+   It refuses a database that is not empty, then checks row counts per table, migration version per module, that row-level security is still forced, that the audit log matches its chain, and that the chain holds the heads in the manifest. Any `FAIL` line means do not go live.
 4. Put the new connection string into Render (`DATABASE_URL`) and redeploy. Check `/health/ready`.
 
 **Taking a dump** (before a risky change, or on a schedule once one exists):
@@ -101,6 +101,6 @@ You are here because live ops says "The audit log was changed", or `verify-audit
    - A row or link problem: every manifest may fit, so they give no time. Restore older dumps into a separate database and compare the row there.
 4. **Treat it as a security incident:** § 5 has the clock. Only an owner or admin connection can do this; the API's roles have no right to. Change those passwords and look at who used them.
 5. **Get the old rows** from the dump found in step 3, restored into a separate database. Compare; do not copy them back over the evidence.
-6. The screen shows the result of the last check. After the case is closed and written down, the system owner decides whether to go on with the database or with the restored one. Then end the alarm, as the owner role: `select audit.close_case('what was found, who decided, where it is written down');`. If rows are still changed or missing, the next nightly check raises it again: that is right while the log is not whole.
+6. The screen shows the result of the last check. After the case is closed and written down, the system owner decides whether to go on with the database or with the restored one. Then end the alarm, as the owner role: `select audit.close_case(<id of the check you looked at, from audit.chain_check>, 'what was found, who decided, where it is written down');`. If rows are still changed or missing, the next nightly check raises it again: that is right while the log is not whole.
 
 A correct restore of an older dump does not raise this alarm: it brings its own check history with it.

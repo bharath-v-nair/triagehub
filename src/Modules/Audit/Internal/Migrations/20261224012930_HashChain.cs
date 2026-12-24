@@ -69,6 +69,9 @@ namespace TriageHub.Modules.Audit.Internal.Migrations
               if not pg_try_advisory_xact_lock(hashtextextended('audit.chain', 0)) then
                 return 0;
               end if;
+              -- A deleted row that someone put back is queued again. Its old link still stands and the check compares the two;
+              -- linking it twice would fail, and with it the linking of every site.
+              delete from audit.chain_queue q using audit.chain_link l where l.audit_id = q.audit_id and l.audit_at = q.audit_at;
               for r in
                 with waiting as (
                   select a.id, a.at, a.row_hash, coalesce(a.site_id, '00000000-0000-0000-0000-000000000000') as chain
@@ -147,7 +150,8 @@ namespace TriageHub.Modules.Audit.Internal.Migrations
             end $$;
 
             -- Ends an alarm after a person has dealt with it (docs/runbook.md, section 7). For the owner role only, never the API.
-            create function audit.close_case(note text) returns integer language plpgsql security definer set search_path = pg_catalog
+            -- Closes the checks up to the one that was looked at, so a later finding that nobody has seen stays open.
+            create function audit.close_case(up_to_check bigint, note text) returns integer language plpgsql security definer set search_path = pg_catalog
             as $$
             declare
               closed integer;
@@ -155,12 +159,12 @@ namespace TriageHub.Modules.Audit.Internal.Migrations
               if coalesce(btrim(note), '') = '' then
                 raise exception 'write what was found and who decided';
               end if;
-              update audit.chain_check set closed_at = now(), closed_note = note where problems > 0 and closed_at is null;
+              update audit.chain_check set closed_at = now(), closed_note = note where problems > 0 and closed_at is null and id <= up_to_check;
               get diagnostics closed = row_count;
               return closed;
             end $$;
 
-            revoke execute on function audit.close_case(text), audit.queue_row(), audit.link_rows(integer), audit.chain_heads(), audit.chain_problems(), audit.check_chains(timestamptz) from public;
+            revoke execute on function audit.close_case(bigint, text), audit.queue_row(), audit.link_rows(integer), audit.chain_heads(), audit.chain_problems(), audit.check_chains(timestamptz) from public;
             grant execute on function audit.link_rows(integer), audit.chain_heads(), audit.check_chains(timestamptz) to {SystemRole};
             grant select (id, at, problems, closed_at) on audit.chain_check to {AppRole};
             -- The admin role that takes the backups (deploy/ops) is not always a superuser.
@@ -170,7 +174,7 @@ namespace TriageHub.Modules.Audit.Internal.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql($"""
             drop trigger queue_row on audit.audit_log;
-            drop function audit.close_case(text);
+            drop function audit.close_case(bigint, text);
             drop function audit.check_chains(timestamptz);
             drop function audit.chain_problems();
             drop function audit.chain_heads();
