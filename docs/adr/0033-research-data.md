@@ -19,11 +19,11 @@ The trial's data analyst receives data from seven sites, checks it, asks the sit
 6. **A correction is a research record, not an edit of the clinical record.** Triage rows are append-only and medico-legal. Site staff answer a query with a code (`corrected`, `confirmed`, `not_available`, `duplicate`) and, for `corrected`, a value. The correction is applied to the copy at each refresh. The audit log keeps the old and the new value.
 7. **Site answers are codes and values, with no free text**, so a name cannot reach the analyst through a note. The analyst's question may be free text, because the analyst has no names to leak.
 8. **Query life:** `open` → `answered` → `closed`. The analyst may send an answer back (`answered` → `open`). Only site staff at that site answer; only the analyst or biostatistician closes.
-9. **A freeze stores its files**, compressed, with row counts, criteria, open queries and one SHA-256 per file. Rows are insert-only for the runtime roles, and a trigger refuses an update or delete by anyone. A download returns the stored bytes. A mistake is fixed by a new freeze that names the old one.
+9. **A freeze stores its files**, compressed, with row counts, criteria, open queries and one SHA-256 per file. Rows are insert-only for the runtime roles, and a trigger refuses an update or delete by anyone. A download returns the stored bytes. A mistake is fixed by a new freeze that names the old one. A label is used once, so a slow request that seems to fail cannot make a second, permanent copy.
 10. **Central roles write through a system-role transaction.** The all-sites scope is read-only (ADR 0006) and stays so. The endpoint checks the role first, then does the one named write as the system role, with the person as the audit actor.
 
 ## Small groups
-Tables of patient characteristics hide counts of 1 to 4, as ADR 0032 does. Error counts are shown exactly: they count data faults, and the same reader may open the records behind them. Before a freeze, a combination of sex and age band with fewer than 5 people loses its age band; the README says how many rows this touched.
+Tables of patient characteristics hide counts of 1 to 4, as ADR 0032 does. Error counts are shown exactly: they count data faults, and the same reader may open the records behind them. Before a freeze, a combination of sex and age band with fewer than 5 people loses its age band, on every visit of those people (a birthday puts one person in two groups), and so on until no small group is left; the README says how many rows this touched.
 
 ## Considered options
 | Option | Why not |

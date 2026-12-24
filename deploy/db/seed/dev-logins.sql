@@ -7,12 +7,12 @@ select set_config('app.scope', 'system', true);
 
 update identity.staff
    set password_hash = 'AQAAAAIAAYagAAAAEJqnDSELIHj4ssNucyWY947pVCqvDoZ1EQg/X2yTGbO9WLBmz55ArsoHKNDtJTwJRA=='
- where user_name in ('s01.deo', 's01.nurse', 's01.doctor', 's01.manager', 'central.coordinator', 'central.pi', 'central.architect', 'central.admin')
+ where user_name in ('s01.deo', 's01.nurse', 's01.doctor', 's01.manager', 'central.coordinator', 'central.pi', 'central.architect', 'central.admin', 'central.analyst', 'central.biostatistician')
    and password_hash is null;
 
 update identity.staff
    set totp_secret = 'DEVONLYTOTPKEY23'
- where user_name in ('central.coordinator', 'central.pi', 'central.architect', 'central.admin')
+ where user_name in ('central.coordinator', 'central.pi', 'central.architect', 'central.admin', 'central.analyst', 'central.biostatistician')
    and totp_secret is null;
 
 -- One-time enrolment codes for site S01 (id block 0004), redeemed at /api/v1/dev/enrol?code=... (Development only).

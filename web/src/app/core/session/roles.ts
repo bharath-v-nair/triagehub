@@ -104,6 +104,7 @@ export const ROUTE_ROLES = {
   data: ['Doctor', 'Admin'],
   // Research data (ADR 0033): the analyst's checks and questions, and the site office's answers.
   quality: ['Analyst', 'Biostatistician'],
+  freezes: ['Analyst', 'Biostatistician'],
   queries: ['DEO', 'HospitalManager'],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -183,6 +184,7 @@ export const RAIL: readonly {
     | 'rules'
     | 'shield'
     | 'paper'
+    | 'lock'
     | 'users'
     | 'sync';
 }[] = [
@@ -197,6 +199,7 @@ export const RAIL: readonly {
   { path: 'setup', label: 'Setup', icon: 'users' },
   { path: 'data', label: 'Pilot data', icon: 'database' },
   { path: 'quality', label: 'Data checks', icon: 'shield' },
+  { path: 'freezes', label: 'Data freezes', icon: 'lock' },
   { path: 'queries', label: 'Data queries', icon: 'paper' },
 ];
 

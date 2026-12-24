@@ -62,6 +62,17 @@ public sealed class ReportingCopyTests(ReportingCopyTests.Environment env) : ICl
     }
 
     [Fact]
+    public async Task A_refresh_leaves_fresh_statistics_for_the_planner()
+    {
+        var browser = await SignedInAsync("Analyst", null);
+        Assert.Equal(HttpStatusCode.OK, (await browser.PostAsync(Refresh)).StatusCode);
+        Assert.Equal("t", await env.Session.ScalarAsync("""
+            select case when c.reltuples = (select count(*) from analytics.research_visit) then 't' else 'reltuples ' || c.reltuples end
+              from pg_class c where c.oid = 'analytics.research_visit'::regclass
+            """));
+    }
+
+    [Fact]
     public async Task The_copy_holds_no_identifying_value_and_no_clinical_id()
     {
         await RefreshAsync();

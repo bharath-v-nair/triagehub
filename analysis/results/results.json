@@ -1,0 +1,941 @@
+{
+ "label": "Demonstration on demo data",
+ "plan": "1.2",
+ "freeze": {
+  "number": 1,
+  "label": "Final analysis, demo data of the whole planned study",
+  "lastDay": "2027-02-25",
+  "createdAt": "2027-02-27T04:30:00.0000000+00:00",
+  "visits": 13742,
+  "visitsSha256": "a4271a40278d6178a70a9b94fd32a0aee1ca196943e81c9029782a0b458d9a2f"
+ },
+ "flow": [
+  {
+   "code": "freeze",
+   "title": "Visits in the data freeze",
+   "total": 13742,
+   "control": 5764,
+   "triagehub": 7978
+  },
+  {
+   "code": "duplicate",
+   "title": "Left out: confirmed second registration",
+   "total": 48,
+   "control": 17,
+   "triagehub": 31
+  },
+  {
+   "code": "no_period",
+   "title": "Left out: not in the study schedule",
+   "total": 0,
+   "control": 0,
+   "triagehub": 0
+  },
+  {
+   "code": "brought_dead",
+   "title": "Left out: dead on arrival",
+   "total": 34,
+   "control": 12,
+   "triagehub": 22
+  },
+  {
+   "code": "study",
+   "title": "Study set",
+   "total": 13660,
+   "control": 5735,
+   "triagehub": 7925
+  },
+  {
+   "code": "no_time",
+   "title": "No triage time",
+   "total": 2,
+   "control": 0,
+   "triagehub": 2
+  },
+  {
+   "code": "impossible_time",
+   "title": "Triage time before the arrival",
+   "total": 0,
+   "control": 0,
+   "triagehub": 0
+  },
+  {
+   "code": "main",
+   "title": "Main outcome set",
+   "total": 13658,
+   "control": 5735,
+   "triagehub": 7923
+  }
+ ],
+ "main": {
+  "ratio": 0.435,
+  "low": 0.405,
+  "high": 0.468,
+  "p": 0.0,
+  "df": 41,
+  "visits": 13658,
+  "controlMinutes": 22.8,
+  "triagehubMinutes": 9.9,
+  "siteSd": 0.079,
+  "cellSd": 0.071,
+  "residualSd": 0.544
+ },
+ "cells": [
+  {
+   "site": "S01",
+   "period": 0,
+   "mode": "control",
+   "visits": 427,
+   "medianMinutes": 23.1
+  },
+  {
+   "site": "S01",
+   "period": 1,
+   "mode": "triagehub",
+   "visits": 417,
+   "medianMinutes": 8.4
+  },
+  {
+   "site": "S01",
+   "period": 2,
+   "mode": "triagehub",
+   "visits": 462,
+   "medianMinutes": 8.6
+  },
+  {
+   "site": "S01",
+   "period": 3,
+   "mode": "triagehub",
+   "visits": 432,
+   "medianMinutes": 8.9
+  },
+  {
+   "site": "S01",
+   "period": 4,
+   "mode": "triagehub",
+   "visits": 419,
+   "medianMinutes": 8.9
+  },
+  {
+   "site": "S01",
+   "period": 5,
+   "mode": "triagehub",
+   "visits": 398,
+   "medianMinutes": 11.2
+  },
+  {
+   "site": "S01",
+   "period": 6,
+   "mode": "triagehub",
+   "visits": 432,
+   "medianMinutes": 9.9
+  },
+  {
+   "site": "S01",
+   "period": 7,
+   "mode": "triagehub",
+   "visits": 438,
+   "medianMinutes": 10.6
+  },
+  {
+   "site": "S02",
+   "period": 0,
+   "mode": "control",
+   "visits": 286,
+   "medianMinutes": 22.4
+  },
+  {
+   "site": "S02",
+   "period": 1,
+   "mode": "control",
+   "visits": 286,
+   "medianMinutes": 22.7
+  },
+  {
+   "site": "S02",
+   "period": 2,
+   "mode": "triagehub",
+   "visits": 270,
+   "medianMinutes": 10.2
+  },
+  {
+   "site": "S02",
+   "period": 3,
+   "mode": "triagehub",
+   "visits": 320,
+   "medianMinutes": 11.6
+  },
+  {
+   "site": "S02",
+   "period": 4,
+   "mode": "triagehub",
+   "visits": 319,
+   "medianMinutes": 10.2
+  },
+  {
+   "site": "S02",
+   "period": 5,
+   "mode": "triagehub",
+   "visits": 292,
+   "medianMinutes": 11.2
+  },
+  {
+   "site": "S02",
+   "period": 6,
+   "mode": "triagehub",
+   "visits": 299,
+   "medianMinutes": 10.9
+  },
+  {
+   "site": "S02",
+   "period": 7,
+   "mode": "triagehub",
+   "visits": 289,
+   "medianMinutes": 9.9
+  },
+  {
+   "site": "S03",
+   "period": 0,
+   "mode": "control",
+   "visits": 267,
+   "medianMinutes": 21.9
+  },
+  {
+   "site": "S03",
+   "period": 1,
+   "mode": "control",
+   "visits": 214,
+   "medianMinutes": 18.4
+  },
+  {
+   "site": "S03",
+   "period": 2,
+   "mode": "control",
+   "visits": 242,
+   "medianMinutes": 17.7
+  },
+  {
+   "site": "S03",
+   "period": 3,
+   "mode": "triagehub",
+   "visits": 245,
+   "medianMinutes": 8.6
+  },
+  {
+   "site": "S03",
+   "period": 4,
+   "mode": "triagehub",
+   "visits": 238,
+   "medianMinutes": 10.0
+  },
+  {
+   "site": "S03",
+   "period": 5,
+   "mode": "triagehub",
+   "visits": 228,
+   "medianMinutes": 8.5
+  },
+  {
+   "site": "S03",
+   "period": 6,
+   "mode": "triagehub",
+   "visits": 254,
+   "medianMinutes": 9.8
+  },
+  {
+   "site": "S03",
+   "period": 7,
+   "mode": "triagehub",
+   "visits": 213,
+   "medianMinutes": 9.2
+  },
+  {
+   "site": "S04",
+   "period": 0,
+   "mode": "control",
+   "visits": 205,
+   "medianMinutes": 25.9
+  },
+  {
+   "site": "S04",
+   "period": 1,
+   "mode": "control",
+   "visits": 207,
+   "medianMinutes": 25.4
+  },
+  {
+   "site": "S04",
+   "period": 2,
+   "mode": "control",
+   "visits": 203,
+   "medianMinutes": 24.8
+  },
+  {
+   "site": "S04",
+   "period": 3,
+   "mode": "control",
+   "visits": 206,
+   "medianMinutes": 26.1
+  },
+  {
+   "site": "S04",
+   "period": 4,
+   "mode": "triagehub",
+   "visits": 210,
+   "medianMinutes": 12.5
+  },
+  {
+   "site": "S04",
+   "period": 5,
+   "mode": "triagehub",
+   "visits": 215,
+   "medianMinutes": 10.6
+  },
+  {
+   "site": "S04",
+   "period": 6,
+   "mode": "triagehub",
+   "visits": 216,
+   "medianMinutes": 11.9
+  },
+  {
+   "site": "S04",
+   "period": 7,
+   "mode": "triagehub",
+   "visits": 211,
+   "medianMinutes": 10.8
+  },
+  {
+   "site": "S05",
+   "period": 0,
+   "mode": "control",
+   "visits": 212,
+   "medianMinutes": 21.9
+  },
+  {
+   "site": "S05",
+   "period": 1,
+   "mode": "control",
+   "visits": 210,
+   "medianMinutes": 19.1
+  },
+  {
+   "site": "S05",
+   "period": 2,
+   "mode": "control",
+   "visits": 196,
+   "medianMinutes": 24.5
+  },
+  {
+   "site": "S05",
+   "period": 3,
+   "mode": "control",
+   "visits": 171,
+   "medianMinutes": 24.0
+  },
+  {
+   "site": "S05",
+   "period": 4,
+   "mode": "control",
+   "visits": 180,
+   "medianMinutes": 22.8
+  },
+  {
+   "site": "S05",
+   "period": 5,
+   "mode": "triagehub",
+   "visits": 215,
+   "medianMinutes": 9.8
+  },
+  {
+   "site": "S05",
+   "period": 6,
+   "mode": "triagehub",
+   "visits": 190,
+   "medianMinutes": 11.0
+  },
+  {
+   "site": "S05",
+   "period": 7,
+   "mode": "triagehub",
+   "visits": 189,
+   "medianMinutes": 8.7
+  },
+  {
+   "site": "S06",
+   "period": 0,
+   "mode": "control",
+   "visits": 179,
+   "medianMinutes": 24.6
+  },
+  {
+   "site": "S06",
+   "period": 1,
+   "mode": "control",
+   "visits": 155,
+   "medianMinutes": 23.5
+  },
+  {
+   "site": "S06",
+   "period": 2,
+   "mode": "control",
+   "visits": 168,
+   "medianMinutes": 25.0
+  },
+  {
+   "site": "S06",
+   "period": 3,
+   "mode": "control",
+   "visits": 177,
+   "medianMinutes": 22.9
+  },
+  {
+   "site": "S06",
+   "period": 4,
+   "mode": "control",
+   "visits": 171,
+   "medianMinutes": 28.4
+  },
+  {
+   "site": "S06",
+   "period": 5,
+   "mode": "control",
+   "visits": 166,
+   "medianMinutes": 25.2
+  },
+  {
+   "site": "S06",
+   "period": 6,
+   "mode": "triagehub",
+   "visits": 161,
+   "medianMinutes": 11.0
+  },
+  {
+   "site": "S06",
+   "period": 7,
+   "mode": "triagehub",
+   "visits": 181,
+   "medianMinutes": 9.3
+  },
+  {
+   "site": "S07",
+   "period": 0,
+   "mode": "control",
+   "visits": 175,
+   "medianMinutes": 23.6
+  },
+  {
+   "site": "S07",
+   "period": 1,
+   "mode": "control",
+   "visits": 165,
+   "medianMinutes": 23.1
+  },
+  {
+   "site": "S07",
+   "period": 2,
+   "mode": "control",
+   "visits": 191,
+   "medianMinutes": 22.3
+  },
+  {
+   "site": "S07",
+   "period": 3,
+   "mode": "control",
+   "visits": 155,
+   "medianMinutes": 26.8
+  },
+  {
+   "site": "S07",
+   "period": 4,
+   "mode": "control",
+   "visits": 193,
+   "medianMinutes": 21.8
+  },
+  {
+   "site": "S07",
+   "period": 5,
+   "mode": "control",
+   "visits": 159,
+   "medianMinutes": 22.0
+  },
+  {
+   "site": "S07",
+   "period": 6,
+   "mode": "control",
+   "visits": 169,
+   "medianMinutes": 21.3
+  },
+  {
+   "site": "S07",
+   "period": 7,
+   "mode": "triagehub",
+   "visits": 170,
+   "medianMinutes": 11.2
+  }
+ ],
+ "secondary": [
+  {
+   "code": "complete",
+   "title": "All five vital signs recorded and possible",
+   "control": {
+    "events": 5494,
+    "base": 5735,
+    "percent": 95.8
+   },
+   "triagehub": {
+    "events": 7605,
+    "base": 7923,
+    "percent": 96.0
+   },
+   "allSuspectedDuplicates": false,
+   "difference": 0.4,
+   "low": -0.9,
+   "high": 1.7,
+   "p": 0.5393
+  },
+  {
+   "code": "left_unseen",
+   "title": "Left without being seen",
+   "control": {
+    "events": 0,
+    "base": 5735,
+    "percent": 0.0
+   },
+   "triagehub": {
+    "events": null,
+    "base": 7925,
+    "percent": null
+   },
+   "allSuspectedDuplicates": true,
+   "difference": null,
+   "low": null,
+   "high": null,
+   "p": null
+  },
+  {
+   "code": "lowered_no_reason",
+   "title": "Zone lowered without a reason",
+   "control": {
+    "events": 36,
+    "base": 5735,
+    "percent": 0.6
+   },
+   "triagehub": {
+    "events": 41,
+    "base": 7923,
+    "percent": 0.5
+   },
+   "allSuspectedDuplicates": false,
+   "difference": -0.1,
+   "low": -0.6,
+   "high": 0.4,
+   "p": 0.6611
+  },
+  {
+   "code": "retriage_on_time",
+   "title": "Re-triage on time",
+   "notAvailable": "The data freeze does not hold the times when a re-triage was due."
+  }
+ ],
+ "sensitivity": [
+  {
+   "code": "S1",
+   "title": "Hospital-period summaries",
+   "visits": 13658,
+   "ratio": 0.44,
+   "low": 0.408,
+   "high": 0.474,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "code": "S2",
+   "title": "Permutation test",
+   "visits": 13658,
+   "ratio": 0.44,
+   "low": null,
+   "high": null,
+   "p": 0.0002,
+   "orders": 5040
+  },
+  {
+   "code": "S3",
+   "title": "Without the first 7 days after each switch",
+   "visits": 13251,
+   "ratio": 0.431,
+   "low": 0.401,
+   "high": 0.463,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "code": "S4",
+   "title": "Without suspected duplicates",
+   "visits": 13658,
+   "ratio": 0.435,
+   "low": 0.405,
+   "high": 0.468,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "code": "S5",
+   "title": "Without triages entered over 60 minutes late",
+   "visits": 13536,
+   "ratio": 0.436,
+   "low": 0.405,
+   "high": 0.468,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "code": "S6",
+   "title": "Missing times set to a long wait",
+   "visits": 13660,
+   "ratio": 0.435,
+   "low": 0.405,
+   "high": 0.468,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "code": "S7",
+   "title": "Effect may differ by hospital",
+   "visits": 13658,
+   "ratio": 0.435,
+   "low": 0.399,
+   "high": 0.475,
+   "p": 0.0,
+   "df": 6
+  }
+ ],
+ "subgroups": [
+  {
+   "group": "Zone at first triage",
+   "level": "red",
+   "control": 622,
+   "triagehub": 919,
+   "ratio": 0.436,
+   "low": 0.397,
+   "high": 0.48,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "group": "Zone at first triage",
+   "level": "yellow",
+   "control": 2106,
+   "triagehub": 2361,
+   "ratio": 0.44,
+   "low": 0.406,
+   "high": 0.477,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "group": "Zone at first triage",
+   "level": "green",
+   "control": 3007,
+   "triagehub": 4643,
+   "ratio": 0.436,
+   "low": 0.403,
+   "high": 0.473,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "group": "Age",
+   "level": "under 15",
+   "control": 927,
+   "triagehub": 1302,
+   "ratio": 0.425,
+   "low": 0.385,
+   "high": 0.469,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "group": "Age",
+   "level": "15 to 59",
+   "control": 3985,
+   "triagehub": 5428,
+   "ratio": 0.433,
+   "low": 0.402,
+   "high": 0.466,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "group": "Age",
+   "level": "60 and over",
+   "control": 823,
+   "triagehub": 1193,
+   "ratio": 0.438,
+   "low": 0.394,
+   "high": 0.488,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "group": "Way of arrival",
+   "level": "walk-in",
+   "control": 4019,
+   "triagehub": 5471,
+   "ratio": 0.442,
+   "low": 0.412,
+   "high": 0.475,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "group": "Way of arrival",
+   "level": "ambulance",
+   "control": 852,
+   "triagehub": 1195,
+   "ratio": 0.398,
+   "low": 0.354,
+   "high": 0.447,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "group": "Way of arrival",
+   "level": "other",
+   "control": 864,
+   "triagehub": 1257,
+   "ratio": 0.43,
+   "low": 0.385,
+   "high": 0.48,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "group": "Time of arrival",
+   "level": "day",
+   "control": 4001,
+   "triagehub": 5545,
+   "ratio": 0.437,
+   "low": 0.404,
+   "high": 0.472,
+   "p": 0.0,
+   "df": 41
+  },
+  {
+   "group": "Time of arrival",
+   "level": "night",
+   "control": 1734,
+   "triagehub": 2378,
+   "ratio": 0.425,
+   "low": 0.393,
+   "high": 0.461,
+   "p": 0.0,
+   "df": 41
+  }
+ ],
+ "characteristics": [
+  {
+   "group": "Sex",
+   "level": "female",
+   "control": 2612,
+   "triagehub": 3541
+  },
+  {
+   "group": "Sex",
+   "level": "male",
+   "control": 3123,
+   "triagehub": 4382
+  },
+  {
+   "group": "Sex",
+   "level": "other",
+   "control": 0,
+   "triagehub": 0
+  },
+  {
+   "group": "Age",
+   "level": "under 15",
+   "control": 927,
+   "triagehub": 1302
+  },
+  {
+   "group": "Age",
+   "level": "15 to 59",
+   "control": 3985,
+   "triagehub": 5428
+  },
+  {
+   "group": "Age",
+   "level": "60 and over",
+   "control": 823,
+   "triagehub": 1193
+  },
+  {
+   "group": "Age",
+   "level": "not known",
+   "control": 0,
+   "triagehub": 0
+  },
+  {
+   "group": "Way of arrival",
+   "level": "walk-in",
+   "control": 4019,
+   "triagehub": 5471
+  },
+  {
+   "group": "Way of arrival",
+   "level": "ambulance",
+   "control": 852,
+   "triagehub": 1195
+  },
+  {
+   "group": "Way of arrival",
+   "level": "other",
+   "control": 864,
+   "triagehub": 1257
+  },
+  {
+   "group": "Zone at first triage",
+   "level": "red",
+   "control": 622,
+   "triagehub": 919
+  },
+  {
+   "group": "Zone at first triage",
+   "level": "yellow",
+   "control": 2106,
+   "triagehub": 2361
+  },
+  {
+   "group": "Zone at first triage",
+   "level": "green",
+   "control": 3007,
+   "triagehub": 4643
+  }
+ ],
+ "endings": [
+  {
+   "level": "absconded",
+   "control": 0,
+   "triagehub": 0
+  },
+  {
+   "level": "admitted_icu",
+   "control": 188,
+   "triagehub": 295
+  },
+  {
+   "level": "admitted_ward",
+   "control": 1049,
+   "triagehub": 1290
+  },
+  {
+   "level": "died_in_ed",
+   "control": 24,
+   "triagehub": 41
+  },
+  {
+   "level": "discharged",
+   "control": 3698,
+   "triagehub": 5207
+  },
+  {
+   "level": "lama_dama",
+   "control": 134,
+   "triagehub": 153
+  },
+  {
+   "level": "referred_higher_centre",
+   "control": 150,
+   "triagehub": 244
+  },
+  {
+   "level": "sent_to_op_fast_track",
+   "control": 492,
+   "triagehub": 693
+  }
+ ],
+ "quality": {
+  "faults": [
+   {
+    "title": "Triage time missing",
+    "control": {
+     "faults": 0,
+     "base": 5735
+    },
+    "triagehub": {
+     "faults": 2,
+     "base": 7925
+    }
+   },
+   {
+    "title": "Respiratory rate missing or impossible",
+    "control": {
+     "faults": 24,
+     "base": 5735
+    },
+    "triagehub": {
+     "faults": 31,
+     "base": 7923
+    }
+   },
+   {
+    "title": "Oxygen saturation missing or impossible",
+    "control": {
+     "faults": 83,
+     "base": 5735
+    },
+    "triagehub": {
+     "faults": 87,
+     "base": 7923
+    }
+   },
+   {
+    "title": "Heart rate missing or impossible",
+    "control": {
+     "faults": 47,
+     "base": 5735
+    },
+    "triagehub": {
+     "faults": 59,
+     "base": 7923
+    }
+   },
+   {
+    "title": "Systolic pressure missing or impossible",
+    "control": {
+     "faults": 44,
+     "base": 5735
+    },
+    "triagehub": {
+     "faults": 58,
+     "base": 7923
+    }
+   },
+   {
+    "title": "Temperature missing or impossible",
+    "control": {
+     "faults": 45,
+     "base": 5735
+    },
+    "triagehub": {
+     "faults": 85,
+     "base": 7923
+    }
+   },
+   {
+    "title": "Triage entered over 60 minutes late",
+    "control": {
+     "faults": 45,
+     "base": 5735
+    },
+    "triagehub": {
+     "faults": 77,
+     "base": 7923
+    }
+   }
+  ],
+  "queries": 49,
+  "openQueries": 0
+ }
+}

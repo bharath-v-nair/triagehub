@@ -1876,6 +1876,7 @@ paths:
               schema: { $ref: '#/components/schemas/ReportingCopy' }
           description: Still running after 15 seconds; read the state until refreshing is false
         '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'Open demo only: refreshed less than 10 minutes ago', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '503': { $ref: '#/components/responses/Problem' }
   /research/quality:
     get:
@@ -2006,6 +2007,78 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /research/freezes:
+    get:
+      tags: [Research]
+      summary: 'Data freezes, newest first, with their files (ADR 0033)'
+      description: Data analyst or biostatistician.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreezeList' }
+          description: The freezes
+        '403': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Research]
+      summary: 'Lock the study data up to a day as a set of files (ADR 0033)'
+      description: >
+        Data analyst or biostatistician. The day must be over when the copy was refreshed. A freeze never changes; a mistake is fixed by a new
+        freeze with `replaces`. 409 `copy_refreshing` while a refresh of the copy is running, 409 `label_used` when a freeze has this label, 409 `demo_limit` on the open demo, which keeps five freezes under fixed names.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewFreeze' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, number]
+                properties:
+                  id: { type: string, format: uuid }
+                  number: { type: integer }
+          description: The freeze is locked
+        '202': { description: 'Still running after 20 s; the list shows the freeze when it is locked' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /research/freezes/{id}/files/{name}:
+    get:
+      tags: [Research]
+      summary: 'Download one file of a freeze (ADR 0033)'
+      description: Data analyst or biostatistician. The file is checked against its SHA-256 first, and the download is logged. 500 `file_changed` when it does not match.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+          description: The file as frozen
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'Open demo only: 60 files were given out in the last hour', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /research/downloads:
+    get:
+      tags: [Research]
+      summary: 'Who downloaded which file, newest first (ADR 0033)'
+      description: Data analyst or biostatistician. The last 500.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DownloadLog' }
+          description: The download log
+        '403': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     session:
@@ -2108,6 +2181,54 @@ components:
       headers:
         Idempotent-Replayed: { schema: { type: boolean } }
   schemas:
+    FreezeList:
+      type: object
+      required: [freezes]
+      properties:
+        freezes: { type: array, items: { $ref: '#/components/schemas/Freeze' } }
+    Freeze:
+      type: object
+      required: [id, number, label, cutoff, visits, openQueries, replaces, createdAt, files]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        label: { type: string }
+        cutoff: { type: string, format: date, description: The last day of arrivals in the freeze }
+        visits: { type: integer }
+        openQueries: { type: integer, description: Data queries not closed when the freeze was made }
+        replaces: { type: integer, nullable: true, description: Number of the freeze this one replaces }
+        createdAt: { type: string, format: date-time }
+        files:
+          type: array
+          items:
+            type: object
+            required: [name, rows, bytes, sha256]
+            properties:
+              name: { type: string }
+              rows: { type: integer, nullable: true }
+              bytes: { type: integer }
+              sha256: { type: string }
+    NewFreeze:
+      type: object
+      required: [label, cutoff]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 100 }
+        cutoff: { type: string, format: date }
+        replaces: { type: string, format: uuid, nullable: true }
+    DownloadLog:
+      type: object
+      required: [downloads]
+      properties:
+        downloads:
+          type: array
+          items:
+            type: object
+            required: [at, freeze, file, person]
+            properties:
+              at: { type: string, format: date-time }
+              freeze: { type: integer }
+              file: { type: string }
+              person: { type: string }
     DataQuery:
       type: object
       required: [id, siteId, researchId, check, field, oldValue, question, status, raisedAt, answer, newValue, answeredAt, closedAt]
