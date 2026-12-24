@@ -19,9 +19,9 @@ public sealed class RequestTransaction(DatabaseConnections connections) : IAsync
     /// <summary>The scope applied to this transaction, or null while every site-scoped table is closed.</summary>
     public SiteScope? Scope { get; private set; }
 
-    public NpgsqlConnection Connection => _connection ?? throw NotBegun();
+    public NpgsqlConnection Connection => _completed ? throw Over() : _connection ?? throw NotBegun();
 
-    public NpgsqlTransaction Transaction => _transaction ?? throw NotBegun();
+    public NpgsqlTransaction Transaction => _completed ? throw Over() : _transaction ?? throw NotBegun();
 
     /// <summary>Begins on the live database as the app role, with no scope until <see cref="ApplyScopeAsync"/>.</summary>
     public Task BeginAsync(CancellationToken cancellationToken) => BeginAsync(connections.Live, cancellationToken);
@@ -110,6 +110,9 @@ public sealed class RequestTransaction(DatabaseConnections connections) : IAsync
         _connection = await dataSource.OpenConnectionAsync(cancellationToken);
         _transaction = await _connection.BeginTransactionAsync(cancellationToken);
     }
+
+    // SQL after the commit would run without the site scope and outside any transaction: it stops here instead.
+    private static InvalidOperationException Over() => new("The request transaction is over: nothing can use the database after its commit.");
 
     private static InvalidOperationException NotBegun() =>
         new("No request transaction: begin the request transaction before using the database.");

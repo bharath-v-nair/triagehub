@@ -26,7 +26,7 @@ internal static class McpDoor
 
     public static void Add(IServiceCollection services)
     {
-        // The library writes whole messages, patient records too, to the trace log: this server never lets it.
+        // The library writes whole messages, patient records too, to the trace log. Only a rule for one log provider can open it again: never add one.
         services.AddLogging(log => log.AddFilter("ModelContextProtocol", LogLevel.Warning));
         services.AddMcpServer(options =>
             {

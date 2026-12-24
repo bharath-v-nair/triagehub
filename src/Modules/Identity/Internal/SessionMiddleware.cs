@@ -134,7 +134,16 @@ internal static class SessionMiddleware
         var write = Access.IsWrite(context);
         var limit = write ? limits.WritesPerMinute : limits.ReadsPerMinute;
         var kind = write ? "w" : "r";
-        if (!limits.TryAcquire($"device:{device.Id}:{kind}", limit, out var retry) || !limits.TryAcquire($"staff:{staff.Id}:{kind}", limit, out retry))
+        if (access == EndpointAccess.ToolToken)
+        {
+            // A limit of its own: a client that loops must not use up the reads of the person's tablet.
+            if (!limits.TryAcquire($"tool:{outcome.SessionId}", ToolCallsPerMinute, out var toolWait))
+            {
+                await RateLimits.RefuseAsync(context, toolWait);
+                return;
+            }
+        }
+        else if (!limits.TryAcquire($"device:{device.Id}:{kind}", limit, out var retry) || !limits.TryAcquire($"staff:{staff.Id}:{kind}", limit, out retry))
         {
             await RateLimits.RefuseAsync(context, retry);
             return;
@@ -154,6 +163,8 @@ internal static class SessionMiddleware
 
         await next(context);
     }
+
+    internal const int ToolCallsPerMinute = 60;
 
     private static string? Bearer(HttpRequest request) =>
         request.Headers.Authorization.ToString() is var header && header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) && header[7..].Trim() is { Length: > 0 } token ? token : null;

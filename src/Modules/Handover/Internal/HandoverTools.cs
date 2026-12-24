@@ -41,10 +41,10 @@ internal sealed class HandoverTools(
 
             var draft = await facts.ReadAsync(site, filter, cancel);
             var text = new StringBuilder($"{draft.Patients.Count} open patients in {string.Join(", ", filter)}.\n");
+            var known = await arrivals.KnownAsync([.. draft.Patients.Select(p => p.ArrivalId)], cancel);
             foreach (var p in draft.Patients)
             {
-                var known = await IdentifiersAsync(p.ArrivalId, p.DisplayName, p.Token, cancel);
-                var complaint = p.Facts.FirstOrDefault(f => f.Id[0] == 'C') is { } c ? Safe(c.Text, known) : "not recorded";
+                var complaint = p.Facts.FirstOrDefault(f => f.Id[0] == 'C') is { } c ? Safe(c, known[p.ArrivalId]) : "not recorded";
                 text.Append($"{p.ArrivalId} | {p.AgeYears} y, {p.Sex} | zone {p.Zone ?? "not recorded"} | {complaint} | to do: {(p.ToDo.Count == 0 ? "nothing" : string.Join(", ", p.ToDo.Select(Due)))}\n");
             }
 
@@ -62,9 +62,9 @@ internal sealed class HandoverTools(
                 return "No open patient with this id.";
             }
 
-            var known = await IdentifiersAsync(p.ArrivalId, p.DisplayName, p.Token, cancel);
+            var known = (await arrivals.KnownAsync([arrivalId], cancel))[arrivalId];
             await AuditAsync(Patient, [arrivalId], cancel);
-            return string.Join('\n', p.Facts.Select(f => $"{f.Id} | {f.Label}{(f.At is { } at ? $" | {at:u}" : "")} | {Safe(f.Text, known)}")
+            return string.Join('\n', p.Facts.Select(f => $"{f.Id} | {f.Label}{(f.At is { } at ? $" | {at:u}" : "")} | {Safe(f, known)}")
                 .Append("Not recorded: " + (p.Missing.Count == 0 ? "nothing is missing" : string.Join(", ", p.Missing)))
                 .Append("To do: " + (p.ToDo.Count == 0 ? "nothing" : string.Join(", ", p.ToDo.Select(Due)))));
         }, cancel);
@@ -75,19 +75,17 @@ internal sealed class HandoverTools(
         ReadAsync(async site =>
         {
             var draft = await facts.ReadAsync(site, [CareAreas.All], cancel);
+            Guid[] ids = [.. draft.Patients.Where(p => p.Carried.Count > 0).Select(p => p.ArrivalId).Concat(draft.Left.Select(l => l.ArrivalId)).Distinct()];
+            var known = await arrivals.KnownAsync(ids, cancel);
             var lines = new List<string>();
             foreach (var p in draft.Patients.Where(p => p.Carried.Count > 0))
             {
-                var known = await IdentifiersAsync(p.ArrivalId, p.DisplayName, p.Token, cancel);
-                lines.AddRange(p.Carried.Select(i => $"{p.ArrivalId} | since {i.OpenedAt:u} | {Safe(i.Text, known)}"));
+                lines.AddRange(p.Carried.Select(i => $"{p.ArrivalId} | since {i.OpenedAt:u} | {Safe(i.Text, known[p.ArrivalId])}"));
             }
 
-            foreach (var i in draft.Left)
-            {
-                lines.Add($"{i.ArrivalId} | patient has left | since {i.OpenedAt:u} | {Safe(i.Text, await IdentifiersAsync(i.ArrivalId, i.DisplayName, i.Token, cancel))}");
-            }
+            lines.AddRange(draft.Left.Select(i => $"{i.ArrivalId} | patient has left | since {i.OpenedAt:u} | {Safe(i.Text, known[i.ArrivalId])}"));
 
-            await AuditAsync(Items, draft.Patients.Where(p => p.Carried.Count > 0).Select(p => p.ArrivalId).Concat(draft.Left.Select(l => l.ArrivalId)), cancel);
+            await AuditAsync(Items, ids, cancel);
             return lines.Count == 0 ? "No open items." : string.Join('\n', lines);
         }, cancel);
 
@@ -119,22 +117,23 @@ internal sealed class HandoverTools(
         return text;
     }
 
+    /// <summary>What the code wrote itself, such as a vital sign, holds no name: masking could only spoil a number.</summary>
+    private string Safe(Fact fact, KnownIdentifiers known) => fact.FreeText ? Safe(fact.Text, known) : fact.Text;
+
+    /// <summary>Each record is one line, so a line break in a note cannot make a line of its own.</summary>
     private string Safe(string text, KnownIdentifiers known) =>
-        LineCheck.TalksToAProgram(text) ? "(not shown: this record holds an instruction to a program; read it in TriageHub)" : masker.Mask(text, known);
+        LineCheck.TalksToAProgram(text) ? "(not shown: this record holds an instruction to a program; read it in TriageHub)" : masker.Mask(string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), known);
 
     private static string Due(ToDo item) => item.Kind.Replace('_', ' ') + (item.At is { } at ? $" ({at:u}{(item.Late ? ", late" : "")})" : "");
-
-    private async Task<KnownIdentifiers> IdentifiersAsync(Guid arrival, string name, string token, CancellationToken cancel) =>
-        KnownPatient.Identifiers(name, token, (await arrivals.ListCardsAsync([arrival], cancel)).Single().IsUnknown, await arrivals.UhidAsync(arrival, cancel));
 
     private Task AuditAsync(string tool, IEnumerable<Guid> patients, CancellationToken cancel) =>
         audit.WriteAsync([.. patients.Distinct().Select(id => new AuditEntry("record.view", "registration.arrival", id.ToString(), null, null, new JsonObject { ["via"] = "mcp", ["tool"] = tool }))], cancel);
 }
 
-/// <summary>What must never reach a model for one patient.</summary>
-internal static class KnownPatient
+/// <summary>What must never reach a model or an AI client for these patients.</summary>
+internal static class KnownPatients
 {
-    /// <summary>An unknown patient's "name" is words such as "Unknown male": masking those would only spoil the text.</summary>
-    public static KnownIdentifiers Identifiers(string name, string token, bool unknown, string? uhid) =>
-        new(unknown ? [] : [name], [], uhid is null ? [token] : [uhid, token]);
+    public static async Task<IReadOnlyDictionary<Guid, KnownIdentifiers>> KnownAsync(this IArrivals arrivals, IReadOnlyCollection<Guid> ids, CancellationToken cancel) =>
+        (await arrivals.IdentifiersAsync(ids, cancel)).ToDictionary(p => p.Key, p =>
+            new KnownIdentifiers(p.Value.Names, p.Value.Phones, p.Value.Uhid is { } uhid ? [uhid, p.Value.Token] : [p.Value.Token]));
 }

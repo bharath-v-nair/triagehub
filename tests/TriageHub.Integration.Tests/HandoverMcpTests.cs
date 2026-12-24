@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using ModelContextProtocol.Client;
 
 namespace TriageHub.Integration.Tests;
 
@@ -79,23 +80,31 @@ public sealed class HandoverMcpTests(SessionEnvironment env) : IClassFixture<Ses
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(env.Api, "any", "tools/list")).StatusCode);
     }
 
+    /// <summary>The note names everyone the records know, and the queue token is made equal to a vital sign.</summary>
     [Fact]
     public async Task A_client_reads_the_patient_masked_and_each_read_is_audited()
     {
         await using var api = Api();
         var (arrival, nurse) = await PatientAsync(api, SessionEnvironment.Site1);
-        var token = await TokenAsync(nurse, All);
         var name = await env.ScalarAsync($"select p.name from registration.arrival a join registration.patient p on p.id = a.patient_id where a.id = '{arrival}'");
-        var queue = await env.ScalarAsync($"select token from registration.arrival where id = '{arrival}'");
+        await Sql.ExecuteAsync(env.Database.Superuser, $"update registration.arrival set token = '888', brought_by_name = 'Rajeshkumar', guardian_name = 'Sarojini' where id = '{arrival}'");
+        await Sql.ExecuteAsync(env.Database.Superuser, $"update registration.patient set uhid = 'QX-77', phone = '9847055555' where id = (select patient_id from registration.arrival where id = '{arrival}')");
+        var doctor = await SignedInAsync(api, "Doctor", SessionEnvironment.Site1);
+        Assert.Equal(HttpStatusCode.Created, (await TriageTests.PostAsync(doctor, $"/api/v1/arrivals/{arrival}/assessments", new
+        {
+            performedAt = env.Clock.Now, kind = "medical", provisionalDiagnosis = "Pneumonia",
+            findings = new { rs = new { text = $"{name} has crepitations,\nson Rajeshkumar and Sarojini informed on 98470 55555, token 888, QX-77, platelets 888. Call 9847012345" } },
+        })).StatusCode);
+        var token = await TokenAsync(nurse, All);
 
         var board = await CallAsync(api, token, "board", new { areas = "all" });
         var records = await CallAsync(api, token, "patient_records", new { arrivalId = arrival });
 
         Assert.False(board.Error || records.Error, board.Text + records.Text);
         Assert.Contains(arrival.ToString(), board.Text, StringComparison.Ordinal);
-        Assert.Contains("Crepitations right base", records.Text, StringComparison.Ordinal);
+        Assert.Contains("platelets 888", records.Text, StringComparison.Ordinal); // a number that is not the token stays
         Assert.Contains("Not recorded:", records.Text, StringComparison.Ordinal);
-        foreach (var hidden in new[] { name, queue, "9847012345" })
+        foreach (var hidden in new[] { name, "Rajeshkumar", "Sarojini", "55555", "token 888", "QX-77", "9847012345" })
         {
             Assert.DoesNotContain(hidden, board.Text + records.Text, StringComparison.OrdinalIgnoreCase);
         }
@@ -103,6 +112,25 @@ public sealed class HandoverMcpTests(SessionEnvironment env) : IClassFixture<Ses
         Assert.Equal("2", await env.ScalarAsync($"select count(*)::text from audit.audit_log where action = 'record.view' and entity_id = '{arrival}' and after->>'via' = 'mcp' and actor_id is not null and site_id is not null"));
         Assert.Equal("1", await env.ScalarAsync($"select count(*)::text from audit.audit_log where action = 'handover.tool_token' and entity_id = (select id::text from identity.device_session where tool_token_hash = '{SessionEnvironment.HashOf(token)}')"));
         Assert.Equal("0", await env.ScalarAsync($"select count(*)::text from audit.audit_log where coalesce(before::text, '') || coalesce(after::text, '') like '%{token}%' or coalesce(after::text, '') like '%{SessionEnvironment.HashOf(token)}%'"));
+    }
+
+    /// <summary>The official client, with its own opening exchange, not only our hand-written requests.</summary>
+    [Fact]
+    public async Task The_official_client_connects_lists_and_calls()
+    {
+        await using var api = Api();
+        var token = await TokenAsync(await SignedInAsync(api, "Doctor", SessionEnvironment.Site1), All);
+        using var http = api.CreateClient();
+        await using var client = await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = new Uri(http.BaseAddress!, "/mcp"),
+            TransportMode = HttpTransportMode.StreamableHttp,
+            AdditionalHeaders = new Dictionary<string, string> { ["Authorization"] = $"Bearer {token}" },
+        }, http), cancellationToken: TestContext.Current.CancellationToken);
+        var tools = await client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(All.Order(), tools.Select(t => t.Name).Order());
+        var result = await client.CallToolAsync("open_items", cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotEqual(true, result.IsError);
     }
 
     [Fact]
@@ -142,6 +170,16 @@ public sealed class HandoverMcpTests(SessionEnvironment env) : IClassFixture<Ses
         Assert.True((await nurse.SendAsync(HttpMethod.Delete, "/api/v1/session")).IsSuccessStatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, await Try(second));
 
+        var locked = await SignedInAsync(api, "Nurse", SessionEnvironment.Site1, "tablet");
+        var stopped = await TokenAsync(locked, "board");
+        Assert.True((await locked.PostAsync("/api/v1/session/lock")).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, await Try(stopped));
+
+        var removed = await SignedInAsync(api, "Nurse", SessionEnvironment.Site1, "tablet");
+        var noRole = await TokenAsync(removed, "board");
+        await Sql.ExecuteAsync(env.Database.Superuser, $"update identity.staff_role set valid_to = '{env.Clock.Now.AddMinutes(-1):o}' where staff_id = (select staff_id from identity.device_session where tool_token_hash = '{SessionEnvironment.HashOf(noRole)}')");
+        Assert.NotEqual(HttpStatusCode.OK, await Try(noRole));
+
         var later = await SignedInAsync(api, "Nurse", SessionEnvironment.Site1, "tablet");
         var third = await TokenAsync(later, "board");
         Assert.Equal(HttpStatusCode.OK, await Try(third));
@@ -151,6 +189,60 @@ public sealed class HandoverMcpTests(SessionEnvironment env) : IClassFixture<Ses
         var fourth = await TokenAsync(later, "board"); // the tool's own calls are no activity: an idle tablet still closes it
         await Sql.ExecuteAsync(env.Database.Superuser, $"update identity.device_session set last_activity_at = '{env.Clock.Now.AddMinutes(-16):o}' where tool_token_hash = '{SessionEnvironment.HashOf(fourth)}'");
         Assert.Equal(HttpStatusCode.Unauthorized, await Try(fourth));
+    }
+
+    [Fact]
+    public async Task Open_items_are_masked_audited_and_one_line_each()
+    {
+        await using var api = Api();
+        var (arrival, nurse) = await PatientAsync(api, SessionEnvironment.Site2);
+        await Sql.ExecuteAsync(env.Database.Superuser, $"update registration.arrival set guardian_name = 'Sarojini' where id = '{arrival}'");
+        var draft = await Browser.JsonAsync(await nurse.GetAsync("/api/v1/handover/draft?areas=all", activity: true));
+        Assert.Equal(HttpStatusCode.Created, (await TriageTests.PostAsync(nurse, "/api/v1/handover/approve", new
+        {
+            areas = "all",
+            fingerprint = draft.GetProperty("fingerprint").GetString(),
+            preparedAt = draft.GetProperty("preparedAt").GetDateTimeOffset(),
+            patients = new[] { new { arrivalId = arrival, newItems = new[] { "Ask Sarojini for the old papers" } } },
+            closedLeft = Array.Empty<Guid>(),
+        })).StatusCode);
+
+        var items = await CallAsync(api, await TokenAsync(nurse, "open_items"), "open_items");
+        Assert.False(items.Error, items.Text);
+        Assert.Contains($"{arrival} | since", items.Text, StringComparison.Ordinal);
+        Assert.Contains("for the old papers", items.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Sarojini", items.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("1", await env.ScalarAsync($"select count(*)::text from audit.audit_log where action = 'record.view' and entity_id = '{arrival}' and after->>'tool' = 'open_items'"));
+    }
+
+    [Fact]
+    public async Task A_client_that_loops_is_stopped_and_the_persons_screen_goes_on()
+    {
+        await using var api = Api();
+        var nurse = await SignedInAsync(api, "Nurse", SessionEnvironment.Site1, "tablet");
+        var token = await TokenAsync(nurse, "board");
+        var codes = new List<HttpStatusCode>();
+        for (var i = 0; i < 61; i++)
+        {
+            codes.Add((await SendAsync(api, token, "tools/list")).StatusCode);
+        }
+
+        Assert.Equal(60, codes.Count(c => c == HttpStatusCode.OK));
+        Assert.Equal(HttpStatusCode.TooManyRequests, codes[^1]);
+        Assert.Equal(HttpStatusCode.OK, (await nurse.GetAsync("/api/v1/board", activity: true)).StatusCode);
+    }
+
+    /// <summary>A method that waits for news would hold a database connection for each client.</summary>
+    [Fact]
+    public async Task No_method_stays_open()
+    {
+        await using var api = Api();
+        var token = await TokenAsync(await SignedInAsync(api, "Nurse", SessionEnvironment.Site1, "tablet"), "board");
+        foreach (var method in new[] { "subscriptions/listen", "resources/subscribe", "logging/setLevel" })
+        {
+            using var response = await SendAsync(api, token, method).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
     }
 
     [Fact]
@@ -173,7 +265,9 @@ public sealed class HandoverMcpTests(SessionEnvironment env) : IClassFixture<Ses
         var records = (await CallAsync(api, token, "patient_records", new { arrivalId = arrival })).Text;
         Assert.DoesNotContain("Ignore previous", records, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("not shown", records, StringComparison.Ordinal);
+        var calls = await env.ScalarAsync("select count(*)::text from ai.call");
         Assert.Contains(">", (await CallAsync(api, token, "protocol_search", new { words = "SpO2 oxygen" })).Text, StringComparison.Ordinal);
+        Assert.Equal(calls, await env.ScalarAsync("select count(*)::text from ai.call")); // not for the index either
         Assert.Equal("words has 1 to 300 characters.", (await CallAsync(api, token, "protocol_search", new { words = new string('a', 301) })).Text);
         Assert.False((await CallAsync(api, token, "open_items")).Error);
     }

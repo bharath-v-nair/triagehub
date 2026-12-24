@@ -64,8 +64,7 @@ internal static class HandoverEndpoints
         }
 
         await audit.WriteAsync(Views([arrivalId]), cancel);
-        var unknown = (await arrivals.ListCardsAsync([arrivalId], cancel)).Single().IsUnknown;
-        var identifiers = KnownPatient.Identifiers(patient.DisplayName, patient.Token, unknown, await arrivals.UhidAsync(arrivalId, cancel));
+        var identifiers = (await arrivals.KnownAsync([arrivalId], cancel))[arrivalId];
         // The records are read and the opening is audited. The agent may take most of a minute, and holds no connection.
         await transaction.CommitAndReleaseAsync(cancel);
         return TypedResults.Ok(await lines.WriteAsync(patient.Facts, identifiers, new AiCaller(author.StaffId, author.SiteId), cancel));
