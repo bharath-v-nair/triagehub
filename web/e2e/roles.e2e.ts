@@ -54,6 +54,7 @@ test.describe('Roles decide permissions (ADR 0022)', () => {
     await expect(rail(page).getByRole('link')).toHaveText([
       'Triage',
       'Board',
+      'Handover',
       'Sync',
       'Training',
       'Timeline',
@@ -126,7 +127,7 @@ test.describe('Roles decide permissions (ADR 0022)', () => {
     });
 
     await expect(page).toHaveURL(/\/triage$/);
-    await expect(rail(page).getByRole('link')).toHaveText(['Triage', 'Board', 'Sync', 'Training']);
+    await expect(rail(page).getByRole('link')).toHaveText(['Triage', 'Board', 'Handover', 'Sync', 'Training']);
     await rail(page).getByRole('link', { name: 'Board' }).click();
     await expect(page).toHaveURL(/\/board$/);
     await expect(page.getByText('No screen for your role')).toHaveCount(0);

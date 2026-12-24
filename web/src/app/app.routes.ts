@@ -1,3 +1,4 @@
+import type { HandoverScreen } from './features/handover/handover-screen';
 import { inject } from '@angular/core';
 import type { RouterStateSnapshot, Routes } from '@angular/router';
 import { displayGuard, roleGuard } from './core/session/role.guard';
@@ -38,6 +39,17 @@ export const routes: Routes = [
     title: 'Zone board',
     canMatch: [roleGuard(ROUTE_ROLES.board)],
     loadComponent: () => import('./features/board/board-screen').then((m) => m.BoardScreen),
+  },
+  {
+    path: 'handover',
+    title: 'Shift handover',
+    canMatch: [roleGuard(ROUTE_ROLES.handover)],
+    canDeactivate: [
+      (screen: HandoverScreen, _: unknown, __: unknown, next: RouterStateSnapshot) =>
+        next.url.startsWith('/signin') || screen.mayLeave(),
+    ],
+    loadComponent: () =>
+      import('./features/handover/handover-screen').then((m) => m.HandoverScreen),
   },
   {
     path: 'board/:arrivalId',

@@ -1,0 +1,187 @@
+<article class="panel" [attr.aria-labelledby]="uid('name')">
+  <header class="panel-head">
+    <th-zone-chip [zone]="patient().zone" size="sm" />
+    <h3 [id]="uid('name')" tabindex="-1">
+      <span class="num">{{ patient().token }}</span> {{ patient().displayName }}
+    </h3>
+    <p class="who">
+      {{ patient().ageYears }} y, {{ patient().sex }}. Arrived {{ shortTime(patient().arrivedAt) }}
+    </p>
+    @if (changed()) {
+      <p class="changed"><svg thIcon="alert"></svg> Changed. Look again</p>
+    }
+  </header>
+  <div class="cols">
+    <section [attr.aria-labelledby]="uid('records')">
+      <h4 [id]="uid('records')">From the records</h4>
+      @for (part of parts(); track part.id) {
+        <h5>{{ part.label }}</h5>
+        <dl>
+          @for (f of part.facts; track f.id) {
+            <div>
+              <dt>
+                {{ f.label }}
+                @if (f.at) {
+                  <span class="num">{{ shortTime(f.at) }}</span>
+                }
+              </dt>
+              <dd>
+                @for (piece of f.pieces; track $index) {
+                  @if (piece.line) {
+                    <mark [class.kept]="piece.line === 'kept'">{{ piece.text }}</mark>
+                  } @else {
+                    {{ piece.text }}
+                  }
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+      }
+      @if (missing()) {
+        <p class="missing"><b>Not recorded:</b> {{ missing() }}</p>
+      }
+    </section>
+
+    <section class="over" [attr.aria-labelledby]="uid('over')">
+      <h4 [id]="uid('over')">For the next nurse</h4>
+      @if (patient().toDo.length) {
+        <ul class="todo">
+          @for (t of patient().toDo; track t.kind) {
+            <li [class.late]="t.late">
+              <svg [thIcon]="t.late ? 'alert' : 'clock'"></svg>
+              <span>
+                @if (t.late) {
+                  <span class="sr-only">Late:&ngsp;</span>
+                }
+                {{ toDoText(t) }}</span
+              >
+            </li>
+          }
+        </ul>
+      }
+      @if (patient().carried.length) {
+        <fieldset>
+          <legend>Open from an earlier shift{{ stored() ? '' : '. Tick what is done' }}</legend>
+          @for (c of patient().carried; track c.id) {
+            <label class="tick">
+              <input
+                type="checkbox"
+                [checked]="entry().closed.includes(c.id)"
+                [disabled]="stored()"
+                (change)="close(c.id)"
+              />
+              <span [class.closed]="entry().closed.includes(c.id)"
+                >{{ c.text }} <small>since {{ shortTime(c.openedAt) }}</small></span
+              >
+            </label>
+          }
+        </fieldset>
+      }
+      @if (entry().lines.length) {
+        <fieldset>
+          <legend>
+            {{ stored() ? 'From the notes' : 'Picked from the notes. Tick what to hand over' }}
+          </legend>
+          @for (l of entry().lines; track l.id) {
+            <div class="line" [class.open]="editing() === l.id">
+              @if (editing() === l.id) {
+                <label class="field">
+                  <span class="hint">In your words. The record says: “{{ l.quote }}”</span>
+                  <textarea
+                    class="input"
+                    rows="2"
+                    [attr.maxlength]="maxLine"
+                    [attr.data-edit]="l.id"
+                    [value]="l.edited || l.quote"
+                    (input)="line(l.id, { edited: value($event) })"
+                  ></textarea>
+                </label>
+                <button type="button" class="btn btn-outline" (click)="edit(null)">Done</button>
+              } @else {
+                @if (stored()) {
+                  <p>
+                    {{ l.edited || l.quote }}
+                    <small
+                      >{{ sourceOf(l)
+                      }}{{ l.edited ? '. The record says: “' + l.quote + '”' : '' }}</small
+                    >
+                  </p>
+                } @else {
+                  <label class="tick">
+                    <input
+                      type="checkbox"
+                      [checked]="l.kept"
+                      (change)="line(l.id, { kept: !l.kept, edited: null })"
+                    />
+                    <span
+                      >{{ l.edited || l.quote }}
+                      <small>{{ sourceOf(l) }}{{ l.edited ? ', in your words' : '' }}</small></span
+                    >
+                  </label>
+                  @if (l.kept) {
+                    <button
+                      type="button"
+                      class="btn btn-ghost"
+                      [attr.aria-label]="'Edit: ' + (l.edited || l.quote)"
+                      [attr.data-open]="l.id"
+                      (click)="edit(l.id)"
+                    >
+                      Edit
+                    </button>
+                  }
+                }
+              }
+            </div>
+          }
+        </fieldset>
+      }
+      @if (entry().said) {
+        <p class="hint">{{ entry().said }}</p>
+      }
+      @if (stored()) {
+        @if (items().length) {
+          <h5>New open items</h5>
+          <ul class="new">
+            @for (i of items(); track $index) {
+              <li>{{ i }}</li>
+            }
+          </ul>
+        }
+        @if (entry().note) {
+          <h5>Note</h5>
+          <p class="note">{{ entry().note }}</p>
+        }
+        @if (nothing() && !items().length && !entry().note && !entry().lines.length) {
+          <p class="hint">Nothing was open.</p>
+        }
+      } @else {
+        <label class="field">
+          <span
+            >New open items
+            <small>one on each line; each stays until someone closes it</small></span
+          >
+          <textarea
+            class="input"
+            rows="2"
+            [value]="entry().items"
+            (input)="patch({ items: value($event) })"
+          ></textarea>
+        </label>
+        <label class="field">
+          <span>Note</span>
+          <textarea
+            class="input"
+            rows="2"
+            [attr.maxlength]="maxNote"
+            [value]="entry().note"
+            (input)="patch({ note: value($event) })"
+          ></textarea>
+        </label>
+        @if (problem(); as text) {
+          <p class="problem" role="alert">{{ text }}</p>
+        }
+      }
+    </section>
+  </div>
+</article>

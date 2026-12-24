@@ -1,0 +1,173 @@
+<div class="head">
+  <h2 id="ho-title" tabindex="-1">
+    @if (view() === 'last') {
+      Last handover
+    } @else if (draft()) {
+      {{ patients().length }} {{ patients().length === 1 ? 'patient' : 'patients' }} to hand over
+    } @else {
+      New handover
+    }
+  </h2>
+  <div class="filters" role="group" aria-label="Sheet">
+    <button
+      type="button"
+      class="filter"
+      [attr.aria-pressed]="view() === 'new'"
+      (click)="show('new')"
+    >
+      New handover
+    </button>
+    <button
+      type="button"
+      class="filter"
+      [attr.aria-pressed]="view() === 'last'"
+      (click)="show('last')"
+    >
+      Last handover
+    </button>
+  </div>
+</div>
+<p class="done" role="status">{{ done() }}</p>
+@if (problem(); as text) {
+  <div id="ho-problem" class="alert" data-tone="warning" role="alert" tabindex="-1">
+    <svg thIcon="alert"></svg>
+    <p>{{ text }}</p>
+    @if (view() === 'new' && !draft()) {
+      <button type="button" class="btn btn-outline" (click)="load()">Try again</button>
+    }
+  </div>
+}
+@if (view() === 'new' && lost().length) {
+  <div class="alert" data-tone="warning">
+    <svg thIcon="alert"></svg>
+    <div>
+      <p>No longer on this sheet. You wrote:</p>
+      @for (l of lost(); track $index) {
+        <p>
+          <b>{{ l }}</b>
+        </p>
+      }
+    </div>
+    <button type="button" class="btn btn-outline" (click)="lost.set([])">I have read it</button>
+  </div>
+}
+@if (loading() && !draft() && !latest()) {
+  <p class="hint">Reading the records…</p>
+}
+
+@if (view() === 'new') {
+  @if (draft(); as d) {
+    <div class="tools">
+      <div class="filters" role="group" aria-label="Areas">
+        @for (a of areas; track a.id) {
+          <button
+            type="button"
+            class="filter"
+            [attr.aria-pressed]="isOn(a.id)"
+            [disabled]="loading() || sending()"
+            (click)="toggleArea(a.id)"
+          >
+            {{ a.label }}
+          </button>
+        }
+      </div>
+      <div class="assistant">
+        @if (picking(); as p) {
+          <p role="status">Reading the notes of patient {{ p.at }} of {{ p.of }}…</p>
+          <button type="button" class="btn btn-outline" (click)="stop()">Stop</button>
+        } @else if (noAssistant()) {
+          <p class="hint" role="status">{{ noAssistant() }}</p>
+        } @else if (unpicked().length) {
+          <p class="hint">AI points at sentences. You decide.</p>
+          <button
+            type="button"
+            class="btn btn-outline"
+            [disabled]="loading() || sending()"
+            (click)="pick()"
+          >
+            Pick sentences from the notes
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (d.left.length) {
+      <section class="panel" aria-labelledby="ho-left">
+        <div class="panel-head">
+          <h3 id="ho-left">Left the department, still open</h3>
+        </div>
+        <div class="left">
+          @for (l of d.left; track l.id) {
+            <label class="tick">
+              <input
+                type="checkbox"
+                [checked]="closedLeft().includes(l.id)"
+                (change)="toggleLeft(l.id)"
+              />
+              <span
+                ><b>{{ l.token }} {{ l.displayName }}</b
+                >: {{ l.text }} <small>since {{ shortTime(l.openedAt) }}. Tick if done</small></span
+              >
+            </label>
+          }
+        </div>
+      </section>
+    }
+    @for (p of d.patients; track p.arrivalId) {
+      <th-handover-patient
+        [patient]="p"
+        [entry]="entryOf(p.arrivalId)"
+        [changed]="changed().has(p.arrivalId)"
+        (entryChange)="setEntry(p.arrivalId, $event)"
+      />
+    } @empty {
+      <p class="empty">
+        No open patients in {{ areaNames(d.areas) }}. You can approve an empty sheet.
+      </p>
+    }
+    <div class="approve">
+      <p>
+        {{ areaNames(d.areas) }}, records of {{ shortTime(d.preparedAt) }}.
+        @if (blocked()) {
+          <b>A text is too long.</b>
+        }
+      </p>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="loading() || sending() || blocked()"
+        (click)="approve()"
+      >
+        {{ sending() ? 'Approving…' : 'Approve handover' }}
+      </button>
+    </div>
+  }
+} @else if (latest(); as l) {
+  @if (l.uncovered.length) {
+    <p><b>No handover yet:</b> {{ areaNames(l.uncovered) }}</p>
+  }
+  @for (s of l.sheets; track s.id) {
+    <section class="stored" [attr.aria-labelledby]="'ho-' + s.id">
+      <h3 [id]="'ho-' + s.id">
+        {{ areaNames(s.areas) }}
+        <span>approved by {{ s.approverName }}, {{ dayTime(s.approvedAt) }}</span>
+      </h3>
+      @for (i of s.content.left; track i.id) {
+        <p>
+          <b>{{ i.token }} {{ i.displayName }}</b> has left:
+          <span [class.closed]="s.content.closedLeft.includes(i.id)">{{ i.text }}</span>
+          @if (s.content.closedLeft.includes(i.id)) {
+            (done)
+          }
+        </p>
+      }
+      @for (p of s.content.patients; track p.arrivalId) {
+        <th-handover-patient [patient]="p" [entry]="storedEntry(p)" [stored]="true" />
+      } @empty {
+        <p class="hint">No patient was open.</p>
+      }
+    </section>
+  } @empty {
+    <p class="empty">No handover has been approved yet.</p>
+  }
+}

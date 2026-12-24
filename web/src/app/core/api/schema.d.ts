@@ -3409,7 +3409,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant";
+                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant" | "shift-handover";
                     days?: number;
                 };
                 header?: never;
@@ -3514,7 +3514,7 @@ export interface paths {
                     "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
                 };
                 path: {
-                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant";
+                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant" | "shift-handover";
                 };
                 cookie?: never;
             };
@@ -3973,6 +3973,184 @@ export interface paths {
                 };
                 400: components["responses"]["Problem"];
                 403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/handover/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The handover sheet as the records are now (ADR 0044)
+         * @description Nurses and doctors of the site. Every open patient of the areas, with facts, gaps and open points. Nothing is stored.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description all, or one or more of triage_desk, red, yellow, green; else the device's setting */
+                    areas?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The sheet */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HandoverDraft"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/handover/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the sheet; only this stores anything (ADR 0044)
+         * @description 409 records_changed: a record changed after the draft was made. 400 invalid_handover: a patient, an item or a line is not on this sheet, or a text is too long. Areas, fingerprint and preparedAt come from the draft. Of a patient only what the person adds is sent; the server reads the facts itself.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-made UUIDv7 command id; a resend of the same request returns the first result (a stored 2xx as 200, with Idempotent-Replayed). The same key with a different method, path or body, or a key already used at another site, gets 422. A missing or non-UUIDv7 key gets 400. Receipts are kept 30 days. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApproveHandover"];
+                };
+            };
+            responses: {
+                /** @description Stored */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/handover/patients/{arrivalId}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sentences of one patient's notes that the next nurse should see (ADR 0044)
+         * @description One agent run with read-only tools, for this patient only. Nothing is stored. Without lines (AI off, a limit, no notes) the sheet is still complete.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    arrivalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The lines, or why there are none */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HandoverLines"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/handover/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last approved handover of each area, with the names as they are now */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description all, or one or more of triage_desk, red, yellow, green; else the device's setting */
+                    areas?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Newest first; one sheet can cover several areas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HandoverLatest"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
             };
         };
         put?: never;
@@ -7347,6 +7525,132 @@ export interface components {
              * @description "Open in eHealth" by UHID; null while UHID pending
              */
             ehealthLink?: string | null;
+        };
+        HandoverPatient: {
+            /** Format: uuid */
+            arrivalId: string;
+            token: string;
+            displayName: string;
+            ageYears: number;
+            sex: string;
+            zone: string | null;
+            /** Format: date-time */
+            arrivedAt: string;
+            facts: {
+                /** @description Only for this draft; a new record can move it */
+                id: string;
+                /** @enum {string} */
+                part: "situation" | "background" | "assessment";
+                label: string;
+                text: string;
+                /** Format: date-time */
+                at: string | null;
+                /** @description Typed by a person */
+                freeText: boolean;
+            }[];
+            /** @description What was not recorded */
+            missing: string[];
+            toDo: {
+                kind: string;
+                /** Format: date-time */
+                at: string | null;
+                late: boolean;
+            }[];
+            /** @description Open items of an earlier handover */
+            carried: {
+                /** Format: uuid */
+                id: string;
+                text: string;
+                /** Format: date-time */
+                openedAt: string;
+            }[];
+        };
+        /** @description An open item of a patient who has left */
+        HandoverLeftItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            arrivalId: string;
+            token: string;
+            displayName: string;
+            text: string;
+            /** Format: date-time */
+            openedAt: string;
+        };
+        HandoverDraft: {
+            areas: string[];
+            /** Format: date-time */
+            preparedAt: string;
+            fingerprint: string;
+            patients: components["schemas"]["HandoverPatient"][];
+            left: components["schemas"]["HandoverLeftItem"][];
+        };
+        HandoverKeptLine: {
+            /** @enum {string} */
+            part: "situation" | "background" | "assessment";
+            /** @description The id of the fact it stands in */
+            source: string;
+            /** @description The whole sentence */
+            quote: string;
+            /** @description The person's own words */
+            edited?: string | null;
+        };
+        ApproveHandover: {
+            /** @description all, or a comma-separated list */
+            areas: string;
+            fingerprint: string;
+            /** Format: date-time */
+            preparedAt: string;
+            patients: {
+                /** Format: uuid */
+                arrivalId: string;
+                note?: string;
+                newItems?: string[];
+                closedItems?: string[];
+                lines?: components["schemas"]["HandoverKeptLine"][];
+            }[];
+            closedLeft: string[];
+        };
+        HandoverLines: {
+            /** Format: uuid */
+            callId: string | null;
+            /** @enum {string} */
+            outcome: "lines" | "nothing_to_read" | "off" | "over_budget" | "unavailable";
+            lines: {
+                /** @description Its field name in the suggestion ledger */
+                id: string;
+                /** @enum {string} */
+                part: "situation" | "background" | "assessment";
+                source: string;
+                /** @description Whole sentences of the record */
+                quote: string;
+            }[];
+            /** @description Why the check refused a line */
+            removed: string[];
+            read: string[];
+            steps: number;
+        };
+        HandoverLatest: {
+            /** @description Areas without an approved handover */
+            uncovered: string[];
+            sheets: {
+                /** Format: uuid */
+                id: string;
+                areas: string[];
+                /** Format: date-time */
+                approvedAt: string;
+                approverName: string;
+                content: {
+                    patients: (components["schemas"]["HandoverPatient"] & {
+                        note: string | null;
+                        lines: components["schemas"]["HandoverKeptLine"][];
+                        newItems: string[];
+                        closedItems: string[];
+                    })[];
+                    left: components["schemas"]["HandoverLeftItem"][];
+                    closedLeft: string[];
+                };
+            }[];
         };
         PaperFormList: {
             /** @description The days this hospital worked on paper, by trial control; null when it has none */
