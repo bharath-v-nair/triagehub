@@ -19,9 +19,9 @@ public sealed class SafetyReviewTests(SessionEnvironment env) : IClassFixture<Se
         Assert.Equal(0, await FindAsync());
 
         var kinds = await env.ScalarAsync("select string_agg(distinct sign, ',' order by sign) from reporting.safety_case");
-        Assert.Contains("green_then_icu", kinds, StringComparison.Ordinal);
-        Assert.Contains("late_doctor", kinds, StringComparison.Ordinal);
-        Assert.Contains("no_reason", kinds, StringComparison.Ordinal);
+        Assert.All(new[] { "green_then_icu", "then_died", "late_doctor", "no_reason", "red_lowered", "left_unseen" }, sign => Assert.Contains(sign, kinds, StringComparison.Ordinal));
+        // A planted visit has exactly the sign that it was planted for.
+        Assert.Equal("green_then_icu,no_reason,red_lowered,then_died", await env.ScalarAsync($"select string_agg(sign, ',' order by sign) from reporting.safety_case where kind <> 'long_delay' and arrival_id in ({Planted})"));
         Assert.Equal(await CountAsync("triage.triage t join registration.arrival a on a.id = t.arrival_id where t.suggested_zone = 'red' and t.confirmed_zone <> 'red' and not a.is_training"
             + " and a.arrived_at >= '2026-08-18T14:00+05:30' and not exists (select 1 from triage.disposition d where d.arrival_id = a.id and d.kind = 'brought_dead')"),
             await CountAsync("reporting.safety_case where kind = 'red_lowered'"));
@@ -105,7 +105,7 @@ public sealed class SafetyReviewTests(SessionEnvironment env) : IClassFixture<Se
         Assert.Equal(HttpStatusCode.NoContent, await NoteAsync(pi, id, new { kind = "closed", finding = "process", text = "Ward was full", after = last }));
 
         Assert.DoesNotContain(id!, await (await architect.GetAsync("/api/v1/safety/cases?kind=long_delay&site=S01")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
-        Assert.Contains(id!, await (await architect.GetAsync("/api/v1/safety/cases?status=closed")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Contains(id!, await (await architect.GetAsync("/api/v1/safety/cases?status=closed&kind=long_delay")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NoContent, await NoteAsync(architect, id, new { kind = "reopened", text = "The ward had beds", after = await LastAsync(architect, id) }));
         var one = await Browser.JsonAsync(await architect.GetAsync($"/api/v1/safety/cases/{id}"));
         Assert.Equal("open", one.GetProperty("case").GetProperty("status").GetString());
@@ -152,13 +152,14 @@ public sealed class SafetyReviewTests(SessionEnvironment env) : IClassFixture<Se
     {
         await LoadAsync();
         var lowered = await env.ScalarAsync("select source_id from reporting.safety_case where kind = 'red_lowered' and facts ->> 'missing' is null limit 1");
-        var late = await env.ScalarAsync("select arrival_id from reporting.safety_case where sign = 'late_doctor' and arrival_id not in (select arrival_id from triage.ed_exit) limit 1");
+        var late = await env.ScalarAsync("select arrival_id from reporting.safety_case where sign = 'late_doctor' limit 1");
         await Sql.ExecuteAsync(env.Database.Superuser, $"""
             set session_replication_role = replica;
             delete from reporting.safety_note where case_id in (select id from reporting.safety_case where source_id = '{lowered}');
             delete from reporting.safety_case where source_id = '{lowered}';
             update triage.triage set override_reason_code = 'other', validation_flags = array['override_reason_missing'] where id = '{lowered}';
             update triage.arrival_state set first_doctor_at = null where arrival_id = '{late}';
+            delete from triage.ed_exit where arrival_id = '{late}';
             update triage.disposition set kind = 'absconded' where arrival_id = '{late}';
             reset session_replication_role;
             """);
@@ -231,9 +232,24 @@ public sealed class SafetyReviewTests(SessionEnvironment env) : IClassFixture<Se
         if (await CountAsync("registration.arrival") == 0)
         {
             await Outputs.LoadAsync(Parameters.Load(), "study", Outputs.DefaultSeed, Now, env.Database.System, poolSize: 2);
+            // The generator lowers no Red and sends no Green patient to intensive care, so one visit is planted for each of these signs.
+            await Sql.ExecuteAsync(env.Database.Superuser, $"""
+                create table public.planted as
+                  select a.id, row_number() over (order by a.id) as n from registration.arrival a join triage.triage t on t.arrival_id = a.id join triage.disposition d on d.arrival_id = a.id
+                   where a.arrived_at between '2026-10-01' and '2026-10-20' and not a.is_training and t.confirmed_zone = 'green' and t.suggested_zone = 'green' and d.kind = 'discharged'
+                     and (select count(*) from triage.triage o where o.arrival_id = a.id) = 1 order by a.id limit 4;
+                set session_replication_role = replica;
+                update triage.disposition set kind = 'admitted_icu' where arrival_id = (select id from public.planted where n = 1);
+                update triage.disposition set kind = 'died_in_ed' where arrival_id = (select id from public.planted where n = 2);
+                update triage.triage set suggested_zone = 'red', server_zone = 'red', override_reason_code = 'remeasured_normal' where arrival_id = (select id from public.planted where n = 3);
+                update triage.triage set suggested_zone = 'yellow', server_zone = 'yellow', override_reason_code = null, override_reason = null where arrival_id = (select id from public.planted where n = 4);
+                reset session_replication_role;
+                """);
             Assert.True(await FindAsync() > 0);
         }
     }
+
+    private const string Planted = "select id from public.planted";
 
     private Task<int?> FindAsync() => env.Api.Services.GetRequiredService<SafetyFinder>().FindAsync(TestContext.Current.CancellationToken);
 
