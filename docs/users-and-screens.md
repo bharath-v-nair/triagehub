@@ -46,6 +46,7 @@ Outside recipients (no login; receive reports): DHS / DME (monthly triage report
 | S18 Users, devices, sites setup | you | 2 |
 | S19 Offline sync status + conflict resolution | nurse, admin | 3 |
 | S20 Self-service analytics (Metabase or Superset, open source, on the read-only reporting copy) | analyst | 2–3 |
+| S21 Study results: what the analysis of a data freeze found. The main result, its checks, by hospital and period, other outcomes, data completeness, how good the method is, limits | PI, biostatistician, analyst | 2 |
 
 ## 2a. S2, S3 and S5 in detail (ADR 0017)
 The mockups are not redone; build steps 1.8 and 1.9 implement these screens from this list and ADR 0017.
@@ -94,7 +95,7 @@ Chart rules: zone colours only for zones; site palette elsewhere; text + icon, n
 4. **Exports**: CSV (+ Stata/R-friendly), with an auto-generated data dictionary and codebook; every download logged.
 5. **Data queries**: analyst raises a query on a record → site staff correct it → audit trail keeps old and new values.
 6. Analyst self-service: Metabase/Superset on the reporting copy (adopt open source rather than build).
-No inferential statistics in the app; the analysis plan is theirs.
+No inferential statistics in the app; the analysis plan is theirs. S21 shows the result files that `analysis/` made outside the app.
 
 ## 5. Questions for each hospital
 Exact roles at each site (who is the ED nodal officer?); devices per site and whether the TV is smart; report recipients/format/frequency; target re-triage times per zone; preferred export format (CSV, Stata, REDCap?); whether they already use REDCap or another research database.
