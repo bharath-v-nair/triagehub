@@ -109,5 +109,28 @@ This is 120 days, **not the 2 years** N6 asks for: the target is met only at thi
 
 Read these with two limits. Everything runs on one laptop, k6 too, and the load average reached 48 in the spike. And the profiles never close a patient: a stress run leaves about 900 open patients on one board and a spike more, so each board answer gets longer during the run. No hospital's board does that. What the numbers do show: the server slows down and no longer refuses.
 
+**N15 and N16, crash under load.** 25 requests/s for 2 minutes, stopped after 45 s. The script starts the container again at once, so this is start-up time and not the time to notice a fault.
+
+| ID | Ready again | Failed requests | Confirmed records missing | Load average | Result |
+|---|---|---|---|---|---|
+| N15 API killed | 1.2 s | 20 of 3,382, within about 1 s | 0 of 376 arrivals, 0 of 376 triages | 2 | met (< 30 s, 0 lost) |
+| N16 database stopped without warning | 0.7 s | 12 of 3,339, within 1 s | 0 of 334 arrivals, 0 of 334 triages | 7 | met; nobody had to act |
+
+Timeline and actions: `docs/incidents/2026-12-24-database-restart.md`.
+
+**N5, soak: 40 minutes, not the 2 hours of the target.** 25 iterations/s, about 170 open patients on the board (`close.sh` closes the older ones), load average 2.7.
+
+| | First 10 min | Last 10 min |
+|---|---|---|
+| Reads, p95 | 12 ms | 12 ms |
+| Writes, p95 | 49 ms | 48 ms |
+| API memory, mean | 276 MB | 284 MB |
+| Database memory, mean | 198 MB | 246 MB (second quarter 233, third 242) |
+| Database connections of the app and its jobs, mean | 8 | 7 |
+
+67,101 requests, none failed. No connection leak, and the API's memory grew 3%. The database's memory grew 24%, most of it early and slower each quarter, which fits a cache that fills. 40 minutes cannot prove that, so the "< 10% growth" of N5 is **not shown yet**; a 2-hour run follows.
+
+**The board's time follows the open patients, not the history.** With about 380 more open patients on one board (left over from the crash test) the same single request took 43 ms at p95 instead of 14 ms.
+
 ## To confirm with the clinical team
 Real arrivals/day and peak hour per site; re-triage interval per zone; retention period for records and audit; device counts; whether the TV is smart.
