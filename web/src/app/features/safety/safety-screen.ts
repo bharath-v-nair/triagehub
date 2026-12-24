@@ -90,7 +90,7 @@ export class SafetyScreen {
     Object.values(this.trend()?.notClosed ?? {}).reduce((n, v) => n + v, 0),
   );
 
-  readonly #heading = viewChild<ElementRef<HTMLElement>>('heading');
+  protected readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   /** Made once for each form, so sending the same report twice saves one. */
   #incidentId = '';
 
@@ -140,7 +140,7 @@ export class SafetyScreen {
     this.problem.set(null);
     this.done.set('');
     await this.#read(id);
-    this.#heading()?.nativeElement.focus();
+    this.heading()?.nativeElement.focus();
   }
 
   protected close(): void {
