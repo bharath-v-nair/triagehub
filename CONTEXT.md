@@ -235,7 +235,15 @@ The counts of one closed day at one site (arrivals, door-to-triage minutes, data
 _Avoid_: Snapshot, cache
 
 **Training mode**:
-A sandbox at a site with fake patients for practice; never counted in trial data.
+Made-up patients on the real triage form, for practice; kept in their own table, never an arrival, never counted in trial data.
+
+**Practice patient**:
+One of the made-up patients of training mode, with a token P1, P2, …
+_Avoid_: Test patient, demo patient, training arrival
+
+**Site readiness**:
+The four checks of a hospital before it switches: people, devices, training, network.
+_Avoid_: Checklist, go-live status
 
 ## Data for research
 

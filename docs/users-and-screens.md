@@ -43,7 +43,8 @@ Outside recipients (no login; receive reports): DHS / DME (monthly triage report
 | S14 Data checks: missing, impossible, late and duplicate values by site and week; data queries raised, answered and closed | analyst, biostatistician; sites answer (registration desk, hospital manager) | 2 |
 | S15 Data freezes: locked de-identified files with a hash for each, data dictionary, download log | biostatistician, analyst | 2 |
 | S16 Reports: scheduled daily / weekly / monthly (DHS/DME) PDFs, sent-reports inbox | coordinator, manager, PI | 2 |
-| S17 Site readiness + training mode (sandbox with fake patients) | field coordinator, coordinator | 2 |
+| S17 Site readiness (`/readiness`, ADR 0043): per hospital the people, devices, training and network checks, computed at each reading, and who recorded it as ready | field coordinator, coordinator; PI reads | 2 |
+| S17 Training mode (`/training`, ADR 0043): made-up patients on the real triage form, scored by the rules, kept out of every patient table; the device's connection check | nurse, doctor; registration desk (connection check only) | 2 |
 | S18 Users, devices, sites setup | you | 2 |
 | S19 Offline sync status + conflict resolution | nurse, admin | 3 |
 | S20 Self-service analytics: covered by the data assistant, which answers questions in plain words from read-only views (ADR 0032). No Metabase or Superset | analyst | 2–3 |
