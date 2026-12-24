@@ -18,7 +18,7 @@ Terms. **RPO** (recovery point objective): how much recent data we may lose. **R
 5. Is the data damaged or gone? Do § 4.
 6. Nurses on a real deployment: the tablets keep working offline and queue saves (outbox). Paper triage is the fallback; nothing is lost while the outbox stays on the tablet. After recovery, check Ops → devices for stuck backlogs.
 
-What a short database stop looks like (practice, 24 Dec 2026): warnings `Request answered 503: no database connection` in the API log for about a second (a 500 is always a fault of the program), `/health/ready` unhealthy, then all of it back without help. If it is not back after a minute, it is not this case. Write-up: `docs/incidents/2026-12-24-database-restart.md`.
+What a short database stop looks like (practice, 24 Dec 2026): `57P01` in the API log, a second of failed requests, `/health/ready` unhealthy, then all of it back without help. Since 25 Dec these requests get a 503 and one warning each, `Request answered 503: no database connection (<reason>)`. The reason `pool_exhausted` is another case: the database is up, but slow queries or a leak hold every connection. If it is not back after a minute, it is not this case. Write-up: `docs/incidents/2026-12-24-database-restart.md`.
 
 **Who tells you.** `deploy/ops/watch-ready.sh` asks `/health/ready`, which needs the web server, the API and the database. It sends one message when it stops answering for a minute, one every hour while it is down, and one when it is back.
 - **Hosted demo:** `.github/workflows/watch-demo.yml` runs it hourly from 08:47 to 19:47 IST. A failed run is the alert, and GitHub mails it. GitHub can start a scheduled run late, and stops the schedule of a public repository after 60 days without activity.

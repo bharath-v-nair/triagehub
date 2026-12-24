@@ -1,3 +1,4 @@
+using System.Data;
 using Npgsql;
 
 namespace TriageHub.BuildingBlocks.Persistence;
@@ -15,6 +16,9 @@ public sealed class RequestTransaction(DatabaseConnections connections) : IAsync
     private bool _released;
 
     public bool IsActive => _transaction is not null && !_completed;
+
+    /// <summary>The connection broke while this transaction held it, for example because the server fell silent.</summary>
+    public bool IsBroken => _connection?.FullState.HasFlag(ConnectionState.Broken) is true;
 
     /// <summary>The scope applied to this transaction, or null while every site-scoped table is closed.</summary>
     public SiteScope? Scope { get; private set; }
@@ -107,17 +111,7 @@ public sealed class RequestTransaction(DatabaseConnections connections) : IAsync
             throw new InvalidOperationException("The request transaction has already begun.");
         }
 
-        try
-        {
-            _connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        }
-        catch (NpgsqlException e) when (e is not PostgresException)
-        {
-            // No answer, or no free connection in the pool, before the time limit. Marked here, because once a query runs the
-            // same timeout means a slow query.
-            throw new DatabaseUnavailableException(e);
-        }
-
+        _connection = await DatabaseConnections.OpenAsync(dataSource, cancellationToken);
         _transaction = await _connection.BeginTransactionAsync(cancellationToken);
     }
 
