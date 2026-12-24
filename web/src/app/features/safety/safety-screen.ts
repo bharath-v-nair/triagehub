@@ -10,9 +10,11 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE, type Schemas } from '../../core/api/api';
 import { failureText } from '../../core/api/failure';
+import { SessionService } from '../../core/session/session.service';
 import { Icon } from '../../ui/icon';
 import { dayTime, weekLabel } from '../research/research-view';
 import {
@@ -41,12 +43,13 @@ type NoteKind = Schemas['WriteSafetyNote']['kind'];
 @Component({
   selector: 'th-safety-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon],
+  imports: [Icon, RouterLink],
   templateUrl: './safety-screen.html',
   styleUrl: './safety-screen.css',
 })
 export class SafetyScreen {
   readonly #http = inject(HttpClient);
+  readonly #session = inject(SessionService);
   readonly #injector = inject(Injector);
 
   protected readonly KINDS = KINDS;
@@ -87,6 +90,10 @@ export class SafetyScreen {
     const d = this.detail();
     return d && d.case.id === this.wanted() ? d : null;
   });
+  /** The PI reads the cases, not a single patient's timeline (ADR 0042). */
+  protected readonly architect = computed(
+    () => !!this.#session.session()?.roles?.includes('ClinicalArchitect'),
+  );
   protected readonly rows = computed(() => (this.trend() ? trendRows(this.trend()!) : []));
   protected readonly total = computed(() =>
     Object.entries(this.trend()?.notClosed ?? {}).reduce(
