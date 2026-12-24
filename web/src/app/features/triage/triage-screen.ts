@@ -255,6 +255,14 @@ export class TriageScreen {
     return true;
   }
 
+  /** Asked before another screen replaces this one: the half-filled form lives only here. */
+  mayLeave(): boolean {
+    return (
+      !this.form()?.dirty() ||
+      confirm('This triage is not saved. Leave it and lose what you entered?')
+    );
+  }
+
   /** Back from the form (portrait): the list again, with focus on the patient's row, so the place is not lost. */
   protected backToList(): void {
     const id = this.patient()?.arrivalId;

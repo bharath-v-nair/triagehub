@@ -256,7 +256,8 @@ export class TriageForm {
   protected readonly leaving = signal(false);
   /** The form as it opened, to tell whether anything was entered since. */
   readonly #opened = signal<Form | null>(null);
-  protected readonly dirty = computed(
+  /** Something was entered that is not saved yet. */
+  readonly dirty = computed(
     () =>
       this.chosenZone() !== null ||
       this.reason() !== null ||
