@@ -1,6 +1,6 @@
 <div class="bar">
   <label>
-    <span>Sign</span>
+    <span>Type of case</span>
     <select #k class="input" [value]="kind()" (change)="choose(k.value, site(), status())">
       <option value="">All except long delays{{ trend() ? ' (' + total() + ')' : '' }}</option>
       @for (x of kinds; track x) {
@@ -29,7 +29,7 @@
     </select>
   </label>
   <p class="done" role="status">{{ done() }}</p>
-  <button type="button" class="btn" (click)="startReport()">Report an incident</button>
+  <button type="button" class="btn btn-outline" (click)="startReport()">Report an incident</button>
 </div>
 
 @if (problem(); as text) {
@@ -81,7 +81,7 @@
       <section class="pane" aria-labelledby="sf-new">
         <header>
           <h2 id="sf-new">Report an incident</h2>
-          <button type="button" class="btn" (click)="close()">Back to the trend</button>
+          <button type="button" class="btn btn-outline" (click)="close()">Back to the trend</button>
         </header>
         <form
           (submit)="$event.preventDefault(); report(site2.value, hz.value, day.value, tx.value)"
@@ -114,7 +114,10 @@
             <span>What happened</span>
             <textarea #tx class="input" rows="6" maxlength="1000"></textarea>
           </label>
-          <p class="hint">No names of patients or staff. This text cannot be changed later.</p>
+          <p class="hint">
+            Give the token and the time, so that the visit can be found. No names of patients or
+            staff. This text cannot be changed later.
+          </p>
           <button type="submit" class="btn btn-primary" [attr.aria-disabled]="busy() || null">
             Save the incident
           </button>
@@ -130,7 +133,7 @@
               {{ dayTime(d.case.occurredAt) }} · {{ STATUS[d.case.status] }}
             </p>
           </div>
-          <button type="button" class="btn" (click)="close()">Back to the trend</button>
+          <button type="button" class="btn btn-outline" (click)="close()">Back to the trend</button>
         </header>
         <p class="fact">{{ sentence(d.case) }}</p>
         <p class="hint">From the records as they were on {{ dayTime(d.case.foundAt) }}.</p>
@@ -201,7 +204,8 @@
                 </label>
                 <button
                   type="button"
-                  class="btn btn-primary"
+                  class="btn"
+                  [class]="d.case.status === 'open' ? 'btn-outline' : 'btn-primary'"
                   [attr.aria-disabled]="busy() || null"
                   (click)="note('closed', text.value, finding.value)"
                 >
@@ -210,7 +214,7 @@
               } @else {
                 <button
                   type="button"
-                  class="btn"
+                  class="btn btn-outline"
                   [attr.aria-disabled]="busy() || null"
                   (click)="note('reopened', text.value)"
                 >
@@ -219,7 +223,7 @@
               }
               <button
                 type="button"
-                class="btn"
+                class="btn btn-outline"
                 [attr.aria-disabled]="busy() || null"
                 (click)="note('comment', text.value)"
               >
@@ -235,9 +239,9 @@
       }
     } @else if (trend(); as t) {
       <section class="pane" aria-labelledby="sf-trend">
-        <h2 id="sf-trend">{{ kindTitle() }} by week</h2>
+        <h2 id="sf-trend">{{ trendTitle() }}</h2>
         <p class="hint">
-          Cases for each 100 arrivals, closed ones too. A sign is a question, not a finding: more
+          Cases for each 100 arrivals, closed ones too. A case is a question, not a finding: more
           cases can mean worse care, or better records.
         </p>
         <div class="scroll" tabindex="0" role="region" aria-label="Table by week and hospital">
@@ -265,6 +269,9 @@
                       [title]="r.cells[i].cases + ' cases, ' + r.cells[i].arrivals + ' arrivals'"
                     >
                       {{ r.cells[i].rate === null ? '–' : r.cells[i].rate!.toFixed(1) }}
+                      @if (r.code === 'All') {
+                        <small>{{ r.cells[i].cases }} of {{ r.cells[i].arrivals }}</small>
+                      }
                     </td>
                   }
                 </tr>
@@ -272,7 +279,10 @@
             </tbody>
           </table>
         </div>
-        <p class="hint">A dash means fewer than 20 arrivals with a record in that week.</p>
+        <p class="hint">
+          Under All: the cases and the arrivals. In a small hospital one case moves the rate a lot.
+          A dash means fewer than 20 arrivals with a record in that week.
+        </p>
       </section>
     }
   </div>

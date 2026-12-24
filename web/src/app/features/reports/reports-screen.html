@@ -24,9 +24,7 @@
             @if (r.revision > 1) {
               <span class="rev">
                 Revision {{ r.revision
-                }}{{
-                  r.forwardedRevision ? '; revision ' + r.forwardedRevision + ' was forwarded' : ''
-                }}
+                }}{{ r.forwardedRevision ? '; revision ' + r.forwardedRevision + ' was sent' : '' }}
               </span>
             }
           </button>
@@ -64,7 +62,7 @@
         <svg thIcon="printer"></svg>Print or save as PDF
       </button>
       <label>
-        <span>Record that you sent it to</span>
+        <span>Sent it yourself? Note who got it</span>
         <select #to class="input">
           @for (k of recipientsOf(r.kind); track k) {
             <option [value]="k">{{ RECIPIENTS[k] }}</option>
@@ -73,11 +71,11 @@
       </label>
       <button
         type="button"
-        class="btn"
+        class="btn btn-outline"
         [attr.aria-disabled]="busy() || null"
         (click)="forward(to.value)"
       >
-        Record
+        Mark as sent
       </button>
     </div>
 
@@ -90,12 +88,18 @@
 
     <article aria-labelledby="rp-title">
       <header>
-        <p class="org">{{ site() ? site()!.siteName : 'All study hospitals' }}</p>
+        <p class="org">
+          <b class="print-only">TriageHub · Synthetic · </b
+          >{{ site() ? site()!.siteName : 'All study hospitals' }}
+        </p>
         <h2 id="rp-title">{{ TITLES[r.kind] }}</h2>
         <p class="period">{{ periodText(r) }}</p>
       </header>
 
       @if (site(); as s) {
+        @if (note(); as n) {
+          <p class="part">{{ n }}</p>
+        }
         <dl class="totals">
           <div>
             <dt>Arrivals</dt>
@@ -103,11 +107,21 @@
           </div>
           <div>
             <dt>Left without being seen</dt>
-            <dd>{{ count(s.figures.lwbs) }}</dd>
+            <dd>
+              {{ count(s.figures.lwbs) }}
+              @if (note()) {
+                <small>of {{ count(s.figures.arrivals) }} records</small>
+              }
+            </dd>
           </div>
           <div>
             <dt>Brought dead</dt>
-            <dd>{{ count(s.figures.broughtDead) }}</dd>
+            <dd>
+              {{ count(s.figures.broughtDead) }}
+              @if (note()) {
+                <small>of {{ count(s.figures.arrivals) }} records</small>
+              }
+            </dd>
           </div>
           <div>
             <dt>Stayed over 24 h</dt>
@@ -116,6 +130,9 @@
                 <small>not known after one day</small>
               } @else {
                 {{ count(s.stayedOver24h) }}
+                @if (note()) {
+                  <small>of {{ count(s.figures.arrivals) }} records</small>
+                }
               }
             </dd>
           </div>
@@ -131,11 +148,12 @@
             </dd>
           </div>
         </dl>
-        @if (note(); as n) {
-          <p class="note">{{ n }}</p>
-        }
-
-        <h3>Zones and waits</h3>
+        <h3>
+          Zones and waits
+          @if (note()) {
+            <small>{{ count(s.figures.arrivals) }} of {{ count(s.arrivals) }} arrivals</small>
+          }
+        </h3>
         <div class="scroll">
           <table>
             <thead>
@@ -178,7 +196,12 @@
 
         <div class="two">
           <section>
-            <h3>Outcomes</h3>
+            <h3>
+              Outcomes
+              @if (note()) {
+                <small>{{ count(s.figures.arrivals) }} of {{ count(s.arrivals) }} arrivals</small>
+              }
+            </h3>
             <table>
               <tbody>
                 @for (o of outcomes(); track o.kind) {
@@ -194,7 +217,7 @@
               </tbody>
             </table>
           </section>
-          @if (bars().length > 1) {
+          @if (bars().length > 1 && bars().length <= 7) {
             <section>
               <h3>Arrivals per day</h3>
               <ol class="days">
@@ -209,10 +232,24 @@
             </section>
           }
         </div>
+        @if (bars().length > 7) {
+          <h3>Arrivals per day</h3>
+          <ol class="month">
+            @for (b of bars(); track b.day; let i = $index) {
+              <li [style.--h]="b.pct + '%'">
+                <span class="sr-only">{{ b.label }}: {{ count(b.arrivals) }}</span>
+                <span aria-hidden="true">{{ b.mark ? count(b.arrivals) : '' }}</span>
+                <i aria-hidden="true"></i>
+                <span aria-hidden="true">{{ i === 0 || (i + 1) % 5 === 0 ? i + 1 : '' }}</span>
+              </li>
+            }
+          </ol>
+        }
         <p class="note">
           As the records stood at 06:00 after the period. By the zone of the first triage. When the
           rules said a more urgent zone, its target counts. Targets are provisional until the
-          trial's protocol sets them.
+          trial's protocol sets them. A patient who still waited inside the target is in neither of
+          the last two columns.
         </p>
       }
 
@@ -302,11 +339,13 @@
     }
     @if (r.events.length) {
       <section class="log" aria-labelledby="rp-log">
-        <h3 id="rp-log">Opened and forwarded</h3>
+        <h3 id="rp-log">Opened and sent</h3>
         <ul>
           @for (e of r.events; track $index) {
             <li>
-              {{ e.kind === 'opened' ? 'Opened' : 'Forwarded to the ' + RECIPIENTS[e.recipient!] }}
+              {{
+                e.kind === 'opened' ? 'Opened' : 'Marked as sent to the ' + RECIPIENTS[e.recipient!]
+              }}
               by {{ e.person }}, {{ dayTime(e.at) }}
             </li>
           }

@@ -186,8 +186,46 @@ h3 {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.totals > div {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  gap: 2px;
+}
 .totals small {
+  display: block;
+  font-size: var(--density-small);
   font-weight: 400;
+  white-space: nowrap;
+}
+h3 small {
+  margin-left: 6px;
+  font-weight: 400;
+}
+.part {
+  font-weight: 700;
+}
+.print-only {
+  display: none;
+}
+.month {
+  display: flex;
+  gap: 3px;
+}
+.month li {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 20px 90px 20px;
+  justify-items: center;
+  font-size: var(--density-small);
+  white-space: nowrap;
+}
+.month i {
+  align-self: end;
+  width: 100%;
+  height: var(--h);
+  background: var(--primary);
 }
 .scroll {
   overflow-x: auto;
@@ -271,6 +309,9 @@ article footer {
 }
 
 @media print {
+  .print-only {
+    display: inline;
+  }
   :host,
   .reader {
     flex: none;

@@ -109,7 +109,9 @@ async function open(page: Page) {
   await new FakeHub().attach(page, api);
   await page.goto('/');
   await page.getByRole('link', { name: 'Safety' }).click();
-  await expect(page.getByRole('heading', { name: 'All except long delays by week' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Safety cases by week, long delays left out' }),
+  ).toBeVisible();
   return { api, cross: () => (conflict = true) };
 }
 const list = (page: Page) => page.getByRole('region', { name: 'Cases', exact: true });

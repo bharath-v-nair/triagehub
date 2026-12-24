@@ -68,9 +68,9 @@ export class SafetyScreen {
   protected readonly today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   protected readonly kind = signal<Kind | ''>('');
-  protected readonly kindTitle = computed(() => {
+  protected readonly trendTitle = computed(() => {
     const kind = this.kind();
-    return kind ? KINDS[kind] : 'All except long delays';
+    return kind ? `${KINDS[kind]}: cases by week` : 'Safety cases by week, long delays left out';
   });
   protected readonly site = signal('');
   protected readonly status = signal<Status | ''>('');

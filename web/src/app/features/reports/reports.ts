@@ -36,7 +36,7 @@ export const recipientsOf = (kind: Kind): Recipient[] =>
 export const STATUS: Readonly<Record<ReportRow['status'], string>> = {
   new: 'New',
   opened: 'Opened',
-  forwarded: 'Forwarded',
+  forwarded: 'Sent',
 };
 
 const format = (options: Intl.DateTimeFormatOptions) =>
@@ -86,12 +86,15 @@ export function switchText(s: SiteProgress, periodEnd: string): string {
 const dayGap = (from: string, to: string) =>
   Math.round((utc(to).getTime() - utc(from).getTime()) / 86_400_000);
 
-/** Bars of the arrivals per day, highest day 100%. */
+/** Bars of the arrivals per day, highest day 100%. The first highest and the first lowest day carry their number. */
 export function dayBars(days: SiteReport['days']) {
-  const max = Math.max(1, ...days.map((d) => d.arrivals));
-  return days.map((d) => ({
+  const all = days.map((d) => d.arrivals);
+  const max = Math.max(1, ...all);
+  const marked = [all.indexOf(Math.max(...all)), all.indexOf(Math.min(...all))];
+  return days.map((d, i) => ({
     ...d,
     label: SHORT.format(utc(d.day)),
     pct: Math.round((d.arrivals / max) * 100),
+    mark: marked.includes(i),
   }));
 }
