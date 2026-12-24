@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
@@ -26,5 +28,14 @@ public class DefaultPasswordTests
 
         Assert.Equal(refused, error is InvalidOperationException);
         Assert.DoesNotContain(password, error?.Message ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_server_itself_does_not_start_in_production_with_a_public_password()
+    {
+        using var api = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+            host.UseEnvironment("Production").UseSetting("ConnectionStrings:Live", "Host=db;Username=triagehub_app;Password=app-local"));
+
+        Assert.Contains("ConnectionStrings__Live", Assert.Throws<InvalidOperationException>(() => api.CreateClient()).Message, StringComparison.Ordinal);
     }
 }

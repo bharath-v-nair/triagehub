@@ -117,7 +117,7 @@ internal static class SessionMiddleware
         var central = outcome.Roles.Any(r => r.SiteId is null);
         var roles = outcome.Roles.Select(r => r.Role).Distinct().ToList();
         var limits = services.GetRequiredService<RateLimits>();
-        var write = !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method);
+        var write = Access.IsWrite(context);
         var limit = write ? limits.WritesPerMinute : limits.ReadsPerMinute;
         var kind = write ? "w" : "r";
         if (!limits.TryAcquire($"device:{device.Id}:{kind}", limit, out var retry) || !limits.TryAcquire($"staff:{staff.Id}:{kind}", limit, out retry))

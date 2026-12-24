@@ -61,6 +61,14 @@ public static class Access
     public static TBuilder LimitByIp<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(Marker.IpLimited);
 
+    /// <summary>A POST that changes nothing, sent as POST to keep its text out of the address: limited and counted as a read.</summary>
+    public static TBuilder ReadsOnly<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(Marker.ReadsOnly);
+
+    /// <summary>What the rate limits and the request figures call a write.</summary>
+    public static bool IsWrite(HttpContext context) =>
+        !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) && !Has(context, Marker.ReadsOnly);
+
     public static EndpointAccess Of(Endpoint? endpoint) => endpoint?.Metadata is not { } metadata ? EndpointAccess.None
         : metadata.GetMetadata<Marker>() is null ? EndpointAccess.None
         : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.DeviceOnly) ? EndpointAccess.DeviceOnly
@@ -74,6 +82,7 @@ public static class Access
 
     internal sealed class Marker(string name)
     {
+        public static readonly Marker ReadsOnly = new("reads-only");
         public static readonly Marker SessionRequired = new("session");
         public static readonly Marker DeviceOnly = new("device");
         public static readonly Marker Anonymous = new("anonymous");

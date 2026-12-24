@@ -17,7 +17,7 @@ internal static class DefaultPasswords
             return;
         }
 
-        foreach (var name in new[] { "Live", "System", "Analyst" })
+        foreach (var name in new[] { "Live", "System", "Analyst", "Pilot" })
         {
             if (configuration.GetConnectionString(name) is { Length: > 0 } text && Public.Contains(new NpgsqlConnectionStringBuilder(text).Password))
             {

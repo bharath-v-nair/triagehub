@@ -19,7 +19,7 @@ namespace TriageHub.Modules.Registration.Internal;
 internal static class SearchEndpoint
 {
     public static void Map(IEndpointRouteBuilder api) =>
-        api.MapPost("/patients/search", SearchAsync).AllowWithoutIdempotencyKey(); // reads only
+        api.MapPost("/patients/search", SearchAsync).ReadsOnly().AllowWithoutIdempotencyKey();
 
     /// <param name="Q">A name, UHID or phone. In the body, so no address, history or proxy log ever holds it (ASVS 14.2.1).</param>
     internal sealed record SearchBody(string? Q);

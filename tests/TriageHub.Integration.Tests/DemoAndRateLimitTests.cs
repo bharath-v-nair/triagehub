@@ -163,6 +163,23 @@ public sealed class RateLimitTests(SessionEnvironment env) : IClassFixture<Sessi
     }
 
     [Fact]
+    public async Task A_patient_search_counts_as_a_read_so_it_never_uses_up_the_registrations()
+    {
+        var clock = new TestClock();
+        await using var api = Limited(clock, new() { ["RateLimits:IpPerMinute"] = "1000" });
+        var (desk, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "desk", api);
+        await desk.SignInAsync(SessionEnvironment.UserName(await env.NewStaffAsync("DEO", SessionEnvironment.Site1)));
+
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await desk.PostAsync("/api/v1/patients/search", new { q = "Synthetic" })).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await desk.PostAsync("/api/v1/patients/search", new { q = "Synthetic" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await desk.PostAsync("/api/v1/session/lock")).StatusCode);
+    }
+
+    [Fact]
     public async Task One_staff_member_is_limited_across_devices()
     {
         var clock = new TestClock();

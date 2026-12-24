@@ -174,7 +174,7 @@ internal static partial class SessionEndpoints
     private static (string? Failure, IReadOnlyList<RoleInfo> Roles, long? CodeStep, bool OldHash) Check(StaffInfo? staff, SignInRequest body, DeviceInfo device, DateTimeOffset now)
     {
         // Always spend the same hashing time, so an unknown user costs what a wrong password costs.
-        var verified = Hasher.VerifyHashedPassword(staff?.UserName ?? "staff", staff?.PasswordHash ?? DummyHash, body.Password!);
+        var verified = Passwords.Verify(staff?.UserName ?? "staff", staff?.PasswordHash ?? DummyHash, body.Password!);
         if (staff is not { IsActive: true } || staff.PasswordHash is null || verified == PasswordVerificationResult.Failed)
         {
             return ("bad_credentials", [], null, false);
