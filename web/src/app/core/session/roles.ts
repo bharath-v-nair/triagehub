@@ -102,6 +102,9 @@ export const ROUTE_ROLES = {
   setup: ['CentralAdmin'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
   data: ['Doctor', 'Admin'],
+  // Research data (ADR 0033): the analyst's checks and questions, and the site office's answers.
+  quality: ['Analyst', 'Biostatistician'],
+  queries: ['DEO', 'HospitalManager'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** Device kinds that are a paired TV (no staff sign-in). */
@@ -175,9 +178,11 @@ export const RAIL: readonly {
     | 'stethoscope'
     | 'gauge'
     | 'chart'
-    | 'database'
     | 'columns'
+    | 'database'
     | 'rules'
+    | 'shield'
+    | 'paper'
     | 'users'
     | 'sync';
 }[] = [
@@ -191,6 +196,8 @@ export const RAIL: readonly {
   { path: 'rules', label: 'Rules', icon: 'rules' },
   { path: 'setup', label: 'Setup', icon: 'users' },
   { path: 'data', label: 'Pilot data', icon: 'database' },
+  { path: 'quality', label: 'Data checks', icon: 'shield' },
+  { path: 'queries', label: 'Data queries', icon: 'paper' },
 ];
 
 const AREA: Record<string, string> = {

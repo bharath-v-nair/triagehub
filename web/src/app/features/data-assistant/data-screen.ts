@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,6 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { type Observable, firstValueFrom } from 'rxjs';
 import { API_BASE, type Schemas } from '../../core/api/api';
+import { UNREACHABLE, failureText } from '../../core/api/failure';
 import { Icon } from '../../ui/icon';
 import { cellText, columnTitle, numericColumns, reportRows, resultNotes } from './data-view';
 
@@ -22,18 +23,8 @@ type Report = Schemas['DataReport'];
 const MAX_CHARS = 300;
 const WEEKS = Array.from({ length: 13 }, (_, i) => i + 1);
 
-const UNREACHABLE = 'The server did not answer. Check the connection and try again.';
 const NOT_RUN = 'Not run yet.';
 const SIGNED_OUT = 'Sign in again to use the pilot data.';
-
-/** A refused request carries the server's own sentence; a lost session or no answer at all gets ours. */
-function failureText(err: unknown): string {
-  const { status, error } = err instanceof HttpErrorResponse ? err : { status: 0, error: null };
-  if (status === 401 || error?.code === 'csrf') return SIGNED_OUT;
-  return status >= 400 && status < 500 && typeof error?.title === 'string'
-    ? error.title
-    : UNREACHABLE;
-}
 
 /** After an approval, never "not run": a run with no answer may still have reached the database. */
 function runWord(reply: Run | null): string {
@@ -168,7 +159,7 @@ export class DataScreen {
       this.report.set(reply.report);
       if (!reply.report) this.reportMessage.set(reply.message ?? UNREACHABLE);
     } catch (err) {
-      this.reportMessage.set(failureText(err));
+      this.reportMessage.set(failureText(err, SIGNED_OUT));
     } finally {
       this.reportBusy.set(false);
     }
@@ -194,7 +185,7 @@ export class DataScreen {
     try {
       return await firstValueFrom(request);
     } catch (err) {
-      this.#say(failureText(err), false);
+      this.#say(failureText(err, SIGNED_OUT), false);
       return null;
     } finally {
       this.busy.set(null);

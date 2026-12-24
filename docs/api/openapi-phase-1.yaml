@@ -2132,11 +2132,12 @@ components:
           type: array
           items:
             type: object
-            required: [query, token, arrivedAt]
+            required: [query, token, arrivedAt, triagedAt]
             properties:
               query: { $ref: '#/components/schemas/DataQuery' }
               token: { type: string, nullable: true }
               arrivedAt: { type: string, format: date-time, nullable: true }
+              triagedAt: { type: string, format: date-time, nullable: true, description: The saved triage time when the question is about it }
     RaiseDataQuery:
       type: object
       required: [researchId, check, question]
@@ -2157,9 +2158,17 @@ components:
         value: { type: string, nullable: true, description: The right value; only with `corrected` }
     DataQuality:
       type: object
-      required: [refreshedAt, checks, totals, counts]
+      required: [refreshedAt, sites, checks, totals, counts]
       properties:
         refreshedAt: { type: string, format: date-time, nullable: true }
+        sites:
+          type: array
+          items:
+            type: object
+            required: [siteId, code]
+            properties:
+              siteId: { type: string, format: uuid }
+              code: { type: string }
         checks:
           type: array
           items:
