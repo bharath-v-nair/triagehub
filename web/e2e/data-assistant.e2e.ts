@@ -3,6 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { QUESTION, SQL, askQuestion, draft, openData, ran } from './data-fixtures';
 import { FakeApi, sessionFor, signIn } from './fake-api';
 import { smallText } from './text-size';
+import { setDark } from './theme';
 
 const axe = async (page: Page) =>
   (
@@ -40,7 +41,7 @@ test.describe('Ask the pilot data (ADR 0032)', () => {
 
       expect(await smallText(page.locator('th-data-screen'))).toEqual([]);
       expect(await axe(page)).toEqual([]);
-      await page.evaluate(() => document.documentElement.classList.add('dark'));
+      await setDark(page);
       expect(await axe(page)).toEqual([]);
     });
   }

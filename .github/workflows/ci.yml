@@ -20,13 +20,13 @@ concurrency:
 jobs:
   # The one name the branch rule asks for. It passes only when each of its parts passed.
   checks:
-    needs: [dotnet, web, design, backups]
+    needs: [dotnet, web, design, backups, azure-files]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Every part passed
-        run: test "${{ needs.dotnet.result }} ${{ needs.web.result }} ${{ needs.design.result }} ${{ needs.backups.result }}" = "success success success success"
+        run: test "${{ needs.dotnet.result }} ${{ needs.web.result }} ${{ needs.design.result }} ${{ needs.backups.result }} ${{ needs.azure-files.result }}" = "success success success success success"
 
   dotnet:
     runs-on: ubuntu-24.04
@@ -246,6 +246,18 @@ jobs:
 
       - name: Point-in-time restore drill (deploy/backup/drill.sh)
         run: deploy/backup/drill.sh
+
+  azure-files:
+    # The Azure files compile, lint clean and keep our rules (ADR 0004). No account, no sign-in: nothing here can deploy.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build, lint, rules (deploy/azure/check.sh)
+        run: deploy/azure/check.sh
 
   hosted:
     # The hosted demo's image (step 1.14, ADR 0021): what Render builds from main. Built and started cold against a fresh

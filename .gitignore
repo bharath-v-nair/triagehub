@@ -32,3 +32,9 @@ test-results/
 .venv/
 __pycache__/
 .pytest_cache/
+
+# Azure values of a person (deploy/azure/README.md); only the example is in the repository
+deploy/azure/*.bicepparam
+!deploy/azure/example.bicepparam
+# The certificate and key of a server (docs/server-guide.md)
+deploy/server/certs/

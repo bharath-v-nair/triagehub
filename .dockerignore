@@ -12,5 +12,7 @@ research/
 .env
 .dev-https/
 .env.*
+deploy/server/.env
+deploy/server/certs/
 **/dist/
 **/.angular/

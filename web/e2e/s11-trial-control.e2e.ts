@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Page, expect, test } from '@playwright/test';
 import { FakeApi, FakeHub, sessionFor, signIn } from './fake-api';
 import { smallText } from './text-size';
+import { setDark } from './theme';
 
 /** S11 trial control (ADR 0034): the locked plan has no edit, and a change waits for a second person. */
 const ids = Array.from({ length: 7 }, (_, i) => `01930000-0000-7000-8000-00000000000${i + 1}`);
@@ -90,7 +91,7 @@ test('locked plan, actual switch and a switch nobody recorded are three differen
   await expect(row(page, 'S05').getByRole('cell').last()).toBeVisible();
   expect(await smallText(page.locator('th-control-screen'))).toEqual([]);
   expect(await axe(page)).toEqual([]);
-  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await setDark(page);
   expect(await axe(page)).toEqual([]);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(over).toBeLessThanOrEqual(0);
