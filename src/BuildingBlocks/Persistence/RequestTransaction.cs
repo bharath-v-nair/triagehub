@@ -107,7 +107,17 @@ public sealed class RequestTransaction(DatabaseConnections connections) : IAsync
             throw new InvalidOperationException("The request transaction has already begun.");
         }
 
-        _connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            _connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        }
+        catch (NpgsqlException e) when (e is not PostgresException)
+        {
+            // No answer, or no free connection in the pool, before the time limit. Marked here, because once a query runs the
+            // same timeout means a slow query.
+            throw new DatabaseUnavailableException(e);
+        }
+
         _transaction = await _connection.BeginTransactionAsync(cancellationToken);
     }
 

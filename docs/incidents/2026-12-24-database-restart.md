@@ -40,7 +40,7 @@ Killed at the same load, earlier that day: ready again 1.2 s later, 20 of 3,382 
 | Finding | Action | State |
 |---|---|---|
 | Nobody would have been told. The health check knew, but nothing watches it | A scheduled check of `/health/ready` with an alert (runbook § 1) | open |
-| The API answers 500 for a lost database connection. 503 would say "try again" and keep real program errors apart in the logs | Map connection faults to 503 with `Retry-After` | open |
+| The API answers 500 for a lost database connection. 503 would say "try again" and keep real program errors apart in the logs | Map connection faults to 503 with `Retry-After` | done 25 Dec: `DatabaseUnavailableHandler`, one warning in the log and no stack trace |
 | The restart here was immediate, by our script. A real fault also needs time to be noticed, and a server that is gone needs a restore | Do not quote 0.7 s as the recovery time of a hospital. The restore drill (runbook § 6) is the longer case | noted |
 
 ## Repeat it
