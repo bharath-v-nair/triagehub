@@ -1,0 +1,221 @@
+@if (triager) {
+  <div class="banner" role="note">
+    <svg thIcon="training"></svg>
+    <p>
+      <strong>Practice.</strong> These patients are made up. Nothing here reaches the board or the
+      study.
+    </p>
+  </div>
+}
+
+<div class="panes" [attr.data-open]="open() ? 'true' : null" [class.solo]="!triager">
+  <section class="side" aria-labelledby="tr-title">
+    @if (triager) {
+      <header class="head">
+        <h2 id="tr-title">Practice patients</h2>
+        @if (state() === 'ok') {
+          <p class="progress">
+            {{ passed() }} of {{ cases().length }} passed
+            @if (passed() === cases().length) {
+              <span class="all"><svg thIcon="check"></svg>Triage training done</span>
+            }
+          </p>
+        }
+      </header>
+      <ul class="cases">
+        @for (c of cases(); track c.id) {
+          <li>
+            <button
+              type="button"
+              class="case"
+              [attr.data-case]="c.id"
+              [attr.aria-current]="open()?.id === c.id ? 'true' : null"
+              (click)="start(c)"
+            >
+              <span class="tok">{{ c.token }}</span>
+              <span class="who">{{ who(c) }}</span>
+              <span class="mark" [class.done]="c.passed">
+                @if (c.passed) {
+                  <svg thIcon="check"></svg>Passed
+                } @else {
+                  To do
+                }
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <header class="head"><h2 id="tr-title">This device's connection</h2></header>
+    }
+
+    @if (state() === 'error') {
+      <div class="alert pad" data-tone="warning" role="alert">
+        <svg thIcon="alert"></svg>
+        <div>
+          <p class="alert-title">Training did not load</p>
+          <p>{{ loadError() }}</p>
+          <button type="button" class="btn btn-outline mt" (click)="load()">Try again</button>
+        </div>
+      </div>
+    } @else if (state() === 'loading') {
+      <p class="hint pad" role="status">Loading…</p>
+    }
+
+    @if (canCheck()) {
+      <div class="net" [attr.aria-labelledby]="triager ? 'tr-net' : 'tr-title'" role="group">
+        @if (triager) {
+          <h3 id="tr-net">This device's connection</h3>
+        }
+        @if (checking() !== null) {
+          <p role="status">Checking: {{ checking() }} of {{ requests }} requests</p>
+          <progress [value]="checking()" [max]="requests" aria-label="Requests sent"></progress>
+        } @else if (lastCheck(); as c) {
+          <p class="net-result" [attr.data-ok]="c.passed">
+            <svg [thIcon]="c.passed ? 'wifi' : 'alert'"></svg>
+            <span
+              ><strong>{{ c.passed ? 'Good' : 'Not good enough' }}</strong>
+              @if (c.failed > 0) {
+                {{ c.failed }} of {{ c.sent }} requests were lost.
+              } @else if (c.passed) {
+                Fast enough for TriageHub.
+              } @else {
+                The answers came too slowly.
+              }
+            </span>
+          </p>
+          <p class="hint">
+            @if (c.failed === 0) {
+              No request lost, 95% answered within {{ c.p95Ms }} ms.
+            }
+            Checked {{ c.at | date: 'd MMM, HH:mm' : '+0530' }}
+          </p>
+        } @else {
+          <p class="hint">Not checked yet. Do it where this device is used.</p>
+        }
+        @if (checkError(); as why) {
+          <p class="net-error" role="alert">The result was not saved. {{ why }}</p>
+        }
+        <button
+          type="button"
+          class="btn btn-outline"
+          [disabled]="checking() !== null"
+          (click)="check()"
+        >
+          {{ lastCheck() ? 'Check again' : 'Check the connection' }}
+        </button>
+      </div>
+    }
+  </section>
+
+  @if (triager) {
+    <section class="work" aria-label="Practice triage">
+      @if (open(); as c) {
+        @if (result(); as r) {
+          <div class="result" role="status">
+            <h2 id="tr-result" tabindex="-1">{{ r.passed ? 'Correct' : 'Not yet' }}</h2>
+            @if (!r.passed) {
+              <p>
+                {{
+                  r.chosenZone === r.expectedZone
+                    ? 'The zone is right, but something was entered differently.'
+                    : 'The zone is different.'
+                }}
+              </p>
+            }
+            <dl class="zones">
+              <div>
+                <dt>Your zone</dt>
+                <dd><th-zone-chip [zone]="r.chosenZone" /></dd>
+              </div>
+              <div>
+                <dt>The rules say</dt>
+                <dd><th-zone-chip [zone]="r.expectedZone" /></dd>
+              </div>
+            </dl>
+            @if (reasons().length) {
+              <p>Because of: {{ reasons().join(', ') }}.</p>
+            } @else {
+              <p>No finding on the list makes this patient more urgent.</p>
+            }
+            @if (differences().length) {
+              <h3>Entered differently</h3>
+              <ul class="diff">
+                @for (line of differences(); track line) {
+                  <li>{{ line }}</li>
+                }
+              </ul>
+            }
+            <div class="actions">
+              @if (!r.passed) {
+                <button type="button" class="btn btn-primary btn-lg" (click)="start(c)">
+                  Try {{ c.token }} again
+                </button>
+              }
+              @if (next(); as n) {
+                @if (n.id !== c.id) {
+                  <button
+                    type="button"
+                    class="btn btn-lg"
+                    [class.btn-primary]="r.passed"
+                    [class.btn-outline]="!r.passed"
+                    (click)="start(n)"
+                  >
+                    Next: {{ n.token }}, {{ who(n) }}
+                  </button>
+                }
+              } @else {
+                <p class="all">
+                  <svg thIcon="check"></svg>All practice patients passed. Your triage training is
+                  done.
+                </p>
+              }
+              <button type="button" class="btn btn-ghost btn-lg" (click)="close()">
+                Back to the list
+              </button>
+            </div>
+          </div>
+        } @else {
+          <aside class="story" aria-label="The practice patient">
+            <p class="story-who">
+              <span class="tok">{{ c.token }}</span> {{ who(c) }}
+              <span class="tag">Not a real patient</span>
+            </p>
+            <p>{{ c.story }}</p>
+            <ul class="found" aria-label="What you find">
+              @for (f of c.found; track f) {
+                <li>{{ f }}</li>
+              }
+            </ul>
+          </aside>
+          <th-triage-form
+            [patient]="patient()!"
+            [ruleVersion]="rules()"
+            [unit]="unit()"
+            [practice]="true"
+            (saved)="scored()"
+            (closed)="close()"
+          />
+        }
+      } @else if (state() === 'ok') {
+        <div class="rest">
+          <h2>Practise the triage form</h2>
+          <p>
+            Read what the patient says and what you find. Fill in the form as you would for a real
+            patient. You then see the zone the rules give, and any reading you entered differently.
+          </p>
+          @if (next(); as n) {
+            <button type="button" class="btn btn-primary btn-lg" (click)="start(n)">
+              Start with {{ n.token }}, {{ who(n) }}
+            </button>
+          } @else {
+            <p class="all">
+              <svg thIcon="check"></svg>You passed every practice patient. Open one to practise
+              again.
+            </p>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>

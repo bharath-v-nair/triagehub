@@ -1923,6 +1923,71 @@ paths:
               schema: { $ref: '#/components/schemas/TrialControl' }
           description: Every site, S01 first, and every change, newest first
         '403': { $ref: '#/components/responses/Problem' }
+  /training/practice:
+    get:
+      tags: [Trial]
+      summary: 'Training mode (S17, ADR 0043): the made-up patients, which of them you passed, and this device''s last connection check'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Practice' }
+          description: The hospital's own staff. The cases are for nurses and doctors; other roles get an empty list
+        '403': { $ref: '#/components/responses/Problem' }
+  /training/practice/{caseId}:
+    post:
+      tags: [Trial]
+      summary: 'Score a practice triage against the rules in effect; saved apart from every real patient (ADR 0043)'
+      description: 'Nurse or doctor. No Idempotency-Key: a repeat is one more attempt.'
+      parameters:
+        - { name: caseId, in: path, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [inputs, confirmedZone]
+              properties:
+                inputs: { type: object, additionalProperties: true, description: 'The rule inputs, as POST /arrivals/{arrivalId}/triages sends them' }
+                confirmedZone: { type: string, enum: [red, yellow, green] }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PracticeResult' }
+          description: Scored
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /training/network-check:
+    post:
+      tags: [Trial]
+      summary: 'Save the connection check this device just ran (ADR 0043)'
+      description: 'From a desk, tablet or workstation. Passed: no request lost and 95% answered within 500 ms.'
+      parameters:
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sent, failed, p95Ms]
+              properties:
+                sent: { type: integer, minimum: 20, maximum: 200 }
+                failed: { type: integer, minimum: 0 }
+                p95Ms: { type: integer, nullable: true, description: Null when no request was answered }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NetworkCheck' }
+          description: Saved
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /trial/changes:
     post:
       tags: [Trial]
@@ -4423,6 +4488,55 @@ components:
       additionalProperties: false
       properties:
         version: { type: integer, format: int64 }
+    PracticeCase:
+      type: object
+      description: A made-up patient. The expected zone is not sent
+      required: [id, token, age, ageUnit, sex, story, found, passed]
+      properties:
+        id: { type: string }
+        token: { type: string, description: 'P1, P2, …; no real token looks like it' }
+        age: { type: integer }
+        ageUnit: { type: string, enum: [years, months] }
+        sex: { type: string, enum: [male, female] }
+        story: { type: string }
+        found: { type: array, items: { type: string } }
+        passed: { type: boolean, description: You passed it at least once }
+    NetworkCheck:
+      type: object
+      required: [at, sent, failed, p95Ms, passed]
+      properties:
+        at: { type: string, format: date-time }
+        sent: { type: integer }
+        failed: { type: integer }
+        p95Ms: { type: integer, nullable: true }
+        passed: { type: boolean }
+    Practice:
+      type: object
+      required: [cases, lastCheck, canCheck]
+      properties:
+        cases: { type: array, items: { $ref: '#/components/schemas/PracticeCase' } }
+        lastCheck:
+          type: object
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/NetworkCheck' }]
+        canCheck: { type: boolean, description: 'This is a desk, tablet or workstation' }
+    PracticeResult:
+      type: object
+      required: [passed, chosenZone, expectedZone, firedRules, differences]
+      properties:
+        passed: { type: boolean, description: 'The expected zone, and every reading and finding as given' }
+        chosenZone: { type: string, enum: [red, yellow, green] }
+        expectedZone: { type: string, enum: [red, yellow, green] }
+        firedRules: { type: array, items: { type: string } }
+        differences:
+          type: array
+          items:
+            type: object
+            required: [field, given, entered]
+            properties:
+              field: { type: string }
+              given: { type: string, nullable: true }
+              entered: { type: string, nullable: true }
     Problem:
       type: object
       properties:
