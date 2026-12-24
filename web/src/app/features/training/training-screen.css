@@ -192,6 +192,13 @@ th-triage-form {
   max-width: 44rem;
   padding: 32px 24px;
 }
+/* On a phone the patient's age wraps instead of leaving the screen. */
+.rest .btn,
+.result .btn {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+}
 .rest h2,
 .result h2 {
   font-size: 1.5rem;
