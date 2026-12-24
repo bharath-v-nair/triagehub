@@ -96,6 +96,7 @@ dd .hint {
   max-width: 78ch;
 }
 .scroll {
+  position: relative;
   overflow-x: auto;
 }
 .scroll:focus-visible {
@@ -139,6 +140,10 @@ tbody .n,
 .visits {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+tbody .words {
+  font-family: inherit;
+  white-space: normal;
 }
 
 /* Ratios: the axis cell has no padding above or below, so the line of "no difference" runs through every row. */

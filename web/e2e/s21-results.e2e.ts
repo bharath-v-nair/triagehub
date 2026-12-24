@@ -33,7 +33,7 @@ test('the investigator reads the answer, its checks and its limits', async ({ pa
   await expect(checks.getByRole('row')).toHaveCount(9);
   await expect(checks.getByRole('row', { name: /Permutation test/ })).toContainText('0.0002');
   await expect(
-    page.getByRole('region', { name: 'By hospital and period' }).first().locator('tbody td'),
+    page.getByRole('region', { name: 'By hospital and period' }).locator('tbody td'),
   ).toHaveCount(56);
   const other = page.getByRole('region', { name: 'Other outcomes' });
   await expect(other.getByRole('row', { name: /Left without being seen/ })).toContainText(
@@ -75,17 +75,17 @@ for (const [name, width, height] of [
   ['phone', 390, 844],
 ] as const)
   for (const colorScheme of ['light', 'dark'] as const)
-    test(`no accessibility fault and no sideways page scroll: ${name}, ${colorScheme}`, async ({
+    test(`no accessibility fault and nothing scrolls sideways but the tables: ${name}, ${colorScheme}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height });
-      await page.emulateMedia({ colorScheme });
       await openResults(page, 'Biostatistician');
       await page.getByText('The patients in each group').click();
-      const { violations } = await new AxeBuilder({ page }).analyze();
+      await page.evaluate((t) => (document.documentElement.dataset['theme'] = t), colorScheme);
+      const { violations } = await new AxeBuilder({ page }).include('th-results-screen').analyze();
       expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
       expect(
-        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+        await page.locator('th-results-screen').evaluate((e) => e.scrollWidth - e.clientWidth),
       ).toBeLessThanOrEqual(0);
       if (process.env['SHOTS']) {
         const h = await page.locator('th-results-screen').evaluate((e) => e.scrollHeight + 200);

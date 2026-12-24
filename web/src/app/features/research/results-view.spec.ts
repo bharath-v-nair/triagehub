@@ -57,7 +57,7 @@ describe('study results in words', () => {
       ],
     } as unknown as Results);
     expect(rows.map((r) => r.title)).toEqual(['Main result', 'Permutation test']);
-    expect(rows[1].note).toBe('5,040 orders of the hospitals, no interval');
+    expect(rows[1].note).toBe('S2 · 5,040 orders of the hospitals, no interval');
     expect(spread(rows)).toBe('Every ratio is between 0.435 and 0.440, and no interval reaches 1.');
     expect(spread([...rows, { ratio: 0.9, high: 1.05 }])).toMatch(
       /At least one interval reaches 1/,
@@ -126,6 +126,6 @@ describe('study results in words', () => {
       characteristics: [{ group: 'Sex', level: 'other', control: null, triagehub: 12 }],
       endings: [],
     } as unknown as Results);
-    expect(row).toMatchObject({ control: 'hidden', triagehub: '12' });
+    expect(row).toMatchObject({ level: 'Other', control: 'hidden', triagehub: '12' });
   });
 });

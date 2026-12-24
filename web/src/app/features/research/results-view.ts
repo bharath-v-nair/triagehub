@@ -42,9 +42,7 @@ export function checks(r: Results): RatioRow[] {
     { ...r.main, title: 'Main result', note: `${count(r.main.visits)} visits` },
     ...r.sensitivity.map((s) => ({
       ...s,
-      note: s.orders
-        ? `${count(s.orders)} orders of the hospitals, no interval`
-        : `${count(s.visits)} visits`,
+      note: `${s.code} · ${s.orders ? `${count(s.orders)} orders of the hospitals, no interval` : `${count(s.visits)} visits`}`,
     })),
   ];
 }
@@ -58,10 +56,12 @@ export function spread(rows: readonly { ratio: number; high: number | null }[]):
     : `${range}. At least one interval reaches 1, which means no clear difference.`;
 }
 
+const capital = (s: string): string => `${s[0].toUpperCase()}${s.slice(1)}`;
+
 export function subgroups(r: Results): RatioRow[] {
   return r.subgroups.map((s) => ({
     ...s,
-    title: `${s.level[0].toUpperCase()}${s.level.slice(1)}`,
+    title: capital(s.level),
     note: s.group,
   }));
 }
@@ -101,6 +101,8 @@ export interface OutcomeRow {
   title: string;
   control: ReturnType<typeof shareText> | null;
   triagehub: ReturnType<typeof shareText> | null;
+  /** False when words stand in the place of a difference. */
+  measured: boolean;
   difference: string;
   detail: string;
 }
@@ -112,6 +114,7 @@ export function outcomes(r: Results): OutcomeRow[] {
         title: s.title,
         control: null,
         triagehub: null,
+        measured: false,
         difference: 'Not available',
         detail: s.notAvailable ?? '',
       };
@@ -123,11 +126,13 @@ export function outcomes(r: Results): OutcomeRow[] {
     return typeof s.difference === 'number'
       ? {
           ...shares,
+          measured: true,
           difference: `${signed(s.difference)} points`,
           detail: `${signed(s.low!)} to ${signed(s.high!)}`,
         }
       : {
           ...shares,
+          measured: false,
           difference: 'Too few to compare',
           detail: s.allSuspectedDuplicates ? 'All may be second registrations' : '',
         };
@@ -169,7 +174,12 @@ export function people(r: Results): PeopleRow[] {
       group: 'How the visit ended',
       level: ENDINGS[e.level] ?? e.level,
     })),
-  ].map((p) => ({ ...p, control: shown(p.control), triagehub: shown(p.triagehub) }));
+  ].map((p) => ({
+    ...p,
+    level: capital(p.level),
+    control: shown(p.control),
+    triagehub: shown(p.triagehub),
+  }));
 }
 
 const TOTALS = new Set(['freeze', 'study', 'main']);

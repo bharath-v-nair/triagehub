@@ -57,12 +57,15 @@ The `study` profile (`tools/Synthetic/parameters.yaml`) loads 1 in 20 arrivals o
 | `GET /queries`, `POST /queries`, `POST /queries/{id}/close`, `POST /queries/{id}/return` | Analyst, Biostatistician |
 | `GET /site-queries`, `POST /site-queries/{id}/answer` | DEO, HospitalManager at the site: they can look a visit up, and clinical staff are not interrupted for research data |
 | `GET /freezes`, `POST /freezes`, `GET /freezes/{id}/files/{name}`, `GET /downloads` | Analyst, Biostatistician |
+| `GET /results` | PI, Analyst, Biostatistician |
 
 A raised query takes the doubtful value from the copy, not from the browser. A close is refused while a refresh runs, because the refresh would write over the correction. `not_available` for an impossible value empties it in the copy, and the gap is not asked about again. The same answer to `triage_before_arrival` empties the triage time, so the visit leaves the door-to-triage measure. A corrected triage time is checked again.
 
 An answer about a triage belongs to that triage. If an offline tablet later sends an earlier first triage, the answer no longer applies and the new values are checked.
 
 A refresh runs apart from the request: the answer is 200 when it ends within 15 seconds, else 202, and the screen reads the state until `refreshing` is false. Two people who ask at once share one refresh.
+
+`GET /results` gives the two files of `analysis/results/`, which are built into the module; the application computes no statistics. It also names the freeze of this system whose `visits.csv` has the same SHA-256, or null. New results arrive with a new release, after review, like code.
 
 Any other role gets 403. Without the setting `ConnectionStrings__Analyst` every read of the copy answers 503 `not_available`; the nightly refresh and the rest of the application go on. The analyst and biostatistician get 403 from every patient endpoint, tested both ways.
 
