@@ -94,7 +94,7 @@ public sealed partial class PaperFormTests
         await SwitchAsync(site, "2026-09-10", "pending");
         await ApproveAsync(site);
         Assert.Equal("1", await CopyAsync(site, "count(*)"));
-        Assert.Equal("0|true|true|unknown", await CopyAsync(site, "min(concat_ws('|', triage_count, brought_dead, unknown_patient, case when coalesce(received_at, triaged_at, arrived_at) is null and suggested_zone is null then 'unknown' end))"));
+        Assert.Equal("0|t|t|unknown", await CopyAsync(site, "min(concat_ws('|', triage_count, brought_dead, unknown_patient, case when coalesce(received_at, triaged_at, arrived_at) is null and suggested_zone is null then 'unknown' end))"));
     }
 
     [Fact]
