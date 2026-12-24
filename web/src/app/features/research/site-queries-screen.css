@@ -25,8 +25,12 @@ ul {
 .done {
   font-weight: 600;
 }
+/* Stays on the page while it is empty: a screen reader announces only a region it already knows. */
 .done:empty {
-  display: none;
+  margin-bottom: -16px;
+}
+#sq-open:focus {
+  outline: none;
 }
 li {
   padding: 12px 16px;
@@ -39,8 +43,11 @@ li + li {
   align-items: center;
   gap: 16px;
 }
+.visit-id {
+  display: grid;
+  min-width: 7rem;
+}
 .token {
-  min-width: 3.5rem;
   font-size: var(--text-page);
   font-weight: 700;
 }
@@ -54,7 +61,7 @@ li + li {
 form {
   display: grid;
   gap: 12px;
-  padding: 12px 0 4px calc(3.5rem + 16px);
+  padding: 12px 0 4px calc(7rem + 16px);
 }
 fieldset {
   display: grid;

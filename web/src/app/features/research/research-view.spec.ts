@@ -63,7 +63,11 @@ describe('the checks by site', () => {
   it('adds the weeks up, or shows one of them', () => {
     expect(late(null)).toMatchObject({ cells: [5, 1], total: 6 });
     expect(late('2026-08-10')).toMatchObject({ cells: [3, 0], total: 3 });
-    expect(matrix(quality, null)).toMatchObject({ visits: [30, 5], totalVisits: 35, max: 5 });
+    expect(matrix(quality, null)).toMatchObject({
+      visits: [30, 5],
+      totalVisits: 35,
+      maxShare: 0.2,
+    });
     expect(matrix(quality, '2026-08-03').visits).toEqual([10, 5]);
   });
 
@@ -84,7 +88,7 @@ describe('words', () => {
   it('says what is doubtful', () => {
     expect(doubtful('spo2_impossible', 'spo2', '970')).toBe('970 %');
     expect(doubtful('spo2_missing', 'spo2', null)).toBe('Missing');
-    expect(doubtful('late_entry', 'received_at', '135 min')).toBe('135 min after triage');
+    expect(doubtful('late_entry', 'received_at', '135 min')).toBe('135 min late');
     expect(doubtful('duplicate_registration', 'arrived_at', null)).toBe('Second registration');
   });
 

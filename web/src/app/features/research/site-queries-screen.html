@@ -8,28 +8,38 @@
 @if (queries()) {
   <section class="panel" aria-labelledby="sq-open">
     <div class="panel-head">
-      <h2 id="sq-open" class="panel-title">To answer</h2>
+      <h2 id="sq-open" class="panel-title" tabindex="-1">To answer</h2>
       <span class="hint num">{{ open().length }}</span>
     </div>
     <ul>
       @for (q of open(); track q.query.id) {
         <li [attr.data-query]="q.query.id">
           <div class="visit">
-            <span class="token num">{{ q.token ?? '–' }}</span>
+            <span class="visit-id">
+              <span class="token num">{{ q.token ?? '–' }}</span>
+              @if (q.arrivedAt) {
+                <span class="hint">{{ dayTime(q.arrivedAt) }}</span>
+              }
+            </span>
             <span class="what">
               <b>{{ q.query.question }}</b>
-              <span class="hint">
-                {{ checkLabel(q.query.check) }} ·
-                {{ doubtful(q.query.check, q.query.field, q.query.oldValue) }}
-                @if (q.arrivedAt) {
-                  · arrived {{ dayTime(q.arrivedAt) }}
-                }
-              </span>
+              @if (q.triagedAt) {
+                <span>Saved triage time: {{ dayTime(q.triagedAt) }}</span>
+                <span class="hint">{{
+                  doubtful(q.query.check, q.query.field, q.query.oldValue)
+                }}</span>
+              } @else {
+                <span class="hint">
+                  {{ checkLabel(q.query.check) }} ·
+                  {{ doubtful(q.query.check, q.query.field, q.query.oldValue) }}
+                </span>
+              }
             </span>
             @if (current() !== q.query.id) {
               <button
                 type="button"
                 class="btn btn-outline"
+                [attr.data-answer]="q.query.id"
                 [attr.aria-label]="'Answer for token ' + q.token"
                 (click)="start(q.query.id)"
               >
@@ -94,9 +104,7 @@
                 <button type="submit" class="btn btn-primary" [disabled]="busy() || !ready()">
                   Send answer
                 </button>
-                <button type="button" class="btn btn-outline" (click)="current.set(null)">
-                  Cancel
-                </button>
+                <button type="button" class="btn btn-outline" (click)="cancel()">Cancel</button>
               </div>
             </form>
           }
@@ -117,7 +125,12 @@
         @for (q of sent(); track q.query.id) {
           <li>
             <div class="visit">
-              <span class="token num">{{ q.token ?? '–' }}</span>
+              <span class="visit-id">
+                <span class="token num">{{ q.token ?? '–' }}</span>
+                @if (q.arrivedAt) {
+                  <span class="hint">{{ dayTime(q.arrivedAt) }}</span>
+                }
+              </span>
               <span class="what">
                 <span>{{ q.query.question }}</span>
                 <b>{{ answerText(q.query) }}</b>

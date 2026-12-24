@@ -1800,11 +1800,12 @@ components:
           type: array
           items:
             type: object
-            required: [query, token, arrivedAt]
+            required: [query, token, arrivedAt, triagedAt]
             properties:
               query: { $ref: '#/components/schemas/DataQuery' }
               token: { type: string, nullable: true }
               arrivedAt: { type: string, format: date-time, nullable: true }
+              triagedAt: { type: string, format: date-time, nullable: true, description: The saved triage time when the question is about it }
     RaiseDataQuery:
       type: object
       required: [researchId, check, question]

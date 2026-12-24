@@ -126,7 +126,7 @@ th.n {
   min-width: 48px;
   min-height: 32px;
   padding: 0 8px;
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--foreground) var(--heat, 0%), var(--card));
   color: var(--foreground);
@@ -151,6 +151,16 @@ th.n {
 .list > li + li {
   border-top: 1px solid var(--border);
 }
+.records {
+  position: sticky;
+  top: 0;
+}
+.records .loading {
+  padding: 12px 16px;
+}
+#qs-records:focus {
+  outline: none;
+}
 .records .list {
   max-height: 65vh;
   overflow: auto;
@@ -168,6 +178,7 @@ th.n {
   overflow-wrap: anywhere;
 }
 .id {
+  font-family: var(--font-mono);
   color: var(--muted-foreground);
   font-size: var(--density-small);
 }
@@ -198,12 +209,16 @@ th.n {
 }
 .query {
   display: grid;
-  grid-template-columns: 7rem minmax(0, 1.4fr) minmax(0, 1fr) 13rem;
+  grid-template-columns: 8.5rem minmax(0, 1.4fr) minmax(0, 1fr) 13rem;
 }
 .query > :last-child:not(.change) {
   justify-self: end;
 }
+.status .hint {
+  font-weight: 400;
+}
 .status {
+  display: grid;
   font-size: var(--density-small);
   font-weight: 600;
 }
@@ -223,5 +238,10 @@ th.n {
   }
   .query > :last-child:not(.change) {
     justify-self: start;
+  }
+}
+@media (max-width: 1180px) {
+  .records {
+    position: static;
   }
 }
