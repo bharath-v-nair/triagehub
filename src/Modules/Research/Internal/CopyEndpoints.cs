@@ -48,7 +48,7 @@ internal static class ResearchAccess
     /// </summary>
     public static async Task<T> ReadCopyAsync<T>(this DatabaseConnections connections, Func<CopySnapshot, Task<T>> read, CancellationToken cancel)
     {
-        await using var connection = await connections.Analyst.OpenConnectionAsync(cancel);
+        await using var connection = await DatabaseConnections.OpenAsync(connections.Analyst, cancel);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancel);
         await using (var scope = new NpgsqlCommand("select set_config('app.scope', 'all', true)", connection, transaction))
         {

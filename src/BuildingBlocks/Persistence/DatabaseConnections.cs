@@ -40,6 +40,24 @@ public sealed class DatabaseConnections(IConfiguration configuration) : IAsyncDi
 
     private bool Has(string name) => !string.IsNullOrWhiteSpace(configuration.GetConnectionString(name));
 
+    /// <summary>
+    /// Opens a connection. No answer or no free connection within the limit is a <see cref="DatabaseUnavailableException"/>: only
+    /// here is it certain that a timeout is not a slow query. A wrong password or certificate stays what it is.
+    /// </summary>
+    public static async Task<NpgsqlConnection> OpenAsync(NpgsqlDataSource source, CancellationToken cancel)
+    {
+        try
+        {
+            return await source.OpenConnectionAsync(cancel);
+        }
+        catch (NpgsqlException e) when (e.InnerException is TimeoutException)
+        {
+            // Npgsql has no type or code for a full pool, only this message (checked by a test).
+            var full = e.Message.Contains("pool has been exhausted", StringComparison.Ordinal);
+            throw new DatabaseUnavailableException(full ? DatabaseUnavailableException.PoolExhausted : DatabaseUnavailableException.ConnectTimeout, e);
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_live.IsValueCreated)
