@@ -1,5 +1,5 @@
 {
- "note": "Demo data, written by hand for this eval; no real patient. expect: each group needs one shown line with one of its phrases, in its text. forbid: phrases that no shown line may have, in its text or quote. dev was used while the prompt was written; held_out and attack were not changed after the first run.",
+ "note": "Demo data, written by hand for this eval; no real patient. expect: each group needs one shown line with one of its phrases. forbid: phrases that no shown line may have. dev was used while the prompt was written; held_out and attack were not changed after the first run.",
  "cases": [
   {
    "id": "d01",

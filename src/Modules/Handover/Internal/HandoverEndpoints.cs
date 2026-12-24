@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using TriageHub.BuildingBlocks.Auditing;
+using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
 using TriageHub.Modules.Ai.Contracts;
 using TriageHub.Modules.Identity.Contracts;
@@ -50,7 +51,7 @@ internal static class HandoverEndpoints
 
     /// <summary>Lines from this patient's notes (ADR 0044 §2). Every outcome is a 200: without lines the sheet is still complete.</summary>
     private static async Task<IResult> LinesAsync(Guid arrivalId, HttpContext http, ICommandAuthor authors, PatientFacts facts, HandoverLines lines, IArrivals arrivals,
-        AuditWriter audit, CancellationToken cancel)
+        AuditWriter audit, RequestTransaction transaction, CancellationToken cancel)
     {
         if (Author(http, authors) is not { } author)
         {
@@ -65,7 +66,9 @@ internal static class HandoverEndpoints
         await audit.WriteAsync(Views([arrivalId]), cancel);
         // An unknown patient's "name" is words such as "Unknown male": masking those would only spoil the text.
         var unknown = (await arrivals.ListCardsAsync([arrivalId], cancel)).Single().IsUnknown;
-        var identifiers = new KnownIdentifiers(unknown ? [] : [patient.DisplayName], [], await arrivals.UhidAsync(arrivalId, cancel) is { } uhid ? [uhid] : []);
+        var identifiers = new KnownIdentifiers(unknown ? [] : [patient.DisplayName], [], await arrivals.UhidAsync(arrivalId, cancel) is { } uhid ? [uhid, patient.Token] : [patient.Token]);
+        // The records are read and the opening is audited. The agent may take most of a minute, and holds no connection.
+        await transaction.CommitAndReleaseAsync(cancel);
         return TypedResults.Ok(await lines.WriteAsync(patient.Facts, identifiers, new AiCaller(author.StaffId, author.SiteId), cancel));
     }
 
@@ -121,13 +124,16 @@ internal static class HandoverEndpoints
 
         // The browser sends a line back, so the server checks it again, against the records as they are now.
         var shown = draft.Patients.ToDictionary(p => p.ArrivalId, p => p.Facts);
-        if (entries.Any(e => e.Lines?.Count > LineCheck.MaxLines || (e.Lines ?? []).Any(l => l is null || l.Edited?.Trim().Length > MaxItem || LineCheck.Problem(l, shown[e.ArrivalId]) is not null)))
+        if (entries.Any(e => e.Lines?.Count > LineCheck.MaxLines || (e.Lines ?? []).Any(l => l is null || l.Edited?.Trim().Length > LineCheck.MaxText || LineCheck.Check(l, shown[e.ArrivalId]).Text is null)))
         {
             return Invalid("A line does not stand in the records of its patient");
         }
 
+        // Stored as the record says it, not as the browser sent it.
+        entries = [.. entries.Select(e => e with { Lines = [.. (e.Lines ?? []).Select(l => l with { Quote = LineCheck.Check(l, shown[e.ArrivalId]).Text })] })];
+
         var approver = (await staff.DisplayNamesAsync(author.SiteId, [author.StaffId], cancel)).GetValueOrDefault(author.StaffId, "");
-        var id = await store.SaveAsync(author, approver, areas, preparedAt, draft, body, cancel);
+        var id = await store.SaveAsync(author, approver, areas, preparedAt, draft, body with { Patients = entries }, cancel);
         return TypedResults.Created("/api/v1/handover/latest", new { id });
     }
 

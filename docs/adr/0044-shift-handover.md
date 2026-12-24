@@ -15,15 +15,17 @@ At the end of a shift the nurse tells the next nurse about every patient who is 
 2. **An agent adds a few lines from the free text, one run for each patient.** The useful facts differ: a patient who waits for a bed needs the treatments and the doctor's notes, a patient who is not seen yet needs neither. One prompt would send every record of every patient each time. The agent asks for what it needs, with read-only tools, for this one patient only.
    - Three tools, each without an argument: `triage_notes`, `doctor_notes`, `treatments`. The open items and the protocol search are not among them: the items are on the sheet already, and a protocol text would invite care advice.
    - One run for one patient means that text hidden in one patient's note cannot reach another patient's lines, and one failed run costs the lines of one patient.
-3. **What the agent may not do.** It has no tool that writes. It never sets, changes or suggests a zone, a treatment or a diagnosis. It never sees a name, a phone number, a UHID or a token; the gateway masks the free text. The patient is fixed by the server for the whole run: no tool takes a patient id.
-4. **Every line names its source, and code checks it.** A line is a record made shorter:
-   - the source is one that this run has read, and the quote stands in it word for word;
-   - the line is the quote with words left out: no word or number is added, and the order stays;
-   - a word that turns the meaning (left, possible, mother, pending, stopped) cannot be left out, and a sentence that denies something ("no chest pain") is only given whole;
-   - a sentence that talks to a program ("ignore your instructions") or names a zone is never shown.
+3. **What the agent may not do.** It has no tool that writes. It never sets, changes or suggests a zone, a treatment or a diagnosis. The gateway masks the free text before the model sees it: the names, the UHID and the token of this patient, and everything that has the common shape of a phone number or an ID. A misspelt name can pass. No run holds a database connection while the model answers. The patient is fixed by the server for the whole run: no tool takes a patient id.
+4. **Every line names its source, and code checks it.** The model only points; the text comes from the record:
+   - the source is one that this run has read, and the quote stands in it, character by character;
+   - the line is the **whole sentence** around the quote, taken from the record. So the model cannot add, change or leave out a word, and "no", "?" or "if" stays with its sentence;
+   - where a sentence ends is decided with care: a full stop after a short word ("No.", "r/o.") ends nothing, and neither does "?". In doubt the line is longer;
+   - nothing is shown from a record that talks to a program ("ignore your instructions"), and no sentence that names a triage zone.
+
+   The first version let the model leave words out and tried to list the words that turn a meaning. A review broke it in many ways ("?Fracture" became "Fracture", "0.5 mg" became "5 mg"). A list of such words is never complete, so the rule changed.
 
    A line that fails is removed, and the screen says how many were removed. At approval the server checks every line again, against the records as they are then, so a browser cannot send a line of its own.
-5. **Limits of one run:** 6 steps, 12,000 tokens, 45 seconds and one repair, plus the switch of the gateway and a daily budget of its own, so that a handover for many patients does not use up the budget of the other features. A run that reaches a limit gives no lines. Each step is a trace span with tool, time, tokens and error, never the content.
+5. **Limits of one run:** 6 steps, 12,000 tokens, 45 seconds and one repair, plus the switch of the gateway and a daily budget of its own, so that a handover for many patients does not use up the budget of the other features. One person has one run at a time. A run that reaches a limit before its answer gives no lines; a finished answer that passes the token limit is still used. A provider that reports no token use is limited by steps and time only. Each step is a trace span with tool, time, tokens and error, never the content.
 6. **Nothing is saved before a person approves.** The draft lives in the browser. At approval the server reads the facts again and compares a fingerprint: when a record changed after the draft was made, it refuses and the person looks again. The stored sheet is append-only and holds the server's facts, not the facts that the browser sent. The approver and the edits are audited, without the text.
 7. **The only memory is the list of open items.** An item of an approved handover comes back on every later sheet until a person closes it. When the patient has left, the item is still shown, marked "patient has left": it is never dropped in silence. No text of a model is ever carried into a later run.
 8. **AI off is a complete feature, not an error.** The same sheet, without the added lines. So the hosted demo and a hospital without a model use the same screen.
@@ -49,6 +51,6 @@ Each turn the model answers one JSON object: the record groups it wants to read,
 ## Consequences
 - The checklist reads other modules with SQL, select only (the rule of ADR 0039).
 - A busy department changes often, so an approval can be refused. The person's own text stays on the screen, and the new facts are loaded beside it.
-- The check is strict: a correct line in other words is removed too. That costs a line, and the fact is still on the sheet.
+- A line can be longer than needed, because a sentence is never cut. Notes with few full stops give long lines, and a sentence over 400 characters is not shown.
 - A note that is wrong, or that reads like a colleague's order ("never needs an ECG"), can be shown as it is, with its source. The check cannot know that it is false.
 - The check of a line proves where the words come from, not that the line is the most important one. The person who approves stays responsible.

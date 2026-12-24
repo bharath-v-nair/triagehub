@@ -1817,7 +1817,7 @@ paths:
   /handover/approve:
     post:
       summary: Approve the sheet; only this stores anything (ADR 0044)
-      description: Body with areas, fingerprint and preparedAt of the draft, a note, the kept lines (part, text, source, quote, edited), new items and closed items for each patient, and closedLeft.
+      description: Body with areas, fingerprint and preparedAt of the draft, a note, the kept lines (part, source, quote, edited), new items and closed items for each patient, and closedLeft.
       responses:
         '201': { description: Stored }
         '400': { description: "A patient or an item is not on this sheet, or a text is too long" }
@@ -1830,7 +1830,7 @@ paths:
       parameters:
         - { name: arrivalId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: "callId, outcome (lines, nothing_to_read, off, over_budget, unavailable), lines (id, part, text, source, quote), removed (why the check refused a line), read, steps" }
+        '200': { description: "callId, outcome (lines, nothing_to_read, off, over_budget, unavailable), lines (id, part, source, quote; the quote is whole sentences of the record), removed (why the check refused a line), read, steps" }
         '403': { description: Not a nurse or a doctor of a site }
         '404': { description: No open patient with this id }
   /handover/latest:

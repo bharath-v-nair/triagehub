@@ -13,9 +13,9 @@ public sealed class HandoverLinesTests(SessionEnvironment env) : IClassFixture<S
     private const string Read = """{"read":["triage_notes","doctor_notes"],"lines":[]}""";
     private const string Answer = """
         {"read":[],"lines":[
-          {"part":"background","text":"Crepitations right base","source":"N1","quote":"Crepitations right base"},
-          {"part":"background","text":"Crepitations both sides","source":"N1","quote":"Crepitations right base"},
-          {"part":"background","text":"Oxygen 4 L/min","source":"M1","quote":"Oxygen, 4 L/min"}]}
+          {"part":"background","source":"N1","quote":"Crepitations right"},
+          {"part":"background","source":"N1","quote":"Crepitations both sides"},
+          {"part":"background","source":"M1","quote":"Oxygen, 4 L/min"}]}
         """;
 
     private ApiFactory Api(IChatClient? model, string mode = "Replay") => env.Create(new Dictionary<string, string> { ["Ai:Mode"] = mode, ["Ai:FeaturesOnByDefault"] = "true" },
@@ -77,8 +77,8 @@ public sealed class HandoverLinesTests(SessionEnvironment env) : IClassFixture<S
 
         Assert.Equal("lines", body.GetProperty("outcome").GetString());
         var line = Assert.Single(body.GetProperty("lines").EnumerateArray().ToList());
-        Assert.Equal(("line1", "Crepitations right base", "N1"), (line.GetProperty("id").GetString(), line.GetProperty("text").GetString(), line.GetProperty("source").GetString()));
-        Assert.Equal(["words_added", "source_not_read"], body.GetProperty("removed").EnumerateArray().Select(r => r.GetString()!)); // the treatments were never read
+        Assert.Equal(("line1", "Crepitations right base", "N1"), (line.GetProperty("id").GetString(), line.GetProperty("quote").GetString(), line.GetProperty("source").GetString()));
+        Assert.Equal(["quote_not_found", "source_not_read"], body.GetProperty("removed").EnumerateArray().Select(r => r.GetString()!)); // the treatments were never read
 
         var sent = string.Join('\n', model.Sent.SelectMany(c => c).Where(m => m.Role != ChatRole.System).Select(m => m.Text));
         var token = await env.ScalarAsync($"select token from registration.arrival where id = '{arrival}'");
@@ -90,6 +90,29 @@ public sealed class HandoverLinesTests(SessionEnvironment env) : IClassFixture<S
         Assert.Equal("shift-handover", await env.ScalarAsync($"select feature from ai.call where id = '{body.GetProperty("callId").GetGuid()}'"));
     }
 
+    /// <summary>The server ends an idle transaction after 30 seconds, and a run may take 45.</summary>
+    [Fact]
+    public async Task No_transaction_is_open_while_the_model_answers()
+    {
+        using var answers = new DataAssistantTests.Model(Read, Answer);
+        var open = new List<string>();
+        using var model = new Watched(answers, async () => open.Add(await env.ScalarAsync(
+            "select count(*)::text from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and state like 'idle in transaction%'")));
+        await using var api = Api(model);
+        var (arrival, nurse) = await PatientAsync(api, SessionEnvironment.Site1);
+        Assert.Equal(HttpStatusCode.OK, (await AskAsync(nurse, arrival)).StatusCode);
+        Assert.Equal(["0", "0"], open);
+    }
+
+    private sealed class Watched(IChatClient inner, Func<Task> look) : DelegatingChatClient(inner)
+    {
+        public override async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            await look();
+            return await base.GetResponseAsync(messages, options, cancellationToken);
+        }
+    }
+
     [Fact]
     public async Task An_approved_line_is_checked_again_and_stored_with_the_persons_edit()
     {
@@ -97,7 +120,7 @@ public sealed class HandoverLinesTests(SessionEnvironment env) : IClassFixture<S
         await using var api = Api(model);
         var (arrival, nurse) = await PatientAsync(api, SessionEnvironment.Site2);
 
-        object Line(string text, string? edited = null) => new { part = "background", text, source = "N1", quote = "Crepitations right base", edited };
+        object Line(string text, string? edited = null) => new { part = "background", source = "N1", quote = text, edited };
         Assert.Equal(HttpStatusCode.BadRequest, (await ApproveAsync(nurse, arrival, Line("Crepitations both bases"))).StatusCode);
         var approved = await ApproveAsync(nurse, arrival, Line("Crepitations right base", "Creps right, on oxygen"));
         Assert.Equal(HttpStatusCode.Created, approved.StatusCode);

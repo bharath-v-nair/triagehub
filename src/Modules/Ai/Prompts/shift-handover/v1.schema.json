@@ -29,7 +29,6 @@
         "additionalProperties": false,
         "required": [
           "part",
-          "text",
           "source",
           "quote"
         ],
@@ -41,11 +40,6 @@
               "background",
               "assessment"
             ]
-          },
-          "text": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
           },
           "source": {
             "type": "string",

@@ -334,7 +334,7 @@ Fields an AI feature proposes (e.g. heart rate heard in speech). A person accept
 _Avoid_: AI result, prediction
 
 **Handover line**:
-A short line the shift handover agent adds for one patient: a sentence of a record with words left out, shown with that record. Never a fact of its own, never an open item.
+A line the shift handover agent adds for one patient: a whole sentence of a record, shown with that record. Never a fact of its own, never an open item.
 _Avoid_: AI summary, AI note
 
 **Agent run**:

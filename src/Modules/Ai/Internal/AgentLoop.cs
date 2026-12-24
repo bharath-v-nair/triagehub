@@ -41,6 +41,11 @@ internal sealed partial class AgentLoop(IChatClient chat, Prompt prompt, AiOptio
         {
             Stop(AiFailure.LimitReached, "time");
         }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            // An answer that breaks the reader, or a broken connection when the time was up: the tokens are still counted.
+            Stop(limit.IsCancellationRequested ? AiFailure.LimitReached : AiFailure.Invalid, e.GetType().Name);
+        }
     }
 
     private async Task StepsAsync(CancellationToken cancel)
@@ -121,8 +126,9 @@ internal sealed partial class AgentLoop(IChatClient chat, Prompt prompt, AiOptio
             try
             {
                 var text = await tool.ReadAsync(cancel);
-                // Newest first, so a cut loses the oldest. A quote is only accepted from what stands in the records.
-                parts.Add(Framed(name, _masker.Mask(text.Length > options.MaxInputChars ? text[..options.MaxInputChars] : text).Text));
+                // Masked first: half of a name or a number would not be known as one.
+                var masked = _masker.Mask(text).Text;
+                parts.Add(Framed(name, masked.Length > options.MaxInputChars ? masked[..options.MaxInputChars] + "\n(the rest is not shown)" : masked));
                 _read.Add(name);
                 span?.SetTag("triagehub.ai.tool.characters", text.Length);
             }

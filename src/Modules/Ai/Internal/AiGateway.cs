@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.AI;
@@ -24,6 +25,8 @@ internal sealed partial class AiGateway(
     ILogger<AiGateway> log) : IAiGateway
 {
     public const string ClientKey = "TriageHub.Ai";
+
+    private static readonly ConcurrentDictionary<Guid, bool> Running = new(); // this class lives for one request, the runs of a person do not
 
     public async Task<AiResult> SuggestAsync(AiRequest request, CancellationToken cancellationToken)
     {
@@ -64,12 +67,30 @@ internal sealed partial class AiGateway(
             return new AiAgentResult(await FinishAsync(call, stopped, null), [], 0);
         }
 
+        // One run at a time for a person: the budget is counted when a run ends, so many at once would pass it unseen.
+        if (!Running.TryAdd(request.Caller.StaffId, true))
+        {
+            return new AiAgentResult(await FinishAsync(call, call.Outcome(AiOutcome.Fallback, AiResult.FallbackMessage) with { Failure = AiFailure.LimitReached }, null), [], 0);
+        }
+
+        try
+        {
+            return await RunLoopAsync(call, request, cancellationToken);
+        }
+        finally
+        {
+            Running.TryRemove(request.Caller.StaffId, out _);
+        }
+    }
+
+    private async Task<AiAgentResult> RunLoopAsync(Call call, AiAgentRequest request, CancellationToken cancellationToken)
+    {
         var loop = new AgentLoop(chat, call.Prompt, options, request, log);
         try
         {
             await loop.RunAsync(cancellationToken);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
             await FinishAsync(call, call.Outcome(AiOutcome.Fallback, AiResult.FallbackMessage), loop.Spent(null));
             throw;
