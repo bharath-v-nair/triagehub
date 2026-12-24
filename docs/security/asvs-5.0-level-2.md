@@ -5,17 +5,17 @@ Checked on 24 Dec 2026 against `main`, by reading the code, the settings and the
 | Answer | Meaning | How many |
 |---|---|---|
 | Test | A test or a CI step fails when it breaks | 57 |
-| Setting | A setting in this repository | 8 |
+| Setting | A setting in this repository | 12 |
 | Design | Seen in the code or a document; no test guards it | 47 |
 | Not used | The product does not have this technique | 77 |
-| **Gap** | Missing, against the requirement, or nobody has shown it | 64 |
+| **Gap** | Missing, against the requirement, or nobody has shown it | 60 |
 
 **The product does not meet Level 2 today.** A gap is not always a weakness: many are "not written down" or "not tested".
 
 ## Fix first
 
 1. 14.3.3: encrypt the offline records on the tablet, or write down why the lock and the short life of the records are enough.
-2. 12.x: production TLS settings.
+2. 12.3.x: encrypt the traffic between the containers, or write down why one machine is enough.
 
 
 ## V1 Encoding and Sanitization
@@ -95,7 +95,7 @@ Checked on 24 Dec 2026 against `main`, by reading the code, the settings and the
 | Requirement | Answer | Where, or what is missing |
 |---|---|---|
 | 4.1.1 | **Gap** | No test over all responses |
-| 4.1.2 | **Gap** | Depends on the deployment's proxy; not written down |
+| 4.1.2 | Setting | `deploy/server/Caddyfile`: a page is sent to HTTPS, an API call without HTTPS gets 403 |
 | 4.1.3 | Test | `DemoAndRateLimitTests` (a false forwarded address changes nothing) |
 | 4.2.1 | **Gap** | Not tested |
 | 4.3.1 | Not used | No GraphQL |
@@ -263,11 +263,11 @@ Checked on 24 Dec 2026 against `main`, by reading the code, the settings and the
 
 | Requirement | Answer | Where, or what is missing |
 |---|---|---|
-| 12.1.1 | **Gap** | TLS is the deployment's proxy; no production settings here yet |
-| 12.1.2 | **Gap** | As 12.1.1 |
+| 12.1.1 | Setting | `deploy/server/Caddyfile`: TLS 1.2 and 1.3; 1.0 and 1.1 were refused in a trial (`docs/server-guide.md`) |
+| 12.1.2 | Setting | Caddy's own list at the fixed version in `deploy/server/compose.yaml`; two weak suites were refused in the trial |
 | 12.1.3 | Not used | No client certificates |
-| 12.2.1 | **Gap** | As 12.1.1; HSTS is sent |
-| 12.2.2 | **Gap** | As 12.1.1 |
+| 12.2.1 | Setting | `deploy/server/compose.yaml`: only the proxy publishes ports; HSTS is sent |
+| 12.2.2 | **Gap** | Depends on the installation: the guide allows a public certificate and one of the organisation; the public one was not tried |
 | 12.3.1 | **Gap** | Database and API connections inside the Compose network are not encrypted |
 | 12.3.2 | **Gap** | Certificate checks for eHealth and the AI provider are the framework's; not tested |
 | 12.3.3 | **Gap** | nginx speaks plain HTTP to the API |

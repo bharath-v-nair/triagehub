@@ -50,6 +50,9 @@ Works on Intel and Apple-silicon Macs and on Linux: the images build for the mac
 
 Only the web ports listen on the network (8080 plain, 8443 HTTPS, 8081 the CA certificate download); the database stays on `127.0.0.1:5432`. Everything served is synthetic, but anyone on the same Wi-Fi can open it: use a trusted home network and run `docker compose down` when finished.
 
+### On a server
+One Linux machine with HTTPS, backups, updates and monitoring: [docs/server-guide.md](docs/server-guide.md). Its settings refuse to start without real passwords.
+
 ### Demo on one laptop
 `deploy/demo/open-ed.sh` opens the desk, nurse, doctor and wall board as four separate devices (one Chrome data folder each), already signed in; `web/e2e/demo-flow.e2e.ts` checks the same story end to end. Click by click: [deploy/demo/README.md](deploy/demo/README.md).
 
