@@ -17,7 +17,11 @@ public static class TrialModule
             .AddSingleton<DailyTotals>();
         if (configuration.GetValue("DailyTotals:Enabled", true))
         {
-            services.AddHostedService<NightlyTotals>();
+            services.AddSingleton<Contracts.IDailyTotals>(s => s.GetRequiredService<DailyTotals>()).AddHostedService<NightlyTotals>();
+        }
+        else
+        {
+            services.AddSingleton<Contracts.IDailyTotals, NoDailyTotals>();
         }
 
         return services;
