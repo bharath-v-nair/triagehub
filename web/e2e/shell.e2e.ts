@@ -90,11 +90,14 @@ test.describe('app shell', () => {
     await expect(chip).toHaveAccessibleName('Live updates: connected');
   });
 
-  test('a role with one screen gets no rail; Lock sits in the top bar', async ({ page }) => {
+  test('a central role gets the rail of its own screens; Lock sits in the top bar', async ({
+    page,
+  }) => {
     await new FakeApi(sessionFor('ClinicalArchitect')).attach(page);
     await signIn(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Screens' })).toHaveCount(0);
+    const rail = page.getByRole('navigation', { name: 'Screens' });
+    await expect(rail.getByRole('link')).toHaveText(['Overview', 'Rules']);
     await expect(
       page.getByRole('banner').getByRole('button', { name: 'Lock / Switch user' }),
     ).toBeVisible();
