@@ -8,7 +8,7 @@ using TriageHub.BuildingBlocks.Platform;
 namespace TriageHub.Modules.Research.Internal;
 
 /// <summary>
-/// S21 study results: the two files that <c>analysis/</c> made, as they are. The application computes no statistics. The results name
+/// S21 study results: the files that <c>analysis/</c> made, as they are. The application computes no statistics. The results name
 /// their data freeze by the SHA-256 of its visits, so a freeze of this system is linked only when it holds the very same rows.
 /// </summary>
 internal static class ResultsEndpoints
@@ -21,11 +21,22 @@ internal static class ResultsEndpoints
 
     internal sealed record StudyResults(JsonElement Results, JsonElement Method, FreezeLink? Freeze);
 
-    public static void Map(IEndpointRouteBuilder api) => api.MapGet("/research/results", ReadAsync);
+    public static void Map(IEndpointRouteBuilder api)
+    {
+        api.MapGet("/research/results", ReadAsync);
+        api.MapGet("/research/results/report", (RequestSession session) => MayRead(session)
+            ? TypedResults.File(Open("report.html"), "text/html", "triagehub-study-report.html")
+            : Forbidden());
+    }
+
+    private static bool MayRead(RequestSession session) => session.IsResearcher() || (session.IsCentral && session.InRole("PI"));
+
+    private static IResult Forbidden() =>
+        Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "The study results are for the principal investigator, the biostatistician and the data analyst");
 
     private static async Task<IResult> ReadAsync(RequestSession session, RequestActor actor, IServiceScopeFactory scopes, CancellationToken cancel) =>
-        !session.IsResearcher() && !(session.IsCentral && session.InRole("PI"))
-            ? Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "The study results are for the principal investigator, the biostatistician and the data analyst")
+        !MayRead(session)
+            ? Forbidden()
             : TypedResults.Ok(new StudyResults(Results, Method, await scopes.SystemWriteAsync(actor, async (system, _) =>
             {
                 await using var command = system.CreateCommand("""
@@ -38,8 +49,10 @@ internal static class ResultsEndpoints
 
     private static JsonElement Read(string name)
     {
-        using var stream = typeof(ResultsEndpoints).Assembly.GetManifestResourceStream($"results/{name}")!;
+        using var stream = Open(name);
         using var document = JsonDocument.Parse(stream);
         return document.RootElement.Clone();
     }
+
+    private static Stream Open(string name) => typeof(ResultsEndpoints).Assembly.GetManifestResourceStream($"results/{name}")!;
 }
