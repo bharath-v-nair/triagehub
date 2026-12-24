@@ -4,23 +4,18 @@ Checked on 24 Dec 2026 against `main`, by reading the code, the settings and the
 
 | Answer | Meaning | How many |
 |---|---|---|
-| Test | A test or a CI step fails when it breaks | 50 |
+| Test | A test or a CI step fails when it breaks | 57 |
 | Setting | A setting in this repository | 8 |
-| Design | Seen in the code or a document; no test guards it | 46 |
+| Design | Seen in the code or a document; no test guards it | 47 |
 | Not used | The product does not have this technique | 77 |
-| **Gap** | Missing, against the requirement, or nobody has shown it | 72 |
+| **Gap** | Missing, against the requirement, or nobody has shown it | 64 |
 
 **The product does not meet Level 2 today.** A gap is not always a weakness: many are "not written down" or "not tested".
 
 ## Fix first
 
-1. 14.3.2: send `Cache-Control: no-store` with every API answer. Shared computers keep pages.
-2. 6.5.1: accept each one-time code once.
-3. 11.4.2: compare the rounds of the password hash with the ASVS table and raise them.
-4. 15.3.2: switch off redirects for calls to eHealth and the AI provider.
-5. 14.2.1: send the text of the patient search in the body, not in the address.
-6. 14.3.3: encrypt the offline records on the tablet, or write down why the lock and the short life of the records are enough.
-7. 12.x and 13.2.3: production TLS settings, and a start that refuses the local default passwords.
+1. 14.3.3: encrypt the offline records on the tablet, or write down why the lock and the short life of the records are enough.
+2. 12.x: production TLS settings.
 
 
 ## V1 Encoding and Sanitization
@@ -151,7 +146,7 @@ Checked on 24 Dec 2026 against `main`, by reading the code, the settings and the
 | 6.4.2 | Design | None |
 | 6.4.3 | Test | `SetupTests` (the admin resets; the second factor stays) |
 | 6.4.4 | **Gap** | The check of the person's identity is not written down |
-| 6.5.1 | **Gap** | **A one-time code works again until its time window ends** (`Secrets.VerifyTotp` keeps no used step) |
+| 6.5.1 | Test | `SessionTests` (one code, five sign-ins at the same moment: one passes) |
 | 6.5.2 | **Gap** | How device codes are stored was not reviewed |
 | 6.5.3 | Design | `Secrets.cs`, system random source |
 | 6.5.4 | **Gap** | Not reviewed |
@@ -258,9 +253,9 @@ Checked on 24 Dec 2026 against `main`, by reading the code, the settings and the
 | 11.3.2 | Design | The application encrypts nothing itself |
 | 11.3.3 | Not used | The application encrypts nothing itself |
 | 11.4.1 | **Gap** | One-time codes use HMAC-SHA1, as RFC 6238 and the phone apps do |
-| 11.4.2 | **Gap** | PBKDF2 with the framework's default rounds; nobody compared them with the ASVS table |
+| 11.4.2 | Test | `SessionTests` (PBKDF2 with HMAC-SHA-512, 210,000 rounds as in appendix C; an older hash is stored again at sign-in) |
 | 11.4.3 | Test | `AuditChainTests` (SHA-256) |
-| 11.4.4 | **Gap** | As 11.4.2, also for the PIN check on the tablet |
+| 11.4.4 | Design | The PIN check on the tablet uses PBKDF2 with HMAC-SHA-256 and 600,000 rounds, as in appendix C (`pin-hash.ts`) |
 | 11.5.1 | Design | `Secrets.cs`, system random source |
 | 11.6.1 | **Gap** | The tablet's signing keys were not reviewed |
 
@@ -285,7 +280,7 @@ Checked on 24 Dec 2026 against `main`, by reading the code, the settings and the
 | 13.1.1 | Design | `docs/hld.md` |
 | 13.2.1 | Design | Four database roles, each with its own password |
 | 13.2.2 | Test | `SiteIsolationTests` (no role is a superuser or skips row security) |
-| 13.2.3 | **Gap** | Compose has local default passwords; nothing stops their use on a server |
+| 13.2.3 | Test | `DefaultPasswordTests` (a Production start refuses the passwords of `compose.yaml`; the open demo is left alone) |
 | 13.2.4 | **Gap** | No list of allowed outside addresses |
 | 13.2.5 | **Gap** | As 13.2.4 |
 | 13.3.1 | **Gap** | Environment variables, no vault |
@@ -302,12 +297,12 @@ Checked on 24 Dec 2026 against `main`, by reading the code, the settings and the
 |---|---|---|
 | 14.1.1 | Design | `docs/data-protection.md` |
 | 14.1.2 | **Gap** | Rules per kind of data exist; protection levels do not |
-| 14.2.1 | **Gap** | **Patient search sends its text in the address**; the access log leaves it out |
-| 14.2.2 | **Gap** | Goes with 14.3.2 |
+| 14.2.1 | Test | `PatientSearchTests`; the browser tests of registration (the text is in the body) |
+| 14.2.2 | Test | `SessionTests` (`no-store` on every answer) |
 | 14.2.3 | Design | No trackers; text is masked before it goes to the AI provider |
 | 14.2.4 | **Gap** | Encryption at rest is a duty of the deployment, not checked |
 | 14.3.1 | **Gap** | Lock hides patient data; no test that it leaves the page after sign-out |
-| 14.3.2 | **Gap** | **Only the token slip sends `no-store`**, not the other patient data |
+| 14.3.2 | Test | `SessionTests` (`no-store` on good, missing and refused answers) |
 | 14.3.3 | **Gap** | **The tablet keeps offline records in IndexedDB without encryption** |
 
 ## V15 Secure Coding and Architecture
@@ -321,7 +316,7 @@ Checked on 24 Dec 2026 against `main`, by reading the code, the settings and the
 | 15.2.2 | Test | `DemoAndRateLimitTests`, `RequestTransactionTests` |
 | 15.2.3 | Test | `DemoAndRateLimitTests` (no demo route by default) |
 | 15.3.1 | Test | `LiveUpdateTests` (no identifying fields in changes) |
-| 15.3.2 | **Gap** | **Outgoing calls follow redirects** (framework default) |
+| 15.3.2 | Test | `OutgoingCallTests` (a redirect is a failed call) |
 | 15.3.3 | Design | Each request has its own fixed type; no entity is bound |
 | 15.3.4 | Test | `DemoAndRateLimitTests` |
 | 15.3.5 | Design | C# and strict TypeScript |

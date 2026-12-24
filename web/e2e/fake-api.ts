@@ -154,7 +154,7 @@ export class FakeApi {
     // The step-up before a death (ADR 0027 §2): the signed-in person's own PIN again.
     if (method === 'POST' && path === '/session/confirm-pin')
       return body.pin === TEST_PIN ? { status: 204 } : problem(403, 'pin_rejected');
-    if (method === 'GET' && path === '/patients/search')
+    if (method === 'POST' && path === '/patients/search')
       return {
         status: 200,
         body: { items: this.searchResults, directoryAvailable: this.directoryAvailable },

@@ -109,7 +109,7 @@ public sealed class EhealthStandInTests(SessionEnvironment env) : IClassFixture<
 
     private static async Task<JsonElement> SearchAsync(Browser browser, string q)
     {
-        var response = await browser.GetAsync($"/api/v1/patients/search?q={Uri.EscapeDataString(q)}");
+        var response = await browser.PostAsync("/api/v1/patients/search", new { q });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await Browser.JsonAsync(response);
     }

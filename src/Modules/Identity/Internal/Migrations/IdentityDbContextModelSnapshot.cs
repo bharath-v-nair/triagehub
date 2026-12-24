@@ -282,6 +282,10 @@ namespace TriageHub.Modules.Identity.Internal.Migrations
                         .HasColumnName("totp_secret")
                         .HasAnnotation("TriageHub:Identifying", true);
 
+                    b.Property<long?>("TotpStep")
+                        .HasColumnType("bigint")
+                        .HasColumnName("totp_step");
+
                     b.Property<string>("UserName")
                         .IsRequired()
                         .HasColumnType("text")

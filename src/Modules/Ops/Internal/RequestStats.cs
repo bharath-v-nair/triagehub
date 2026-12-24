@@ -179,7 +179,7 @@ internal static class RequestStatsMiddleware
             // the client gave up on is not a server error and is left out.
             if (!context.RequestAborted.IsCancellationRequested)
             {
-                var write = !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method);
+                var write = Access.IsWrite(context);
                 context.RequestServices.GetRequiredService<RequestStats>().Record(
                     write, context.Response.StatusCode, Stopwatch.GetElapsedTime(started).TotalMilliseconds, context.RequestServices.GetService<RequestSession>()?.SiteId);
             }

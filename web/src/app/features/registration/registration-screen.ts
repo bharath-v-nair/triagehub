@@ -225,9 +225,10 @@ export class RegistrationScreen {
     this.searchState.set('searching');
     try {
       const res = await firstValueFrom(
-        this.#http.get<{ items?: PatientSummary[]; directoryAvailable?: boolean }>(
+        this.#http.post<{ items?: PatientSummary[]; directoryAvailable?: boolean }>(
           `${API_BASE}/patients/search`,
-          { params: { q }, headers: { 'X-User-Activity': '1' } },
+          { q }, // in the body: an address can end up in a log
+          { headers: { 'X-User-Activity': '1' } },
         ),
       );
       if (seq !== this.#searchSeq) return;

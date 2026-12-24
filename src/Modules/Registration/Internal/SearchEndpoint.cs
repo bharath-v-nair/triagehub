@@ -18,10 +18,14 @@ namespace TriageHub.Modules.Registration.Internal;
 /// </summary>
 internal static class SearchEndpoint
 {
-    public static void Map(IEndpointRouteBuilder api) => api.MapGet("/patients/search", SearchAsync);
+    public static void Map(IEndpointRouteBuilder api) =>
+        api.MapPost("/patients/search", SearchAsync).ReadsOnly().AllowWithoutIdempotencyKey();
+
+    /// <param name="Q">A name, UHID or phone. In the body, so no address, history or proxy log ever holds it (ASVS 14.2.1).</param>
+    internal sealed record SearchBody(string? Q);
 
     private static async Task<IResult> SearchAsync(
-        string? q, HttpContext http, RequestTransaction transaction, RegistrationDbContext db, ICommandAuthor authors, IPatientDirectory directory,
+        SearchBody body, HttpContext http, RequestTransaction transaction, RegistrationDbContext db, ICommandAuthor authors, IPatientDirectory directory,
         IConfiguration configuration, TimeProvider time, AuditWriter audit, CancellationToken cancel)
     {
         if (authors.Resolve(http) is not { } author || !author.InRole(ArrivalEndpoints.FrontRoles))
@@ -29,7 +33,7 @@ internal static class SearchEndpoint
             return Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Not allowed");
         }
 
-        var query = q?.Trim() ?? "";
+        var query = body.Q?.Trim() ?? "";
         if (query.Length < 3 || query.Length > 100)
         {
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "Search needs 3 to 100 characters");

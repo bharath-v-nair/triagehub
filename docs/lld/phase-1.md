@@ -66,7 +66,7 @@ sequenceDiagram
   participant DIR as IPatientDirectory (fake eHealth)
   participant DB
   DEO->>UI: search UHID / name / phone
-  UI->>API: GET /patients/search?q=
+  UI->>API: POST /patients/search {q}
   API->>DIR: lookup (2 s timeout, circuit breaker)
   DIR-->>API: matches (or timeout → local matches only)
   API-->>UI: candidates
@@ -82,7 +82,7 @@ Offline: the command carries a client UUIDv7 `arrivalId` (and `patientId` for a 
 
 Unknown patient: no search; `is_unknown = true`, estimated age, sex and identifying marks, temporary label "Unknown male ~40"; linked to a real identity later via `POST /arrivals/{id}/link-patient` (unknown→known: a `patient_identity_link` row, audited; ADR 0017).
 
-Built in step 1.5: `POST /arrivals` (DEO, nurse), `GET /patients/search`, `POST /arrivals/{id}/link-patient` and `…/unlink-patient`, `GET /arrivals/{id}/slip`; fake `IPatientDirectory` in Integration (`Directory:TimeoutMs` 2000, no circuit breaker yet). A retry is safe at two levels: the `Idempotency-Key` receipt, and the client `arrivalId` (an existing arrival is returned with 200, no second patient or arrival, no token used). Every handler asks `ICommandAuthor` who wrote the command; today that is the signed-in session, and step 1.3b swaps in the signed-command check (`X-Staff-Id`, `X-Command-Signature`) without touching handlers. Search never crosses sites: a partial query sees only this site's patients through row-level security; another site's patient comes back only on an exact UHID or exact full phone (last 10 digits), masked, through `registration.find_patient_exact`, and attaching such a patient needs the same proof (`exactLookup`, else 422). Each search writes one `patient.search` audit row and each exact lookup a `patient.exact_lookup` row, none with the query text. The slip is server-rendered HTML with `@page { size: 80mm 90mm }` and the token and time only; `tests/slip` prints the served page to PDF with Playwright.
+Built in step 1.5: `POST /arrivals` (DEO, nurse), `POST /patients/search`, `POST /arrivals/{id}/link-patient` and `…/unlink-patient`, `GET /arrivals/{id}/slip`; fake `IPatientDirectory` in Integration (`Directory:TimeoutMs` 2000, no circuit breaker yet). A retry is safe at two levels: the `Idempotency-Key` receipt, and the client `arrivalId` (an existing arrival is returned with 200, no second patient or arrival, no token used). Every handler asks `ICommandAuthor` who wrote the command; today that is the signed-in session, and step 1.3b swaps in the signed-command check (`X-Staff-Id`, `X-Command-Signature`) without touching handlers. Search never crosses sites: a partial query sees only this site's patients through row-level security; another site's patient comes back only on an exact UHID or exact full phone (last 10 digits), masked, through `registration.find_patient_exact`, and attaching such a patient needs the same proof (`exactLookup`, else 422). Each search writes one `patient.search` audit row and each exact lookup a `patient.exact_lookup` row, none with the query text. The slip is server-rendered HTML with `@page { size: 80mm 90mm }` and the token and time only; `tests/slip` prints the served page to PDF with Playwright.
 
 Identity rules (ADR 0017): name, age and sex are required unless unknown; phone and address are asked every time and a blank one needs a skip reason (no phone, unconscious, refused, not known). The search goes to eHealth by UHID / phone / name; a match prefills identity; no match or a directory timeout → "UHID pending", registration goes on. TriageHub never issues a UHID and never asks for Aadhaar. Brought by (name, relation) is kept for any patient. The DEO may tick "possible MLC" (an `mlc_event` raised, same transaction).
 
@@ -205,7 +205,7 @@ Every request: trace id returned in `traceparent` and in problem details. Metric
 | Screen | Main calls |
 |---|---|
 | S1 Sign-in / lock | `POST /session`, `POST /session/resume`, `POST /session/lock`, `DELETE /session` |
-| S2 Registration | `GET /patients/search`, `POST /arrivals`, `POST /arrivals/{id}/link-patient`, `POST /arrivals/{id}/mlc` (raise) |
+| S2 Registration | `POST /patients/search`, `POST /arrivals`, `POST /arrivals/{id}/link-patient`, `POST /arrivals/{id}/mlc` (raise) |
 | S3 Triage | `GET /rules/active`, `POST /arrivals/{id}/triages`, `POST /arrivals/{id}/mlc` (raise) |
 | S4 Re-triage list | `GET /board/retriage`, `GET /board/attention` (U6b banner) |
 | S5 Board + full patient view | `GET /board`, `GET /board/attention`, `GET /staff/doctors-on-shift`, `GET /arrivals/{id}/doctor-contacts`, `POST /arrivals/{id}/doctor-contacts/{contactId}/amendments`, `GET /arrivals/{id}`, `GET /arrivals/{id}/previous-visits`, `POST /arrivals/{id}/seen`, `POST /arrivals/{id}/assessments`, `POST /arrivals/{id}/treatments`, `POST /arrivals/{id}/treatments/{entryId}/amendments`, `POST /arrivals/{id}/mlc`, `POST /arrivals/{id}/disposition`, `GET`/`POST /arrivals/{id}/ehealth-summary` (ADR 0017) |
