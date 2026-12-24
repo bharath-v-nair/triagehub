@@ -29,6 +29,12 @@ resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' 
   location: location
 }
 
+// The public web app may fetch its image and nothing else: it has no right on the key vault.
+resource webIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: '${name}-web'
+  location: location
+}
+
 resource registry 'Microsoft.ContainerRegistry/registries@2025-04-01' = {
   name: '${replace(name, '-', '')}${suffix}'
   location: location
@@ -41,6 +47,16 @@ resource mayPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: registry
   properties: {
     principalId: identity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.pullImages)
+  }
+}
+
+resource webMayPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(registry.id, webIdentity.id, roles.pullImages)
+  scope: registry
+  properties: {
+    principalId: webIdentity.properties.principalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.pullImages)
   }
@@ -131,5 +147,6 @@ resource logs 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
 
 output environmentId string = environment.id
 output identityId string = identity.id
+output webIdentityId string = webIdentity.id
 output registryServer string = registry.properties.loginServer
 output vaultUri string = vault.properties.vaultUri

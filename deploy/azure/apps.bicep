@@ -3,6 +3,7 @@ param name string
 param location string
 param environmentId string
 param identityId string
+param webIdentityId string
 param registryServer string
 param vaultUri string
 param imageTag string
@@ -17,6 +18,12 @@ set_real_ip_from 100.64.0.0/10;
 real_ip_header X-Forwarded-For;
 '''
 
+// The mount hides the folder of the image, so our own nginx file goes in again beside the new one.
+var nginxFiles = {
+  'default.conf': { name: 'nginx-default', text: loadTextContent('../web/nginx.conf') }
+  'real-ip.conf': { name: 'nginx-real-ip', text: realIp }
+}
+
 // The name must stay "api": deploy/web/nginx.conf sends its requests to http://api:8080.
 resource api 'Microsoft.App/containerApps@2025-07-01' = {
   name: 'api'
@@ -30,6 +37,8 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
       // TCP, not HTTP: the HTTP entry picks the app by the Host header, and nginx keeps the public name in that header.
       ingress: { external: false, transport: 'tcp', targetPort: 8080, exposedPort: 8080 }
       registries: [{ server: registryServer, identity: identityId }]
+      // The platform uses the identity; the code in the container cannot ask for its rights.
+      identitySettings: [{ identity: identityId, lifecycle: 'None' }]
       secrets: map(
         items(connections),
         item => { name: item.value, keyVaultUrl: '${vaultUri}secrets/${item.value}', identity: identityId }
@@ -70,7 +79,7 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
 resource web 'Microsoft.App/containerApps@2025-07-01' = {
   name: '${name}-web'
   location: location
-  identity: { type: 'UserAssigned', userAssignedIdentities: { '${identityId}': {} } }
+  identity: { type: 'UserAssigned', userAssignedIdentities: { '${webIdentityId}': {} } }
   // nginx looks the API's address up once, when it starts.
   dependsOn: [api]
   properties: {
@@ -79,14 +88,12 @@ resource web 'Microsoft.App/containerApps@2025-07-01' = {
     configuration: {
       activeRevisionsMode: 'Single'
       ingress: { external: true, transport: 'auto', targetPort: 8080, allowInsecure: false }
-      registries: [{ server: registryServer, identity: identityId }]
-      secrets: [
-        {
-          name: 'real-ip'
-          #disable-next-line use-secure-value-for-secure-inputs // Two address ranges, not a secret: a secret is the only file a container app can mount from its own settings.
-          value: realIp
-        }
-      ]
+      registries: [{ server: registryServer, identity: webIdentityId }]
+      // The platform uses the identity; the code in the container cannot ask for its rights.
+      identitySettings: [{ identity: webIdentityId, lifecycle: 'None' }]
+      // Settings, not secrets: this is the only way to hand a container app a file from here.
+      #disable-next-line use-secure-value-for-secure-inputs
+      secrets: map(items(nginxFiles), file => { name: file.value.name, value: file.value.text })
     }
     template: {
       containers: [
@@ -94,14 +101,20 @@ resource web 'Microsoft.App/containerApps@2025-07-01' = {
           name: 'web'
           image: '${registryServer}/triagehub-web:${imageTag}'
           resources: { cpu: json('0.25'), memory: '0.5Gi' }
-          volumeMounts: [{ volumeName: 'nginx', mountPath: '/etc/nginx/conf.d/real-ip.conf', subPath: 'real-ip.conf' }]
+          volumeMounts: [{ volumeName: 'nginx', mountPath: '/etc/nginx/conf.d' }]
           probes: [
             { type: 'Liveness', httpGet: { path: '/', port: 8080 }, periodSeconds: 30 }
             { type: 'Readiness', httpGet: { path: '/', port: 8080 }, periodSeconds: 10 }
           ]
         }
       ]
-      volumes: [{ name: 'nginx', storageType: 'Secret', secrets: [{ secretRef: 'real-ip', path: 'real-ip.conf' }] }]
+      volumes: [
+        {
+          name: 'nginx'
+          storageType: 'Secret'
+          secrets: map(items(nginxFiles), file => { secretRef: file.value.name, path: file.key })
+        }
+      ]
       scale: { minReplicas: 1, maxReplicas: 2 }
     }
   }

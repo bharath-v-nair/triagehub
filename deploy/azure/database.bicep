@@ -10,7 +10,7 @@ param adminPassword string
 param workspaceId string
 param actionGroupId string
 
-var adminName = 'triagehub_admin'
+var adminName = 'triagehubadmin' // letters and numbers only
 
 resource server 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' = {
   name: '${name}-db-${uniqueString(resourceGroup().id)}'

@@ -31,6 +31,8 @@ resource roles 'Microsoft.App/jobs@2025-07-01' = {
       replicaTimeout: 300
       replicaRetryLimit: 0
       registries: [{ server: registryServer, identity: identityId }]
+      // The platform uses the identity; the code in the container cannot ask for its rights.
+      identitySettings: [{ identity: identityId, lifecycle: 'None' }]
       secrets: concat(
         map(
           items(passwords),
@@ -86,6 +88,8 @@ resource migrate 'Microsoft.App/jobs@2025-07-01' = {
       replicaTimeout: 1800
       replicaRetryLimit: 0
       registries: [{ server: registryServer, identity: identityId }]
+      // The platform uses the identity; the code in the container cannot ask for its rights.
+      identitySettings: [{ identity: identityId, lifecycle: 'None' }]
       secrets: [{ name: 'connection-owner', keyVaultUrl: '${vaultUri}secrets/connection-owner', identity: identityId }]
     }
     template: {

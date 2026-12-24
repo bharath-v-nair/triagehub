@@ -37,7 +37,8 @@ echo "Example values (passwords made up for this run)"
 for who in ADMIN OWNER APP SYSTEM ANALYST; do
   export "TH_DB_${who}_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
 done
-"$bicep" build-params example.bicepparam --outfile "$out/example.json"
+"$bicep" build-params example.bicepparam --outfile "$out/example.json" 2>&1 | tee "$out/messages"
+[[ ! -s "$out/messages" ]] || exit 1
 
 echo "Rules of our own"
 python3 check.py "$out/main.json"

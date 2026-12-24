@@ -5,6 +5,7 @@ import re
 import sys
 
 found = {}
+password_takers = set()
 
 
 def collect(template):
@@ -13,7 +14,11 @@ def collect(template):
         if resource.get("existing"):
             continue
         if resource["type"] == "Microsoft.Resources/deployments":
-            collect(resource["properties"]["template"])
+            inner = resource["properties"]["template"]
+            collect(inner)
+            kinds = {r["type"] for r in (inner["resources"] if isinstance(inner["resources"], list) else inner["resources"].values())}
+            if "securestring" in {p["type"] for p in inner.get("parameters", {}).values()}:
+                password_takers.update(kinds)
         else:
             found.setdefault(resource["type"].split("/", 1)[1], []).append(resource)
 
@@ -42,6 +47,11 @@ rule("every public app refuses plain http", all(a["properties"]["configuration"]
 rule("no registry password", found["registries"][0]["properties"]["adminUserEnabled"] is False)
 rule("no demo or development switch", not re.search(r"Demo__|Dev__|'Development'|\"Development\"", everything))
 rule("AI is off", "'Ai__Mode', 'value', 'Off'" in str(api["properties"]["template"]["containers"][0]["env"]))
+runs_code = {"Microsoft.App/containerApps", "Microsoft.App/jobs"}
+rule("no app or job is given a password directly", password_takers and not password_takers & runs_code)
+web = json.dumps(others)
+rule("the public web app has no right on the key vault", "webIdentityId" in web and "keyVaultUrl" not in web and "'identityId'" not in web)
+rule("no container can use its identity", all(a["properties"]["configuration"]["identitySettings"][0]["lifecycle"] == "None" for a in apps + found["jobs"]))
 outside_vault = json.dumps({kind: r for kind, r in found.items() if not kind.startswith("vaults")})
 rule("database passwords are handed out by the key vault only", "Password=" not in outside_vault and "Password=" in everything)
 sys.exit(failed)

@@ -4,7 +4,7 @@ using 'main.bicep'
 param stage = 'base'
 param imageTag = 'put-the-commit-id-here'
 param alertEmail = 'operator@example.org'
-param monthlyBudget = 50
+param monthlyBudget = 150
 param budgetStart = '2027-01-01'
 
 param databaseAdminPassword = readEnvironmentVariable('TH_DB_ADMIN_PASSWORD')

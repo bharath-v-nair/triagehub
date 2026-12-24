@@ -44,8 +44,8 @@ It fetches the official Bicep tool once, compares its checksum, then builds, lin
 
 This part is a plan, **not tried**. It needs an Azure subscription with a payment method, the Azure CLI, Docker, and the right to assign roles (Owner, or User Access Administrator with Contributor).
 
-1. Copy `example.bicepparam` to `my.bicepparam` beside it. Fill in the mail address, the budget, its first month and the commit id. Do not commit it.
-2. Make five passwords, for `TH_DB_ADMIN_PASSWORD`, `TH_DB_OWNER_PASSWORD`, `TH_DB_APP_PASSWORD`, `TH_DB_SYSTEM_PASSWORD` and `TH_DB_ANALYST_PASSWORD`. Use `openssl rand -hex 24`: other characters could break a connection string. Put them in a password safe and in the environment of your shell. Use the same five at every deployment.
+1. Copy `example.bicepparam` to `my.bicepparam` beside it. Fill in the mail address, the budget, its first month and the commit id. At a later deployment, set `budgetStart` to the current month: Azure may refuse an old one. Do not commit it.
+2. Make five passwords, for `TH_DB_ADMIN_PASSWORD`, `TH_DB_OWNER_PASSWORD`, `TH_DB_APP_PASSWORD`, `TH_DB_SYSTEM_PASSWORD` and `TH_DB_ANALYST_PASSWORD`. Use `echo "Aa1-$(openssl rand -hex 24)"`: Azure asks for capital letters, small letters and numbers, and many other signs could break a connection string. Put them in a password safe and in the environment of your shell. Use the same five at every deployment.
 3. Look first, then deploy the base:
    ```bash
    az group create --name triagehub --location centralindia
@@ -70,9 +70,9 @@ This part is a plan, **not tried**. It needs an Azure subscription with a paymen
 
 **A new version:** push the images with the new commit id, deploy with `stage` = `jobs`, run `triagehub-migrate`, then deploy with `stage` = `apps`. A deployment with a smaller stage does not remove what is there.
 
-**Restore:** Azure restores to a **new** server. Point the connection strings at it by deploying with its address; the files do not do this for you.
+**Restore:** Azure restores to a **new** server. These files always use the address of the server that they make, so a restore needs a change in `main.bicep` first.
 
-**Stop paying:** delete the whole group with `az group delete --name triagehub`. This deletes the database and its backups for good. The key vault stays for 90 days as a deleted vault, because its protection against early removal is on.
+**Stop paying:** delete the whole group with `az group delete --name triagehub`. Treat the database as gone. Azure may keep a deleted server's backup for [five days](https://learn.microsoft.com/en-us/azure/postgresql/backup-restore/how-to-restore-deleted-server). The key vault stays for 90 days as a deleted vault and keeps its name, so a new deployment into a group with the same name fails. Use another group name, or bring the vault back first with `az keyvault recover`.
 
 ## What it costs
 
@@ -83,7 +83,7 @@ Prices are the public list prices for Central India in US dollars, without tax, 
 | Database computer, B2s | 0.098 an hour | about 72 |
 | Database disk, 32 GB | 0.131 a GB a month | about 4 |
 | Container Registry, Basic | 0.1666 a day | about 5 |
-| Web and API, 0.75 processor and 1.5 GB of memory together | 0.000024 a processor second in use, 0.000003 when idle; 0.000003 a GB second | about 18 when idle all month, about 59 when busy all month, before the [free monthly amount](https://learn.microsoft.com/en-us/azure/container-apps/billing) |
+| Web and API, 0.75 processor and 1.5 GB of memory together | 0.000024 a processor second in use, 0.000003 when idle; 0.000003 a GB second | about 18 when idle all month, about 59 when busy all month, before the [free monthly amount](https://learn.microsoft.com/en-us/azure/container-apps/billing). A second web copy under load, and 0.40 for a million requests, come on top |
 | Log Analytics | first 5 GB a month free, then 3.22 a GB | depends on the logs; capped at 1 GB a day |
 | Key Vault | 0.03 for 10,000 calls | small |
 | Two alerts | 0.30 and 0.15 a month | under 1 |
@@ -91,7 +91,7 @@ Prices are the public list prices for Central India in US dollars, without tax, 
 | Public addresses and load balancer of the apps' network | costs money ([Microsoft says so](https://learn.microsoft.com/en-us/azure/container-apps/custom-virtual-networks)); price not looked up | not known |
 | Extra backup space, data sent out | costs money | not known |
 
-The budget sends mails at 50 and 90 percent. **It does not stop anything.** B2s is a trial size. A hospital needs a larger server and a second one in another building (`databaseSku`, `databaseHighAvailability`), and that costs several times more.
+The budget sends a mail when half is spent, and one when Azure's forecast for the month passes 90 percent. **It does not stop anything.** B2s is a trial size. A hospital needs a larger server and a second one in another building (`databaseSku`, `databaseHighAvailability`), and that costs several times more.
 
 ## Not proven
 
@@ -102,7 +102,7 @@ The budget sends mails at 50 and 90 percent. **It does not stop anything.** B2s 
 
 ## Left out on purpose
 
-- **The key vault can be reached from the internet**, and only the apps' identity and named people can read it. Microsoft's page on [secrets](https://learn.microsoft.com/en-us/azure/container-apps/manage-secrets) does not say how a closed vault works with Container Apps.
+- **The key vault can be reached from the internet**, and so can the registry. Both ask for a sign-in. The API and the jobs get their secrets through one identity that the code inside them cannot use; the public web app has an identity of its own, for its image only. Microsoft's page on [secrets](https://learn.microsoft.com/en-us/azure/container-apps/manage-secrets) does not say how a closed vault works with Container Apps.
 - **Whoever can change this group can read its secrets**, as on any such setup. Keep that list short.
 - **No traces.** The product can send them (`Telemetry__OtlpEndpoint`), but Azure's collector for Container Apps is a preview.
 - **No web firewall, no own domain name, no second region.**

@@ -20,7 +20,7 @@ param imageTag string
 @description('Gets the alerts and the budget mails.')
 param alertEmail string
 
-@description('Monthly budget in the currency of the subscription. Azure sends mails at 50 and 90 percent. It does NOT stop anything.')
+@description('Monthly budget in the currency of the subscription. Azure sends mails when 50 percent is spent and when the forecast passes 90 percent. It does NOT stop anything.')
 @minValue(1)
 param monthlyBudget int
 
@@ -118,6 +118,7 @@ module apps 'apps.bicep' = if (stage == 'apps') {
     location: location
     environmentId: platform.outputs.environmentId
     identityId: platform.outputs.identityId
+    webIdentityId: platform.outputs.webIdentityId
     registryServer: platform.outputs.registryServer
     vaultUri: platform.outputs.vaultUri
     imageTag: imageTag
