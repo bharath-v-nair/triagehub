@@ -31,7 +31,7 @@ Not a reason: "Kerala government uses PostgreSQL". eHealth Kerala's one director
 ## Consequences
 - Neon (hosted demo, ADR 0004) must run a compatible version; we use no PG 18-only feature in the schema, so 17 also works.
 - Row-level security needs care with connection pooling: the site is set per transaction, never per connection (ADR 0006).
-- Backups: nightly `pg_dump` plus a tested restore drill (RPO/RTO in `docs/nfr.md`).
+- Backups: nightly `pg_dump` plus a tested restore drill (RPO/RTO in `docs/nfr.md`). *Changed by ADR 0047 for our own servers: continuous, to any minute.*
 
 ## Defending it (likely drill-downs)
 - *Why JSONB and not columns?* Only for parts whose shape changes with the rule version; queried fields are indexed columns.

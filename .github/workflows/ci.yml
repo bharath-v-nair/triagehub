@@ -20,13 +20,13 @@ concurrency:
 jobs:
   # The one name the branch rule asks for. It passes only when each of its parts passed.
   checks:
-    needs: [dotnet, web, design]
+    needs: [dotnet, web, design, backups]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Every part passed
-        run: test "${{ needs.dotnet.result }} ${{ needs.web.result }} ${{ needs.design.result }}" = "success success success"
+        run: test "${{ needs.dotnet.result }} ${{ needs.web.result }} ${{ needs.design.result }} ${{ needs.backups.result }}" = "success success success success"
 
   dotnet:
     runs-on: ubuntu-24.04
@@ -233,6 +233,16 @@ jobs:
       - name: Stop
         if: always()
         run: docker compose down -v
+
+  backups:
+    # Backups to any minute (N17, ADR 0047): a mistake, a lost machine, a restore to a chosen second. The job summary shows the times.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Point-in-time restore drill (deploy/backup/drill.sh)
+        run: deploy/backup/drill.sh
 
   hosted:
     # The hosted demo's image (step 1.14, ADR 0021): what Render builds from main. Built and started cold against a fresh
