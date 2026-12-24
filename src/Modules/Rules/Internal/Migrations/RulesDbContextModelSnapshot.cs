@@ -73,6 +73,10 @@ namespace TriageHub.Modules.Rules.Internal.Migrations
                         .HasColumnName("return_note")
                         .HasAnnotation("TriageHub:Identifying", true);
 
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
                     b.Property<DateTimeOffset?>("SignedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("signed_at");
