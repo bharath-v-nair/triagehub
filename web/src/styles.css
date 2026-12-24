@@ -32,6 +32,7 @@ body {
     --foreground: #000;
     --muted-foreground: #333;
     --border: #999;
+    --primary: #155e75;
   }
   header.bar,
   nav.rail {

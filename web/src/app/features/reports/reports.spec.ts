@@ -71,8 +71,13 @@ it('days scale to the busiest one, and no arrivals divide by nothing', () => {
     dayBars([
       { day: '2026-11-01', arrivals: 50 },
       { day: '2026-11-02', arrivals: 100 },
-    ]).map((b) => b.pct),
-  ).toEqual([50, 100]);
+      { day: '2026-11-03', arrivals: 60 },
+    ]).map((b) => [b.pct, b.mark]),
+  ).toEqual([
+    [50, true],
+    [100, true],
+    [60, false],
+  ]);
   expect(dayBars([{ day: '2026-11-01', arrivals: 0 }])[0]).toMatchObject({
     label: '1 Nov',
     pct: 0,

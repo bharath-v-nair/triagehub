@@ -58,20 +58,20 @@ test.describe('S16 reports', () => {
     await expect(month).toContainText('Opened');
     expect(api.sent('POST', `/reports/${MONTH.id}/opened`)).toHaveLength(1);
 
-    const to = page.getByLabel('Record that you sent it to');
+    const to = page.getByLabel('Sent it yourself? Note who got it');
     await expect(to.locator('option')).toHaveText([
       'Director of Health Services',
       'Director of Medical Education',
       'Head of the hospital',
     ]);
-    await page.getByRole('button', { name: 'Record', exact: true }).click();
+    await page.getByRole('button', { name: 'Mark as sent', exact: true }).click();
     await expect(
-      page.getByText('Recorded: forwarded to the Director of Health Services'),
+      page.getByText('Marked as sent to the Director of Health Services', { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText('Forwarded to the Director of Health Services by Leela P'),
+      page.getByText('Marked as sent to the Director of Health Services by Leela P'),
     ).toBeVisible();
-    await expect(month).toContainText('Forwarded');
+    await expect(month).toContainText('Sent');
   });
 
   test('a report that does not match its hash is not shown', async ({ page }) => {

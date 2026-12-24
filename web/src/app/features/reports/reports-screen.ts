@@ -176,7 +176,7 @@ export class ReportsScreen {
       );
       this.#status(report.id, 'forwarded');
       if (this.wanted() !== report.id) return;
-      this.done.set(`Recorded: forwarded to the ${RECIPIENTS[recipient as Recipient]}`);
+      this.done.set(`Marked as sent to the ${RECIPIENTS[recipient as Recipient]}`);
       // The mark is saved. When this read fails, only the list of marks is old.
       const fresh = await firstValueFrom(
         this.#http.get<Report>(`${API_BASE}/reports/${report.id}`),
