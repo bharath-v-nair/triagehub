@@ -11,7 +11,6 @@
 :host > * {
   flex: none;
   width: 100%;
-  max-width: 1240px;
 }
 p,
 h2 {
@@ -55,6 +54,8 @@ h2 {
 }
 .last p {
   flex: 1 1 280px;
+  text-align: right;
+  padding-right: 8px;
 }
 summary {
   display: flex;

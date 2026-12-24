@@ -90,7 +90,7 @@ test('the analyst locks the data, downloads a file and sees it in the log', asyn
   await expect(name).toBeFocused();
   // 25 October 02:00 in India: the 24th is the last day that is over.
   await expect(page.getByLabel('Last day of arrivals')).toHaveValue('2026-10-24');
-  await expect(page.getByText('1 data query is not closed.')).toBeVisible();
+  await expect(page.getByText('1 data query is not closed (all days).')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Lock the data' })).toBeDisabled();
   await name.fill('Final analysis');
   await page.getByLabel('Replaces').selectOption({ label: '1 · Interim look' });
@@ -112,6 +112,40 @@ test('the analyst locks the data, downloads a file and sees it in the log', asyn
   await expect(page.getByRole('region', { name: 'Downloads' })).toContainText(
     'visits.csv of freeze 2',
   );
+});
+
+test('a lost answer shows the freeze that was made, before a second try', async ({ page }) => {
+  const server = await openFreezes(page);
+  const made = freeze(1, 'Final', '2026-10-24');
+  server.api.answers.set('POST /research/freezes', () => {
+    server.api.answers.set('GET /research/freezes', () => ({
+      status: 200,
+      body: { freezes: [made] },
+    }));
+    return { status: 500, body: { code: 'error', title: 'error' } };
+  });
+  await page.getByRole('button', { name: 'New freeze' }).click();
+  await page.getByLabel('Name').fill('Final');
+  await page.getByRole('button', { name: 'Lock the data' }).click();
+  await expect(page.getByRole('alert')).toContainText('The server did not answer');
+  await expect(page.locator('[data-freeze="1"]')).toContainText('Final');
+  await expect(page.getByLabel('Name')).toBeFocused();
+});
+
+test('a long freeze is reported when it is in the list', async ({ page }) => {
+  const server = await openFreezes(page);
+  server.api.answers.set('POST /research/freezes', () => {
+    server.api.answers.set('GET /research/freezes', () => ({
+      status: 200,
+      body: { freezes: [freeze(1, 'Final', '2026-10-24')] },
+    }));
+    return { status: 202 };
+  });
+  await page.getByRole('button', { name: 'New freeze' }).click();
+  await page.getByLabel('Name').fill('Final');
+  await page.getByRole('button', { name: 'Lock the data' }).click();
+  await expect(page.getByRole('button', { name: 'Locking…' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Freeze 1 is locked.' })).toBeVisible();
 });
 
 test('a file that no longer matches its hash is refused in words', async ({ page }) => {

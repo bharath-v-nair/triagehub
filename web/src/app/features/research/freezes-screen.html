@@ -1,13 +1,15 @@
 <div class="bar">
-  <button
-    type="button"
-    class="btn btn-primary"
-    data-new
-    [attr.aria-disabled]="!lastDay() || writing() || null"
-    (click)="lastDay() && !writing() && write()"
-  >
-    <svg thIcon="lock"></svg>New freeze
-  </button>
+  @if (!writing()) {
+    <button
+      type="button"
+      class="btn btn-primary"
+      data-new
+      [attr.aria-disabled]="!lastDay() || null"
+      (click)="lastDay() && write()"
+    >
+      <svg thIcon="lock"></svg>New freeze
+    </button>
+  }
   <p class="done" role="status">{{ done() }}</p>
   @if (refreshedAt(); as at) {
     <p class="hint" data-as-of>Study data as of {{ dayTime(at) }}</p>
@@ -65,12 +67,19 @@
     </div>
     <div class="last">
       <p>
+        <b>A freeze cannot be changed or deleted.</b>
         @if (openQueries(); as n) {
-          <b>{{ n }} data {{ n === 1 ? 'query is' : 'queries are' }} not closed.</b>
+          {{ n }} data {{ n === 1 ? 'query is' : 'queries are' }} not closed (all days).
         }
-        A freeze cannot be changed or deleted.
       </p>
-      <button type="button" class="btn btn-outline" (click)="cancel()">Cancel</button>
+      <button
+        type="button"
+        class="btn btn-outline"
+        [attr.aria-disabled]="busy() === 'new' || null"
+        (click)="cancel()"
+      >
+        Cancel
+      </button>
       <button
         type="submit"
         class="btn btn-primary"

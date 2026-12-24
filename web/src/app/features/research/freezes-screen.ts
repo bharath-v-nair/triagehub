@@ -1,5 +1,12 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE, type Schemas } from '../../core/api/api';
 import { failureText } from '../../core/api/failure';
@@ -9,6 +16,9 @@ import { dayTime, fileSize, lastFullDay, longDay } from './research-view';
 
 type Freeze = Schemas['Freeze'];
 type Log = Schemas['DownloadLog']['downloads'];
+
+const POLL_MS = 3000;
+const POLLS = 60;
 
 const ABOUT: Readonly<Record<string, string>> = {
   'visits.csv': 'One row for each visit',
@@ -32,6 +42,7 @@ const ABOUT: Readonly<Record<string, string>> = {
 export class FreezesScreen {
   readonly #http = inject(HttpClient);
   readonly #focus = keepFocus();
+  #gone = false;
 
   protected readonly about = ABOUT;
   protected readonly dayTime = dayTime;
@@ -60,6 +71,7 @@ export class FreezesScreen {
   );
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.#gone = true));
     void this.#load();
   }
 
@@ -67,7 +79,7 @@ export class FreezesScreen {
     return (e.target as HTMLInputElement).value;
   }
 
-  protected write(): void {
+  protected async write(): Promise<void> {
     this.label.set('');
     this.cutoff.set(this.lastDay());
     this.replaces.set('');
@@ -75,9 +87,12 @@ export class FreezesScreen {
     this.done.set('');
     this.writing.set(true);
     this.#focus.to('#fz-label');
+    // The count beside a button that cannot be undone must be today's.
+    await this.#countOpen().catch(() => undefined);
   }
 
   protected cancel(): void {
+    if (this.busy() === 'new') return;
     this.writing.set(false);
     this.#focus.to('[data-new]');
   }
@@ -87,23 +102,39 @@ export class FreezesScreen {
     if (this.busy()) return;
     this.busy.set('new');
     this.problem.set(null);
+    const before = Math.max(0, ...(this.freezes() ?? []).map((f) => f.number));
     try {
-      const { number } = await firstValueFrom(
-        this.#http.post<{ number: number }>(`${API_BASE}/research/freezes`, {
+      const reply = await firstValueFrom(
+        this.#http.post<{ number: number } | null>(`${API_BASE}/research/freezes`, {
           label: this.label().trim(),
           cutoff: this.cutoff(),
           replaces: this.replaces() || null,
         }),
       );
+      const number = reply?.number ?? (await this.#locked(before));
       this.writing.set(false);
-      this.done.set(`Freeze ${number} is locked.`);
       await this.#load();
+      if (number) this.done.set(`Freeze ${number} is locked.`);
+      else
+        this.problem.set('The freeze is not ready yet. Look at the list again in a few minutes.');
     } catch (err) {
+      // The answer can be lost while the freeze was made: show what exists before the person tries again.
+      await this.#load();
       this.problem.set(failureText(err));
     } finally {
       this.busy.set(null);
-      this.#focus.ifLost('[data-new]');
+      this.#focus.ifLost(this.writing() ? '#fz-label' : '[data-new]');
     }
+  }
+
+  /** A long freeze goes on after its request: waits until a new number is in the list. */
+  async #locked(before: number): Promise<number | null> {
+    for (let i = 0; i < POLLS && !this.#gone; i++) {
+      await new Promise((next) => setTimeout(next, POLL_MS));
+      const { freezes } = await this.#get<Schemas['FreezeList']>('/research/freezes');
+      if (freezes[0]?.number > before) return freezes[0].number;
+    }
+    return null;
   }
 
   protected async download(freeze: Freeze, name: string): Promise<void> {
@@ -123,7 +154,8 @@ export class FreezesScreen {
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
       this.done.set(`${name} of freeze ${freeze.number} downloaded.`);
-      await this.#loadLog();
+      // The file is here: a log that does not load must not call the download failed.
+      await this.#loadLog().catch(() => undefined);
     } catch (err) {
       this.problem.set(await this.#reason(err));
     } finally {
@@ -145,25 +177,28 @@ export class FreezesScreen {
 
   async #load(): Promise<void> {
     try {
-      const get = <T>(path: string) => firstValueFrom(this.#http.get<T>(`${API_BASE}${path}`));
-      const [list, copy, queries] = await Promise.all([
-        get<Schemas['FreezeList']>('/research/freezes'),
-        get<Schemas['ReportingCopy']>('/research/copy'),
-        get<Schemas['DataQueryList']>('/research/queries'),
+      const [list, copy] = await Promise.all([
+        this.#get<Schemas['FreezeList']>('/research/freezes'),
+        this.#get<Schemas['ReportingCopy']>('/research/copy'),
       ]);
       this.freezes.set(list.freezes);
       this.refreshedAt.set(copy.refreshedAt ?? null);
-      this.openQueries.set(queries.queries.filter((q) => q.status !== 'closed').length);
       await this.#loadLog();
     } catch (err) {
       this.problem.set(failureText(err));
     }
   }
 
+  async #countOpen(): Promise<void> {
+    const { queries } = await this.#get<Schemas['DataQueryList']>('/research/queries');
+    this.openQueries.set(queries.filter((q) => q.status !== 'closed').length);
+  }
+
   async #loadLog(): Promise<void> {
-    const reply = await firstValueFrom(
-      this.#http.get<Schemas['DownloadLog']>(`${API_BASE}/research/downloads`),
-    );
-    this.log.set(reply.downloads);
+    this.log.set((await this.#get<Schemas['DownloadLog']>('/research/downloads')).downloads);
+  }
+
+  #get<T>(path: string): Promise<T> {
+    return firstValueFrom(this.#http.get<T>(`${API_BASE}${path}`));
   }
 }
