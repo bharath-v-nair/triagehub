@@ -79,6 +79,16 @@ container runs it (`deploy/hosted/`, ADR 0021); it stops when the container slee
 - **Identifiers that are obviously synthetic:** names such as `K. Anu (syn)`, phones `+91 0xxxx xxxxx` (no Indian mobile
   number starts with 0), UHIDs `SYN` plus 16 hex digits (unique, from the patient id), and addresses on "Synthetic Lane".
 
+## Many trials, to check the study analysis
+
+```bash
+dotnet run -c Release --project tools/Synthetic -- trials [--count 200] [--seed 1] [--app-minutes 24] [--out dir]
+```
+
+Writes one small CSV for each seed: hospital, period, group, arrival and triage time of every counted visit of a whole trial
+(the `study` profile). `--app-minutes` changes the planted TriageHub median; 24, the control median, means no effect.
+Used by `analysis/` ([method check](../../docs/research/method-check.md)).
+
 ## Simulated pilot B
 
 ```bash
