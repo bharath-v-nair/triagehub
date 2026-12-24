@@ -144,6 +144,11 @@ dt {
 dd.changed {
   font-weight: 700;
 }
+dd small {
+  color: var(--muted-foreground);
+  font-size: inherit;
+  font-weight: 400;
+}
 dd span {
   font-weight: 400;
   white-space: nowrap;
