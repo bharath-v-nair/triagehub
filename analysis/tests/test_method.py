@@ -1,3 +1,4 @@
+import itertools
 import json
 import math
 from pathlib import Path
@@ -5,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from study.method import PLANTED, fit_trial, harder, power, share, simulate, summarise
+from study.method import PLANTED, VISITS_PER_DAY, fit_trial, harder, power, share, simulate, summarise
 from study.model import summaries
 
 RESULT = json.loads((Path(__file__).parent.parent / "results" / "method.json").read_text(encoding="utf-8"))
@@ -71,6 +72,23 @@ def test_fresh_seeds_confirm_a_small_bias_that_check_s1_does_not_have():
     assert fresh["trials"] == 400
     assert -0.01 <= fresh["bias"] < -2 * fresh["biasError"]
     assert abs(fresh["s1"]["bias"]) < 2 * fresh["s1"]["biasError"]
+
+
+def test_the_small_bias_comes_from_the_fixed_order_of_the_hospitals():
+    """The main model's answer to hospital speeds alone, without any effect: the bias of §3 in method-check.md, and zero over all orders."""
+    speeds = np.log([0.92, 1.06, 0.87, 1.12, 0.97, 1.09, 1.0])  # siteFactor in tools/Synthetic/parameters.yaml
+    main = json.loads((Path(__file__).parent.parent / "results" / "results.json").read_text(encoding="utf-8"))["main"]
+    site, period = (index.ravel() for index in np.indices((7, 8)))
+    x = np.column_stack([period > site, *(period == p for p in range(8))]).astype(float)
+    visits = np.array(VISITS_PER_DAY)[site] * 30 / 20
+    v = main["siteSd"] ** 2 * (site[:, None] == site) + np.diag(main["cellSd"] ** 2 + main["residualSd"] ** 2 / visits)
+    weighted = np.linalg.solve(v, x)
+    effect = np.linalg.solve(x.T @ weighted, weighted.T)[0]
+    bias = [effect @ np.array(order)[site] for order in itertools.permutations(speeds - speeds.mean())]
+    assert bias[0] == pytest.approx(-0.0097, abs=2e-4)
+    assert abs(bias[0] - RESULT["fresh"]["bias"]) < 2 * RESULT["fresh"]["biasError"]
+    assert np.mean(bias) == pytest.approx(0, abs=1e-12)
+    assert (min(bias), max(bias)) == (pytest.approx(-0.028, abs=1e-3), pytest.approx(0.028, abs=1e-3))
 
 
 def test_the_simulated_parts_give_the_committed_numbers():
