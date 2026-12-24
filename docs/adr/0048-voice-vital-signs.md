@@ -47,6 +47,7 @@ The first version listed the dangerous words ("was", "around", "or"). A review g
 ## Consequences
 - The check proves that the value was in the **text**. It cannot know that speech recognition heard "ninety" for "nineteen". Only the nurse, who knows what the monitor shows, can see that. This is why each value is confirmed beside its words.
 - It refuses some correct values. The cost is a few seconds of typing.
+- A sign that code does not know by name is the weakest path: if the model calls "gave Dolo 650" a blood sugar, the value passes with a mark. The evaluation decides whether this path stays.
 - The word lists need care: a new way to say a sign is a change in code with a test.
 - A run of vital signs that looks like a phone number is masked (ADR 0029), so those values stay empty.
 - The ranges here are for plausibility of speech only. They are no clinical limits, and the nurse can type a value outside them.
