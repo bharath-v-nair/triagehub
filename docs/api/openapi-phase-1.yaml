@@ -3953,6 +3953,7 @@ components:
       properties:
         period:
           type: object
+          required: [from, to]
           nullable: true
           description: The days this hospital worked on paper, by trial control; null when it has none
           properties:
@@ -3963,6 +3964,7 @@ components:
           type: array
           items:
             type: object
+            required: [id, formNo, day, outsidePeriod, status, zone, ruleZone, enteredBy, enteredAt, mine]
             properties:
               id: { type: string, format: uuid }
               formNo: { type: string }
@@ -3976,6 +3978,7 @@ components:
               mine: { type: boolean, description: The caller made the first entry }
     PaperFormDetail:
       type: object
+      required: [id, formNo, status, canSettle, entries]
       properties:
         id: { type: string, format: uuid }
         formNo: { type: string }
@@ -3985,6 +3988,7 @@ components:
           type: array
           items:
             type: object
+            required: [kind, values, ruleZone, differs, reason, enteredBy, enteredAt]
             properties:
               kind: { type: string, enum: [first, second, settled] }
               values: { $ref: '#/components/schemas/PaperValues' }

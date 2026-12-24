@@ -27,6 +27,7 @@ import {
   reading,
   take,
   toDraft,
+  toValues,
 } from './paper-view';
 
 type FormList = Schemas['PaperFormList'];
@@ -49,7 +50,7 @@ type Work =
 export class PaperScreen {
   readonly #http = inject(HttpClient);
   readonly #focus = keepFocus();
-  readonly #form = viewChild(PaperForm);
+  protected readonly form = viewChild(PaperForm);
 
   protected readonly dayText = dayText;
   protected readonly dayTime = dayTime;
@@ -66,6 +67,8 @@ export class PaperScreen {
   protected readonly start = signal(blank());
   protected readonly formNo = signal('');
   protected readonly reason = signal<Schemas['PaperSettleReason'] | ''>('');
+  /** The differing fields the paper has answered: each one is chosen or typed, none is filled in for the person. */
+  readonly #picked = signal<ReadonlySet<string>>(new Set());
   protected readonly twin = signal<{ text: string; values: PaperValues } | null>(null);
   protected readonly busy = signal(false);
   protected readonly problem = signal<string | null>(null);
@@ -77,9 +80,9 @@ export class PaperScreen {
   protected readonly readings = computed(() => {
     const work = this.work();
     if (work?.kind !== 'settle') return null;
-    const entry = (kind: string) => work.form.entries!.find((e) => e.kind === kind)!;
+    const entry = (kind: string) => work.form.entries.find((e) => e.kind === kind)!;
     const [first, second] = [entry('first'), entry('second')];
-    return { first, second, fields: second.differs! };
+    return { first, second, fields: second.differs };
   });
 
   constructor() {
@@ -125,15 +128,28 @@ export class PaperScreen {
         return;
       }
       this.#open({ kind: 'settle', form }, '');
-      this.start.set(toDraft(form.entries!.find((e) => e.kind === 'second')!.values!));
+      const second = form.entries.find((e) => e.kind === 'second')!;
+      const empty = toValues(blank());
+      this.start.set(second.differs.reduce((d, f) => take(d, f, empty), toDraft(second.values)));
       this.#focus.to('#ps-work');
     } catch (err) {
       this.problem.set(failureText(err));
     }
   }
 
+  protected used(field: string, values: PaperValues): boolean {
+    const draft = this.form()?.draft();
+    return (
+      !!draft &&
+      this.#picked().has(field) &&
+      reading(field, toValues(draft)) === reading(field, values)
+    );
+  }
+
   protected use(field: string, values: PaperValues): void {
-    this.#form()?.draft.update((d) => take(d, field, values));
+    this.problem.set(null);
+    this.#picked.update((p) => new Set([...p, field]));
+    this.form()?.draft.update((d) => take(d, field, values));
   }
 
   protected close(): void {
@@ -149,6 +165,16 @@ export class PaperScreen {
     if (work.kind === 'new' && !this.formNo().trim()) {
       this.problem.set('Type the number of the form.');
       this.#focus.to('#pf-no');
+      return;
+    }
+    const open = (this.readings()?.fields ?? []).filter(
+      (f) => !this.#picked().has(f) && reading(f, values) === reading(f, toValues(blank())),
+    );
+    if (open.length) {
+      this.problem.set(
+        `Say what the paper says for: ${open.map((f) => this.fieldLabel(f)).join(', ')}.`,
+      );
+      this.#focus.to('#ps-problem');
       return;
     }
     if (work.kind === 'settle' && !this.reason()) {
@@ -212,6 +238,7 @@ export class PaperScreen {
     this.done.set('');
     this.formNo.set('');
     this.reason.set('');
+    this.#picked.set(new Set());
     this.start.set(blank(day));
     this.work.set(work);
   }

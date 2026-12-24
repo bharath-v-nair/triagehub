@@ -135,7 +135,7 @@ const addDays = (day: string, days: number): string =>
 export function toValues(draft: Draft): PaperValues {
   const values: Record<string, unknown> = { day: draft.day };
   for (const [field, typed] of Object.entries(draft.text)) {
-    const text = typed.trim();
+    const text = typed?.trim();
     if (text) values[field] = field in CHOICES ? text : Number(text.replace(',', '.'));
   }
   if (draft.age.trim())
@@ -228,8 +228,13 @@ export function findItems(items: readonly string[], typed: string): string[] {
   const words = typed.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const hits = items.filter((i) => words.every((w) => label(i).toLowerCase().includes(w)));
-  const starts = (i: string) => (label(i).toLowerCase().startsWith(words[0]) ? 0 : 1);
-  return hits.sort((a, b) => starts(a) - starts(b));
+  // Enter ticks the first one, so the box that says exactly what was typed comes first, then those that start with it.
+  const whole = words.join(' ');
+  const rank = (i: string) => {
+    const text = label(i).toLowerCase();
+    return text === whole ? 0 : text.startsWith(whole) ? 1 : text.startsWith(words[0]) ? 2 : 3;
+  };
+  return hits.sort((a, b) => rank(a) - rank(b));
 }
 
 /** The draft with one field as another entry has it. */

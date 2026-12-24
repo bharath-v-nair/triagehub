@@ -1,6 +1,6 @@
 <form (submit)="submit($event)" autocomplete="off">
   <ng-content />
-  <section class="panel sheet" aria-labelledby="pf-top">
+  <section class="panel part" aria-labelledby="pf-top">
     <h3 id="pf-top" class="sr-only">Top of the form</h3>
     <div class="line">
       <label class="field">
@@ -80,7 +80,7 @@
     </div>
   </section>
 
-  <section class="panel sheet" aria-labelledby="pf-boxes">
+  <section class="panel part" aria-labelledby="pf-boxes">
     <div class="boxes-head">
       <h3 id="pf-boxes" class="panel-title">Ticked boxes</h3>
       <div class="find">
@@ -142,7 +142,7 @@
     </div>
   </section>
 
-  <section class="panel sheet" aria-labelledby="pf-register">
+  <section class="panel part" aria-labelledby="pf-register">
     <div>
       <h3 id="pf-register" class="panel-title">From the hospital’s register</h3>
       <p class="hint">Not on the form. Leave blank what the register does not say.</p>
@@ -186,6 +186,7 @@
     <select
       class="input"
       [attr.data-field]="field"
+      [attr.aria-label]="name"
       [disabled]="locked(field)"
       (change)="write(field, value($event))"
     >
@@ -198,8 +199,8 @@
 </ng-template>
 
 <ng-template #time let-field let-name="name">
-  <div class="field" role="group" [attr.aria-label]="name">
-    <span>{{ name }}</span>
+  <div class="field">
+    <span aria-hidden="true">{{ name }}</span>
     <span class="pair">
       <input
         class="input num"

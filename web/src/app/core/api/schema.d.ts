@@ -7005,55 +7005,55 @@ export interface components {
             /** @description The days this hospital worked on paper, by trial control; null when it has none */
             period: {
                 /** Format: date */
-                from?: string;
+                from: string;
                 /**
                  * Format: date
                  * @description The day before the switch
                  */
-                to?: string;
+                to: string;
             } | null;
             counts: {
                 [key: string]: number;
             };
             forms: {
                 /** Format: uuid */
-                id?: string;
-                formNo?: string;
+                id: string;
+                formNo: string;
                 /**
                  * Format: date
                  * @description Null while the form waits for its second entry
                  */
-                day?: string | null;
+                day: string | null;
                 /** @description The day is no longer in the paper period; the study does not count the form */
-                outsidePeriod?: boolean;
-                status?: components["schemas"]["PaperFormStatus"];
+                outsidePeriod: boolean;
+                status: components["schemas"]["PaperFormStatus"];
                 /** @description As written on the form */
-                zone?: string | null;
-                ruleZone?: string | null;
-                enteredBy?: string;
+                zone: string | null;
+                ruleZone: string | null;
+                enteredBy: string;
                 /** Format: date-time */
-                enteredAt?: string;
+                enteredAt: string;
                 /** @description The caller made the first entry */
-                mine?: boolean;
+                mine: boolean;
             }[];
         };
         PaperFormDetail: {
             /** Format: uuid */
-            id?: string;
-            formNo?: string;
-            status?: components["schemas"]["PaperFormStatus"];
-            canSettle?: boolean;
-            entries?: {
+            id: string;
+            formNo: string;
+            status: components["schemas"]["PaperFormStatus"];
+            canSettle: boolean;
+            entries: {
                 /** @enum {string} */
-                kind?: "first" | "second" | "settled";
-                values?: components["schemas"]["PaperValues"];
-                ruleZone?: string | null;
+                kind: "first" | "second" | "settled";
+                values: components["schemas"]["PaperValues"];
+                ruleZone: string | null;
                 /** @description Fields in which the second entry differs from the first */
-                differs?: string[];
-                reason?: string | null;
-                enteredBy?: string;
+                differs: string[];
+                reason: string | null;
+                enteredBy: string;
                 /** Format: date-time */
-                enteredAt?: string;
+                enteredAt: string;
             }[];
         };
         /** @enum {string} */
