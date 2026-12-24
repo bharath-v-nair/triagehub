@@ -122,6 +122,7 @@ public sealed class HandoverLinesTests(SessionEnvironment env) : IClassFixture<S
 
         object Line(string text, string? edited = null) => new { part = "background", source = "N1", quote = text, edited };
         Assert.Equal(HttpStatusCode.BadRequest, (await ApproveAsync(nurse, arrival, Line("Crepitations both bases"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ApproveAsync(nurse, arrival, Line("right base"))).StatusCode); // not the whole sentence that was ticked
         var approved = await ApproveAsync(nurse, arrival, Line("Crepitations right base", "Creps right, on oxygen"));
         Assert.Equal(HttpStatusCode.Created, approved.StatusCode);
         var id = (await Browser.JsonAsync(approved)).GetProperty("id").GetGuid();

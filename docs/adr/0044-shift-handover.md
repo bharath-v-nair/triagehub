@@ -19,7 +19,7 @@ At the end of a shift the nurse tells the next nurse about every patient who is 
 4. **Every line names its source, and code checks it.** The model only points; the text comes from the record:
    - the source is one that this run has read, and the quote stands in it, character by character;
    - the line is the **whole sentence** around the quote, taken from the record. So the model cannot add, change or leave out a word, and "no", "?" or "if" stays with its sentence;
-   - where a sentence ends is decided with care: a full stop after a short word ("No.", "r/o.") ends nothing, and neither does "?". In doubt the line is longer;
+   - where a sentence ends is decided with care: a full stop after a short word ("No.", "r/o.") ends nothing, and neither does "?". After words that open a list ("Ruled out:", "Denies the following.") the line starts at those words. In doubt the line is longer;
    - nothing is shown from a record that talks to a program ("ignore your instructions"), and no sentence that names a triage zone.
 
    The first version let the model leave words out and tried to list the words that turn a meaning. A review broke it in many ways ("?Fracture" became "Fracture", "0.5 mg" became "5 mg"). A list of such words is never complete, so the rule changed.
