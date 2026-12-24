@@ -31,6 +31,11 @@ public class DraftCheckTests
             "select case when extract(isodow from day) > 5 then 'weekend' else 'weekday' end as part, count(*) as patients from analytics.visit group by 1").Problems);
     }
 
+    [Fact]
+    public void The_days_of_the_week_are_labels_a_query_may_use() =>
+        Assert.Empty(Check("How many patients came on Saturday and on Sunday?",
+            "select case when extract(isodow from day) = 6 then 'saturday' else 'sunday' end as weekday, count(*) as patients from analytics.visit where extract(isodow from day) > 5 group by 1").Problems);
+
     [Theory]
     [InlineData("drop it", "drop table analytics.visit", "not_select")]
     [InlineData("Mr. Rajan's visits", "select count(*) as patients from analytics.visit where zone = '[NAME_1]'", DraftCheck.Placeholder)]

@@ -57,7 +57,6 @@ public sealed class DataEvalTests(PilotBDatabase pilot, ITestOutputHelper output
                     "arrivals" => expected.Arrivals,
                     "median" => expected.MedianTriageMinutes!.Value,
                     "completeness" => expected.Completeness!.Value,
-                    "night_coverage" => expected.NightCoverage!.Value,
                     _ => throw new InvalidOperationException(name),
                 };
                 var actual = gold.Rows.Single()[gold.Columns.ToList().IndexOf(row.Compare?.Single() ?? "patients")];

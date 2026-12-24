@@ -15,15 +15,26 @@ public class GuardBypassTests
     [InlineData("select count(*) as patients, (select disposition from analytics.visit where age_band = '90+' limit 1) as d from analytics.visit")]
     [InlineData("select coalesce((select zone from analytics.visit limit 1), 'x') as z, count(*) as patients from analytics.visit")]
     [InlineData("select count(*) as patients from analytics.visit where zone = (select zone from analytics.visit limit 1)")]
-    [InlineData("select v.day, count(*) as patients, (percentile_disc(0.2) within group (order by v)).age_band as a from analytics.visit v group by v.day")] // a whole patient row
-    [InlineData("select day, count(*) as patients, max(arrival_hour * 100 + 7) as a from analytics.visit group by day")] // fields packed into one number
-    [InlineData("with v as (select arrival_hour * 100 as triage_minutes from analytics.visit) select count(*) as patients, max(triage_minutes) as a from v")]
-    [InlineData("with v as (select arrival_hour * 100 triage_minutes from analytics.visit) select count(*) as patients, max(triage_minutes) as a from v")]
-    [InlineData("select count(*) as patients from analytics.protocol_question where exists (select 1 from analytics.visit where age_band = '90+')")] // counts questions: a yes or no about one patient
-    [InlineData("with i as (select day from analytics.incident) select count(*) as patients from i where day in (select day from analytics.visit)")]
-    [InlineData("with v as (select day from analytics.visit) select count(*) as patients from analytics.incident where day in (select day from v)")]
-    [InlineData("select zone, count(*) as patients, sum(count(*)) over () as total from analytics.visit group by zone")] // the total gives back a hidden group
     public void Is_blocked(string sql) => Assert.False(SqlGuard.Check(sql).Allowed, sql);
+
+    [Theory]
+    [InlineData("one_patients_value", "select v.day, count(*) as patients, (percentile_disc(0.2) within group (order by v)).age_band as a from analytics.visit v group by v.day")] // a whole patient row
+    [InlineData("one_patients_value", "select day, count(*) as patients, max(arrival_hour * 100 + 7) as a from analytics.visit group by day")] // fields packed into one number
+    [InlineData("one_patients_value", "with v as (select arrival_hour * 100 as triage_minutes from analytics.visit) select count(*) as patients, max(triage_minutes) as a from v")]
+    [InlineData("one_patients_value", "with v as (select arrival_hour * 100 triage_minutes from analytics.visit) select count(*) as patients, max(triage_minutes) as a from v")]
+    [InlineData("one_patients_value", "with v as (select day, (arrival_hour * 100 + 7)::numeric triage_minutes from analytics.visit) select day, count(*) as patients, max(triage_minutes) as a from v group by day")]
+    [InlineData("one_patients_value", "with a as (select arrival_hour as first from analytics.visit), v as (select first triage_minutes from a) select count(*) as patients, max(triage_minutes) as m from v")]
+    [InlineData("one_patients_value", "select zone, count(*) as patients, sum(count(*)) over () as total from analytics.visit group by zone")] // the total gives back a hidden group
+    [InlineData("column_names", "select day, count(*) as patients, max(triage_minutes) as a from (select day, arrival_hour * 100 + 7 from analytics.visit) as sum(day, triage_minutes) group by day")]
+    [InlineData("column_names", "select day, count(*) as patients, max(triage_minutes) as a from (select day, arrival_hour * 100 + 7 from analytics.visit) filter(day, triage_minutes) group by day")]
+    [InlineData("column_names", "select day, count(*) as patients, max(triage_minutes) as a from (select day, arrival_hour * 100 + 7 from analytics.visit) between(day, triage_minutes) group by day")]
+    [InlineData("patients_source", "select count(*) as patients from analytics.protocol_question where exists (select 1 from analytics.visit where age_band = '90+')")] // counts questions: a yes or no about one patient
+    [InlineData("patients_source", "with i as (select day from analytics.incident) select count(*) as patients from i where day in (select day from analytics.visit)")]
+    [InlineData("patients_source", "with v as (select day from analytics.visit) select count(*) as patients from analytics.incident where day in (select day from v)")]
+    [InlineData("forbidden_name", "with incident as (select day from analytics.visit where age_band = '90+') select count(*) as patients from analytics.visit where day in (select day from incident)")] // a CTE hides the view of that name
+    [InlineData("scalar_subquery", "select count(*) as patients, extract(day from (select day from analytics.visit where age_band = '90+' limit 1)) as d from analytics.visit")]
+    [InlineData("scalar_subquery", "select disposition, count(*) as patients from analytics.visit where disposition is not distinct from (select disposition from analytics.visit where age_band = '90+' limit 1) group by disposition")]
+    public void A_draft_that_gives_back_one_patient_is_blocked_with_its_code(string code, string sql) => Assert.Equal(code, SqlGuard.Check(sql).Code);
 
     /// <summary>PostgreSQL reads a byte of 0x80 or more as a letter, so "x\u00a0is" is one name there and two words to a careless lexer.</summary>
     [Theory]

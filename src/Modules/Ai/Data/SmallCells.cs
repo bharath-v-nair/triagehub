@@ -39,7 +39,7 @@ internal static class SmallCells
             var copy = (object?[])row.Clone();
             for (var c = 0; c < copy.Length; c++)
             {
-                if (Small(copy[c]) || SmallShare(columns[c], copy[c], n))
+                if (row[c] is not long && IsRatio(columns[c]) ? SmallShare(columns[c], copy[c], n) : Small(columns[c], copy[c]) || SmallShare(columns[c], copy[c], n))
                 {
                     copy[c] = Hidden;
                     cells++;
@@ -52,18 +52,30 @@ internal static class SmallCells
         return new(shown, cells, rows.Count - shown.Count);
     }
 
-    private static bool Small(object? value) => value switch
+    private static readonly string[] Ratios = ["share", "rate", "percent", "pct", "coverage", "completeness"];
+    private static readonly string[] Measures = ["average", "avg", "mean", "median", "minutes"];
+
+    private static bool IsRatio(string column) => Ratios.Any(r => column.Contains(r, StringComparison.Ordinal));
+
+    // A whole number with decimals (4.0) is a count that went through arithmetic, unless its column names a measure.
+    private static bool Small(string column, object? value) => value switch
     {
         long l => l is > -Threshold and < Threshold and not 0,
-        decimal d => d == decimal.Truncate(d) && d is > -Threshold and < Threshold and not 0,
+        decimal d => d is > -Threshold and < Threshold and not 0 && d == decimal.Truncate(d)
+            && (d.Scale == 0 || !Measures.Any(m => column.Contains(m, StringComparison.Ordinal))),
         _ => false,
     };
 
-    // A measure below 1 is read as a share; a percentage only when its column says so, or 4.6 minutes would be one too.
+    // Whether a share or a percentage of the row's patients gives back a count of 1-4. A ratio above 1 is a percentage; a
+    // column that says percent may also hold one below 1. Another measure below 1 is read as a share; 4.6 minutes is not one.
     private static bool SmallShare(string column, object? value, long patients)
     {
-        var share = value switch { decimal m => (double)m, double f => f, _ => 0 };
-        share = column.Contains("percent", StringComparison.Ordinal) || column.Contains("pct", StringComparison.Ordinal) ? share / 100 : share;
-        return share is > 0 and < 1 && share * patients < Threshold - 0.5;
+        var ratio = value switch { decimal m => (double)m, double f => f, long l => l, _ => 0 };
+        var percent = column.Contains("percent", StringComparison.Ordinal) || column.Contains("pct", StringComparison.Ordinal);
+        return ratio > 0 && (ratio <= 1
+            ? Few(ratio * patients) || percent && ratio * patients / 100 >= 0.5 && Few(ratio * patients / 100)
+            : IsRatio(column) && Few(ratio * patients / 100));
+
+        static bool Few(double count) => count < Threshold - 0.5;
     }
 }
