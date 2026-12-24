@@ -244,6 +244,10 @@ th-triage-form {
   }
   .panes:not([data-open='true']) .work {
     order: -1;
+    min-height: auto;
+  }
+  .rest {
+    overflow: visible;
   }
   .side {
     border-right: 0;

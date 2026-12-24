@@ -201,6 +201,10 @@ test.describe('S17 training mode', () => {
     await training(page, 'Nurse', ['chest-pain']);
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, 'phone-list');
+    // The whole start button shows; the list below begins after it.
+    const start = await page.getByRole('button', { name: /^Start with P1/ }).boundingBox();
+    const list = await page.getByRole('heading', { name: 'Practice patients' }).boundingBox();
+    expect(start!.y + start!.height).toBeLessThan(list!.y);
     const wide = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
