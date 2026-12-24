@@ -1,6 +1,6 @@
 # Statistical analysis plan
 
-Version 1.0, 24 December 2026. Written before the analysis code and before any result was read.
+Version 1.1, 24 December 2026. Version 1.0 was written before the analysis code and before any result was read; §13 lists what changed since.
 
 > **Demonstration on demo data.** Every visit is generated (ADR 0008). The effect in the data is invented and planted on purpose, so that the method can be checked against a known answer. No hospital and no funder ran this study or found these results.
 
@@ -99,7 +99,7 @@ Each one answers "does the result depend on this choice?"
 ## 9. Subgroups
 The main model is repeated by zone (red, yellow, green), age (under 15, 15 to 59, 60 and over; unknown shown as a count), way of arrival (walk-in, ambulance, other) and time of arrival (08:00 to 19:59, 20:00 to 07:59). Zone is recorded after the switch, so that subgroup can be biased. Subgroups are for ideas only; no one of them is a finding.
 
-Any table cell with 1 to 4 people is hidden (ADR 0033).
+In the tables of patient features and outcomes, a count of 1 to 4 people is hidden (ADR 0033). The flow table and the counts of data faults are exact: they count records.
 
 ## 10. Check of the method
 The generator's planted effect is known, so the method can be scored. The rules are fixed here, before the runs:
@@ -126,6 +126,7 @@ Python with pinned versions, `pandas` and `statsmodels`, in `analysis/`. One com
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 24 Dec 2026 | First version |
+| 1.1 | 24 Dec 2026 | §9: says which tables hide small counts and which are exact. No change to any analysis. Made after the first run of the program |
 
 ## Sources
 1. Gamble C, et al. Guidelines for the content of statistical analysis plans in clinical trials. *JAMA* 2017;318:2337. <https://doi.org/10.1001/jama.2017.18556>

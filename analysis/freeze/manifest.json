@@ -1,0 +1,34 @@
+{
+  "freeze": 1,
+  "label": "Final analysis, demo data of the whole planned study",
+  "lastDay": "2027-02-25",
+  "dataRefreshedAt": "2027-02-27T04:30:00.0000000+00:00",
+  "createdAt": "2027-02-27T04:30:00.0000000+00:00",
+  "replaces": null,
+  "files": [
+    {
+      "name": "visits.csv",
+      "rows": 13742,
+      "bytes": 4393537,
+      "sha256": "bdd3359e7159825caeb93924653162f3ae4b45667f2bedb12e9a21b677d3f9ad"
+    },
+    {
+      "name": "data-queries.csv",
+      "rows": 48,
+      "bytes": 9569,
+      "sha256": "2dbcd476d3625ebd3e870c99dec27ac182b62c76523034e606cfaa3a8a5263c3"
+    },
+    {
+      "name": "data-dictionary.csv",
+      "rows": 31,
+      "bytes": 3227,
+      "sha256": "18c440969f4d39b27b1bb43e6a07f64f6c713ff27485ed7300cd492ea378d3f8"
+    },
+    {
+      "name": "README.txt",
+      "rows": null,
+      "bytes": 1877,
+      "sha256": "54f90bf850dce374a04da7953674bb170560539b04759e438c193ab39c4b8f7d"
+    }
+  ]
+}
