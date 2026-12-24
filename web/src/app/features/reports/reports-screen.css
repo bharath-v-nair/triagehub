@@ -216,6 +216,8 @@ h3 small {
   flex: 1 1 0;
   min-width: 0;
   display: grid;
+  /* A number wider than its bar must not make the bar wider. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 20px 90px 20px;
   justify-items: center;
   font-size: var(--density-small);
@@ -336,7 +338,13 @@ article footer {
     border: 0;
   }
   article > * {
-    margin-bottom: 14px;
+    margin-bottom: 10px;
+  }
+  .note {
+    max-width: none;
+  }
+  article footer {
+    break-inside: avoid;
   }
   .totals {
     grid-template-columns: repeat(5, 1fr);
