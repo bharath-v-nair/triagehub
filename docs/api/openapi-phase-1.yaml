@@ -1872,6 +1872,45 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /timeline:
+    get:
+      tags: [Reporting]
+      summary: Find a visit by hospital, day and token (S10, ADR 0042)
+      description: Doctor (own hospital), system admin or clinical architect. A role of one hospital finds that hospital's visits only.
+      parameters:
+        - { name: site, in: query, required: false, description: The hospital's code; required for a role of all hospitals, schema: { type: string } }
+        - { name: day, in: query, required: true, description: The day of the token, schema: { type: string, format: date } }
+        - { name: token, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [arrivalId]
+                properties:
+                  arrivalId: { type: string, format: uuid }
+          description: The visit
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /timeline/{arrivalId}:
+    parameters:
+      - { name: arrivalId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Reporting]
+      summary: One visit, event by event, and the audit rows of its records (S10)
+      description: >-
+        Audited. Never the patient's name. Readings and notes only for a doctor and the clinical architect; names of staff only for a doctor
+        and the admin. The audit rows name the changed fields, not the values.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Timeline' }
+          description: The visit; its events by clinical time; the changes from the newest
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /trial/control:
     get:
       tags: [Trial]
@@ -3190,6 +3229,72 @@ components:
           type: object
           description: Count per disposition kind
           additionalProperties: { type: integer }
+    Timeline:
+      type: object
+      required: [visit, readings, events, more, changes]
+      properties:
+        visit:
+          type: object
+          required: [siteCode, token, day, arrivedAt, zone, outcome, left]
+          properties:
+            siteCode: { type: string }
+            token: { type: string }
+            day: { type: string, format: date }
+            arrivedAt: { type: string, format: date-time }
+            zone: { type: string, nullable: true, description: The zone of the last triage by clinical time }
+            outcome: { type: string, nullable: true }
+            left: { type: string, nullable: true }
+        readings: { type: boolean, description: This role gets the readings and notes }
+        events:
+          type: array
+          items:
+            type: object
+            required: [at, receivedAt, kind, role, person, facts]
+            properties:
+              at: { type: string, format: date-time, description: The clinical time }
+              receivedAt: { type: string, format: date-time }
+              kind:
+                type: string
+                enum: [arrived, triaged, retriaged, called, still_here, doctor_seen, assessed, treated, mlc_raised, mlc_confirmed, mlc_cleared, decided, left, conflict, conflict_resolved]
+              role: { type: string, nullable: true }
+              person: { type: string, nullable: true }
+              facts:
+                type: object
+                description: Which ones depends on the kind
+                properties:
+                  mode: { type: string }
+                  zone: { type: string }
+                  rules: { type: string }
+                  server: { type: string, nullable: true }
+                  reason: { type: string, nullable: true }
+                  note: { type: string, nullable: true }
+                  offline: { type: boolean }
+                  flags: { type: array, items: { type: string } }
+                  inputs: { type: object, additionalProperties: true }
+                  applied: { type: boolean }
+                  amended: { type: boolean }
+                  outcome: { type: string, nullable: true }
+                  how: { type: string }
+                  conflict: { type: string }
+                  held: { type: string, nullable: true }
+                  missing: { type: string, nullable: true, enum: [reason, note, code, null], description: What a lowering lacks }
+                  remark: { type: string, nullable: true, description: 'The remark of a re-triage, for the doctors of the hospital only' }
+                  doctor: { type: string, description: 'The doctor who saw the patient' }
+                  givenBy: { type: string }
+        more: { type: boolean, description: Older changes were left out }
+        changes:
+          type: array
+          items:
+            type: object
+            required: [at, role, person, action, entity, fields, intact]
+            properties:
+              at: { type: string, format: date-time }
+              role: { type: string, nullable: true }
+              person: { type: string, nullable: true }
+              action: { type: string }
+              entity: { type: string }
+              fields: { type: array, items: { type: string }, description: The changed fields of an update }
+              intact: { type: boolean, description: The row still matches its own hash }
     SafetyKind: { type: string, enum: [red_lowered, no_reason, under_triage, long_delay, incident] }
     SafetyStatus: { type: string, enum: [open, reviewing, closed] }
     SafetyFinding: { type: string, enum: [care_correct, process, training, rule, system, record_wrong] }

@@ -35,7 +35,7 @@ Outside recipients (no login; receive reports): DHS / DME (monthly triage report
 | S8 Seven-site overview: per-site mode, today's volume, key times, completeness, stepped-wedge heatmap | PI, coordinator | 1 |
 | Ask the pilot data (`/data`, ADR 0032): a question becomes SQL that the person reads and approves before it runs on de-identified views; weekly pilot report | doctor, admin (own site) | 1 |
 | S9 Hospital ED dashboard (`/hospital`, ADR 0039): live census by zone, waits vs targets, arrivals by hour vs typical, LWBS, dispositions | hospital manager | 2 |
-| S10 Patient timeline + audit trail | doctor, admin, clinical architect | 2 |
+| S10 Patient timeline + audit trail (`/timeline`, ADR 0042) | doctor, admin, clinical architect | 2 |
 | S11 Trial control: site mode (control / TriageHub), locked switch dates, schedule | coordinator | 2 |
 | S12 Rules workbench: versioned rule sets, test cases, publish with sign-off | clinical architect | 2 |
 | S13 Safety review (`/safety`, ADR 0041): overrides, possible under-triage, critical delays, hazard events | clinical architect, PI | 2 |
