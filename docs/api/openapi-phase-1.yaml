@@ -1811,7 +1811,7 @@ paths:
       parameters:
         - { name: areas, in: query, required: false, description: "all, or one or more of triage_desk, red, yellow, green; else the device's setting", schema: { type: string } }
       responses:
-        '200': { description: "areas, preparedAt, fingerprint, patients, left (open items of patients who have left)" }
+        '200': { description: "areas, preparedAt, fingerprint, patients, left (open items of patients who have left, with token and name)" }
         '400': { description: Not an area }
         '403': { description: Not a nurse or a doctor of a site }
   /handover/approve:
@@ -1825,11 +1825,11 @@ paths:
         '409': { description: "records_changed: a record changed after the draft was made" }
   /handover/latest:
     get:
-      summary: The last approved handover that covers the areas, with the names as they are now
+      summary: The last approved handover of each area, with the names as they are now
       parameters:
-        - { name: areas, in: query, required: false, description: "all (the last one of any area), or one or more of triage_desk, red, yellow, green; else the device's setting", schema: { type: string } }
+        - { name: areas, in: query, required: false, description: "all, or one or more of triage_desk, red, yellow, green; else the device's setting", schema: { type: string } }
       responses:
-        '200': { description: The sheet }
+        '200': { description: "sheets (newest first; one sheet can cover several areas) and uncovered (the areas that have none)" }
         '400': { description: Not an area }
         '403': { description: Not a nurse or a doctor of a site }
         '404': { description: None approved yet }

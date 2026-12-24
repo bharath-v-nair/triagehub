@@ -6,7 +6,7 @@ using TriageHub.Modules.Triage.Contracts;
 namespace TriageHub.Modules.Handover.Internal;
 
 /// <summary>The sheet as read now: every open patient of the areas, and the open items of patients who have left.</summary>
-internal sealed record Draft(IReadOnlyList<PatientSheet> Patients, IReadOnlyList<CarriedItem> Left, string Fingerprint);
+internal sealed record Draft(IReadOnlyList<PatientSheet> Patients, IReadOnlyList<LeftItem> Left, string Fingerprint);
 
 /// <summary>
 /// Reads the records for the sheet, select only, in the request transaction under its site scope (ADR 0039, ADR 0044).
@@ -62,7 +62,9 @@ internal sealed class PatientFacts(RequestTransaction transaction, IOpenArrivals
             .ThenBy(p => p.ArrivedAt).ThenBy(p => p.ArrivalId)
             .ToList();
         var here = all.Select(o => o.ArrivalId).ToHashSet();
-        List<CarriedItem> left = [.. items.Where(i => !here.Contains(i.ArrivalId))];
+        var gone = items.Where(i => !here.Contains(i.ArrivalId)).ToList();
+        var goneCards = (await arrivals.ListCardsAsync([.. gone.Select(i => i.ArrivalId).Distinct()], cancel)).ToDictionary(c => c.Id);
+        List<LeftItem> left = [.. gone.Select(i => new LeftItem(i.Id, i.ArrivalId, goneCards[i.ArrivalId].Token, goneCards[i.ArrivalId].DisplayName, i.Text, i.OpenedAt))];
         return new Draft(patients, left, Checklist.Fingerprint(patients, left));
     }
 
