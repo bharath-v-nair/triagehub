@@ -65,6 +65,10 @@ export class SafetyScreen {
   protected readonly today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   protected readonly kind = signal<Kind | ''>('');
+  protected readonly kindTitle = computed(() => {
+    const kind = this.kind();
+    return kind ? KINDS[kind] : 'All signs';
+  });
   protected readonly site = signal('');
   protected readonly status = signal<Status | ''>('');
   protected readonly list = signal<Schemas['SafetyCases'] | null>(null);
