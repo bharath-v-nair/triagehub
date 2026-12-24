@@ -4,6 +4,7 @@ import {
   EMPTY,
   type Entry,
   type Patient,
+  type Run,
   approval,
   entryProblem,
   missingText,
@@ -85,7 +86,8 @@ describe('the handover sheet', () => {
       read: [],
       steps: 2,
     });
-    expect(e.lines.map((l) => l.kept)).toEqual([false]);
+    expect(e.lines).toMatchObject([{ kept: false, callId: 'c', field: 'line1' }]);
+    expect(e.read).toBe(true);
     expect(e.note).toBe('mine');
     expect(e.said).toBe('2 sentences were not shown: not found in the records, or not allowed.');
   });
@@ -120,11 +122,11 @@ describe('the handover sheet', () => {
 
   it('tells the ledger what the person did with each sentence', () => {
     const lines = [
-      { ...line, kept: true },
-      { ...line, id: 'line2', kept: true, edited: 'Troponin sent at 10' },
-      { ...line, id: 'line3', kept: false },
-    ];
-    expect(reviews([entry({ callId: 'c', lines }), entry({ note: 'x' })])).toEqual([
+      { ...line, field: 'line1', kept: true },
+      { ...line, field: 'line2', kept: true, edited: 'Troponin sent at 10' },
+      { ...line, field: 'line3', kept: false, edited: 'typed, then not ticked' },
+    ].map((l) => ({ ...l, callId: 'c' }));
+    expect(reviews([entry({ lines }), entry({ note: 'x' })])).toEqual([
       {
         callId: 'c',
         fields: [
@@ -154,10 +156,7 @@ describe('the handover sheet', () => {
         entry({
           note: 'tell son',
           closed: ['i1'],
-          lines: [
-            { ...line, kept: true },
-            { ...line, id: 'line2', quote: 'Gone.', kept: true },
-          ],
+          lines: [{ ...line, kept: true }],
         }),
       ],
       ['b', entry({ note: 'waits for X-ray', items: 'Call porter' })],
@@ -169,7 +168,35 @@ describe('the handover sheet', () => {
       lines: [{ source: 'N2', kept: true }],
     });
     expect([...next.changed]).toEqual(['a']);
-    expect(next.lost).toEqual(['T-b Patient b: waits for X-ray; Call porter']);
+    expect(next.lost).toEqual([
+      'T-b Patient b is not on this sheet now. You had: waits for X-ray; Call porter',
+    ]);
+  });
+
+  it('never moves a tick to another record, and says what was ticked', () => {
+    const cvs = (text: string) => ({ ...note('N1', text), label: "Doctor's note: cvs" });
+    const rs = { ...note('N2', 'No abnormality.'), label: "Doctor's note: rs" };
+    const ticked = entry({
+      read: true,
+      lines: [{ ...line, quote: 'No abnormality.', edited: 'Heart fine', kept: true }],
+    });
+    const next = rebase(
+      draft([patient('a', { facts: [cvs('No abnormality.'), rs] })]),
+      draft([patient('a', { facts: [cvs('Murmur.'), rs] })]),
+      new Map([['a', ticked]]),
+    );
+    expect(next.entries.get('a')).toMatchObject({ lines: [], read: false });
+    expect(next.lost).toEqual([
+      'T-a Patient a: the record of this sentence changed. You had: Heart fine',
+    ]);
+  });
+
+  it('can be asked again after a failure, and a new run keeps what was ticked', () => {
+    const run = { callId: 'c2', outcome: 'lines', lines: [line], removed: [], read: [], steps: 2 };
+    const failed = withRun(entry(), { ...run, outcome: 'unavailable', lines: [] } as Run);
+    expect(failed.read).toBe(false);
+    const kept = { ...line, id: 'c1/line1', kept: true };
+    expect(withRun(entry({ lines: [kept] }), run as Run).lines).toEqual([kept]);
   });
 
   it('stops a text that the server would refuse', () => {
@@ -177,5 +204,9 @@ describe('the handover sheet', () => {
     expect(entryProblem(entry({ items: 'x'.repeat(201) }))).toContain('200');
     expect(entryProblem(entry({ items: Array(11).fill('x').join('\n') }))).toContain('10');
     expect(entryProblem(entry({ note: 'x'.repeat(501) }))).toContain('500');
+    const long = { ...line, kept: true, edited: 'x'.repeat(401) };
+    expect(entryProblem(entry({ lines: [long] }))).toContain('400');
+    expect(entryProblem(entry({ lines: [{ ...long, kept: false }] }))).toBeNull();
+    expect(entryProblem(entry({ lines: Array(7).fill({ ...line, kept: true }) }))).toContain('6');
   });
 });

@@ -13,11 +13,14 @@ export const MAX_NOTE = 500;
 export const MAX_ITEM = 200;
 export const MAX_ITEMS = 10;
 export const MAX_LINE = 400;
+export const MAX_LINES = 6;
 
 /** A sentence the assistant picked. It goes to the next nurse only when a person ticks it. */
 export interface Line extends Kept {
-  /** Its name in the suggestion ledger; none on an approved sheet. */
   id: string;
+  /** Its call and its name there, for the suggestion ledger; none on an approved sheet. */
+  callId?: string | null;
+  field?: string;
   kept: boolean;
 }
 
@@ -28,12 +31,13 @@ export interface Entry {
   items: string;
   closed: readonly string[];
   lines: readonly Line[];
-  callId: string | null;
+  /** The notes as they are now have been read by the assistant. */
+  read: boolean;
   /** What to say about the sentences: removed ones, or why there are none. */
   said: string;
 }
 
-export const EMPTY: Entry = { note: '', items: '', closed: [], lines: [], callId: null, said: '' };
+export const EMPTY: Entry = { note: '', items: '', closed: [], lines: [], read: false, said: '' };
 
 export const AREAS = [
   { id: 'all', label: 'All areas' },
@@ -139,19 +143,26 @@ export function entryProblem(entry: Entry): string | null {
   if (items.length > MAX_ITEMS) return `More than ${MAX_ITEMS} new items.`;
   if (items.some((i) => i.length > MAX_ITEM))
     return `An item is longer than ${MAX_ITEM} characters.`;
+  const kept = entry.lines.filter((l) => l.kept);
+  if (kept.length > MAX_LINES) return `More than ${MAX_LINES} ticked sentences.`;
+  if (kept.some((l) => (l.edited?.trim().length ?? 0) > MAX_LINE))
+    return `A sentence in your words is longer than ${MAX_LINE} characters.`;
   return null;
 }
 
+/** A sentence that the person ticked or wrote in their own words. */
+const mine = (l: Line): boolean => l.kept || !!l.edited?.trim();
+
 /** The person typed or ticked something. */
 export const touched = (e: Entry): boolean =>
-  !!(e.note.trim() || e.items.trim() || e.closed.length || e.lines.some((l) => l.kept));
+  !!(e.note.trim() || e.items.trim() || e.closed.length || e.lines.some(mine));
 
 const REMOVED = (n: number) =>
   n === 0
     ? ''
     : `${n} ${n === 1 ? 'sentence was' : 'sentences were'} not shown: not found in the records, or not allowed.`;
 
-/** The entry with the answer of a run in it. What the person typed stays. */
+/** The entry with the answer of a run in it. What the person typed or ticked stays. */
 export function withRun(entry: Entry, run: Run): Entry {
   const said =
     run.outcome === 'unavailable'
@@ -163,17 +174,31 @@ export function withRun(entry: Entry, run: Run): Entry {
           : [run.lines.length ? '' : 'No sentence was picked.', REMOVED(run.removed.length)]
               .filter(Boolean)
               .join(' ');
+  const before = entry.lines.filter(mine);
+  const known = (l: Kept) => before.some((b) => b.source === l.source && b.quote === l.quote);
   return {
     ...entry,
-    callId: run.callId,
-    lines: run.lines.map((l) => ({ ...l, kept: false })),
+    read: run.outcome === 'lines' || run.outcome === 'nothing_to_read',
+    lines: [
+      ...before,
+      ...run.lines
+        .filter((l) => !known(l))
+        .map((l) => ({
+          ...l,
+          id: `${run.callId}/${l.id}`,
+          callId: run.callId,
+          field: l.id,
+          kept: false,
+        })),
+    ],
     said,
   };
 }
 
 /**
- * The entries on a newer draft (a record changed). Typed text stays. A sentence stays when its record still has it: the
- * ids of the facts can have moved. `lost` is the typed text of patients who are no longer on the sheet.
+ * The entries on a newer draft (a record changed). Typed text stays. A sentence stays only when its own record is still
+ * there, word for word: the ids of the facts can have moved, but a tick never moves to another record. `lost` is what a
+ * person wrote or ticked and no longer has a place.
  */
 export function rebase(
   old: Draft,
@@ -181,33 +206,47 @@ export function rebase(
   entries: ReadonlyMap<string, Entry>,
 ): { entries: Map<string, Entry>; changed: Set<string>; lost: string[] } {
   const next = new Map<string, Entry>();
-  const before = new Map(old.patients.map((p) => [p.arrivalId, JSON.stringify(p)]));
-  for (const p of now.patients) {
-    const e = entries.get(p.arrivalId);
-    if (!e) continue;
-    const carried = new Set(p.carried.map((c) => c.id));
-    const lines = e.lines.flatMap((l) => {
-      const fact = p.facts.find((f) => f.id[0] === l.source[0] && flat(f.text).includes(l.quote));
-      return fact ? [{ ...l, source: fact.id }] : [];
+  const changed = new Set(
+    now.left.filter((l) => !old.left.some((o) => o.id === l.id)).map((l) => l.id),
+  );
+  const lost: string[] = [];
+  const same = (a: Fact, b: Fact) =>
+    a.label === b.label && a.at === b.at && flat(a.text) === flat(b.text);
+  const words = (l: Line) => l.edited?.trim() || l.quote;
+  for (const p of old.patients) {
+    const e = entries.get(p.arrivalId) ?? EMPTY;
+    const name = `${p.token} ${p.displayName}`;
+    const newer = now.patients.find((n) => n.arrivalId === p.arrivalId);
+    if (!newer) {
+      const typed = [e.note.trim(), ...newItems(e), ...e.lines.filter(mine).map(words)].filter(
+        Boolean,
+      );
+      lost.push(
+        `${name} is not on this sheet now${typed.length ? `. You had: ${typed.join('; ')}` : ''}`,
+      );
+      continue;
+    }
+    if (JSON.stringify(p) !== JSON.stringify(newer)) changed.add(p.arrivalId);
+    const lines: Line[] = [];
+    for (const l of e.lines) {
+      const was = p.facts.find((f) => f.id === l.source);
+      const fact = was && newer.facts.find((f) => same(f, was));
+      if (fact) lines.push({ ...l, source: fact.id });
+      else if (mine(l))
+        lost.push(`${name}: the record of this sentence changed. You had: ${words(l)}`);
+    }
+    const carried = new Set(newer.carried.map((c) => c.id));
+    const unread = newer.facts.some((f) => f.freeText && !p.facts.some((o) => same(o, f)));
+    next.set(p.arrivalId, {
+      ...e,
+      lines,
+      closed: e.closed.filter((id) => carried.has(id)),
+      read: e.read && !unread,
     });
-    next.set(p.arrivalId, { ...e, lines, closed: e.closed.filter((id) => carried.has(id)) });
   }
-  const here = new Set(now.patients.map((p) => p.arrivalId));
-  return {
-    entries: next,
-    changed: new Set(
-      now.patients
-        .filter((p) => before.get(p.arrivalId) !== JSON.stringify(p))
-        .map((p) => p.arrivalId),
-    ),
-    lost: old.patients.flatMap((p) => {
-      const e = entries.get(p.arrivalId);
-      const typed = e ? [e.note.trim(), ...newItems(e)].filter(Boolean) : [];
-      return here.has(p.arrivalId) || !typed.length
-        ? []
-        : [`${p.token} ${p.displayName}: ${typed.join('; ')}`];
-    }),
-  };
+  for (const p of now.patients)
+    if (!old.patients.some((o) => o.arrivalId === p.arrivalId)) changed.add(p.arrivalId);
+  return { entries: next, changed, lost };
 }
 
 export function approval(
@@ -243,17 +282,16 @@ export function approval(
   };
 }
 
-/** What the person did with each sentence, for the suggestion ledger. */
-export const reviews = (entries: Iterable<Entry>) =>
-  [...entries]
-    .filter((e) => e.callId && e.lines.length)
-    .map((e) => ({
-      callId: e.callId!,
-      fields: e.lines.map((l) => ({
-        field: l.id,
-        decision: !l.kept ? 'rejected' : l.edited?.trim() ? 'edited' : 'accepted',
-      })),
-    }));
+/** What the person did with each sentence, for the suggestion ledger: one review for each call. */
+export function reviews(entries: Iterable<Entry>) {
+  const calls = new Map<string, { field: string; decision: string }[]>();
+  for (const l of [...entries].flatMap((e) => e.lines)) {
+    if (!l.callId || !l.field) continue;
+    const decision = !l.kept ? 'rejected' : l.edited?.trim() ? 'edited' : 'accepted';
+    calls.set(l.callId, [...(calls.get(l.callId) ?? []), { field: l.field, decision }]);
+  }
+  return [...calls].map(([callId, fields]) => ({ callId, fields }));
+}
 
 /** A patient of an approved sheet, as the same card shows it. */
 export const storedEntry = (p: Sheet['content']['patients'][number]): Entry => ({

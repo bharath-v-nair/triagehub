@@ -13,6 +13,7 @@
       type="button"
       class="filter"
       [attr.aria-pressed]="view() === 'new'"
+      [disabled]="sending()"
       (click)="show('new')"
     >
       New handover
@@ -21,6 +22,7 @@
       type="button"
       class="filter"
       [attr.aria-pressed]="view() === 'last'"
+      [disabled]="sending()"
       (click)="show('last')"
     >
       Last handover
@@ -41,7 +43,7 @@
   <div class="alert" data-tone="warning">
     <svg thIcon="alert"></svg>
     <div>
-      <p>No longer on this sheet. You wrote:</p>
+      <p>The records changed:</p>
       @for (l of lost(); track $index) {
         <p>
           <b>{{ l }}</b>
@@ -64,7 +66,7 @@
             type="button"
             class="filter"
             [attr.aria-pressed]="isOn(a.id)"
-            [disabled]="loading() || sending()"
+            [disabled]="sending()"
             (click)="toggleArea(a.id)"
           >
             {{ a.label }}
@@ -91,6 +93,22 @@
       </div>
     </div>
 
+    @if (d.patients.length > 1) {
+      <nav class="jump" aria-label="Patients on this sheet">
+        @for (p of d.patients; track p.arrivalId) {
+          <button type="button" class="filter" (click)="jump(p)">
+            <th-zone-chip [zone]="p.zone" size="sm" />
+            <span class="num">{{ p.token }}</span>
+            @if (isLate(p)) {
+              <b>late</b>
+            }
+            @if (changed().has(p.arrivalId)) {
+              <b>changed</b>
+            }
+          </button>
+        }
+      </nav>
+    }
     @if (d.left.length) {
       <section class="panel" aria-labelledby="ho-left">
         <div class="panel-head">
@@ -102,12 +120,16 @@
               <input
                 type="checkbox"
                 [checked]="closedLeft().includes(l.id)"
+                [disabled]="sending()"
                 (change)="toggleLeft(l.id)"
               />
               <span
                 ><b>{{ l.token }} {{ l.displayName }}</b
-                >: {{ l.text }} <small>since {{ shortTime(l.openedAt) }}. Tick if done</small></span
-              >
+                >: {{ l.text }} <small>since {{ shortTime(l.openedAt) }}. Tick if done</small>
+                @if (changed().has(l.id)) {
+                  <b>New on this sheet</b>
+                }
+              </span>
             </label>
           }
         </div>
@@ -115,6 +137,7 @@
     }
     @for (p of d.patients; track p.arrivalId) {
       <th-handover-patient
+        [inert]="sending()"
         [patient]="p"
         [entry]="entryOf(p.arrivalId)"
         [changed]="changed().has(p.arrivalId)"
@@ -129,9 +152,19 @@
       <p>
         {{ areaNames(d.areas) }}, records of {{ shortTime(d.preparedAt) }}.
         @if (blocked()) {
-          <b>A text is too long.</b>
+          <b>Something is too long: see the patient marked with it.</b>
+        } @else if (unticked()) {
+          <b>AI sentences not ticked: {{ unticked() }}.</b> They are not handed over.
         }
       </p>
+      <button
+        type="button"
+        class="btn btn-outline"
+        [disabled]="loading() || sending()"
+        (click)="load()"
+      >
+        Read the records again
+      </button>
       <button
         type="button"
         class="btn btn-primary"

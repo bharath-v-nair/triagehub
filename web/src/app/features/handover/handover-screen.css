@@ -66,6 +66,17 @@ small {
   border-color: var(--primary);
   font-weight: 600;
 }
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.jump .filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-color: var(--border);
+}
 .assistant {
   display: flex;
   flex-wrap: wrap;
@@ -98,6 +109,9 @@ small {
 }
 .empty {
   padding: 24px 0;
+}
+.approve p {
+  flex: 1;
 }
 .approve {
   position: sticky;

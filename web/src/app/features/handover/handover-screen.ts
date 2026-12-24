@@ -15,9 +15,11 @@ import { failureText } from '../../core/api/failure';
 import { uuidv7 } from '../../core/ids/uuidv7';
 import { SessionService } from '../../core/session/session.service';
 import { Icon } from '../../ui/icon';
+import { ZoneChip } from '../../ui/zone-chip';
 import { keepFocus } from '../research/focus';
 import { dayTime } from '../research/research-view';
 import { HandoverPatient } from './handover-patient';
+import { HandoverWork } from './handover-work';
 import {
   AREAS,
   type Draft,
@@ -32,7 +34,6 @@ import {
   reviews,
   shortTime,
   storedEntry,
-  touched,
   withRun,
 } from './handover-view';
 
@@ -43,13 +44,15 @@ import {
 @Component({
   selector: 'th-handover-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, HandoverPatient],
+  imports: [Icon, ZoneChip, HandoverPatient],
   templateUrl: './handover-screen.html',
   styleUrl: './handover-screen.css',
+  host: { '(window:beforeunload)': 'keepPage($event)' },
 })
 export class HandoverScreen {
   readonly #http = inject(HttpClient);
   readonly #session = inject(SessionService);
+  readonly #work = inject(HandoverWork);
   readonly #focus = keepFocus();
   /** Counts what was opened, so a late answer never lands on a newer sheet or on another person's. */
   #asked = 0;
@@ -66,13 +69,12 @@ export class HandoverScreen {
   protected readonly empty = EMPTY;
 
   protected readonly view = signal<'new' | 'last'>('new');
-  protected readonly draft = signal<Draft | null>(null);
+  protected readonly draft = this.#work.draft;
   protected readonly latest = signal<Latest | null>(null);
-  protected readonly entries = signal<ReadonlyMap<string, Entry>>(new Map());
-  protected readonly closedLeft = signal<readonly string[]>([]);
-  protected readonly changed = signal<ReadonlySet<string>>(new Set());
-  /** Typed for patients who have left the sheet: shown, so that nothing a person wrote disappears. */
-  protected readonly lost = signal<readonly string[]>([]);
+  protected readonly entries = this.#work.entries;
+  protected readonly closedLeft = this.#work.closedLeft;
+  protected readonly changed = this.#work.changed;
+  protected readonly lost = this.#work.lost;
   protected readonly loading = signal(false);
   protected readonly sending = signal(false);
   protected readonly picking = signal<{ at: number; of: number } | null>(null);
@@ -85,8 +87,13 @@ export class HandoverScreen {
   protected readonly blocked = computed(() => [...this.entries().values()].some(entryProblem));
   protected readonly unpicked = computed(() =>
     this.patients().filter(
-      (p) => !this.entries().get(p.arrivalId)?.callId && p.facts.some((f) => f.freeText),
+      (p) => !this.entries().get(p.arrivalId)?.read && p.facts.some((f) => f.freeText),
     ),
+  );
+
+  /** Sentences that will not be handed over, because nobody ticked them. */
+  protected readonly unticked = computed(
+    () => [...this.entries().values()].flatMap((e) => e.lines).filter((l) => !l.kept).length,
   );
 
   constructor() {
@@ -95,18 +102,34 @@ export class HandoverScreen {
     effect(() => {
       const staff = this.#session.staffId();
       untracked(() => {
-        this.#reset();
-        if (staff) void this.load();
+        if (!staff) return this.stop(); // locked: the work waits for its owner
+        if (this.#work.owner !== staff) this.#reset(staff);
+        void this.load();
       });
     });
   }
 
   /** Asked before the person leaves the page; a lock or a sign-out does not ask. */
   mayLeave(): boolean {
-    return (
-      !(this.closedLeft().length || [...this.entries().values()].some(touched)) ||
-      confirm('This handover is not approved. Leave it and lose what you added?')
-    );
+    const leave =
+      !this.#work.started() ||
+      confirm('This handover is not approved. Leave it and lose what you added?');
+    if (leave) this.#work.clear();
+    return leave;
+  }
+
+  protected keepPage(e: BeforeUnloadEvent): void {
+    if (this.#work.started()) e.preventDefault();
+  }
+
+  protected jump(p: { arrivalId: string }): void {
+    const name = document.getElementById(`name-${p.arrivalId}`);
+    name?.scrollIntoView({ block: 'start' });
+    name?.focus({ preventScroll: true });
+  }
+
+  protected isLate(p: { toDo: readonly { late: boolean }[] }): boolean {
+    return p.toDo.some((t) => t.late);
   }
 
   protected entryOf(id: string): Entry {
@@ -129,6 +152,7 @@ export class HandoverScreen {
 
   /** "All areas" stands alone; with none left it is all again. */
   protected toggleArea(area: string): void {
+    if (this.loading()) return;
     const on = this.draft()?.areas ?? [];
     const next =
       area === 'all' ? [] : on.includes(area) ? on.filter((a) => a !== area) : [...on, area];
@@ -181,8 +205,12 @@ export class HandoverScreen {
         const moved = rebase(old, draft, this.entries());
         const same = old.areas.join() === draft.areas.join();
         this.entries.set(moved.entries);
-        this.changed.set(same ? moved.changed : new Set());
-        this.lost.update((l) => [...l, ...moved.lost]);
+        this.changed.update((c) => (same ? new Set([...c, ...moved.changed]) : c));
+        // Another area hides patients on purpose: then only what the person had there is worth a word.
+        this.lost.update((l) => [
+          ...l,
+          ...moved.lost.filter((m) => same || m.includes('You had:')),
+        ]);
         this.closedLeft.update((ids) => ids.filter((id) => draft.left.some((l) => l.id === id)));
       }
       this.draft.set(draft);
@@ -197,6 +225,7 @@ export class HandoverScreen {
 
   protected stop(): void {
     this.#stop.next();
+    if (this.picking()) this.#focus.ifLost('#ho-title');
     this.picking.set(null);
   }
 
@@ -278,22 +307,18 @@ export class HandoverScreen {
         .subscribe({ error: () => undefined });
     }
     if (asked !== this.#asked) return;
-    this.#reset();
+    this.#reset(this.#work.owner);
     await this.show('last', draft.areas);
     this.done.set('Handover approved.');
     this.#focus.to('#ho-title');
   }
 
-  #reset(): void {
+  #reset(owner: string | null): void {
     this.stop();
     this.#asked++;
     this.view.set('new');
-    this.draft.set(null);
+    this.#work.clear(owner);
     this.latest.set(null);
-    this.entries.set(new Map());
-    this.closedLeft.set([]);
-    this.changed.set(new Set());
-    this.lost.set([]);
     this.problem.set(null);
     this.done.set('');
     this.noAssistant.set('');

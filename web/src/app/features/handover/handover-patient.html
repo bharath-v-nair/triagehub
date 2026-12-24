@@ -81,7 +81,11 @@
       @if (entry().lines.length) {
         <fieldset>
           <legend>
-            {{ stored() ? 'From the notes' : 'Picked from the notes. Tick what to hand over' }}
+            {{
+              stored()
+                ? 'From the notes, picked by AI and ticked by the approver'
+                : 'Picked by AI, not confirmed. Tick what to hand over'
+            }}
           </legend>
           @for (l of entry().lines; track l.id) {
             <div class="line" [class.open]="editing() === l.id">
@@ -91,9 +95,8 @@
                   <textarea
                     class="input"
                     rows="2"
-                    [attr.maxlength]="maxLine"
                     [attr.data-edit]="l.id"
-                    [value]="l.edited || l.quote"
+                    [value]="l.edited ?? l.quote"
                     (input)="line(l.id, { edited: value($event) })"
                   ></textarea>
                 </label>
@@ -112,7 +115,7 @@
                     <input
                       type="checkbox"
                       [checked]="l.kept"
-                      (change)="line(l.id, { kept: !l.kept, edited: null })"
+                      (change)="line(l.id, { kept: !l.kept })"
                     />
                     <span
                       >{{ l.edited || l.quote }}
@@ -173,7 +176,6 @@
           <textarea
             class="input"
             rows="2"
-            [attr.maxlength]="maxNote"
             [value]="entry().note"
             (input)="patch({ note: value($event) })"
           ></textarea>

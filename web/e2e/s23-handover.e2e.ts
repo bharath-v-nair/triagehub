@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type Page, expect, test } from '@playwright/test';
 import { ago, startClock } from './clock';
-import { FakeApi, FakeHub, sessionFor, signIn } from './fake-api';
+import { FakeApi, FakeHub, TEST_PIN, sessionFor, signIn } from './fake-api';
 import { smallText } from './text-size';
 
 /** S23 shift handover (ADR 0044): the sheet, sentences that a person ticks, approval, and a record that changed meanwhile. */
@@ -301,7 +301,9 @@ test('a record that changed stops the approval, and what the person typed stays'
   await expect(card(page, 'Lakshmi').getByLabel('Note', { exact: true })).toHaveValue(
     'Son waits outside.',
   );
-  await expect(page.getByText('044 Demo Patient Rajan: X-ray to be seen')).toBeVisible();
+  await expect(
+    page.getByText('044 Demo Patient Rajan is not on this sheet now. You had: X-ray to be seen'),
+  ).toBeVisible();
 
   api.answers.set('POST /handover/approve', () => ({ status: 201, body: { id: id(60) } }));
   await page.getByRole('button', { name: 'Approve handover' }).click();
@@ -333,6 +335,56 @@ test('leaving asks first when something was typed, and never when nothing was', 
   page.once('dialog', (d) => void d.dismiss());
   await page.getByRole('link', { name: 'Triage' }).click();
   await expect(card(page, 'Lakshmi').getByLabel('Note', { exact: true })).toHaveValue('x');
+});
+
+test('after a lock and the PIN the same person finds the work again', async ({ page }) => {
+  await open(page);
+  await pick(page).click();
+  const lakshmi = card(page, 'Lakshmi');
+  await lakshmi.getByRole('checkbox', { name: /Repeat troponin/ }).check();
+  await lakshmi.getByLabel('Note', { exact: true }).fill('Son waits outside.');
+  await page.getByRole('button', { name: 'Lock / Switch user' }).click();
+  await expect(page.getByRole('heading', { name: 'Locked · patient data hidden' })).toBeVisible();
+  await expect(page.getByText('Demo Patient Lakshmi')).toHaveCount(0);
+  await page.getByRole('button', { name: /Asha R/ }).click();
+  await page.getByRole('heading', { name: 'Enter your PIN' }).waitFor();
+  await page.getByLabel('PIN', { exact: true }).fill(TEST_PIN);
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await expect(lakshmi.getByLabel('Note', { exact: true })).toHaveValue('Son waits outside.');
+  await expect(lakshmi.getByRole('checkbox', { name: /Repeat troponin/ })).toBeChecked();
+});
+
+test('nothing can be typed or switched while an approval is on its way', async ({ page }) => {
+  await open(page);
+  const { promise: wait, resolve: answer } = Promise.withResolvers<void>();
+  await page.route('**/handover/approve', async (route) => {
+    await wait;
+    await route.fallback();
+  });
+  await page.getByRole('button', { name: 'Approve handover' }).click();
+  await expect(page.getByRole('button', { name: 'Approving…' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Last handover' })).toBeDisabled();
+  await expect(page.locator('th-handover-patient').first()).toHaveAttribute('inert', '');
+  answer();
+  await expect(page.getByText('Handover approved.')).toBeVisible();
+});
+
+test('a run that failed can be asked again, and an unticked edit is not lost', async ({ page }) => {
+  const api = await open(page, { ...LINES, outcome: 'unavailable', lines: [], removed: [] });
+  const lakshmi = card(page, 'Lakshmi');
+  await pick(page).click();
+  await expect(lakshmi.getByText('the assistant did not answer', { exact: false })).toBeVisible();
+  api.answers.set(`POST /handover/patients/${id(1)}/lines`, () => ({ status: 200, body: LINES }));
+  await pick(page).click();
+  await lakshmi.getByRole('checkbox', { name: /Cardiology informed/ }).check();
+  await lakshmi.getByRole('button', { name: 'Edit: Cardiology informed.' }).click();
+  await lakshmi.getByLabel(/^In your words/).fill('Cardiology comes at 14:00');
+  await lakshmi.getByRole('button', { name: 'Done' }).click();
+  const mine = lakshmi.getByRole('checkbox', { name: /Cardiology comes at 14:00/ });
+  await mine.uncheck();
+  await expect(page.getByText('AI sentences not ticked: 3.')).toBeVisible();
+  await mine.check();
+  await expect(lakshmi.getByText('Cardiology comes at 14:00')).toBeVisible();
 });
 
 test('no accessibility violation, no small text, no sideways scroll', async ({ page }) => {

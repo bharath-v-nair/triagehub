@@ -7,8 +7,6 @@ import {
   type Entry,
   type Fact,
   type Line,
-  MAX_LINE,
-  MAX_NOTE,
   PARTS,
   type Patient,
   entryProblem,
@@ -37,8 +35,6 @@ export class HandoverPatient {
   readonly changed = input(false);
   readonly entryChange = output<Entry>();
 
-  protected readonly maxNote = MAX_NOTE;
-  protected readonly maxLine = MAX_LINE;
   protected readonly shortTime = shortTime;
   protected readonly toDoText = toDoText;
   protected readonly editing = signal<string | null>(null);

@@ -71,13 +71,14 @@ dl > div {
   display: grid;
   grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
   gap: 0 16px;
-  padding: 4px 0;
+  padding: 2px 0;
 }
 dt {
   color: var(--muted-foreground);
 }
 dt .num {
-  display: block;
+  margin-left: 4px;
+  white-space: nowrap;
   font-size: 0.875rem;
 }
 dd {
