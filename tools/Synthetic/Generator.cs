@@ -99,7 +99,13 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
         Manifest.Add(new("duplicate_registration", id, null, "same person registered again within 30 minutes"));
         return first with
         {
-            Id = id, NewPatient = false, TokenNo = first.TokenNo + 1, ArrivedAt = at, Flags = [], Triage = null, FirstDoctorAt = null,
+            Id = id,
+            NewPatient = false,
+            TokenNo = first.TokenNo + 1,
+            ArrivedAt = at,
+            Flags = [],
+            Triage = null,
+            FirstDoctorAt = null,
             PhoneSkipReason = first.PhoneSkipReason ?? (first.Patient.Phone is null ? "not_known" : null),
             Disposition = new("absconded", at.AddMinutes(rng.Between(30, 120)), Doctors.For(first.SiteNo, at, id)),
         };

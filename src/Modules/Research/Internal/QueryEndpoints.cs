@@ -47,8 +47,18 @@ internal static class QueryEndpoints
         api.MapPost("/research/site-queries/{id:guid}/answer", AnswerAsync).AllowWithoutIdempotencyKey();
     }
 
-    private static async Task<IResult> ListAsync(RequestSession session, RequestTransaction transaction, DatabaseConnections connections, CancellationToken cancel) =>
-        session.Refusal(connections) ?? TypedResults.Ok(new { queries = await ReadAsync(transaction, "", cancel) });
+    private static async Task<IResult> ListAsync(RequestSession session, RequestTransaction transaction, DatabaseConnections connections, AuditWriter audit,
+        CancellationToken cancel)
+    {
+        if (session.Refusal(connections) is { } refusal)
+        {
+            return refusal;
+        }
+
+        var queries = await ReadAsync(transaction, "", "array_position(array['answered', 'open', 'closed'], q.status)", cancel);
+        await audit.WriteAsync([Viewed(queries, null)], cancel);
+        return TypedResults.Ok(new { queries });
+    }
 
     private static async Task<IResult> RaiseAsync(RaiseBody body, RequestSession session, RequestActor actor, DatabaseConnections connections,
         IServiceScopeFactory scopes, IIdGenerator ids, TimeProvider time, CancellationToken cancel)
@@ -76,17 +86,19 @@ internal static class QueryEndpoints
         var raised = await scopes.SystemWriteAsync(actor, async (system, audit) =>
         {
             await using var insert = system.CreateCommand("""
-                insert into research.data_query (id, site_id, research_id, check_code, field, old_value, question, status, raised_by, raised_at)
-                values ($1, $2, $3, $4, $5, $6, $7, 'open', $8, $9) on conflict do nothing
+                insert into research.data_query (id, site_id, research_id, check_code, field, old_value, question, status, raised_by, raised_at, triage_id)
+                values ($1, $2, $3, $4, $5, $6, $7, 'open', $8, $9,
+                        case when $10 then research.first_triage($3, (select max(started_at) from research.refresh_run)) end)
+                on conflict do nothing
                 """, id, record[0].SiteId, body.ResearchId, check.Code, check.Field,
                 new NpgsqlParameter { Value = (object?)record[0].Value ?? DBNull.Value, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text },
-                question, session.StaffId!.Value, time.GetUtcNow());
+                question, session.StaffId!.Value, time.GetUtcNow(), check.Field is not ("phone_reason" or "arrived_at"));
             if (await insert.ExecuteNonQueryAsync(cancel) == 0)
             {
                 return false;
             }
 
-            await audit.WriteAsync([Entry("research.query.raise", id, record[0].SiteId, null, new JsonObject { ["check"] = check.Code, ["value"] = record[0].Value })], cancel);
+            await audit.WriteAsync([Entry("research.query.raise", id, record[0].SiteId, null, new JsonObject { ["check"] = check.Code, ["value"] = record[0].Value, ["question"] = question })], cancel);
             return true;
         }, cancel);
         return raised
@@ -131,7 +143,7 @@ internal static class QueryEndpoints
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_query", "A question of 1 to 300 characters");
         }
 
-        // The answer sent back stays in the audit log; the query is open again with the new question.
+        // The audit log keeps every question and answer; the query is open again with the new question.
         return await DecideAsync(id, "research.query.return", session, actor, connections, scopes, async system =>
         {
             await using var command = system.CreateCommand("""
@@ -139,11 +151,11 @@ internal static class QueryEndpoints
                  where id = $1 and status = 'answered' returning site_id
                 """, id, question);
             return (Guid?)await command.ExecuteScalarAsync(cancel);
-        }, cancel);
+        }, cancel, new JsonObject { ["question"] = question });
     }
 
     private static async Task<IResult> DecideAsync(Guid id, string action, RequestSession session, RequestActor actor, DatabaseConnections connections, IServiceScopeFactory scopes,
-        Func<RequestTransaction, Task<Guid?>> change, CancellationToken cancel)
+        Func<RequestTransaction, Task<Guid?>> change, CancellationToken cancel, JsonObject? after = null)
     {
         if (session.Refusal(connections) is { } refusal)
         {
@@ -157,13 +169,14 @@ internal static class QueryEndpoints
                 return false;
             }
 
-            await audit.WriteAsync([Entry(action, id, site, null, null)], cancel);
+            await audit.WriteAsync([Entry(action, id, site, null, after)], cancel);
             return true;
         }, cancel);
         return done ? TypedResults.NoContent() : Problems.Result(StatusCodes.Status409Conflict, "not_answered", "Only an answered query can be closed or sent back");
     }
 
-    private static async Task<IResult> SiteListAsync(RequestSession session, RequestTransaction transaction, RequestActor actor, IServiceScopeFactory scopes, CancellationToken cancel)
+    private static async Task<IResult> SiteListAsync(RequestSession session, RequestTransaction transaction, RequestActor actor, IServiceScopeFactory scopes, AuditWriter audit,
+        CancellationToken cancel)
     {
         if (!IsSiteStaff(session))
         {
@@ -171,7 +184,7 @@ internal static class QueryEndpoints
         }
 
         // Row-level security limits this to the site. The visit behind each query is found with the key, which only the system role reads.
-        var queries = await ReadAsync(transaction, "where q.status <> 'closed'", cancel);
+        var queries = await ReadAsync(transaction, "where q.status <> 'closed'", "q.status = 'open' desc", cancel);
         var visits = queries.Count == 0 ? [] : await scopes.SystemWriteAsync(actor, async (system, _) =>
         {
             await using var command = system.CreateCommand("""
@@ -187,6 +200,7 @@ internal static class QueryEndpoints
 
             return found;
         }, cancel);
+        await audit.WriteAsync([Viewed(queries, session.SiteId)], cancel);
         return TypedResults.Ok(new
         {
             queries = queries.Select(q => visits.TryGetValue(q.ResearchId, out var v) ? new SiteQuery(q, v.Token, v.ArrivedAt) : new SiteQuery(q, null, null)),
@@ -201,7 +215,7 @@ internal static class QueryEndpoints
             return SiteForbidden();
         }
 
-        var query = (await ReadAsync(transaction, "where q.id = $1", cancel, id)).SingleOrDefault();
+        var query = (await ReadAsync(transaction, "where q.id = $1", "q.id", cancel, id)).SingleOrDefault();
         if (query is null)
         {
             return Problems.Result(StatusCodes.Status404NotFound, "not_found", "No data query with this id at this site");
@@ -230,12 +244,15 @@ internal static class QueryEndpoints
 
     private static IResult SiteForbidden() => Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "The data entry operator and the hospital manager answer the data queries of their site");
 
+    private static AuditEntry Viewed(List<DataQuery> queries, Guid? site) =>
+        new("record.view", "research.data_query", null, site, null, new JsonObject { ["records"] = queries.Count });
+
     private static AuditEntry Entry(string action, Guid id, Guid site, JsonObject? before, JsonObject? after) => new(action, "research.data_query", id.ToString(), site, before, after);
 
-    private static async Task<List<DataQuery>> ReadAsync(RequestTransaction transaction, string where, CancellationToken cancel, params object?[] values)
+    private static async Task<List<DataQuery>> ReadAsync(RequestTransaction transaction, string where, string first, CancellationToken cancel, params object?[] values)
     {
         await using var command = transaction.CreateCommand(
-            $"select {Columns} from research.data_query q {where} order by array_position(array['answered', 'open', 'closed'], q.status), q.raised_at desc, q.id limit {MaxRows}", values);
+            $"select {Columns} from research.data_query q {where} order by {first}, q.raised_at desc, q.id limit {MaxRows}", values);
         await using var reader = await command.ExecuteReaderAsync(cancel);
         var rows = new List<DataQuery>();
         while (await reader.ReadAsync(cancel))

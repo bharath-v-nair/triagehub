@@ -27,7 +27,10 @@ public sealed class QualityTests(QualityTests.Environment env, ITestOutputHelper
     /// <summary>Vitals the generator leaves out on its fail-safe path: real gaps, not on its error list.</summary>
     private static readonly Dictionary<string, string> VitalOf = new()
     {
-        ["respiratory_rate_missing"] = "respiratoryRate", ["spo2_missing"] = "spo2", ["heart_rate_missing"] = "heartRate", ["systolic_bp_missing"] = "systolicBp",
+        ["respiratory_rate_missing"] = "respiratoryRate",
+        ["spo2_missing"] = "spo2",
+        ["heart_rate_missing"] = "heartRate",
+        ["systolic_bp_missing"] = "systolicBp",
     };
 
     /// <summary>One database for the class, with the study profile loaded and the copy refreshed once.</summary>

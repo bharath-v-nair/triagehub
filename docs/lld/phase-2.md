@@ -18,7 +18,7 @@
 | `analytics.research_visit` **[site]** | see §3 | system writes; `triagehub_analyst` reads all sites |
 | `research.pseudonym` | source_id (PK), kind (visit, person), research_id (unique) | system only |
 | `research.refresh_run` | id, reason (nightly, manual), requested_by, started_at, finished_at, rows | system writes |
-| `research.data_query` **[site]** | id, research_id, site_id, check_code, field, old_value, question, status, raised_by, raised_at, answer, new_value, answered_by, answered_at, closed_by, closed_at | system writes for central roles; the site's app scope answers |
+| `research.data_query` **[site]** | id, research_id, site_id, triage_id, check_code, field, old_value, question, status, raised_by, raised_at, answer, new_value, answered_by, answered_at, closed_by, closed_at | system writes for central roles; the site's app scope answers |
 | `research.freeze` | id, number, label, cutoff, criteria jsonb, counts jsonb, open_queries, previous_id, created_by, created_at | insert only |
 | `research.freeze_file` | freeze_id, name, rows, bytes, sha256, content | insert only |
 | `research.download` | id, freeze_id, file, staff_id, at | insert only |
@@ -58,7 +58,9 @@ The `study` profile (`tools/Synthetic/parameters.yaml`) loads 1 in 20 arrivals o
 | `GET /site-queries`, `POST /site-queries/{id}/answer` | DEO, HospitalManager at the site: they can look a visit up, and clinical staff are not interrupted for research data |
 | `GET /freezes`, `POST /freezes`, `GET /freezes/{id}/files/{name}`, `GET /downloads` | Analyst, Biostatistician |
 
-A raised query takes the doubtful value from the copy, not from the browser. A close is refused while a refresh runs, because the refresh would write over the correction. `not_available` for an impossible value empties it in the copy, and the gap is not asked about again.
+A raised query takes the doubtful value from the copy, not from the browser. A close is refused while a refresh runs, because the refresh would write over the correction. `not_available` for an impossible value empties it in the copy, and the gap is not asked about again. The same answer to `triage_before_arrival` empties the triage time, so the visit leaves the door-to-triage measure. A corrected triage time is checked again.
+
+An answer about a triage belongs to that triage. If an offline tablet later sends an earlier first triage, the answer no longer applies and the new values are checked.
 
 A refresh runs apart from the request: the answer is 200 when it ends within 15 seconds, else 202, and the screen reads the state until `refreshing` is false. Two people who ask at once share one refresh.
 
