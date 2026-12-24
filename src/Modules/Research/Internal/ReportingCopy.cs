@@ -39,6 +39,9 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
     // Two refreshes at once would insert the same rows twice: the second waits here, then rebuilds.
     private const string OneAtATime = "select pg_advisory_xact_lock(hashtext('research.refresh'))";
 
+    /// <summary>True when no refresh is running, and then none starts before this transaction ends.</summary>
+    public const string TryAlone = "select pg_try_advisory_xact_lock(hashtext('research.refresh'))";
+
     private const string Pseudonyms = """
         insert into research.pseudonym (source_id, kind)
         select a.id, 'visit' from registration.arrival a where not a.is_training
@@ -98,6 +101,7 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
         await ExecuteAsync(transaction, Pseudonyms, cancel);
         await ExecuteAsync(transaction, "delete from analytics.research_visit", cancel);
         var rows = await ExecuteAsync(transaction, Rows, cancel);
+        await Corrections.ApplyAsync(transaction, cancel);
         var finished = time.GetUtcNow();
         await using (var log = transaction.CreateCommand(
             "insert into research.refresh_run (id, reason, requested_by, started_at, finished_at, row_count) values ($1, $2, $3, $4, $5, $6)",

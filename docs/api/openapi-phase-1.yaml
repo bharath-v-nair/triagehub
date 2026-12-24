@@ -1765,6 +1765,103 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /research/queries:
+    get:
+      tags: [Research]
+      summary: 'Data queries of all sites, answered ones first (ADR 0033)'
+      description: Data analyst or biostatistician. At most 500, in the order answered, open, closed, each newest first. Each read is audited.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataQueryList' }
+          description: The queries
+        '403': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Research]
+      summary: 'Ask a site about one record that a check finds (ADR 0033)'
+      description: Data analyst or biostatistician. The server takes the doubtful value from the copy. 409 when an unfinished query asks the same.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RaiseDataQuery' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, format: uuid }
+          description: The query is open
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /research/queries/{id}/close:
+    post:
+      tags: [Research]
+      summary: 'Accept the answer; it is applied to the reporting copy, never to the clinical record (ADR 0033)'
+      description: Data analyst or biostatistician. 409 when the query is not answered, or a refresh of the copy is running.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Done }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /research/queries/{id}/return:
+    post:
+      tags: [Research]
+      summary: 'Send an answer back to the site with a new question (ADR 0033)'
+      description: Data analyst or biostatistician.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReturnDataQuery' }
+      responses:
+        '204': { description: Done }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /research/site-queries:
+    get:
+      tags: [Research]
+      summary: 'The unfinished data queries of the own site, with the visit each asks about (ADR 0033)'
+      description: Data entry operator or hospital manager. At most 500, open ones first. Each read is audited.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDataQueryList' }
+          description: The queries
+        '403': { $ref: '#/components/responses/Problem' }
+  /research/site-queries/{id}/answer:
+    post:
+      tags: [Research]
+      summary: 'Answer a data query with a code or a checked value (ADR 0033)'
+      description: Data entry operator or hospital manager. No free text. `value` only with `corrected`. The clinical record does not change.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnswerDataQuery' }
+      responses:
+        '204': { description: Done }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     session:
@@ -1867,6 +1964,59 @@ components:
       headers:
         Idempotent-Replayed: { schema: { type: boolean } }
   schemas:
+    DataQuery:
+      type: object
+      required: [id, siteId, researchId, check, field, oldValue, question, status, raisedAt, answer, newValue, answeredAt, closedAt]
+      properties:
+        id: { type: string, format: uuid }
+        siteId: { type: string, format: uuid }
+        researchId: { type: string, format: uuid }
+        check: { type: string }
+        field: { type: string }
+        oldValue: { type: string, nullable: true }
+        question: { type: string }
+        status: { type: string, enum: [open, answered, closed] }
+        raisedAt: { type: string, format: date-time }
+        answer: { type: string, enum: [corrected, confirmed, not_available, duplicate, null], nullable: true }
+        newValue: { type: string, nullable: true }
+        answeredAt: { type: string, format: date-time, nullable: true }
+        closedAt: { type: string, format: date-time, nullable: true }
+    DataQueryList:
+      type: object
+      required: [queries]
+      properties:
+        queries: { type: array, items: { $ref: '#/components/schemas/DataQuery' } }
+    SiteDataQueryList:
+      type: object
+      required: [queries]
+      properties:
+        queries:
+          type: array
+          items:
+            type: object
+            required: [query, token, arrivedAt]
+            properties:
+              query: { $ref: '#/components/schemas/DataQuery' }
+              token: { type: string, nullable: true }
+              arrivedAt: { type: string, format: date-time, nullable: true }
+    RaiseDataQuery:
+      type: object
+      required: [researchId, check, question]
+      properties:
+        researchId: { type: string, format: uuid }
+        check: { type: string }
+        question: { type: string, minLength: 1, maxLength: 300 }
+    ReturnDataQuery:
+      type: object
+      required: [question]
+      properties:
+        question: { type: string, minLength: 1, maxLength: 300 }
+    AnswerDataQuery:
+      type: object
+      required: [answer]
+      properties:
+        answer: { type: string, enum: [corrected, confirmed, not_available, duplicate] }
+        value: { type: string, nullable: true, description: The right value; only with `corrected` }
     DataQuality:
       type: object
       required: [refreshedAt, checks, totals, counts]
