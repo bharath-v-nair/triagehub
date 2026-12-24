@@ -254,7 +254,7 @@ def build(results: dict, method: dict) -> str:
 <li><b>1.1</b> says which tables hide small counts. No analysis changed.</li>
 <li><b>1.2</b> states the degrees of freedom of check S7, and one hidden count now also hides a second one. The program fits the same main model in a safer way, because the general routine could stop at a wrong answer in small groups.</li>
 <li><b>1.3</b> adds a second set of 400 generated trials and the score of check S1, to explain a small error seen in the first set. The simulations of carry-over and power are analysed as check S1. No analysis of the data freeze changed.</li>
-<li><b>1.4</b> adds re-triage on time. It was planned from the start, but the data freeze did not hold the due times. A new freeze of the same visits holds them.</li>
+<li><b>1.4</b> adds the analysis of re-triage on time, after the first results were seen. The outcome was named from the start, but the data freeze did not hold the due times. Its exact definition was written with this version. A new freeze of the same generated visits holds the due times.</li>
 </ul>
 </section>
 

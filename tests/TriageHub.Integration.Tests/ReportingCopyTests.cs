@@ -211,11 +211,11 @@ public sealed class ReportingCopyTests(ReportingCopyTests.Environment env) : ICl
             await AddAsync(3, 90, "interval '15 minutes'");
             await AddAsync(4, 60, "interval '15 minutes'");
             await RefreshAsync();
-            Assert.Equal([before[0] + 3, before[1] + 1], await CountsAsync());
+            Assert.Equal(new[] { before[0] + 3, before[1] + 1 }, await CountsAsync());
 
             await AddAsync(5, 30, "null::interval");
             await RefreshAsync();
-            Assert.Equal([-1, -1], await CountsAsync());
+            Assert.Equal(new[] { -1, -1 }, await CountsAsync());
         }
         finally
         {
