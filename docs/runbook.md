@@ -71,17 +71,19 @@ Run it on a quiet database (no writes during the dump), or the manifest counts w
 
 Below, `dc` stands for `docker compose -f compose.yaml -f deploy/backup/compose.yaml`, with `BACKUP_PASSPHRASE` and `BACKUP_PATH` set as in the deployment.
 
-1. **Mistake (a bad delete, a bad release):** stop the writes first: `dc stop web api`. Find the time just before the mistake, in the audit log or the API log.
-   **Machine lost:** go to a new machine that can read the backup folder. You need the passphrase. Use `latest` as the time.
+1. **Mistake (a bad delete, a bad release):** stop the writes first: `dc stop web api`. Find the time just before the mistake, in the audit log or the API log. If it was only a moment ago, wait two minutes: the last log file must be sent first.
+   **Machine lost:** go to a new machine that can read the backup folder. You need the passphrase and the deployment's settings file: the restored database keeps its old passwords. Use `latest` as the time.
 2. Restore into a new volume. The running database is not touched. Write the time with its offset (`+05:30`):
    ```bash
    RESTORE_VOLUME=triagehub_restored dc run --rm restore '2026-12-24 10:42:00+05:30'
    ```
-   It refuses a volume that holds data and a time without an offset. It checks that row-level security is forced and that the audit log matches its chain. Any `FAIL` line means do not go live. A time that the log files do not reach is an error, not a silent earlier state.
-3. Go live: set `POSTGRES_VOLUME=triagehub_restored` in the deployment's settings, then `dc up -d`. Keep the old volume until somebody has looked at what was entered after the chosen time: those rows are only there.
+   It refuses a volume that holds data and a time without an offset. It checks that row-level security is forced and that the audit log matches its chain. Any `FAIL` line means do not go live. A time that the log files do not reach is an error, not a silent earlier state. After a failed try, use a new volume name.
+3. Go live: set `POSTGRES_VOLUME=triagehub_restored` in the deployment's settings, then `dc up -d`. **After a bad release, check out the version before it first:** `up` runs the migrations of the version you have. Keep the old volume until somebody has looked at what was entered after the chosen time: those rows are only there.
 4. Check: `dc exec backup /opt/backup/status.sh` prints `ok`, and `/health/ready` is `Healthy`. Then make a new full backup: `dc exec backup pgbackrest --stanza=triagehub --type=full backup`.
 
-**Every day:** the `backup` service must be healthy (`dc ps`). It turns unhealthy when the newest backup is older than 26 hours, or a log file waits more than 5 minutes. Do not ignore the second one: PostgreSQL keeps the files it cannot send, so the disk fills and the database stops.
+**Before the first use on a stack that already has data:** `docker volume ls` must show the volume named in `POSTGRES_VOLUME` (default `triagehub_postgres-data`). Another name would start an empty database beside the old one.
+
+**Every day:** the `backup` service must be healthy (`dc ps`). It turns unhealthy when the newest backup is older than 26 hours, or a log file waits more than 5 minutes. Nothing sends a message by itself: connect this to the hospital's monitoring. Do not ignore the second one: PostgreSQL keeps the files it cannot send, so the disk fills and the database stops.
 
 ## 5. Incident clock (a real deployment, not the demo)
 

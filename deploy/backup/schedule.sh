@@ -6,9 +6,10 @@ br() { pgbackrest --stanza=triagehub "$@"; }
 
 until br stanza-create && br check; do echo "backup: not ready, trying again" >&2; sleep 5; done
 
-age_hours() { # age_hours <full|any>: hours since the newest good backup of that kind; 999999 when there is none
+# A backup with a damaged page counts here, or a new full one would start every 10 minutes and fill the disk; status.sh does not count it.
+age_hours() { # age_hours <full|any>: hours since the newest backup of that kind; 999999 when there is none
   br info --output=json | jq -r --arg kind "$1" '
-    [.[0].backup[]? | select(.error != true) | select($kind == "any" or .type == "full") | .timestamp.stop] | max
+    [.[0].backup[]? | select($kind == "any" or .type == "full") | .timestamp.stop] | max
     | if . == null then 999999 else ((now - .) / 3600 | floor) end'
 }
 

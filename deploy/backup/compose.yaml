@@ -2,7 +2,7 @@
 #   docker compose -f compose.yaml -f deploy/backup/compose.yaml up -d --build
 #   BACKUP_PASSPHRASE  required. Without it no backup can be read: keep a copy away from this machine and from the backups.
 #   BACKUP_PATH        a folder on another machine or disk, owned by user 999. The default, a volume beside the database,
-#                      survives a mistake but not the loss of the machine.
+#                      survives a mistake in the data, but not the loss of the machine and not "down -v".
 #   POSTGRES_VOLUME    the volume the database runs on; after a restore, the restored one.
 services:
   postgres:
@@ -45,7 +45,8 @@ services:
       interval: 30s
       timeout: 20s
       retries: 3
-      start_period: 5m
+      # Time for the first full backup of a large database.
+      start_period: 2h
       start_interval: 3s
 
   # Restores into the new volume RESTORE_VOLUME and checks the copy. It never touches the running database:
