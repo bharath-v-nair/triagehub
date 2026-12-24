@@ -88,6 +88,12 @@ describe('the headline names the most urgent thing', () => {
       tone: 'warning',
       title: '1 re-triage overdue',
     }));
+  it('a record open over 24 hours is never "all is well"', () =>
+    expect(headline(now({ openOver24h: 1, waitingForBed: 3 }))).toEqual({
+      tone: 'warning',
+      title: '1 record open over 24 h: check if the patient is still here',
+      detail: '3 patients wait for a bed',
+    }));
   it('and says so when nothing is late', () =>
     expect(headline(now({ waitingForBed: 3 }))).toEqual({
       tone: 'ok',

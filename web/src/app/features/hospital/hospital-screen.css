@@ -287,7 +287,11 @@ h3 {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px 12px;
 }
+.rule {
+  margin-top: 10px;
+}
 .lwbs {
+  margin-top: 10px;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;

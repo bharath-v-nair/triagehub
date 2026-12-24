@@ -23,11 +23,15 @@ export function headline(now: Now): Headline {
   // A Red by the rules waits in another zone's group, and is already in the Red line.
   const others = total - red.over;
   const othersLate = others > 0 ? `${plural(others, 'other', 'others')} past their target` : '';
+  const old = now.openOver24h
+    ? `${plural(now.openOver24h, 'record', 'records')} open over 24 h: check if the patient is still here`
+    : '';
   const rest = [
     now.retriageOverdue ? `${plural(now.retriageOverdue, 're-triage', 're-triages')} overdue` : '',
     now.waitingForBed
       ? `${plural(now.waitingForBed, 'patient waits', 'patients wait')} for a bed`
       : '',
+    old,
   ].filter(Boolean);
   if (now.awaitingDeathConfirmation)
     return {
@@ -63,7 +67,13 @@ export function headline(now: Now): Headline {
     return {
       tone: 'warning',
       title: rest[0],
-      detail: rest[1] ?? 'Nobody waits past the target for triage or a doctor',
+      detail: rest.slice(1).join(' · ') || 'Nobody waits past the target for triage or a doctor',
+    };
+  if (old)
+    return {
+      tone: 'warning',
+      title: old,
+      detail: rest.length > 1 ? rest[0] : 'Nobody else waits past the target',
     };
   return {
     tone: 'ok',

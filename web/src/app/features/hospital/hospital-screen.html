@@ -11,7 +11,10 @@
     <p class="updated">
       <b>{{ d.siteName }}</b>
       <span role="status" class="stale">{{
-        stale() ? 'Could not refresh · showing ' + updated() : ''
+        !stale()
+          ? ''
+          : (state() === 'error' ? 'Could not refresh · showing ' : 'Refreshing · showing ') +
+            updated()
       }}</span>
       @if (!stale()) {
         <span>Updated {{ updated() }} · every minute</span>
@@ -46,6 +49,7 @@
         </li>
       }
     </ul>
+    <p class="hint rule">Over target is measured by the rules' zone when that is more urgent.</p>
     <dl class="also">
       <div [class.late]="d.now.retriageOverdue">
         <dt>
@@ -93,7 +97,7 @@
 
   <section class="card" aria-labelledby="ho-waits">
     <header>
-      <h3 id="ho-waits">Today's waits against the targets</h3>
+      <h3 id="ho-waits">Waits of today's arrivals</h3>
       @if (d.targets.provisional) {
         <p class="hint">Targets are provisional until the trial's protocol sets them</p>
       }
@@ -142,8 +146,12 @@
         </tbody>
       </table>
     </div>
+    <p class="hint rule">
+      By the first zone. Over target is measured by the rules' zone when that is more urgent.
+    </p>
     <p class="lwbs">
-      <b class="num">{{ d.figures.lwbs }}</b> left without being seen by a doctor
+      <b class="num">{{ d.figures.lwbs }}</b> of today's arrivals left without being seen by a
+      doctor
       <span class="hint">counted as over target; includes those who absconded before a doctor</span>
     </p>
   </section>
