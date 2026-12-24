@@ -37,7 +37,7 @@ const REASONS: Readonly<Record<string, string>> = {
 const RECORDS: Readonly<Record<string, string>> = {
   'registration.arrival': 'Visit',
   'triage.triage': 'Triage',
-  'triage.arrival_state': 'Board state',
+  'triage.arrival_state': 'Board',
   'triage.patient_call': 'Call',
   'triage.doctor_contact': 'Doctor contact',
   'triage.doctor_assessment': 'Assessment',
@@ -61,6 +61,11 @@ const ACTIONS: Readonly<Record<string, string>> = {
   'sync_conflict.resolved': 'settled',
 };
 
+/** Field names that do not read as words. */
+const FIELDS: Readonly<Record<string, string>> = {
+  next_retriage_due_at: 'time of the next re-triage',
+};
+
 const RANK: Readonly<Record<string, number>> = { red: 3, yellow: 2, incomplete: 2, green: 1 };
 const word = (zone: string | null | undefined): string =>
   zone === 'incomplete' ? 'not enough data (at least Yellow)' : label(zone ?? '');
@@ -82,7 +87,8 @@ export function title(e: Event): string {
 function reason(f: Event['facts']): string {
   if (f.missing === 'reason') return 'No reason was given.';
   if (f.missing === 'code') return 'The reason is in the old free text of the record.';
-  const given = f.reason ? (REASONS[f.reason] ?? f.reason) : 'none';
+  if (!f.reason) return 'No reason was given.';
+  const given = REASONS[f.reason] ?? f.reason;
   return `Reason: ${given}${f.missing === 'note' ? ', without the note that it needs' : ''}.`;
 }
 
@@ -118,23 +124,53 @@ const LATE = 5;
 const minutesLate = (e: Event): number =>
   Math.floor((Date.parse(e.receivedAt) - Date.parse(e.at)) / 60_000);
 
-export const readings = (e: Event) =>
-  e.facts.inputs ? triageFindings(e.facts.inputs as Record<string, unknown>) : [];
+const found = (e: Event | undefined) =>
+  e?.facts.inputs ? triageFindings(e.facts.inputs as Record<string, unknown>) : [];
+
+/** The readings of a triage. What changed since the triage before comes first, with the earlier value. */
+export function readings(e: Event, before?: Event) {
+  const old = new Map(found(before).map((f) => [f.key, f.value]));
+  return found(e)
+    .map((f) => {
+      const was = old.get(f.key);
+      return { ...f, was: was !== undefined && was !== f.value ? was : null };
+    })
+    .sort((a, b) => Number(b.was !== null) - Number(a.was !== null));
+}
+
+const DAY = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+});
 
 export const by = (x: { role: string | null; person: string | null }): string =>
   [x.person, x.role ? (x.role === 'DEO' ? 'registration desk' : x.role.toLowerCase()) : null]
     .filter(Boolean)
     .join(', ');
 
-/** The events with the time since the one before, said only from 10 minutes: that is where a patient waited. */
+/**
+ * The events with the time since the one before, said only from 10 minutes: that is where a patient waited.
+ * The first event of each new day carries its date, because the times alone do not show that midnight passed.
+ */
 export function steps(events: readonly Event[]) {
   return events.map((e, i) => {
     const gap = i ? Math.floor((Date.parse(e.at) - Date.parse(events[i - 1].at)) / 60_000) : 0;
-    return { ...e, gap: gap >= 10 ? duration(gap) : null };
+    const day = DAY.format(new Date(e.at));
+    return {
+      ...e,
+      gap: gap >= 10 ? duration(gap) : null,
+      day: i && day !== DAY.format(new Date(events[i - 1].at)) ? day : null,
+      before: events
+        .slice(0, i)
+        .filter((b) => !!b.facts.inputs)
+        .at(-1),
+    };
   });
 }
 
 export const changeText = (c: Change): string =>
   `${RECORDS[c.entity] ?? c.entity}: ${ACTIONS[c.action] ?? c.action}`;
 export const fieldText = (c: Change): string =>
-  c.fields.map((f) => label(f).toLowerCase()).join(', ');
+  c.fields.map((f) => FIELDS[f] ?? label(f).toLowerCase()).join(', ');

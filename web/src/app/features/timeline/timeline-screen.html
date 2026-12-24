@@ -41,6 +41,9 @@
           @if (e.gap) {
             <li class="gap">{{ e.gap }}</li>
           }
+          @if (e.day) {
+            <li class="day">{{ e.day }}</li>
+          }
           <li [attr.data-kind]="e.kind">
             <time [attr.datetime]="e.at">{{ time(e.at) }}</time>
             <div>
@@ -62,13 +65,18 @@
               @if (e.facts.remark) {
                 <p>Remark: {{ e.facts.remark }}</p>
               }
-              @if (readings(e); as list) {
+              @if (readings(e, e.before); as list) {
                 @if (list.length) {
                   <dl>
                     @for (f of list; track f.key) {
                       <div>
                         <dt>{{ f.label }}</dt>
-                        <dd>{{ f.value }}</dd>
+                        <dd [class.changed]="f.was">
+                          {{ f.value }}
+                          @if (f.was) {
+                            <span>(was {{ f.was }})</span>
+                          }
+                        </dd>
                       </div>
                     }
                   </dl>
@@ -87,16 +95,25 @@
       <header>
         <h2 id="tl-changes">Who changed or opened it</h2>
         <p>
-          From the audit log, newest first, by the server's clock.
-          @if (broken()) {
-            <strong class="bad"
-              >{{ broken() }} {{ broken() === 1 ? 'row does' : 'rows do' }} not match the stored
-              hash. Tell the system admin.</strong
-            >
-          } @else if (x.changes.length) {
-            Every row shown matches its hash.
+          From the audit log, by the server's clock.
+          @if (x.changes.length && !broken()) {
+            Every row shown passes its integrity check.
           }
         </p>
+        @if (broken()) {
+          <p class="bad broken-note" role="alert">
+            {{ broken() }}
+            {{
+              broken() === 1
+                ? 'row may have been altered after it was written. Do not rely on it.'
+                : 'rows may have been altered after they were written. Do not rely on them.'
+            }}
+            Tell the system admin.
+          </p>
+        }
+        @if (x.changes.length > 1) {
+          <p class="order">Newest first</p>
+        }
       </header>
       <ul class="changes">
         @for (c of x.changes; track $index) {
@@ -113,7 +130,7 @@
                 <p class="fields">{{ fieldText(c) }}</p>
               }
               @if (!c.intact) {
-                <p class="bad">This row does not match its hash.</p>
+                <p class="bad">This row fails its integrity check.</p>
               }
             </div>
           </li>
