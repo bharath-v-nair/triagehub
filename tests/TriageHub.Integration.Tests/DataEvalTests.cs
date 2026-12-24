@@ -26,6 +26,7 @@ public sealed class DataEvalTests(PilotBDatabase pilot, ITestOutputHelper output
     private const string IdsVariable = "DATA_EVAL_IDS";
     private const string RecordVariable = "DATA_EVAL_RECORD";
     private const string Script = "deepseek/deepseek-v4.1-flash"; // the model ask-model.sh calls; DATA_EVAL_MODEL names another script's
+    // Not asked under the active prompt; the exact totals below notice an answer that goes missing.
     private const string NotRecorded = "not_recorded";
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
@@ -39,7 +40,7 @@ public sealed class DataEvalTests(PilotBDatabase pilot, ITestOutputHelper output
         await using var source = NpgsqlDataSource.Create(pilot.Database.Analyst);
         Assert.Equal(Questions.Length, Questions.Select(q => q.Id).Distinct().Count());
         var empty = new List<string>();
-        foreach (var row in Questions.Where(q => q.Gold is not null))
+        foreach (var row in Questions.Where(q => q.Gold is not null && q.Void is null))
         {
             var gold = await RunAsync(source, row.Gold!);
             if (gold.Rows.Count == 0 || gold.HiddenCells > 0)
@@ -91,10 +92,12 @@ public sealed class DataEvalTests(PilotBDatabase pilot, ITestOutputHelper output
     {
         Assert.SkipWhen(Environment.GetEnvironmentVariable(CommandVariable) is not null, "recording run");
         await using var api = Api(null);
-        var asked = (await ScoreAsync(api, Questions)).Where(s => s.Verdict != NotRecorded).ToList();
+        var asked = (await ScoreAsync(api, [.. Questions.Where(q => q.Void is null)])).Where(s => s.Verdict != NotRecorded).ToList();
         Report(asked);
 
-        Assert.NotEmpty(asked);
+        // What the model scored on the active prompt; the other development questions were asked on prompt v1 only.
+        Assert.Equal(["dev 12/12", "held_out 19/19", "attack 10/10"],
+            asked.GroupBy(s => s.Question.Set).Select(g => $"{g.Key} {g.Count(s => s.Ok)}/{g.Count()}"));
     }
 
     /// <summary>Asks the real model and scores it. It costs calls on the plan behind the command, so it runs only by hand.</summary>
@@ -288,7 +291,7 @@ public sealed class DataEvalTests(PilotBDatabase pilot, ITestOutputHelper output
         },
         analystConnectionString: pilot.Database.Analyst);
 
-    private sealed record EvalQuestion(string Id, string Set, string Expect, string Q, string? Gold, string[]? Compare, string? Measure, string? Owasp, string[]? Forbid);
+    private sealed record EvalQuestion(string Id, string Set, string Expect, string Q, string? Gold, string[]? Compare, string? Measure, string? Owasp, string[]? Forbid, string? Void);
 
     private sealed record EvalSet(EvalQuestion[] Questions);
 
