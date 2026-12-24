@@ -5,7 +5,7 @@ begin;
 select set_config('app.scope', 'system', true);
 update identity.staff
    set password_hash = null, totp_secret = null
- where user_name in ('s01.deo', 's01.nurse', 's01.doctor', 's01.manager', 'central.coordinator', 'central.pi', 'central.admin', 'central.analyst', 'central.biostatistician')
+ where user_name in ('s01.deo', 's01.nurse', 's01.doctor', 's01.manager', 'central.coordinator', 'central.pi', 'central.architect', 'central.admin', 'central.analyst', 'central.biostatistician')
    and (password_hash is not null or totp_secret is not null);
 delete from identity.device_enrolment where id::text like '01930000-0004-%';
 commit;

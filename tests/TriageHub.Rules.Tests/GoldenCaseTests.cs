@@ -57,6 +57,20 @@ public class GoldenCaseTests
 
     [Theory]
     [MemberData(nameof(VersionNames))]
+    public void All_cases_at_once_give_the_same_results_as_one_by_one(string version)
+    {
+        var golden = Golden(version);
+        var cases = Cases(golden).ToList();
+        var results = Evaluator.EvaluateAll(RuleVersionJson(version), cases.Select(c => InputsJson(golden, c)));
+        Assert.Equal(cases.Select(c => Snapshots[version][c["id"]!.GetValue<string>()]), results.Select(r => r.Json));
+    }
+
+    [Fact]
+    public void A_broken_version_is_refused_the_same_way_for_many_cases_as_for_one() =>
+        Assert.Throws<TriageHub.Modules.Rules.Contracts.RuleVersionInvalidException>(() => Evaluator.EvaluateAll("{}", Enumerable.Repeat("{}", 90)));
+
+    [Theory]
+    [MemberData(nameof(VersionNames))]
     public void Snapshot_covers_every_case(string version) =>
         Assert.Equal(Cases(GoldenByVersion[version]).Select(c => c["id"]!.GetValue<string>()), Snapshots[version].Keys);
 

@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using Jint;
 using Jint.Runtime;
@@ -16,10 +17,35 @@ internal sealed class JintRuleEvaluator : IRuleEvaluator
 
     public RuleEvaluation Evaluate(string ruleVersionJson, string inputsJson)
     {
-        string json;
+        using var result = JsonDocument.Parse(Checked("evaluate", 1, ruleVersionJson, inputsJson));
+        return Read(result.RootElement);
+    }
+
+    public IReadOnlyList<RuleEvaluation> EvaluateAll(string ruleVersionJson, IEnumerable<string> inputsJson)
+    {
+        // In parts, each in its own engine: the memory limit counts everything an engine ever allocated.
+        // The parts run side by side, at most 4, so a sign-off does not hold the database for the whole run on one core.
         try
         {
-            json = Call("evaluate", ruleVersionJson, inputsJson);
+            return [.. inputsJson.Chunk(40).AsParallel().AsOrdered().WithDegreeOfParallelism(4).SelectMany(part =>
+            {
+                using var results = JsonDocument.Parse(Checked("evaluateAll", part.Length, ruleVersionJson, $"[{string.Join(',', part)}]"));
+                return results.RootElement.EnumerateArray().Select(Read).ToList();
+            })];
+        }
+        catch (AggregateException e)
+        {
+            // Callers see the same exceptions as from a single call.
+            ExceptionDispatchInfo.Throw(e.InnerExceptions[0]);
+            throw;
+        }
+    }
+
+    private static string Checked(string function, int cases, string ruleVersionJson, string inputsJson)
+    {
+        try
+        {
+            return Call(function, cases, ruleVersionJson, inputsJson);
         }
         catch (JavaScriptException e) when (e.Message.StartsWith("Rule version fails lint", StringComparison.Ordinal))
         {
@@ -29,28 +55,27 @@ internal sealed class JintRuleEvaluator : IRuleEvaluator
         {
             throw new ArgumentException($"Rule version or inputs are not valid JSON: {e.Message}", e);
         }
-
-        using var result = JsonDocument.Parse(json);
-        var root = result.RootElement;
-        return new RuleEvaluation(
-            json,
-            root.GetProperty("suggestion").GetString()!,
-            Strings(root, "firedRules"),
-            Strings(root, "screenItems"),
-            Strings(root, "alerts"),
-            Strings(root, "missingInputs"),
-            Strings(root, "invalidInputs"));
     }
 
-    public IReadOnlyList<string> Lint(string ruleVersionJson) =>
-        JsonSerializer.Deserialize<string[]>(Call("lint", ruleVersionJson))!;
+    private static RuleEvaluation Read(JsonElement root) => new(
+        root.GetRawText(),
+        root.GetProperty("suggestion").GetString()!,
+        Strings(root, "firedRules"),
+        Strings(root, "screenItems"),
+        Strings(root, "alerts"),
+        Strings(root, "missingInputs"),
+        Strings(root, "invalidInputs"));
 
-    private static string Call(string function, params string[] arguments)
+    public IReadOnlyList<string> Lint(string ruleVersionJson) =>
+        JsonSerializer.Deserialize<string[]>(Call("lint", 1, ruleVersionJson))!;
+
+    private static string Call(string function, int cases, params string[] arguments)
     {
         // The timeout guards against a runaway rule, not speed: each call lints the whole version, and on a busy
-        // 2-core CI runner that took just over 2 s.
+        // 2-core CI runner that took just over 2 s. A part with many cases gets more time: 40 cases take 0.4 s on a free
+        // machine, and took over 10 s beside three other test hosts.
         var engine = new Engine(options => options
-            .TimeoutInterval(TimeSpan.FromSeconds(10))
+            .TimeoutInterval(TimeSpan.FromSeconds(9 + cases))
             .LimitRecursion(256)
             .LimitMemory(64 * 1024 * 1024));
         engine.Execute(JsonLogic);
