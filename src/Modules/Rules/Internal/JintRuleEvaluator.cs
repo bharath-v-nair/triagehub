@@ -16,10 +16,25 @@ internal sealed class JintRuleEvaluator : IRuleEvaluator
 
     public RuleEvaluation Evaluate(string ruleVersionJson, string inputsJson)
     {
-        string json;
+        using var result = JsonDocument.Parse(Checked("evaluate", ruleVersionJson, inputsJson));
+        return Read(result.RootElement);
+    }
+
+    public IReadOnlyList<RuleEvaluation> EvaluateAll(string ruleVersionJson, IEnumerable<string> inputsJson)
+    {
+        // In parts, each in its own engine: the memory limit counts everything an engine ever allocated.
+        return [.. inputsJson.Chunk(40).SelectMany(part =>
+        {
+            using var results = JsonDocument.Parse(Checked("evaluateAll", ruleVersionJson, $"[{string.Join(',', part)}]"));
+            return results.RootElement.EnumerateArray().Select(Read).ToList();
+        })];
+    }
+
+    private static string Checked(string function, string ruleVersionJson, string inputsJson)
+    {
         try
         {
-            json = Call("evaluate", ruleVersionJson, inputsJson);
+            return Call(function, ruleVersionJson, inputsJson);
         }
         catch (JavaScriptException e) when (e.Message.StartsWith("Rule version fails lint", StringComparison.Ordinal))
         {
@@ -29,18 +44,16 @@ internal sealed class JintRuleEvaluator : IRuleEvaluator
         {
             throw new ArgumentException($"Rule version or inputs are not valid JSON: {e.Message}", e);
         }
-
-        using var result = JsonDocument.Parse(json);
-        var root = result.RootElement;
-        return new RuleEvaluation(
-            json,
-            root.GetProperty("suggestion").GetString()!,
-            Strings(root, "firedRules"),
-            Strings(root, "screenItems"),
-            Strings(root, "alerts"),
-            Strings(root, "missingInputs"),
-            Strings(root, "invalidInputs"));
     }
+
+    private static RuleEvaluation Read(JsonElement root) => new(
+        root.GetRawText(),
+        root.GetProperty("suggestion").GetString()!,
+        Strings(root, "firedRules"),
+        Strings(root, "screenItems"),
+        Strings(root, "alerts"),
+        Strings(root, "missingInputs"),
+        Strings(root, "invalidInputs"));
 
     public IReadOnlyList<string> Lint(string ruleVersionJson) =>
         JsonSerializer.Deserialize<string[]>(Call("lint", ruleVersionJson))!;

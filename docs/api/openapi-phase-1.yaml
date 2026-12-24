@@ -1426,6 +1426,130 @@ paths:
           description: The reply to show
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /rules/versions:
+    get:
+      tags: [Rules]
+      summary: 'Rule versions and the open draft (S12, ADR 0035)'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RuleVersionList' }
+          description: Newest first
+        '403': { $ref: '#/components/responses/Problem' }
+  /rules/versions/{id}:
+    get:
+      tags: [Rules]
+      summary: 'One version or the open draft: its rules with their limits, and the golden cases it must pass'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RuleVersionDetail' }
+          description: The version
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /rules/draft:
+    post:
+      tags: [Rules]
+      summary: 'Start a draft from the newest published version; one draft is open at a time'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RuleDraftId' }
+          description: The draft
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Rules]
+      summary: 'Discard the open draft'
+      responses:
+        '204':
+          description: Discarded
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /rules/draft/rules/{ruleId}:
+    put:
+      tags: [Rules]
+      summary: 'Change the limits, the zone or the label of one rule, with a reason'
+      description: >
+        A comparison, an age band and every other part of the condition stay as they are.
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RuleEdit' }
+      responses:
+        '204':
+          description: Changed
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Rules]
+      summary: 'Put one rule back to how the version before has it'
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: string } }
+      responses:
+        '204':
+          description: Undone
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /rules/draft/cases/{caseId}:
+    put:
+      tags: [Rules]
+      summary: 'Accept what the draft gives for one golden case as its expected result, with a reason'
+      description: >
+        The server computes the result; the body carries only the reason.
+      parameters:
+        - { name: caseId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaseAcceptance' }
+      responses:
+        '204':
+          description: Accepted
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /rules/draft/submit:
+    post:
+      tags: [Rules]
+      summary: 'Lock the draft and ask for a sign-off'
+      responses:
+        '204':
+          description: Submitted
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /rules/draft/sign-off:
+    post:
+      tags: [Rules]
+      summary: 'A second person publishes the submitted draft, or returns it with a note'
+      description: >
+        Publishing needs every golden case green on the server. It changes no site: a rollout is a separate step (ADR 0007).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RuleSignOff' }
+      responses:
+        '200':
+          description: Published (a return answers 204)
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /trial/control:
     get:
       tags: [Trial]
@@ -1760,6 +1884,118 @@ components:
       properties:
         id: { type: string, format: uuid }
         status: { type: string, enum: [pending, approved, rejected, withdrawn] }
+    RuleVersionList:
+      type: object
+      required: [versions, draft, canWrite]
+      properties:
+        canWrite: { type: boolean }
+        versions:
+          type: array
+          items:
+            type: object
+            required: [id, versionNo, status, publishedAt, sitesInEffect, author, signedBy, goldenCases]
+            properties:
+              id: { type: string, format: uuid }
+              versionNo: { type: integer }
+              status: { type: string, enum: [draft, published, retired] }
+              publishedAt: { type: string, format: date-time, nullable: true }
+              sitesInEffect: { type: integer, description: Sites that suggest from this version now }
+              author: { type: string, nullable: true, description: Null for a version delivered with the software }
+              signedBy: { type: string, nullable: true }
+              goldenCases: { type: integer, nullable: true, description: Cases the server ran green at the sign-off }
+        draft:
+          type: object
+          nullable: true
+          required: [id, versionNo, basedOn, status, author, createdAt, returnNote, mine]
+          properties:
+            id: { type: string, format: uuid }
+            versionNo: { type: integer }
+            basedOn: { type: string, format: uuid }
+            status: { type: string, enum: [editing, submitted] }
+            author: { type: string }
+            createdAt: { type: string, format: date-time }
+            returnNote: { type: string, nullable: true }
+            mine: { type: boolean, description: The signed-in person wrote it }
+    RuleVersionDetail:
+      type: object
+      required: [id, versionNo, definition, rules, cases]
+      properties:
+        id: { type: string, format: uuid }
+        versionNo: { type: integer }
+        definition: { type: object, additionalProperties: true, description: The rule set as the evaluator reads it }
+        rules:
+          type: array
+          items: { $ref: '#/components/schemas/WorkbenchRule' }
+        cases:
+          type: array
+          description: Empty for version 1, which lacks inputs the cases answer
+          items: { $ref: '#/components/schemas/GoldenCase' }
+    WorkbenchRule:
+      type: object
+      required: [id, label, section, source, effect, zone, gapFill, appliesTo, limits, reason]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        section: { type: string }
+        source: { type: string }
+        effect: { type: string, enum: [zone, screen, alert] }
+        zone: { type: string, enum: [red, yellow, green], nullable: true }
+        gapFill: { type: boolean }
+        appliesTo: { type: string }
+        reason: { type: string, nullable: true, description: Why this version changed it }
+        limits:
+          type: array
+          items:
+            type: object
+            required: [index, input, operator, value]
+            properties:
+              index: { type: integer }
+              input: { type: string }
+              operator: { type: string }
+              value: { type: number }
+    GoldenCase:
+      type: object
+      required: [id, title, inputs, suggestion, firedRules, screenItems, alerts, reason]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        inputs: { type: object, additionalProperties: true }
+        suggestion: { type: string, enum: [red, yellow, green, incomplete] }
+        firedRules: { type: array, items: { type: string } }
+        screenItems: { type: array, items: { type: string }, nullable: true }
+        alerts: { type: array, items: { type: string }, nullable: true }
+        reason: { type: string, nullable: true, description: Why a version changed the expected result }
+    RuleDraftId:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    RuleEdit:
+      type: object
+      required: [reason]
+      properties:
+        limits:
+          type: array
+          items:
+            type: object
+            required: [index, value]
+            properties:
+              index: { type: integer }
+              value: { type: number, minimum: 0, maximum: 10000 }
+        zone: { type: string, enum: [red, yellow, green] }
+        label: { type: string, maxLength: 120 }
+        reason: { type: string, maxLength: 300 }
+    CaseAcceptance:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, maxLength: 300 }
+    RuleSignOff:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [publish, return] }
+        note: { type: string, maxLength: 300, nullable: true, description: Needed for a return }
     TrialControl:
       type: object
       required: [today, canChange, sites, changes]

@@ -2980,6 +2980,340 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rules/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rule versions and the open draft (S12, ADR 0035) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RuleVersionList"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One version or the open draft: its rules with their limits, and the golden cases it must pass */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The version */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RuleVersionDetail"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a draft from the newest published version; one draft is open at a time */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The draft */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RuleDraftId"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        /** Discard the open draft */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Discarded */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/draft/rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the limits, the zone or the label of one rule, with a reason
+         * @description A comparison, an age band and every other part of the condition stay as they are.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ruleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RuleEdit"];
+                };
+            };
+            responses: {
+                /** @description Changed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        /** Put one rule back to how the version before has it */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ruleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Undone */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/draft/cases/{caseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Accept what the draft gives for one golden case as its expected result, with a reason
+         * @description The server computes the result; the body carries only the reason.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CaseAcceptance"];
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/draft/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock the draft and ask for a sign-off */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Submitted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/draft/sign-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A second person publishes the submitted draft, or returns it with a note
+         * @description Publishing needs every golden case green on the server. It changes no site: a rollout is a separate step (ADR 0007).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RuleSignOff"];
+                };
+            };
+            responses: {
+                /** @description Published (a return answers 204) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trial/control": {
         parameters: {
             query?: never;
@@ -3465,6 +3799,109 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "pending" | "approved" | "rejected" | "withdrawn";
+        };
+        RuleVersionList: {
+            canWrite: boolean;
+            versions: {
+                /** Format: uuid */
+                id: string;
+                versionNo: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "retired";
+                /** Format: date-time */
+                publishedAt: string | null;
+                /** @description Sites that suggest from this version now */
+                sitesInEffect: number;
+                /** @description Null for a version delivered with the software */
+                author: string | null;
+                signedBy: string | null;
+                /** @description Cases the server ran green at the sign-off */
+                goldenCases: number | null;
+            }[];
+            draft: {
+                /** Format: uuid */
+                id: string;
+                versionNo: number;
+                /** Format: uuid */
+                basedOn: string;
+                /** @enum {string} */
+                status: "editing" | "submitted";
+                author: string;
+                /** Format: date-time */
+                createdAt: string;
+                returnNote: string | null;
+                /** @description The signed-in person wrote it */
+                mine: boolean;
+            } | null;
+        };
+        RuleVersionDetail: {
+            /** Format: uuid */
+            id: string;
+            versionNo: number;
+            /** @description The rule set as the evaluator reads it */
+            definition: {
+                [key: string]: unknown;
+            };
+            rules: components["schemas"]["WorkbenchRule"][];
+            /** @description Empty for version 1, which lacks inputs the cases answer */
+            cases: components["schemas"]["GoldenCase"][];
+        };
+        WorkbenchRule: {
+            id: string;
+            label: string;
+            section: string;
+            source: string;
+            /** @enum {string} */
+            effect: "zone" | "screen" | "alert";
+            /** @enum {string|null} */
+            zone: "red" | "yellow" | "green" | null;
+            gapFill: boolean;
+            appliesTo: string;
+            /** @description Why this version changed it */
+            reason: string | null;
+            limits: {
+                index: number;
+                input: string;
+                operator: string;
+                value: number;
+            }[];
+        };
+        GoldenCase: {
+            id: string;
+            title: string;
+            inputs: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            suggestion: "red" | "yellow" | "green" | "incomplete";
+            firedRules: string[];
+            screenItems: string[] | null;
+            alerts: string[] | null;
+            /** @description Why a version changed the expected result */
+            reason: string | null;
+        };
+        RuleDraftId: {
+            /** Format: uuid */
+            id: string;
+        };
+        RuleEdit: {
+            limits?: {
+                index: number;
+                value: number;
+            }[];
+            /** @enum {string} */
+            zone?: "red" | "yellow" | "green";
+            label?: string;
+            reason: string;
+        };
+        CaseAcceptance: {
+            reason: string;
+        };
+        RuleSignOff: {
+            /** @enum {string} */
+            decision: "publish" | "return";
+            /** @description Needed for a return */
+            note?: string | null;
         };
         TrialControl: {
             /** Format: date */

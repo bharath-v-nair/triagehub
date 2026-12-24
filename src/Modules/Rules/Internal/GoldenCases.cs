@@ -1,38 +1,36 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using TriageHub.Modules.Rules.Contracts;
 
 namespace TriageHub.Modules.Rules.Internal;
 
-internal sealed record GoldenCase(string Id, string Title, JsonObject Inputs, string Suggestion, IReadOnlyList<string> FiredRules);
+/// <param name="ScreenItems">Null when the case makes no claim about them; the same for <paramref name="Alerts"/>.</param>
+internal sealed record GoldenCase(string Id, string Title, JsonObject Inputs, string Suggestion, IReadOnlyList<string> FiredRules,
+    IReadOnlyList<string>? ScreenItems, IReadOnlyList<string>? Alerts);
 
 /// <summary>
-/// The golden cases (<c>rules/golden/v2-cases.json</c>, embedded). A case passes when the suggestion and the fired rules are
-/// the expected ones; a version's own changed expectations replace the file's (ADR 0035).
+/// The golden cases (<c>rules/golden/v2-cases.json</c>, embedded). A case passes when the suggestion, the fired rules
+/// and, where the case names them, the screening items and alerts are the expected ones; a version's own changed expectations replace the file's (ADR 0035).
 /// </summary>
 internal static class GoldenCases
 {
     private static readonly Lazy<IReadOnlyList<GoldenCase>> Cases = new(Read);
 
     public static IReadOnlyList<GoldenCase> With(IReadOnlyDictionary<string, ExpectedResult> expected) =>
-        [.. Cases.Value.Select(c => expected.TryGetValue(c.Id, out var e) ? c with { Suggestion = e.Suggestion, FiredRules = e.FiredRules } : c)];
+        [.. Cases.Value.Select(c => expected.TryGetValue(c.Id, out var e) ? c with { Suggestion = e.Suggestion, FiredRules = e.FiredRules, ScreenItems = e.ScreenItems, Alerts = e.Alerts } : c)];
 
     public static bool Passes(GoldenCase golden, RuleEvaluation result) =>
-        result.Suggestion == golden.Suggestion && result.FiredRules.ToHashSet().SetEquals(golden.FiredRules);
+        result.Suggestion == golden.Suggestion && Same(golden.FiredRules, result.FiredRules)
+        && Same(golden.ScreenItems, result.ScreenItems) && Same(golden.Alerts, result.Alerts);
 
-    /// <summary>The ids that fail. Each call lints the whole version (about 30 ms), so the cases run on every core.</summary>
+    private static bool Same(IReadOnlyList<string>? expected, IReadOnlyList<string> actual) => expected is null || actual.ToHashSet().SetEquals(expected);
+
+    /// <summary>The ids that fail.</summary>
     public static IReadOnlyList<string> Failures(IRuleEvaluator evaluator, string definition, IReadOnlyDictionary<string, ExpectedResult> expected)
     {
-        var failed = new ConcurrentBag<string>();
-        Parallel.ForEach(With(expected), golden =>
-        {
-            if (!Passes(golden, evaluator.Evaluate(definition, golden.Inputs.ToJsonString())))
-            {
-                failed.Add(golden.Id);
-            }
-        });
-        return [.. failed.Order(StringComparer.Ordinal)];
+        var cases = With(expected);
+        var results = evaluator.EvaluateAll(definition, cases.Select(c => c.Inputs.ToJsonString()));
+        return [.. cases.Zip(results).Where(p => !Passes(p.First, p.Second)).Select(p => p.First.Id)];
     }
 
     private static List<GoldenCase> Read()
@@ -52,7 +50,8 @@ internal static class GoldenCases
             }
 
             var expect = c["expect"]!;
-            return new GoldenCase((string)c["id"]!, (string)c["title"]!, inputs, (string)expect["suggestion"]!, expect["firedRules"].Deserialize<string[]>()!);
+            return new GoldenCase((string)c["id"]!, (string)c["title"]!, inputs, (string)expect["suggestion"]!, expect["firedRules"].Deserialize<string[]>()!,
+                expect["screenItems"]?.Deserialize<string[]>(), expect["alerts"]?.Deserialize<string[]>());
         })];
     }
 }

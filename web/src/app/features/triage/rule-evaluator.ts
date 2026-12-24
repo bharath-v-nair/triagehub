@@ -16,7 +16,10 @@ export interface Evaluation {
 
 interface RulesGlobal {
   jsonLogic?: unknown;
-  triageRules?: { evaluate(definitionJson: string, inputsJson: string): string };
+  triageRules?: {
+    evaluate(definitionJson: string, inputsJson: string): string;
+    evaluateAll(definitionJson: string, inputsListJson: string): string;
+  };
 }
 
 /**
@@ -47,4 +50,13 @@ export function evaluate(ruleVersion: unknown, inputs: Record<string, unknown>):
       invalidInputs: ['ruleVersion'],
     };
   }
+}
+
+/** Many inputs against one version, for the golden cases (ADR 0035). Throws when the version fails lint: no result is no pass. */
+export function evaluateAll(ruleVersion: unknown, inputs: readonly unknown[]): Evaluation[] {
+  const root = globalThis as RulesGlobal;
+  root.jsonLogic ??= jsonLogic;
+  return JSON.parse(
+    root.triageRules!.evaluateAll(JSON.stringify(ruleVersion), JSON.stringify(inputs)),
+  ) as Evaluation[];
 }

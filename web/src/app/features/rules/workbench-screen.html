@@ -1,0 +1,447 @@
+@if (list(); as l) {
+  <div class="page">
+    <section class="head" aria-labelledby="wb-title">
+      <div>
+        <p class="eyebrow">Triage rules · demo versions, not clinically approved</p>
+        <h2 id="wb-title">
+          @if (draft(); as d) {
+            Version {{ d.versionNo }}
+            {{ d.status === 'editing' ? 'is being written' : 'waits for a sign-off' }}
+          } @else {
+            Version {{ l.versions[0].versionNo }} is the newest
+          }
+        </h2>
+      </div>
+      <p class="promise">
+        <svg thIcon="info"></svg>
+        Publishing changes no hospital. Each hospital gets a version in a separate step.
+      </p>
+      @if (!draft() && l.canWrite) {
+        <button
+          type="button"
+          class="btn btn-primary"
+          [attr.aria-disabled]="busy() || null"
+          (click)="start()"
+        >
+          Start version {{ l.versions[0].versionNo + 1 }}
+        </button>
+      }
+    </section>
+
+    @if (error(); as text) {
+      <div class="alert" data-tone="warning" role="alert">
+        <svg thIcon="alert"></svg>
+        <p>{{ text }} What you see below may be old.</p>
+      </div>
+    }
+    <div id="wb-message" class="said" tabindex="-1" role="status">
+      @if (message(); as m) {
+        <div class="alert" [attr.data-tone]="m.tone">
+          <svg [thIcon]="m.tone === 'info' ? 'info' : 'alert'"></svg>
+          <p>{{ m.text }}</p>
+        </div>
+      }
+    </div>
+
+    @if (onDraft() && draft(); as d) {
+      <section class="panel" aria-label="Steps to publish">
+        <ol class="gates">
+          <li [attr.data-done]="changes().length > 0 || null">
+            <strong>Changes</strong>
+            <span
+              >{{ count(changes().length, 'rule') }} changed by
+              {{ d.mine ? 'you' : d.author }}</span
+            >
+          </li>
+          <li [attr.data-done]="green() || null">
+            <strong>Golden cases</strong>
+            <span>
+              @if (red(); as r) {
+                {{ total() - r.length }} of {{ total() }} green
+              } @else {
+                The rules cannot run
+              }
+            </span>
+          </li>
+          <li>
+            <strong>Sign-off</strong>
+            <span>{{
+              d.status === 'editing'
+                ? 'By another person, after you send it'
+                : d.mine
+                  ? 'Waiting for another person'
+                  : 'Waiting for you'
+            }}</span>
+          </li>
+        </ol>
+        @if (d.returnNote) {
+          <p class="returned"><strong>Sent back:</strong> {{ d.returnNote }}</p>
+        }
+        @if (editable()) {
+          <div class="acts">
+            <span id="wb-submit-hint" class="hint">{{
+              !changes().length
+                ? 'Change a rule first.'
+                : green()
+                  ? 'The draft locks when you send it.'
+                  : 'Every golden case must be green first.'
+            }}</span>
+            <button
+              type="button"
+              class="btn btn-outline"
+              [attr.aria-disabled]="busy() || null"
+              (click)="discard()"
+            >
+              Discard draft
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary"
+              aria-describedby="wb-submit-hint"
+              [attr.aria-disabled]="busy() || !changes().length || !green() || null"
+              (click)="submit()"
+            >
+              Send for sign-off
+            </button>
+          </div>
+        }
+        @if (signs()) {
+          <div class="acts">
+            <label class="field note">
+              <span>What must change (only to send it back)</span>
+              <input
+                class="input"
+                maxlength="300"
+                [value]="returnNote()"
+                (input)="returnNote.set(value($event))"
+              />
+            </label>
+            <button
+              type="button"
+              class="btn btn-outline"
+              [attr.aria-disabled]="busy() || !returnNote().trim() || null"
+              (click)="sign('return')"
+            >
+              Send back
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary"
+              [attr.aria-disabled]="busy() || !green() || null"
+              (click)="sign('publish')"
+            >
+              Sign and publish version {{ d.versionNo }}
+            </button>
+          </div>
+        }
+      </section>
+    }
+
+    <div class="bench">
+      <section class="panel" aria-labelledby="wb-rules">
+        <div class="panel-head">
+          <h3 id="wb-rules" class="panel-title">Rules of version {{ after()!.versionNo }}</h3>
+          <label class="find">
+            <span class="sr-only">Find a rule</span>
+            <input
+              class="input"
+              type="search"
+              placeholder="Find a rule"
+              [value]="query()"
+              (input)="query.set(value($event))"
+            />
+          </label>
+        </div>
+        <ul class="rules" tabindex="0" role="list" aria-label="Rules">
+          @for (r of rules(); track r.id) {
+            <li [attr.data-rule]="r.id" [class.changed]="changed().has(r.id)">
+              <div class="line">
+                @if (r.zone) {
+                  <th-zone-chip [zone]="r.zone" />
+                } @else {
+                  <span class="kind">{{ r.effect === 'alert' ? 'Alert' : 'Screening' }}</span>
+                }
+                <span class="name"
+                  >{{ r.label }}
+                  @if (r.gapFill) {
+                    <span class="hint">Provisional gap fill</span>
+                  }
+                </span>
+                @if (editable()) {
+                  <button
+                    type="button"
+                    class="btn quiet"
+                    [attr.data-edit]="r.id"
+                    [attr.aria-label]="'Edit ' + r.label"
+                    (click)="edit(r)"
+                  >
+                    Edit
+                  </button>
+                }
+              </div>
+              @if (rule()?.id === r.id) {
+                <form class="form" aria-labelledby="wb-form-title" (submit)="save($event)">
+                  <h4 id="wb-form-title" tabindex="-1">Change this rule</h4>
+                  @for (lim of r.limits; track lim.index) {
+                    <label class="field">
+                      <span>{{ limitName(lim) }}</span>
+                      <input
+                        class="input num"
+                        inputmode="decimal"
+                        [value]="values()[$index]"
+                        (input)="setValue($index, $event)"
+                      />
+                    </label>
+                  } @empty {
+                    <p class="hint wide">
+                      This rule has no number to change: a person ticks the finding.
+                    </p>
+                  }
+                  @if (r.effect === 'zone') {
+                    <label class="field">
+                      <span>Zone</span>
+                      <select class="input" (change)="zone.set($any(value($event)))">
+                        @for (z of ['red', 'yellow', 'green']; track z) {
+                          <option [value]="z" [selected]="z === zone()">
+                            {{ z === 'red' ? 'Red' : z === 'yellow' ? 'Yellow' : 'Green' }}
+                          </option>
+                        }
+                      </select>
+                    </label>
+                  }
+                  <label class="field wide">
+                    <span>Label, as the nurse reads it</span>
+                    <input
+                      class="input"
+                      maxlength="120"
+                      [value]="label()"
+                      (input)="label.set(value($event))"
+                    />
+                  </label>
+                  <label class="field wide">
+                    <span>Reason for the change</span>
+                    <input
+                      class="input"
+                      maxlength="300"
+                      [value]="reason()"
+                      (input)="reason.set(value($event))"
+                    />
+                  </label>
+                  <div class="acts wide">
+                    <span id="wb-missing" class="hint">{{ missing() ?? r.source }}</span>
+                    <button type="button" class="btn btn-outline" (click)="close()">Cancel</button>
+                    <button
+                      type="submit"
+                      class="btn btn-primary"
+                      aria-describedby="wb-missing"
+                      [attr.aria-disabled]="missing() || busy() ? 'true' : null"
+                    >
+                      Save in draft
+                    </button>
+                  </div>
+                </form>
+              }
+            </li>
+          } @empty {
+            <li class="empty">No rule matches “{{ query() }}”.</li>
+          }
+        </ul>
+      </section>
+
+      <div class="side">
+        <section class="panel" aria-labelledby="wb-changes">
+          <div class="panel-head">
+            <h3 id="wb-changes" class="panel-title">What changes</h3>
+            <div class="pair">
+              <label
+                >From
+                <select class="input" (change)="choose('before', $event)">
+                  @for (v of choices(); track v.id) {
+                    <option [value]="v.id" [selected]="v.id === before()!.id">{{ v.name }}</option>
+                  }
+                </select>
+              </label>
+              <label
+                >to
+                <select class="input" (change)="choose('after', $event)">
+                  @for (v of choices(); track v.id) {
+                    <option [value]="v.id" [selected]="v.id === after()!.id">{{ v.name }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+          </div>
+          <ul class="rows" data-changes>
+            @for (c of changes(); track c.id) {
+              <li>
+                <div class="line">
+                  <span class="name">{{ c.label }}</span>
+                  @if (editable()) {
+                    <button
+                      type="button"
+                      class="btn quiet"
+                      [attr.aria-label]="'Undo the change of ' + c.label"
+                      [attr.aria-disabled]="busy() || null"
+                      (click)="undo(c.id)"
+                    >
+                      Undo
+                    </button>
+                  }
+                </div>
+                @if (c.zone; as z) {
+                  <p class="fact">
+                    Zone <th-zone-chip [zone]="z.from" /> →
+                    <th-zone-chip [zone]="z.to" />
+                  </p>
+                }
+                @for (f of c.facts; track $index) {
+                  <p class="fact">
+                    {{ f.name }} <del>{{ f.from }}</del> → <ins>{{ f.to }}</ins>
+                  </p>
+                }
+                @if (c.reason) {
+                  <p class="hint">Reason: {{ c.reason }}</p>
+                }
+              </li>
+            } @empty {
+              <li class="empty">These two have the same rules.</li>
+            }
+          </ul>
+        </section>
+
+        <section class="panel" aria-labelledby="wb-cases" data-cases>
+          <div class="panel-head">
+            <h3 id="wb-cases" class="panel-title">Golden cases</h3>
+            <span class="hint">Run in this browser</span>
+          </div>
+          @if (!total()) {
+            <p class="empty">
+              Version {{ after()!.versionNo }} is older than these cases, so they do not test it.
+            </p>
+          } @else if (red(); as r) {
+            @if (r.length) {
+              <p class="sum">
+                <svg thIcon="alert"></svg>
+                {{ count(r.length, 'case') }} of {{ total() }}
+                {{ r.length === 1 ? 'gives' : 'give' }} another result than expected.
+              </p>
+              @if (editable()) {
+                <label class="field why">
+                  <span>If the new result is right, why?</span>
+                  <input
+                    class="input"
+                    maxlength="300"
+                    [value]="caseReason()"
+                    (input)="caseReason.set(value($event))"
+                  />
+                </label>
+              }
+              <ul class="rows">
+                @for (f of r; track f.id) {
+                  <li>
+                    <div class="line">
+                      <span class="name">{{ f.title }}</span>
+                      @if (editable()) {
+                        <button
+                          type="button"
+                          class="btn btn-outline"
+                          [attr.aria-label]="'Accept the new result of: ' + f.title"
+                          [attr.aria-disabled]="busy() || !caseReason().trim() || null"
+                          (click)="accept(f.id)"
+                        >
+                          Accept
+                        </button>
+                      }
+                    </div>
+                    <p class="fact">
+                      <th-zone-chip [zone]="f.expected" /> →
+                      <th-zone-chip [zone]="f.got" />
+                      @if (f.lowered) {
+                        <strong class="lower"><svg thIcon="arrowDown"></svg>Less urgent</strong>
+                      }
+                    </p>
+                    @if (f.gone.length) {
+                      <p class="hint">No longer fires: {{ names(f.gone) }}</p>
+                    }
+                    @if (f.added.length) {
+                      <p class="hint">Now fires: {{ names(f.added) }}</p>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="sum">
+                <svg thIcon="check"></svg>All {{ total() }} cases give the expected result.
+              </p>
+            }
+          } @else {
+            <p class="sum" role="alert">
+              <svg thIcon="alert"></svg>These rules cannot run, so no case counts as green.
+            </p>
+          }
+          @if (accepted().length) {
+            <h4 class="sub">Expected results this version changes on purpose</h4>
+            <ul class="rows" data-accepted>
+              @for (a of accepted(); track a.id) {
+                <li>
+                  <span class="name">{{ a.title }}</span>
+                  <p class="fact">
+                    <th-zone-chip [zone]="a.was" /> →
+                    <th-zone-chip [zone]="a.now" />
+                    @if (a.lowered) {
+                      <strong class="lower"><svg thIcon="arrowDown"></svg>Less urgent</strong>
+                    }
+                  </p>
+                  <p class="hint">Reason: {{ a.reason }}</p>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      </div>
+    </div>
+
+    <section class="panel" aria-labelledby="wb-versions">
+      <div class="panel-head">
+        <h3 id="wb-versions" class="panel-title">Versions</h3>
+        <span class="hint">A published version never changes.</span>
+      </div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Published versions">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Version</th>
+              <th scope="col">Published</th>
+              <th scope="col">Written by</th>
+              <th scope="col">Signed off by</th>
+              <th scope="col">Golden cases</th>
+              <th scope="col">Hospitals now</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (v of l.versions; track v.id) {
+              <tr>
+                <th scope="row">{{ v.versionNo }}</th>
+                <td>{{ v.publishedAt | date: 'd MMM y' : '+0530' }}</td>
+                <td>{{ v.author ?? 'Delivered with the software' }}</td>
+                <td>{{ v.signedBy ?? '–' }}</td>
+                <td class="num">{{ v.goldenCases ? v.goldenCases + ' green' : '–' }}</td>
+                <td class="num">{{ v.sitesInEffect || 'None' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+} @else if (error(); as text) {
+  <div class="page">
+    <div class="alert" data-tone="warning" role="alert">
+      <svg thIcon="alert"></svg>
+      <p>{{ text }}</p>
+    </div>
+    <button type="button" class="btn btn-outline retry" (click)="load()">Try again</button>
+  </div>
+} @else {
+  <p class="empty" role="status">Loading the rules…</p>
+}

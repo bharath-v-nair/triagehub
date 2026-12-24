@@ -47,4 +47,5 @@ internal sealed class RuleDraft
 }
 
 /// <summary>A golden case's result that a version changes on purpose, and why.</summary>
-internal sealed record ExpectedResult(string Suggestion, IReadOnlyList<string> FiredRules, string Reason);
+internal sealed record ExpectedResult(
+    string Suggestion, IReadOnlyList<string> FiredRules, IReadOnlyList<string>? ScreenItems, IReadOnlyList<string>? Alerts, string Reason);

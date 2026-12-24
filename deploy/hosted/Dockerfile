@@ -26,6 +26,7 @@ COPY rules/vendor/json-logic.js rules/vendor/
 COPY rules/src/evaluator.js rules/src/
 COPY rules/v1/rule-set.json rules/v1/
 COPY rules/v2/rule-set.json rules/v2/
+COPY rules/golden/v2-cases.json rules/golden/
 ARG TARGETARCH
 # ReadyToRun: the free instance has 0.1 CPU, so the less the JIT does at start-up the sooner a woken service answers.
 # Framework-dependent migration bundles: the runtime is already in the final image (the compose bundles are self-contained).

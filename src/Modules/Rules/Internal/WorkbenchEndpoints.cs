@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -17,7 +18,7 @@ namespace TriageHub.Modules.Rules.Internal;
 /// publish that needs every golden case green on the server and the sign-off of a second person. Publishing changes no
 /// site: a rollout is a separate step (ADR 0007).
 /// </summary>
-internal static class WorkbenchEndpoints
+internal static partial class WorkbenchEndpoints
 {
     private const string Author = "ClinicalArchitect";
     private static readonly string[] Signers = [Author, "PI"];
@@ -126,13 +127,16 @@ internal static class WorkbenchEndpoints
                 limits = RuleSetEditor.Limits(r),
                 reason = reasons.GetValueOrDefault((string)r["id"]!),
             }),
-            cases = GoldenCases.With(expected).Select(c => new
+            // Version 1 lacks inputs the cases answer, so they are no test of it.
+            cases = (id == RulesDbContext.Version1 ? [] : GoldenCases.With(expected)).Select(c => new
             {
                 id = c.Id,
                 title = c.Title,
                 inputs = c.Inputs,
                 suggestion = c.Suggestion,
                 firedRules = c.FiredRules,
+                screenItems = c.ScreenItems,
+                alerts = c.Alerts,
                 reason = expected.GetValueOrDefault(c.Id)?.Reason,
             }),
         });
@@ -200,7 +204,7 @@ internal static class WorkbenchEndpoints
             return Invalid("A change needs a reason of up to 300 characters, and a zone of Red, Yellow or Green for a zone rule");
         }
 
-        var before = Facts(rule);
+        var (before, old) = (Facts(rule), RuleSetEditor.Limits(rule));
         foreach (var limit in body.Limits ?? [])
         {
             if (limit.Value is < 0 or > 10_000 || !RuleSetEditor.SetLimit(rule, limit.Index, limit.Value))
@@ -219,9 +223,17 @@ internal static class WorkbenchEndpoints
             rule["label"] = label;
         }
 
-        if (JsonNode.DeepEquals(before, Facts(rule)))
+        var after = Facts(rule);
+        if (JsonNode.DeepEquals(before, after))
         {
             return Invalid("Nothing in the rule changed");
+        }
+
+        // The nurse reads the label, so it may not go on naming a limit that no longer holds.
+        if ((string)before["label"]! == (string)after["label"]!
+            && old.Zip(RuleSetEditor.Limits(rule)).Any(p => p.First.Value != p.Second.Value && Numbers((string)after["label"]!).Contains(p.First.Value)))
+        {
+            return Problems.Result(StatusCodes.Status400BadRequest, "label_names_old_limit", "The label still names the old limit");
         }
 
         var text = definition.ToJsonString();
@@ -232,7 +244,7 @@ internal static class WorkbenchEndpoints
 
         draft.Definition = text;
         draft.Reasons = JsonSerializer.Serialize(new Dictionary<string, string>(Reasons(draft)) { [ruleId] = reason });
-        return await SaveAsync(db, audit, new AuditEntry("rules.draft_edit", "rules.draft", draft.Id.ToString(), null, before, With(Facts(rule), ruleId)), cancel);
+        return await SaveAsync(db, audit, new AuditEntry("rules.draft_edit", "rules.draft", draft.Id.ToString(), null, before, With(after, ruleId)), cancel);
     }
 
     /// <summary>Puts one rule back to how the version before has it.</summary>
@@ -280,7 +292,8 @@ internal static class WorkbenchEndpoints
         }
 
         var result = evaluator.Evaluate(draft.Definition, golden.Inputs.ToJsonString());
-        draft.Expected = JsonSerializer.Serialize(new Dictionary<string, ExpectedResult>(expected) { [caseId] = new(result.Suggestion, result.FiredRules, reason) });
+        draft.Expected = JsonSerializer.Serialize(new Dictionary<string, ExpectedResult>(expected) { [caseId] = new(result.Suggestion, result.FiredRules,
+            golden.ScreenItems is null ? null : result.ScreenItems, golden.Alerts is null ? null : result.Alerts, reason) });
         return await SaveAsync(db, audit, new AuditEntry("rules.draft_expect", "rules.draft", draft.Id.ToString(), null,
             new JsonObject { ["case"] = caseId, ["suggestion"] = golden.Suggestion }, new JsonObject { ["case"] = caseId, ["suggestion"] = result.Suggestion }), cancel);
     }
@@ -299,7 +312,7 @@ internal static class WorkbenchEndpoints
         }
 
         (draft.Status, draft.ReturnNote) = (RuleDraft.Submitted, null);
-        return await SaveAsync(db, audit, new AuditEntry("rules.draft_submit", "rules.draft", draft.Id.ToString(), null, null, null), cancel);
+        return await SaveAsync(db, audit, null, cancel);
     }
 
     private static async Task<IResult> SignOffAsync(
@@ -325,7 +338,7 @@ internal static class WorkbenchEndpoints
         if (body.Decision == "return" && body.Note?.Trim() is { Length: > 0 and <= 300 } note)
         {
             (draft.Status, draft.ReturnNote) = (RuleDraft.Editing, note);
-            return await SaveAsync(db, audit, new AuditEntry("rules.draft_return", "rules.draft", draft.Id.ToString(), null, null, null), cancel);
+            return await SaveAsync(db, audit, null, cancel);
         }
 
         if (body.Decision != "publish")
@@ -363,7 +376,7 @@ internal static class WorkbenchEndpoints
         }
 
         draft.Status = "discarded";
-        return await SaveAsync(db, audit, new AuditEntry("rules.draft_discard", "rules.draft", draft.Id.ToString(), null, null, null), cancel);
+        return await SaveAsync(db, audit, null, cancel);
     }
 
     private static async Task<(RuleDraft? Draft, IResult? Refusal)> EditableAsync(RequestSession session, RulesDbContext db, CancellationToken cancel)
@@ -382,10 +395,10 @@ internal static class WorkbenchEndpoints
         };
     }
 
-    private static async Task<IResult> SaveAsync(RulesDbContext db, AuditWriter audit, AuditEntry entry, CancellationToken cancel)
+    private static async Task<IResult> SaveAsync(RulesDbContext db, AuditWriter audit, AuditEntry? entry, CancellationToken cancel)
     {
-        await db.SaveChangesAsync(cancel);
-        await audit.WriteAsync([entry], cancel);
+        await db.SaveChangesAsync(cancel); // a change of status is audited by the update itself
+        await audit.WriteAsync(entry is null ? [] : [entry], cancel);
         return TypedResults.NoContent();
     }
 
@@ -411,6 +424,12 @@ internal static class WorkbenchEndpoints
         facts["rule"] = ruleId;
         return facts;
     }
+
+    private static IEnumerable<decimal> Numbers(string label) =>
+        NumberPattern().Matches(label).Select(m => decimal.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture));
+
+    [GeneratedRegex(@"\d+(\.\d+)?")]
+    private static partial Regex NumberPattern();
 
     private static bool Reads(RequestSession session) => session.IsCentral && Signers.Any(session.InRole);
 
