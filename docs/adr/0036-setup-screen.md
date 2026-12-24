@@ -22,7 +22,8 @@ Staff, devices and hospital names came from a seed script, and a lost password n
 
 ## Not built
 - A person cannot change their own password; a new one comes from the admin.
-- The temperature unit per site (ADR 0019 §9) is still not a setting here; every site uses °F.
+- The temperature unit per site (ADR 0019 §9) is still a configuration value (°F unless set); the nurse can switch it on each form.
+- The server does not check that the hospital of a new role exists: sites belong to another module. The screen offers only real ones, and an account with an unknown one sees no records.
 
 ## Alternatives rejected
 - The admin types a first password: people reuse them, and the admin would know it for good.
