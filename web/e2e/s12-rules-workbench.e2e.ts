@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FakeApi, FakeHub, sessionFor, signIn } from './fake-api';
 import { smallText } from './text-size';
+import { setDark } from './theme';
 
 /** S12 rules workbench (ADR 0035), on the real rule set and the real golden cases. */
 const file = (path: string) =>
@@ -220,7 +221,7 @@ test('without a draft the architect starts one; versions show who signed and whe
   await page.getByRole('button', { name: 'Start version 3' }).click();
   await expect(page.getByText('Draft started.')).toBeVisible();
   expect(await smallText(page.locator('th-workbench-screen'))).toEqual([]);
-  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await setDark(page);
   expect(await axe(page)).toEqual([]);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(over).toBeLessThanOrEqual(0);

@@ -3,6 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { ago, startClock } from './clock';
 import { FakeApi, FakeHub, TEST_PIN, sessionFor, signIn } from './fake-api';
 import { smallText } from './text-size';
+import { setDark } from './theme';
 
 /** S23 shift handover (ADR 0044): the sheet, sentences that a person ticks, approval, and a record that changed meanwhile. */
 test.beforeEach(({ page }) => startClock(page));
@@ -390,16 +391,19 @@ test('a run that failed can be asked again, and an unticked edit is not lost', a
 test('no accessibility violation, no small text, no sideways scroll', async ({ page }) => {
   await open(page);
   const check = async () => {
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    const found = violations.flatMap((v) =>
-      v.nodes
-        .map((n) => `${v.id}: ${n.target.join(' ')}`)
-        // The top bar's person button is the known exception of a11y.e2e.ts.
-        .filter((t) => !/^label-content-name-mismatch: .*data-testid="person"/.test(t)),
-    );
-    expect(found).toEqual([]);
+    for (const dark of [true, false]) {
+      await setDark(page, dark);
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      const found = violations.flatMap((v) =>
+        v.nodes
+          .map((n) => `${v.id}: ${n.target.join(' ')}`)
+          // The top bar's person button is the known exception of a11y.e2e.ts.
+          .filter((t) => !/^label-content-name-mismatch: .*data-testid="person"/.test(t)),
+      );
+      expect(found).toEqual([]);
+    }
     expect(await smallText(page.locator('th-handover-screen'))).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,

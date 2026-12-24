@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type Page, expect, test } from '@playwright/test';
 import { openResearch, query } from './research-data';
+import { setDark } from './theme';
 
 /** S14 (ADR 0033): from a number to a record, a question, an answer and a closed query. Made-up counts, no patient. */
 
@@ -16,8 +17,7 @@ const noSeriousIssue = async (page: Page) => {
 
 for (const theme of ['light', 'dark'] as const) {
   test(`both screens pass axe, ${theme}`, async ({ page, browser }) => {
-    const dark = (p: Page) =>
-      p.evaluate((on) => document.documentElement.classList.toggle('dark', on), theme === 'dark');
+    const dark = (p: Page) => setDark(p, theme === 'dark');
     await openResearch(
       page,
       'Analyst',
