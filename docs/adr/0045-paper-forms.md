@@ -21,7 +21,7 @@ In the study each hospital first triages on paper, then switches to TriageHub. T
 
 ## Consequences
 - A second reading may show a day outside the paper period, and a recorded switch may move the period later. The form is kept and marked; the research copy leaves it out.
-- Rule version 2 asks about the cervical spine, and the paper has no box for "no". A calm form is then "incomplete", not Green. The missing answers are stored, so an analysis can tell.
+- Rule version 2 asks about the cervical spine, and the paper has no box for "no". A calm form is then "incomplete", not Green. The same holds for a woman of childbearing age in every version: the paper has no box for "not pregnant". The missing answers are stored, so an analysis can tell.
 - The check for equal content can tell that a hidden first entry has the same values. It does not name the waiting form, and each refusal is in the audit log.
 - Visits of one person on paper cannot be linked: each form is its own person. The number of people in a freeze is then too high, and the rule that hides small groups can count one patient more than once.
 - The G.O. form has one examination, so re-triage on time is unknown on paper, not zero.
