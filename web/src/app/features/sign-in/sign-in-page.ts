@@ -8,6 +8,7 @@ import { DemoInfoService, demoStartFor } from '../../core/session/demo-info';
 import { deviceLabel, homeFor } from '../../core/session/roles';
 import { SessionService } from '../../core/session/session.service';
 import { EdPulse, type PulseCounts, pulseCounts } from '../../ui/ed-pulse';
+import { DeviceCode } from './device-code';
 import { SignInForm } from './sign-in-form';
 
 /** How often the pulse asks again: slow and calm, it is context, not a monitor. */
@@ -21,7 +22,7 @@ const ED_DEVICES = ['tablet', 'desk', 'workstation'];
  */
 @Component({
   selector: 'th-sign-in-page',
-  imports: [SignInForm, EdPulse],
+  imports: [SignInForm, DeviceCode, EdPulse],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="split">
@@ -54,7 +55,11 @@ const ED_DEVICES = ['tablet', 'desk', 'workstation'];
         </p>
       </header>
       <main class="main">
-        <th-sign-in-form (signedIn)="go($event)" />
+        @if (unknownDevice()) {
+          <th-device-code (connected)="deviceConnected()" />
+        } @else {
+          <th-sign-in-form (signedIn)="go($event)" />
+        }
       </main>
     </div>
   `,
@@ -144,6 +149,7 @@ export class SignInPage {
   readonly #document = inject(DOCUMENT);
   protected readonly pulse = signal<PulseCounts | null>(null);
   protected readonly device = signal('');
+  protected readonly unknownDevice = this.#session.unknownDevice;
   #unavailable = false;
 
   constructor() {
@@ -168,6 +174,11 @@ export class SignInPage {
       gone = true;
       clearInterval(timer);
     });
+  }
+
+  /** The server knows this browser now, so the next check answers 'nobody signed in' and the sign-in form shows. */
+  protected deviceConnected(): void {
+    void this.#session.refresh();
   }
 
   protected go(session: Session): void {

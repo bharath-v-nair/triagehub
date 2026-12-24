@@ -25,6 +25,9 @@ export class SessionService {
   readonly session = signal<Session | null>(null);
   /** Known once the server answered, even with nobody signed in: a 401 from a registered device names its kind. */
   readonly #signedOutKind = signal<string | null>(null);
+  readonly #unknownDevice = signal(false);
+  /** The server answered that this browser is not a registered device: only an admin's code helps, not a password. */
+  readonly unknownDevice = this.#unknownDevice.asReadonly();
   readonly deviceKind = computed(() => this.session()?.deviceKind ?? this.#signedOutKind());
   readonly staffId = computed(() => this.session()?.staffId ?? null);
   readonly mode = computed(() => (this.staffId() ? 'live' : 'tour'));
@@ -64,6 +67,7 @@ export class SessionService {
   async #refresh(): Promise<void> {
     try {
       const fresh = await firstValueFrom(this.#http.get<Session>(`${API_BASE}/session`));
+      this.#unknownDevice.set(false);
       this.session.set(fresh);
       await this.#db.setMeta(CACHE_KEY, fresh);
       // A sign-in this app did not see (the Development sign-in page) still belongs on the lock screen, or a lock
@@ -73,7 +77,11 @@ export class SessionService {
         await this.#db.setMeta(ROSTER_KEY, [...roster, { session: fresh, signedInAt: Date.now() }]);
     } catch (e) {
       if (e instanceof HttpErrorResponse && e.status === 401) {
-        this.#signedOutKind.set((e.error as { deviceKind?: string } | null)?.deviceKind ?? null);
+        const problem = e.error as { deviceKind?: string; code?: string } | null;
+        this.#signedOutKind.set(problem?.deviceKind ?? null);
+        this.#unknownDevice.set(
+          problem?.code === 'device_required' || problem?.code === 'device_revoked',
+        );
         this.session.set(null);
         await this.#db.meta.delete(CACHE_KEY);
       }

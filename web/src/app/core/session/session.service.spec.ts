@@ -67,4 +67,19 @@ describe('SessionService.refresh', () => {
     expect(roster).toHaveLength(1);
     expect(roster[0].signedInAt).toBe(1000);
   });
+
+  it.each([
+    ['device_required', true],
+    ['device_revoked', true],
+    ['session_required', false],
+  ])('a 401 with %s: the device is unknown = %s', async (code, unknown) => {
+    const { service, http } = setup();
+    const done = service.refresh();
+    (await vi.waitFor(() => http.expectOne((r) => r.url.endsWith('/session')))).flush(
+      { code },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+    await done;
+    expect(service.unknownDevice()).toBe(unknown);
+  });
 });
