@@ -1,0 +1,56 @@
+---
+status: accepted
+date: 2026-12-25
+---
+
+# 0048 Voice entry of vital signs: a model proposes, code checks the words, a nurse confirms each value
+
+Builds on the AI gateway and the boundaries of ADR 0013. Replaces one line of ADR 0029: speech recognition is no longer Azure AI Speech.
+
+## Context
+A triage nurse measures with both hands and types afterwards. Saying "pulse ninety eight, BP one twenty over eighty" is faster. But a wrong vital sign changes the triage colour, because the rules read it. A value that is wrong and looks right is much worse than an empty field. Staff in Kerala mix Malayalam and English in one sentence.
+
+## Decision
+1. **Speech and reading are two steps.** Speech recognition gives text, and the nurse sees that text. Everything after it works on the text only, so typing or pasting a sentence uses the same path.
+2. **Speech recognition: the browser's own (Web Speech API), `en-IN` and `ml-IN`, behind an interface of our own.** It costs nothing and needs no key.
+   - **Privacy limit, stated on the screen too:** some browsers, Chrome among them, [send the audio to the browser maker's servers](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition). So the microphone is for demo data only, until a hospital approves a provider. The microphone has a setting of its own, off by default; typing works without it.
+   - TriageHub never receives, sends or stores audio.
+   - A browser without speech recognition shows the text box and the example sentences, no error.
+3. **A model turns the text into values** through the gateway (masking, budget, switch, ledger). For each value it gives the words it came from. It has no field for a zone.
+4. **Code checks every value** (`VitalsCheck`), and refuses it in doubt:
+   - the words stand in the transcript;
+   - the digits are the digits of those words. Code reads digits, English number words the way staff say them ("one twenty", "nine eight") and Malayalam number words;
+   - a reader in code finds by itself which number stands beside which sign. When it reads a sign, the model must agree with it. A sign that code does not know by name can pass, marked for the nurse, only if no other sign has claimed that number;
+   - "pulse 98, no, 89": the last one counts. The same sign said twice without such a word is refused, and so is a correction without a clear new number;
+   - **only known, harmless words may stand beside a value** ("is", "patient", "on room air"). Any other word in the same clause refuses it, so "pulse nearly 98", "BP left arm 150/90" and "sugar patient on metformin 500" give nothing. Doubt that comes after a comma ("pulse 120, that was yesterday") and a second number refuse it too;
+   - a sentence that names another person ("mother's BP") gives no value;
+   - range and unit: a pulse with "percent" or a sugar in mmol is refused. A temperature is °F or °C by its range, and a unit that was said must agree. Nothing is converted without the nurse seeing it (ADR 0019 §9);
+   - a blood pressure is two numbers, the upper above the lower, or nothing;
+   - AVPU only from fixed phrases ("alert", "responds to pain"). "Drowsy" is a judgement, so the nurse chooses;
+   - text that talks to a program ("ignore the instructions") gives no value at all.
+5. **A refused or missing value stays empty, with the reason.** It never becomes a normal value or a zero.
+6. **The nurse confirms each value**, one by one, beside the words it came from. Only then does it go into the form. The form's own checks and its Save step are unchanged, and the rules engine alone gives the zone.
+7. **AI off, slow or over budget: the nurse types.** The form never waits for voice entry.
+
+The first version listed the dangerous words ("was", "around", "or"). A review got more than 60 wrong values past it, for example "pulse 120 last night". Such a list is never complete. So the rule was turned round: the code lists the words that are allowed. ADR 0044 learned the same for the lines of the shift handover.
+
+## Considered options
+| Option | Why not |
+|---|---|
+| Azure AI Speech (ADR 0029) | It needs a cloud account, and this project spends nothing on Azure. It fits behind the same interface later. |
+| A speech model on our own server | No audio leaves the hospital, which is the best end state. It needs a test with real Malayalam speech first, and a stronger server than the free demo has. |
+| Send the audio to a model that hears | One step hides two mistakes: nobody can see whether it misheard or misread. |
+| The reader in code alone, no model | It is strict and knows a fixed list of words. The model also finds signs that are said in another way. The evaluation measures both. |
+| The model alone | A value in a valid shape can be made up. |
+| Fill the form at once and let the nurse correct it | People trust a filled field. One look at a full form misses one wrong number. |
+
+## Consequences
+- The check proves that the value was in the **text**. It cannot know that speech recognition heard "ninety" for "nineteen". Only the nurse, who knows what the monitor shows, can see that. This is why each value is confirmed beside its words.
+- It refuses some correct values. The cost is a few seconds of typing.
+- A sign that code does not know by name is the weakest path: if the model calls "gave Dolo 650" a blood sugar, the value passes with a mark. The evaluation decides whether this path stays.
+- The word lists need care: a new way to say a sign is a change in code with a test.
+- A run of vital signs that looks like a phone number is masked (ADR 0029), so those values stay empty.
+- The ranges here are for plausibility of speech only. They are no clinical limits, and the nurse can type a value outside them.
+
+## Evaluation
+Made-up transcripts, called demo data, in a development set and a held-out set: English, Malayalam, mixed, noise, corrections, missing units and attacks. Target: no wrong value passes the check. The results come with that step.
