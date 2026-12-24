@@ -85,6 +85,20 @@ public sealed class EhealthStandInTests(SessionEnvironment env) : IClassFixture<
         Assert.Equal($"http://localhost:8090/patients/{uhid}", previous.GetProperty("ehealthLink").GetString());
     }
 
+    [Fact]
+    public void The_stand_in_keeps_only_the_newest_summaries()
+    {
+        var state = new StandInState();
+        for (var i = 1; i <= StandInState.MaxReceived + 5; i++)
+        {
+            state.Receive($"summary-{i}", "SYN-KL-0007", [], DateTimeOffset.UnixEpoch);
+        }
+
+        Assert.True(StandInState.MaxReceived <= 100, "The page shows them all and the hosted demo gives it 48 MB: run the cold-start test before you raise this.");
+        Assert.Equal(StandInState.MaxReceived, state.Received.Count);
+        Assert.Equal($"summary-{StandInState.MaxReceived + 5}", state.Received[0].SummaryId);
+    }
+
     private async Task<(Browser Browser, Guid Staff)> DoctorOnAsync(ApiFactory api)
     {
         var (browser, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "desk", api);
