@@ -12,7 +12,7 @@ The link goes on a resume and to interviewers, who will not ask for a password. 
 
 ## Decision
 1. **Open, synthetic only.** No password on the site. Nothing real can be in it: the data is generated, and no feature takes a real patient.
-2. **One setting turns the demo page on: `Demo:Enabled`** (default false; `start.sh` sets it). It maps `/api/v1/try` (the page: banner "Demo · synthetic patients", six buttons), `/try/info`, `/try/device`, `/try/session`. Off: those routes do not exist (404). It is separate from `Demo:Mode` (ADR 0009, a role switcher that offers Admin), which stays off.
+2. **One setting turns the demo page on: `Demo:Enabled`** (default false; `start.sh` sets it). It maps `/api/v1/try` (the page: banner "Demo · synthetic patients", seven buttons), `/try/info`, `/try/device`, `/try/session`. Off: those routes do not exist (404). It is separate from `Demo:Mode` (ADR 0009, a role switcher that offers Admin), which stays off.
 3. **Offered roles: Desk, Nurse, Doctor, Coordinator, wall board, waiting-room TV.** Site S01 only for staff devices. No Admin, no hospital manager. One PIN for all synthetic staff. The Coordinator (a central role) has no PIN; when it locks, tap Coordinator again.
 4. **The hosted container runs as Production.** The `/api/v1/dev` routes (Development only) are absent. `dev-logins.sql` is not loaded, and `scrub.sql` removes anything an older image loaded.
 5. **Input guard (`Demo:Enabled` only).** Anyone can type, and text shows on boards and the waiting-room TV. A written JSON request is refused (422) if any string is over 120 characters or holds `<`, `>` or a control character, and (413) above 16 KB. Not a profanity filter: short rude words pass. A patient leaves the boards after 24 hours (ADR 0024).

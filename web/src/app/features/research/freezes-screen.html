@@ -1,0 +1,192 @@
+<div class="bar">
+  @if (!writing()) {
+    <button
+      type="button"
+      class="btn btn-primary"
+      data-new
+      [attr.aria-disabled]="!lastDay() || null"
+      (click)="lastDay() && write()"
+    >
+      <svg thIcon="lock"></svg>New freeze
+    </button>
+  }
+  <p class="done" role="status">{{ done() }}</p>
+  @if (refreshedAt(); as at) {
+    <p class="hint" data-as-of>Study data as of {{ dayTime(at) }}</p>
+  } @else if (freezes()) {
+    <p class="hint">No study data yet. Refresh it in Data checks first.</p>
+  }
+</div>
+
+@if (problem(); as text) {
+  <div class="alert" data-tone="warning" role="alert">
+    <svg thIcon="alert"></svg>
+    <p>{{ text }}</p>
+  </div>
+}
+
+@if (writing()) {
+  <form class="panel new" aria-labelledby="fz-new" (submit)="lock($event)">
+    <div class="panel-head">
+      <h2 id="fz-new" class="panel-title">New freeze</h2>
+    </div>
+    <div class="fields">
+      <div class="field grow">
+        <label for="fz-label">Name</label>
+        <input
+          id="fz-label"
+          class="input"
+          maxlength="100"
+          autocomplete="off"
+          [value]="label()"
+          (input)="label.set(value($event))"
+        />
+      </div>
+      <div class="field">
+        <label for="fz-day">Last day of arrivals</label>
+        <input
+          id="fz-day"
+          class="input"
+          type="date"
+          [max]="lastDay()"
+          [value]="cutoff()"
+          (input)="cutoff.set(value($event))"
+        />
+      </div>
+      @if (freezes()?.length) {
+        <div class="field">
+          <label for="fz-replaces">Replaces</label>
+          <select id="fz-replaces" class="input" (change)="replaces.set(value($event))">
+            <option value="">No earlier freeze</option>
+            @for (f of freezes(); track f.id) {
+              <option [value]="f.id">{{ f.number }} · {{ f.label }}</option>
+            }
+          </select>
+        </div>
+      }
+    </div>
+    <div class="last">
+      <p>
+        <b>A freeze cannot be changed or deleted.</b>
+        @if (openQueries(); as n) {
+          {{ n }} data {{ n === 1 ? 'query is' : 'queries are' }} not closed (all days).
+        }
+      </p>
+      <button
+        type="button"
+        class="btn btn-outline"
+        [attr.aria-disabled]="busy() === 'new' || null"
+        (click)="cancel()"
+      >
+        Cancel
+      </button>
+      <button
+        type="submit"
+        class="btn btn-primary"
+        [disabled]="busy() || !label().trim() || !cutoff()"
+      >
+        {{ busy() === 'new' ? 'Locking…' : 'Lock the data' }}
+      </button>
+    </div>
+  </form>
+}
+
+@if (freezes(); as all) {
+  @for (f of all; track f.id) {
+    <details class="panel freeze" [attr.data-freeze]="f.number" [open]="$first">
+      <summary>
+        <svg thIcon="chevron"></svg>
+        <span class="number num">{{ f.number }}</span>
+        <span class="what">
+          <h2 class="panel-title">{{ f.label }}</h2>
+          <span class="hint">
+            Arrivals up to {{ longDay(f.cutoff) }}
+            @if (f.replaces) {
+              · replaces {{ f.replaces }}
+            }
+          </span>
+        </span>
+        @if (replacedBy().get(f.number); as next) {
+          <span class="old">Replaced by {{ next }}</span>
+        }
+        <span class="fact"
+          ><b class="num">{{ count(f.visits) }}</b> visits</span
+        >
+        <span class="fact"
+          ><b class="num">{{ f.openQueries }}</b> open
+          {{ f.openQueries === 1 ? 'query' : 'queries' }}</span
+        >
+        <span class="fact when">Locked {{ dayTime(f.createdAt) }}</span>
+      </summary>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">File</th>
+              <th scope="col" class="n">Rows</th>
+              <th scope="col" class="n">Size</th>
+              <th scope="col">SHA-256</th>
+              <td></td>
+            </tr>
+          </thead>
+          <tbody>
+            @for (file of f.files; track file.name) {
+              <tr>
+                <th scope="row">
+                  {{ file.name }}
+                  <span class="hint">{{ about[file.name] }}</span>
+                </th>
+                <td class="n">{{ file.rows === null ? '' : count(file.rows) }}</td>
+                <td class="n">{{ fileSize(file.bytes) }}</td>
+                <td class="hash">{{ file.sha256 }}</td>
+                <td>
+                  <button
+                    type="button"
+                    class="btn btn-outline"
+                    [attr.aria-label]="'Download ' + file.name + ' of freeze ' + f.number"
+                    [attr.aria-disabled]="busy() ? true : null"
+                    (click)="download(f, file.name)"
+                  >
+                    {{ busy() === f.id + file.name ? 'Checking…' : 'Download' }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </details>
+  } @empty {
+    <p class="hint">No freeze yet. The first one locks the study data for an analysis.</p>
+  }
+
+  @if (log().length) {
+    <section class="panel" aria-labelledby="fz-log">
+      <div class="panel-head">
+        <h2 id="fz-log" class="panel-title">Downloads</h2>
+      </div>
+      <div class="scroll log">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">When</th>
+              <th scope="col">Who</th>
+              <th scope="col">File</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of log(); track $index) {
+              <tr>
+                <td class="num">{{ dayTime(d.at) }}</td>
+                <td>{{ d.person }}</td>
+                <td>{{ d.file }} of freeze {{ d.freeze }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+} @else if (!problem()) {
+  <p class="hint">Loading…</p>
+}

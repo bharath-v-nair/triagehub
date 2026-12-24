@@ -37,7 +37,7 @@ Never paste a password or connection string into a chat: it goes only into the p
 7. Click **Deploy Blueprint**. The first build takes ~15–20 minutes (it builds the app and the API).
 8. When the service shows **Live**, click it; its address is at the top, e.g. `https://triagehub-demo.onrender.com`
    (Render adds letters if the name is taken). Send that address to the build session, not the password.
-9. Open the address + `/api/v1/try`: the demo sign-in page (banner "Demo · synthetic patients", six buttons). There is no password:
+9. Open the address + `/api/v1/try`: the demo sign-in page (banner "Demo · synthetic patients", seven buttons). There is no password:
    every patient is made up. (To shut the site behind one shared password again, add the variable `DEMO_GATE_PASSWORD` under **Environment**; user name `demo`.)
 10. Check the free hours: workspace menu (top left) → **Billing** → the **Free instance hours** line. If his other free
    service (AIPhysioTracker) is kept awake by its own pinger, both share the 750 hours: pause that pinger until December.

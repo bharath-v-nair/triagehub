@@ -57,14 +57,14 @@ ok "app shell and $bundle"
 curl -sf "$base/ehealth/" | grep -q 'href="/ehealth/' || fail "/ehealth/ page missing or links not rewritten"
 ok "eHealth stand-in"
 
-# 4. The demo sign-in page (banner, six buttons), the dev routes absent, then sign in as the S01 doctor through the page's
+# 4. The demo sign-in page (banner, seven buttons), the dev routes absent, then sign in as the S01 doctor through the page's
 # routes (double-submit XSRF cookie first) and read the board.
 curl -sf "$base/api/v1/try" > /tmp/smoke-try.$$ || fail "the demo sign-in page is not served (Demo__Enabled?)"
 grep -q 'Demo · synthetic patients' /tmp/smoke-try.$$ || fail "the demo sign-in page has no banner"
-[[ "$(grep -c 'data-screen=' /tmp/smoke-try.$$)" == "6" ]] || fail "the demo sign-in page does not have six buttons"
+[[ "$(grep -c 'data-screen=' /tmp/smoke-try.$$)" == "7" ]] || fail "the demo sign-in page does not have seven buttons"
 rm -f /tmp/smoke-try.$$
 [[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/dev")" == "404" ]] || fail "the dev sign-in answers on the hosted demo"
-ok "demo sign-in page: banner, six buttons; dev routes absent"
+ok "demo sign-in page: banner, seven buttons; dev routes absent"
 curl -s -c "$jar" -b "$jar" -o /dev/null -X POST -H 'Content-Type: application/json' -d '{}' "$base/api/v1/try/device" || true
 xsrf="$(awk '$6 == "__Host-th_xsrf" { print $7 }' "$jar")"
 [[ -n "$xsrf" ]] || fail "no XSRF cookie"

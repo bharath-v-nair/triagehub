@@ -21,7 +21,7 @@ internal static class HostedDemoEndpoints
 {
     public const string StartPage = "/api/v1/try";
 
-    private static readonly string[] Roles = ["DEO", "Nurse", "Doctor", "Coordinator"];
+    private static readonly string[] Roles = ["DEO", "Nurse", "Doctor", "Coordinator", "Analyst"];
 
     public static void Map(IEndpointRouteBuilder api)
     {
@@ -78,10 +78,11 @@ internal static class HostedDemoEndpoints
             <button type="button" class="screen" aria-describedby="who-nurse" data-screen="nurse" data-device="tablet" data-role="Nurse"><span class="what">Nurse</span><span class="who" id="who-nurse">Records vital signs and gets the zone: Red, Yellow or Green.</span></button>
             <button type="button" class="screen" aria-describedby="who-doctor" data-screen="doctor" data-device="laptop" data-role="Doctor"><span class="what">Doctor</span><span class="who" id="who-doctor">Works through the zone board, most urgent first.</span></button>
             <button type="button" class="screen" aria-describedby="who-coordinator" data-screen="coordinator" data-device="laptop" data-role="Coordinator"><span class="what">Coordinator</span><span class="who" id="who-coordinator">Compares all seven hospitals of the trial.</span></button>
+            <button type="button" class="screen" aria-describedby="who-analyst" data-screen="analyst" data-device="laptop" data-role="Analyst"><span class="what">Data analyst</span><span class="who" id="who-analyst">Checks the study data, asks the hospitals, locks the files for analysis.</span></button>
             <button type="button" class="screen" aria-describedby="who-wall" data-screen="wall" data-device="wall_board" data-role=""><span class="what">Wall board</span><span class="who" id="who-wall">The staff TV: every zone's queue and waits. No names.</span></button>
             <button type="button" class="screen" aria-describedby="who-tv" data-screen="tv" data-device="display" data-role=""><span class="what">TV</span><span class="who" id="who-tv">The waiting-room TV: which token is called.</span></button>
           </div>
-          <p class="note">One browser window is one device: a new tap replaces the screen before. When a screen locks, the PIN is <span class="pin">{{DevEndpoints.DevPin}}</span> (the same for every demo user; the Coordinator has none: if it locks, tap Coordinator again). The first tap can take a minute while the free server wakes up.</p>
+          <p class="note">One browser window is one device: a new tap replaces the screen before. When a screen locks, the PIN is <span class="pin">{{DevEndpoints.DevPin}}</span> (the same for every demo user; the Coordinator and the Data analyst have none: if the screen locks, tap the role again). The first tap can take a minute while the free server wakes up.</p>
         </main>
         <script>
           const status = document.getElementById('status');
