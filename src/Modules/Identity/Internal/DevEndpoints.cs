@@ -45,6 +45,8 @@ internal static class DevEndpoints
         // Central: no TOTP here (Development only, like the missing password); a locked screen resumes with the dev password.
         ["Admin"] = "central.admin",
         ["Coordinator"] = "central.coordinator",
+        ["Analyst"] = "central.analyst",
+        ["Biostatistician"] = "central.biostatistician",
     };
 
     public static bool Enabled(IHostEnvironment environment, IConfiguration configuration) =>
@@ -233,13 +235,14 @@ internal static class DevEndpoints
           <h2>At the trial office</h2>
           <div class="screens">
             <button type="button" class="screen" aria-label="Seven-site overview (laptop)" aria-describedby="who-overview" data-screen="overview" data-device="laptop" data-role="Coordinator"><svg aria-hidden="true"><use href="#i-grid"/></svg><span class="what">Seven-site overview</span><span class="who" id="who-overview">The trial coordinator compares all seven hospitals.</span><span class="kind">Laptop</span></button>
+            <button type="button" class="screen" aria-label="Study data (laptop)" aria-describedby="who-analyst" data-screen="study-data" data-device="laptop" data-role="Analyst"><svg aria-hidden="true"><use href="#i-laptop"/></svg><span class="what">Study data</span><span class="who" id="who-analyst">The data analyst checks the data, asks the hospitals and locks the files.</span><span class="kind">Laptop</span></button>
           </div>
 
           <section class="note" aria-labelledby="one-device">
             <h2 id="one-device">One browser window is one device</h2>
             <p>Opening another screen in this window replaces the one before. To see every screen side by side, each in its own window, run this in the project folder on the Mac:</p>
             <div class="cmd"><code id="cmd">deploy/demo/open-ed.sh --all</code><button type="button" class="small" id="copy">Copy</button></div>
-            <p>When a screen locks, unlock it with the PIN <span class="pin">{{DevPin}}</span>. The coordinator's laptop asks for the password <strong>dev-only-pass</strong> instead.</p>
+            <p>When a screen locks, unlock it with the PIN <span class="pin">{{DevPin}}</span>. A laptop at the trial office asks for the password <strong>dev-only-pass</strong> instead.</p>
           </section>
 
           <details>
@@ -262,8 +265,10 @@ internal static class DevEndpoints
               <button type="button" class="small" data-role="HospitalManager">Manager</button>
               <button type="button" class="small" data-role="Admin">Admin (live ops)</button>
               <button type="button" class="small" data-role="Coordinator">Coordinator</button>
+              <button type="button" class="small" data-role="Analyst">Data analyst</button>
+              <button type="button" class="small" data-role="Biostatistician">Biostatistician</button>
             </div>
-            <p>Admin and Coordinator are central roles: use a Laptop browser; the lock screen asks for the password <strong>dev-only-pass</strong>.</p>
+            <p>Admin, Coordinator, Data analyst and Biostatistician are central roles: use a Laptop browser; the lock screen asks for the password <strong>dev-only-pass</strong>.</p>
           </details>
           <p><a href="/signin?manual=1">Use the real sign-in screen instead</a> (user name, password and PIN).</p>
         </main>
