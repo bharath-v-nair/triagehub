@@ -8,7 +8,7 @@ What we do so that a known hole in a library, a base image or a header does not 
 |---|---|---|---|
 | Dependabot updates | `.github/dependabot.yml` | NuGet (`Directory.Packages.props`), npm (`web`, `rules`, `design`, `tests/slip`), Docker base images (5 Dockerfiles) and `compose.yaml` images, GitHub Actions | Out-of-date packages. Weekly, minor and patch grouped, 1 to 3 open PRs per ecosystem. |
 | Dependabot alerts and security updates | repo Settings | Every dependency the manifests name | A package with a published advisory. Opens a PR at once, ignoring the schedule. |
-| `dotnet list package --vulnerable`, `npm audit --audit-level=high` | `.github/workflows/ci.yml` (`checks`) | Resolved packages | High or Critical advisory: the build fails. |
+| `dotnet list package --vulnerable`, `npm audit --audit-level=high` | `.github/workflows/ci.yml` (`dotnet`, `web`, `design`; `checks` needs them all) | Resolved packages | High or Critical advisory: the build fails. |
 | CodeQL | `.github/workflows/codeql.yml` | Our own C# and JavaScript/TypeScript source | Bugs in our code: injection, unsafe deserialisation, path traversal. Push to main, PRs, weekly. |
 | Trivy image scan | `.github/workflows/supply-chain.yml` (`image-scan`) | The built hosted image (OS packages, .NET runtime, node modules) | CVEs in what we ship, including the base image. Fails on CRITICAL with a fix available. HIGH and unfixed items go to the report only. |
 | SBOM | `.github/workflows/supply-chain.yml` (`sbom`) | .NET solution and the web app | Nothing by itself. It is the parts list (CycloneDX JSON), kept as the `sbom` artefact, so "are we affected by package X?" is a search, not an investigation. |
