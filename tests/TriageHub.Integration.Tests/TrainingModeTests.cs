@@ -159,7 +159,7 @@ public sealed class TrainingModeTests(SessionEnvironment env) : IClassFixture<Se
     [InlineData("central", "ClinicalArchitect", "/overview/triagers")]
     [InlineData("central", "Analyst", "/research/copy")]
     [InlineData("central", "Analyst", "/research/quality")]
-    [InlineData("central", "Analyst", "/research/quality/findings")]
+    [InlineData("central", "Analyst", "/research/quality/findings?check=duplicate_registration")]
     public async Task Practice_changes_nothing_in(string who, string kind, string path)
     {
         var nurse = await StaffAsync("Nurse");
@@ -216,6 +216,7 @@ public sealed class TrainingModeTests(SessionEnvironment env) : IClassFixture<Se
         var tables = (await env.ScalarAsync("""
             select string_agg(schemaname || '.' || tablename, ',') from pg_tables
              where schemaname not in ('pg_catalog', 'information_schema') and tablename <> '__EFMigrationsHistory'
+               and not exists (select from pg_inherits where inhrelid = format('%I.%I', schemaname, tablename)::regclass) -- a partition counts with its table
             """)).Split(',');
         var counts = new Dictionary<string, string>();
         foreach (var table in tables)
