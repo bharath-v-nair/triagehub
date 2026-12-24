@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Page, expect, test } from '@playwright/test';
 import { FakeApi, FakeHub, sessionFor, signIn } from './fake-api';
 import { smallText } from './text-size';
+import { setDark } from './theme';
 
 /** S18 setup (ADR 0036): people, devices and hospitals, for the central admin. */
 const site = (n: number) => `01930000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -209,7 +210,7 @@ for (const tab of ['People', 'Devices', 'Hospitals'])
     await open(page);
     await page.getByRole('button', { name: tab, exact: true }).click();
     for (const dark of [false, true]) {
-      await page.evaluate((d) => document.documentElement.classList.toggle('dark', d), dark);
+      await setDark(page, dark);
       expect(await axe(page)).toEqual([]);
     }
     expect(await smallText(page.locator('th-setup-screen'))).toEqual([]);
