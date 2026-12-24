@@ -109,6 +109,8 @@ export const ROUTE_ROLES = {
   safety: ['ClinicalArchitect', 'PI'],
   // One visit, event by event, with its audit rows (S10, ADR 0042).
   timeline: ['Doctor', 'Admin', 'ClinicalArchitect'],
+  // The audit search beside it (ADR 0046): who did what, over days.
+  auditLog: ['Admin', 'ClinicalArchitect'],
   // Users, devices and sites (ADR 0036): the API asks for the central admin.
   setup: ['CentralAdmin'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.

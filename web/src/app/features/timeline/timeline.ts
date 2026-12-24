@@ -48,6 +48,29 @@ const RECORDS: Readonly<Record<string, string>> = {
   'triage.previous_visit': 'Earlier visits',
   'platform.sync_conflict': 'Conflict',
   'integration.ehealth_visit_summary': 'Summary for eHealth',
+  'registration.patient': 'Patient record',
+  'identity.device_session': 'Session',
+  'identity.device': 'Device',
+  'identity.device_enrolment': 'Device code',
+  'identity.staff': 'Member of staff',
+  'identity.staff_role': 'Role',
+  'identity.setup': 'Setup',
+  'trial.site': 'Hospital',
+  'trial.control': 'Trial control',
+  'trial.schedule_change': 'Change of a switch date',
+  'trial.readiness': 'Readiness',
+  'paper.form': 'Paper form',
+  'paper.entry': 'Entry of a paper form',
+  'reporting.report': 'Report',
+  'research.data_query': 'Data query',
+  'trial.overview': 'Overview',
+  'trial.triager_lowering': 'Lowered zones by triager',
+  'rules.draft': 'Draft rules',
+  'rules.rule_version': 'Rules',
+  'research.finding': 'Data check',
+  'research.freeze': 'Data freeze',
+  'analytics.research_visit': 'Study data',
+  'reporting.safety_case': 'Safety case',
 };
 
 const ACTIONS: Readonly<Record<string, string>> = {
@@ -59,6 +82,7 @@ const ACTIONS: Readonly<Record<string, string>> = {
   'patient.identity_linked': 'linked to a known patient',
   'patient.identity_unlinked': 'link to a patient undone',
   'sync_conflict.resolved': 'settled',
+  'patient.uhid_linked': 'UHID added',
 };
 
 /** Field names that do not read as words. */
