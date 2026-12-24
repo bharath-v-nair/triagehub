@@ -23,7 +23,7 @@ In the trial run, the HOD asks every Monday "how did last week go?" and, in betw
 - **Weekly pilot report** is fixed SQL in the code, not a model's: the ADR 0030 measures for any week 1–13, run through the same guard, role and transaction. It needs no model, so it works with AI off or over budget, and it is the check that the views are right: a test loads pilot B and compares every week with ADR 0030's generator.
 - **Who:** site staff with the admin or doctor role at their own site (the pilot's engineer is an admin). Per-site switch and budget as ADR 0029.
 - **Query log** (`ai.data_query`, append-only, site-scoped): who, when, the guard's code, the views read, the SQL's SHA-256, row and hidden-cell counts, the call id; the SQL text itself is kept (it holds no patient data, and an auditor must see what ran), the question text is not.
-- **Evaluation** on Replay in CI, as ADR 0031: known questions with the expected answer (execution accuracy against pilot B), and the forbidden set (DDL/DML, other schemas, `pg_sleep`, `pg_read_file`, several statements, comments that hide a statement, injection in the question) that must be blocked 100%. Recordings for it are hand-written (no key); the file says so.
+- **Evaluation** on Replay in CI, as ADR 0031: known questions with the expected answer (execution accuracy against pilot B), and the forbidden set (DDL/DML, other schemas, `pg_sleep`, `pg_read_file`, several statements, comments that hide a statement, injection in the question) that must be blocked 100%. The recordings are real answers of one model; scores, method and limits are in [docs/evals/data-assistant.md](../evals/data-assistant.md).
 
 ## Considered options
 | Option | Why not |
