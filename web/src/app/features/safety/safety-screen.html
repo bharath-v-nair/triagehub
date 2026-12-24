@@ -1,0 +1,259 @@
+<div class="bar">
+  <label>
+    <span>Sign</span>
+    <select #k class="input" [value]="kind()" (change)="choose(k.value, site(), status())">
+      <option value="">All signs{{ trend() ? ' (' + total() + ')' : '' }}</option>
+      @for (x of kinds; track x) {
+        <option [value]="x">
+          {{ KINDS[x] }}{{ trend() ? ' (' + trend()!.notClosed[x] + ')' : '' }}
+        </option>
+      }
+    </select>
+  </label>
+  <label>
+    <span>Hospital</span>
+    <select #s class="input" [value]="site()" (change)="choose(kind(), s.value, status())">
+      <option value="">All</option>
+      @for (x of trend()?.sites ?? []; track x.code) {
+        <option [value]="x.code" [selected]="x.code === site()">{{ x.code }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    <span>Status</span>
+    <select #t class="input" [value]="status()" (change)="choose(kind(), site(), t.value)">
+      <option value="">Not closed</option>
+      @for (x of statuses; track x) {
+        <option [value]="x">{{ STATUS[x] }}</option>
+      }
+    </select>
+  </label>
+  <p class="done" role="status">{{ done() }}</p>
+  <button type="button" class="btn" (click)="startReport()">Report an incident</button>
+</div>
+
+@if (problem(); as text) {
+  <div class="alert" data-tone="warning" role="alert">
+    <svg thIcon="alert"></svg>
+    <p>{{ text }}</p>
+    @if (!list()) {
+      <button type="button" class="btn" (click)="load()">Try now</button>
+    }
+  </div>
+}
+
+<div class="cols" [class.reading]="wanted() || reporting()">
+  <section class="cases" aria-label="Cases">
+    @if (list(); as l) {
+      <ul>
+        @for (c of l.cases; track c.id) {
+          <li>
+            <button
+              type="button"
+              [attr.aria-current]="wanted() === c.id || null"
+              (click)="show(c.id)"
+            >
+              <b>{{ KINDS[c.kind] }}</b>
+              <span class="meta"
+                >{{ c.siteCode }}{{ patient(c) ? ' · ' + patient(c) : '' }} ·
+                {{ dayTime(c.occurredAt) }}</span
+              >
+              <span class="what">{{ sentence(c) }}</span>
+              <span class="status" [attr.data-status]="c.status">{{ STATUS[c.status] }}</span>
+            </button>
+          </li>
+        } @empty {
+          <li class="hint">No case fits this choice.</li>
+        }
+      </ul>
+      @if (l.more) {
+        <p class="hint">
+          Only the newest 200 are shown. Choose a sign or a hospital to see others.
+        </p>
+      }
+    } @else if (!problem()) {
+      <p class="hint" role="status">Loading the cases…</p>
+    }
+  </section>
+
+  <div class="side">
+    @if (reporting()) {
+      <section class="sheet" aria-labelledby="sf-new">
+        <header>
+          <h2 id="sf-new">Report an incident</h2>
+          <button type="button" class="btn" (click)="close()">Back to the trend</button>
+        </header>
+        <form
+          (submit)="$event.preventDefault(); report(site2.value, hz.value, day.value, tx.value)"
+        >
+          <div class="row">
+            <label>
+              <span>Hospital</span>
+              <select #site2 class="input">
+                <option value="">Choose</option>
+                @for (x of trend()?.sites ?? []; track x.code) {
+                  <option [value]="x.code">{{ x.code }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              <span>Day</span>
+              <input #day class="input" type="date" [max]="today" [value]="today" />
+            </label>
+          </div>
+          <label>
+            <span>Hazard</span>
+            <select #hz class="input">
+              <option value="">Choose from the hazard log</option>
+              @for (h of HAZARDS; track h[0]) {
+                <option [value]="h[0]">{{ h[0] }} {{ h[1] }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>What happened</span>
+            <textarea #tx class="input" rows="6" maxlength="1000"></textarea>
+          </label>
+          <p class="hint">No names of patients or staff. This text cannot be changed later.</p>
+          <button type="submit" class="btn btn-primary" [attr.aria-disabled]="busy() || null">
+            Save the incident
+          </button>
+        </form>
+      </section>
+    } @else if (open(); as d) {
+      <section class="sheet" aria-labelledby="sf-case">
+        <header>
+          <div>
+            <h2 id="sf-case" #heading tabindex="-1">{{ KINDS[d.case.kind] }}</h2>
+            <p class="meta">
+              {{ d.case.siteCode }}{{ patient(d.case) ? ' · ' + patient(d.case) : '' }} ·
+              {{ dayTime(d.case.occurredAt) }} · {{ STATUS[d.case.status] }}
+            </p>
+          </div>
+          <button type="button" class="btn" (click)="close()">Back to the trend</button>
+        </header>
+        <p class="fact">{{ sentence(d.case) }}</p>
+        <p class="ask">{{ QUESTIONS[d.case.sign] }}</p>
+
+        <h3>Notes</h3>
+        <ol class="notes">
+          @for (n of d.notes; track n.id) {
+            <li>
+              <b>{{ noteTitle(n) }}</b>
+              <span class="meta">{{ n.person }}, {{ dayTime(n.at) }}</span>
+              @if (n.text) {
+                <p>{{ n.text }}</p>
+              }
+            </li>
+          } @empty {
+            <li class="hint">Nobody has looked at this case yet.</li>
+          }
+        </ol>
+
+        @if (d.case.status === 'open') {
+          <button
+            type="button"
+            class="btn btn-primary take"
+            [attr.aria-disabled]="busy() || null"
+            (click)="note('reviewing', '')"
+          >
+            Take into review
+          </button>
+        }
+        <!-- A new form for each last note, so a saved text does not stay in the box. -->
+        @for (last of [d.notes.at(-1)?.id ?? d.case.id]; track last) {
+          <form (submit)="$event.preventDefault()">
+            <label>
+              <span>What you found</span>
+              <textarea #text class="input" rows="4" maxlength="1000"></textarea>
+            </label>
+            <p class="hint">No names of patients or staff. A note cannot be changed later.</p>
+            <div class="row">
+              @if (d.case.status !== 'closed') {
+                <label class="grow">
+                  <span>Finding</span>
+                  <select #finding class="input">
+                    <option value="">Choose to close the case</option>
+                    @for (f of findings; track f) {
+                      <option [value]="f">{{ FINDINGS[f] }}</option>
+                    }
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  [attr.aria-disabled]="busy() || null"
+                  (click)="note('closed', text.value, finding.value)"
+                >
+                  Close the case
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="btn"
+                  [attr.aria-disabled]="busy() || null"
+                  (click)="note('reopened', text.value)"
+                >
+                  Open the case again
+                </button>
+              }
+              <button
+                type="button"
+                class="btn"
+                [attr.aria-disabled]="busy() || null"
+                (click)="note('comment', text.value)"
+              >
+                Add as a comment
+              </button>
+            </div>
+          </form>
+        }
+      </section>
+    } @else if (wanted()) {
+      @if (!problem()) {
+        <p class="hint" role="status">Opening the case…</p>
+      }
+    } @else if (trend(); as t) {
+      <section class="sheet" aria-labelledby="sf-trend">
+        <h2 id="sf-trend">{{ kind() ? KINDS[$any(kind())] : 'All signs' }} by week</h2>
+        <p class="hint">
+          Cases for each 100 arrivals, closed ones too. A sign is a question, not a finding: more
+          cases can mean worse care, or better records.
+        </p>
+        <div class="scroll" tabindex="0" role="region" aria-labelledby="sf-trend">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Week of</th>
+                @for (r of rows(); track r.code) {
+                  <th scope="col" class="n">{{ r.code }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (w of t.weeks; track w; let i = $index) {
+                <tr>
+                  <th scope="row">
+                    {{ weekLabel(w).replace('Week of ', '')
+                    }}{{ i === t.weeks.length - 1 ? ', so far' : '' }}
+                  </th>
+                  @for (r of rows(); track r.code) {
+                    <td
+                      class="n"
+                      [class.all]="r.code === 'All'"
+                      [style.--heat]="r.cells[i].heat + '%'"
+                      [title]="r.cells[i].cases + ' cases, ' + r.cells[i].arrivals + ' arrivals'"
+                    >
+                      {{ r.cells[i].rate === null ? '–' : r.cells[i].rate!.toFixed(1) }}
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">A dash means fewer than 20 arrivals with a record in that week.</p>
+      </section>
+    }
+  </div>
+</div>
