@@ -130,7 +130,7 @@ The paper triage forms of the control period. Apart from arrivals, so none reach
 | Table | Columns | Notes |
 |---|---|---|
 | `form` **[site]** | id, site_id, form_no (written on the paper; unique per site), second_entry_due, created_at | append-only |
-| `entry` **[site]** | form_id, kind (first, second, settled), site_id, day, content jsonb (what the paper says; blanks left out; no name, phone or free text), content_hash, rule_zone, rule_version_id, differs text[], reason (settled only), entered_by, entered_by_name, entered_at | append-only; one row per form and kind |
+| `entry` **[site]** | form_id, kind (first, second, settled), site_id, day, content jsonb (what the paper says; blanks left out; no name, phone or free text), content_hash, rule_zone, rule_version_id, rule_missing text[] (what the rules lacked), differs text[], reason (settled only), entered_by, entered_by_name, entered_at | append-only; one row per form and kind |
 | `current_form` (view) | the settled entry, else the first, with status entered, waiting, matched, differs or settled | the reader's row-level security applies |
 
 ### reporting (ADR 0039, ADR 0040)

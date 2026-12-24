@@ -12,5 +12,6 @@
   <ItemGroup>
     <!-- The protocol assistant's eval set (ADR 0031) lives with the AI unit tests; the retrieval and answer scores run here, on pgvector. -->
     <None Include="../TriageHub.Ai.Tests/Protocol/eval-set.json" Link="Protocol/eval-set.json" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../TriageHub.Ai.Tests/Data/OwaspAttacks.cs" Link="Data/OwaspAttacks.cs" />
   </ItemGroup>
 </Project>
