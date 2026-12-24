@@ -1,0 +1,136 @@
+<nav class="views" aria-label="Timeline and audit log">
+  <a routerLink="/timeline">One visit</a>
+  <a routerLink="/timeline/log" aria-current="page">Audit log</a>
+</nav>
+<form
+  class="bar"
+  (submit)="
+    $event.preventDefault();
+    search(
+      { from: f.value, to: t.value, site: s.value, kind: k.value, role: r.value },
+      byPerson() ? p.value : ''
+    )
+  "
+>
+  <label>
+    <span>First day</span>
+    <input #f class="input" type="date" [max]="today" [value]="filters().from" />
+  </label>
+  <label>
+    <span>Last day</span>
+    <input #t class="input" type="date" [max]="today" [value]="filters().to" />
+  </label>
+  <label [hidden]="!byPerson()">
+    <span>Person</span>
+    <input
+      #p
+      class="input person"
+      autocomplete="off"
+      placeholder="Part of the name"
+      [value]="person()"
+    />
+  </label>
+  <label [hidden]="!central()">
+    <span>Hospital code</span>
+    <input #s class="input code" autocomplete="off" placeholder="All" [value]="filters().site" />
+  </label>
+  <label>
+    <span>Role</span>
+    <select #r class="input">
+      <option value="">All</option>
+      @for (o of roles; track o[0]) {
+        <option [value]="o[0]" [selected]="filters().role === o[0]">{{ o[1] }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    <span>What was done</span>
+    <select #k class="input">
+      <option value="">Anything</option>
+      @for (o of kinds; track o[0]) {
+        <option [value]="o[0]" [selected]="filters().kind === o[0]">{{ o[1] }}</option>
+      }
+    </select>
+  </label>
+  <button type="submit" class="btn btn-primary">Search</button>
+</form>
+
+@if (problem(); as text) {
+  <div class="alert" data-tone="warning" role="alert">
+    <svg thIcon="alert"></svg>
+    <p>{{ text }}</p>
+  </div>
+}
+@if (broken()) {
+  <div class="alert" data-tone="warning" role="alert">
+    <svg thIcon="alert"></svg>
+    <p>
+      {{ broken() === 1 ? '1 row' : broken() + ' rows' }} may have been altered after writing. Do
+      not rely on {{ broken() === 1 ? 'it' : 'them' }}. Tell the system admin.
+    </p>
+  </div>
+}
+<p class="count" role="status">{{ loading() ? 'Searching…' : count() }}</p>
+
+@if (found(); as x) {
+  @if (x.rows.length) {
+    <div class="scroll" tabindex="0" role="region" aria-label="Rows of the audit log">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Time</th>
+            <th scope="col">{{ byPerson() ? 'Who' : 'Role' }}</th>
+            <th scope="col">What</th>
+            <th scope="col">Visit</th>
+            @if (central()) {
+              <th scope="col">Hospital</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of x.rows; track $index) {
+            <tr [class.broken]="!row.intact">
+              <td class="num">
+                <time [attr.datetime]="row.at">{{ at(row.at) }}</time>
+              </td>
+              <td>
+                @if (row.person) {
+                  <b>{{ row.person }}</b>
+                }
+                <span [class.hint]="row.person">{{
+                  roleName(row.role) || (row.person ? '' : 'No one signed in')
+                }}</span>
+              </td>
+              <td>
+                {{ what(row) }}
+                @if (row.fields.length) {
+                  <span class="hint">{{ fieldText(row) }}</span>
+                }
+                @if (!row.intact) {
+                  <b>This row fails its integrity check.</b>
+                }
+              </td>
+              <td>
+                @if (row.visit; as v) {
+                  <a routerLink="/timeline" [queryParams]="{ arrival: v.arrivalId }"
+                    >Token {{ v.token }}, {{ v.day }}</a
+                  >
+                } @else {
+                  <span class="hint">–</span>
+                }
+              </td>
+              @if (central()) {
+                <td>{{ row.site ?? '–' }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+} @else if (!loading() && !problem()) {
+  <p class="empty">
+    Choose the days and search. Each search is written to the log too. The log says who, when and
+    what, never what was written.
+  </p>
+}

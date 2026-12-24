@@ -111,10 +111,17 @@ export const routes: Routes = [
     loadComponent: () => import('./features/safety/safety-screen').then((m) => m.SafetyScreen),
   },
   {
+    path: 'timeline/log',
+    title: 'Audit log',
+    canMatch: [roleGuard(ROUTE_ROLES.auditLog)],
+    loadComponent: () => import('./features/timeline/audit-screen').then((m) => m.AuditScreen),
+  },
+  {
     path: 'timeline',
     title: 'Patient timeline',
     canMatch: [roleGuard(ROUTE_ROLES.timeline)],
-    loadComponent: () => import('./features/timeline/timeline-screen').then((m) => m.TimelineScreen),
+    loadComponent: () =>
+      import('./features/timeline/timeline-screen').then((m) => m.TimelineScreen),
   },
   {
     path: 'setup',
