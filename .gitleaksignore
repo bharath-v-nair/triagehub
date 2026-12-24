@@ -5,3 +5,5 @@
 f789a882f70b6e05aa6aacb0a84f63543e707592:deploy/db/seed/dev-logins.sql:generic-api-key:9
 # Test-only gate password of the local cold-start test (deploy/hosted/cold-start-test.sh); used by no deployed site.
 559b58c16babef6b6265f462e526022f92f99455:deploy/hosted/cold-start-test.sh:curl-auth-user:42
+# The public id of Azure's built-in role "Key Vault Secrets User" (deploy/azure/platform.bicep), the same for every Azure customer.
+3feddbc231d351a79c341ad1e7a62cd48dcf3a1b:deploy/azure/platform.bicep:generic-api-key:22
