@@ -145,7 +145,7 @@ flowchart LR
   APP1 -.->|later| EH[eHealth Kerala API]
 ```
 ### 4d. Azure (IaC only, never run)
-Bicep: Azure Container Apps (API + web) + Azure Database for PostgreSQL Flexible Server + Log Analytics + Key Vault, deployed by a GitHub Actions workflow; validated offline with `bicep build` and lint. Costs from the Azure pricing calculator.
+Bicep in `deploy/azure`: Azure Container Apps (web public, API inside only) + Azure Database for PostgreSQL Flexible Server on a private network + Key Vault + Container Registry + Log Analytics with alerts. `deploy/azure/check.sh` builds and lints it offline, also in CI. No workflow deploys it. Guide, costs and gaps: `deploy/azure/README.md`.
 
 ## 5. Cross-cutting
 - **Security:** registered devices, per-person identity, PIN resume, CERT-In 15-min server re-auth, cookie session, RLS, audit hash chain (ADRs 0006, 0009, 0011). Threat model: `docs/security/threat-model.md`.
