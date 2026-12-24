@@ -31,4 +31,5 @@ The cost that grew with history arrived: at 120 days of data each board load rea
 - `triage.arrival_without_state` holds the arrivals with no state row. Triggers on `registration.arrival` and `triage.arrival_state` keep it in the writer's own transaction, so it cannot lag, which was the reason against a projection above.
 - The query starts from that table and from the open states. The rule is the same: an arrival leaves the board only when its state is `closed`. If a state row is ever deleted, the arrival returns to the table.
 - The exception to ADR 0002 grows by one trigger, owned by Triage, on `registration.arrival`, and by the arrival time, which the query now sorts by. Arrivals of the same minute had no fixed order before; now the id decides.
+- Not closed: the app's own database role could change the table within its site, because the triggers run with the writer's rights. No code does it; `OpenArrivalsTests` holds the query that finds a difference.
 - Cost: two small extra writes per arrival. Rejected: an index on a "closed" flag in `registration.arrival`, because Registration would then keep a clinical state (ADR 0015 B8).

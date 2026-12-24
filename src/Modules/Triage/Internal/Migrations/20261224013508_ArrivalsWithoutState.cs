@@ -17,6 +17,10 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
         {
             // The owner is filtered by forced row security too, so it is lifted for the copy, inside this transaction.
             migrationBuilder.Sql("""
+                -- Both tables at once and with a limit: a save in progress is waited for, and a long one fails the deploy, not the save.
+                set local lock_timeout = '10s';
+                lock table registration.arrival, triage.arrival_state in access exclusive mode;
+
                 create table triage.arrival_without_state (
                   arrival_id uuid primary key,
                   site_id uuid not null
@@ -26,7 +30,7 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                 create function triage.arrival_registered() returns trigger language plpgsql set search_path = pg_catalog
                 as $$ begin
                   insert into triage.arrival_without_state (arrival_id, site_id)
-                  select n.id, n.site_id from added n where not exists (select 1 from triage.arrival_state s where s.arrival_id = n.id)
+                  select n.id, n.site_id from added n where not exists (select 1 from triage.arrival_state s where s.arrival_id = n.id and s.site_id = n.site_id)
                   on conflict do nothing;
                   return null;
                 end $$;
@@ -35,7 +39,7 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
 
                 create function triage.arrival_state_made() returns trigger language plpgsql set search_path = pg_catalog
                 as $$ begin
-                  delete from triage.arrival_without_state w using added n where w.arrival_id = n.arrival_id;
+                  delete from triage.arrival_without_state w using added n where w.arrival_id = n.arrival_id and w.site_id = n.site_id;
                   return null;
                 end $$;
                 create trigger arrival_state_made after insert on triage.arrival_state
@@ -55,7 +59,7 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                 alter table registration.arrival no force row level security;
                 alter table triage.arrival_state no force row level security;
                 insert into triage.arrival_without_state (arrival_id, site_id)
-                select a.id, a.site_id from registration.arrival a where not exists (select 1 from triage.arrival_state s where s.arrival_id = a.id);
+                select a.id, a.site_id from registration.arrival a where not exists (select 1 from triage.arrival_state s where s.arrival_id = a.id and s.site_id = a.site_id);
                 alter table registration.arrival force row level security;
                 alter table triage.arrival_state force row level security;
                 """);

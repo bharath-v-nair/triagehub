@@ -7,12 +7,14 @@ import { BASE, cookieHeader, signIn } from './lib.js';
 const ROUNDS = Number(__ENV.ROUNDS || 30);
 const SCREENS = [
   ['tablet', 'Nurse', ['board', 'board/retriage', 'board/attention', 'sync-conflicts']],
-  ['laptop', 'Admin', ['ops/summary', 'overview/sites', 'overview/triagers']],
+  ['laptop', 'Admin', ['ops/summary', 'ops/devices', 'overview/sites']],
+  ['laptop', 'ClinicalArchitect', ['overview/triagers']],
+  ['laptop', 'Analyst', ['research/queries', 'research/quality', 'research/quality/findings']],
   ['laptop', 'Coordinator', ['trial/control']],
   ['desk', 'HospitalManager', ['research/site-queries']],
 ];
 const LIMIT = { board: 500 };
-const thresholds = {};
+const thresholds = { checks: ['rate==1'] }; // a refused or failed answer is fast, so it must fail the run
 for (const [, , paths] of SCREENS) for (const p of paths) thresholds[`http_req_duration{screen:${p}}`] = [`p(95)<${LIMIT[p] || 2000}`];
 
 export const options = { vus: 1, iterations: 1, thresholds, summaryTrendStats: ['med', 'p(95)', 'max', 'count'] };
@@ -23,7 +25,7 @@ export default function () {
     for (const path of paths)
       for (let i = 0; i < ROUNDS + 2; i++) {
         const res = http.get(`${BASE}/api/v1/${path}`, { headers: { Cookie: cookieHeader(jar), 'X-User-Activity': '1' }, tags: { screen: i < 2 ? 'warm-up' : path }, timeout: '60s' });
-        if (i === 2) check(res, { [`${path} answers 200`]: (r) => r.status === 200 });
+        check(res, { [`${path} answers 200`]: (r) => r.status === 200 });
       }
   }
 }

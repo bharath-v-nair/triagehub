@@ -1,4 +1,6 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace TriageHub.Integration.Tests;
 
@@ -37,7 +39,7 @@ public sealed class OpenArrivalsTests(SessionEnvironment env) : IClassFixture<Se
         Assert.NotEqual("0", await env.ScalarAsync($"select count(*) from (select 1 from registration.arrival a join triage.arrival_state s on s.arrival_id = a.id where s.status <> 'closed' and a.site_id = '{SessionEnvironment.Site1}' group by a.arrived_at, s.current_zone having count(*) > 1) t"));
         await SameAsync(browser);
 
-        await Sql.ExecuteAsync(env.Database.Superuser, "insert into triage.arrival_state (arrival_id, site_id, status, stage, mlc_status, is_pregnant, has_drug_allergy) select arrival_id, site_id, 'waiting', 'registered', 'none', false, false from triage.arrival_without_state limit 1");
+        await Sql.ExecuteAsync(env.Database.Superuser, "insert into triage.arrival_state (arrival_id, site_id, status, stage, mlc_status, is_pregnant, has_drug_allergy) select arrival_id, site_id, 'waiting', 'registered', 'none', false, false from triage.arrival_without_state where site_id = '" + SessionEnvironment.Site1 + "' limit 1");
         await SameAsync(browser);
 
         Assert.Equal("0", await env.ScalarAsync("select count(*) from triage.arrival_without_state w join triage.arrival_state s using (arrival_id)"));
@@ -51,5 +53,31 @@ public sealed class OpenArrivalsTests(SessionEnvironment env) : IClassFixture<Se
             $"{i.GetProperty("arrivalId").GetGuid()} {i.GetProperty("zone").GetString() ?? "-"} {i.GetProperty("stage").GetString()} {i.GetProperty("status").GetString()}"));
         Assert.NotEqual("", shown);
         Assert.Equal(await env.ScalarAsync(string.Format(null, Before, SessionEnvironment.Site1)), shown);
+    }
+}
+
+/// <summary>The patients who are waiting while the new version is deployed: the migration must carry each of them over.</summary>
+public sealed class OpenArrivalsMigrationTests(PostgresFixture postgres)
+{
+    [Fact]
+    public async Task The_migration_carries_over_every_arrival_that_has_no_state()
+    {
+        var database = await postgres.CreateDatabaseAsync("openarrivals", migrateAndSeed: true);
+        var triage = Migrations.Modules().Single(m => m.ContextType.Name == "TriageDbContext");
+        await using (var context = triage.CreateForMigrations(database.Owner))
+        {
+            await context.GetService<IMigrator>().MigrateAsync("20261224010128_TriageDevice", TestContext.Current.CancellationToken);
+        }
+
+        var now = new DateTimeOffset(2026, 11, 10, 10, 30, 0, TimeSpan.FromHours(5.5));
+        await TriageHub.Synthetic.Outputs.LoadAsync(TriageHub.Synthetic.Parameters.Load(), "snapshot", 3, now, database.System, poolSize: 2);
+        await Sql.ExecuteAsync(database.Superuser, "delete from triage.arrival_state where arrival_id in (select distinct on (site_id) arrival_id from triage.arrival_state where status <> 'closed' order by site_id, arrival_id)");
+        const string Waiting = "select string_agg(a.id || ' ' || a.site_id, ',' order by a.id) from registration.arrival a where not exists (select 1 from triage.arrival_state s where s.arrival_id = a.id)";
+        var before = await Sql.ScalarAsync<string>(database.Superuser, Waiting);
+        Assert.False(string.IsNullOrEmpty(before));
+
+        await Migrations.UpAsync(database.Owner);
+
+        Assert.Equal(before, await Sql.ScalarAsync<string>(database.Superuser, "select string_agg(arrival_id || ' ' || site_id, ',' order by arrival_id) from triage.arrival_without_state"));
     }
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # N15 and N16: kills the API, or restarts the database, while peak.js runs against the load stack (project th-load), and
 # measures how long nobody was served. Usage: restart.sh api|postgres. It asks /health/ready 5 times a second.
+# It starts the API again itself at once, so the time is the start-up time; noticing the crash is the job of the platform.
 # Lost records are counted by the caller: k6's successful writes against the rows in the database (tools/load/README.md).
 set -euo pipefail
 what="${1:?usage: restart.sh api|postgres}"

@@ -24,7 +24,7 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
                    coalesce(s.unanswered_calls, 0), s.last_called_at, d.doctor_id, coalesce(s.mlc_status, 'none'),
                    exists (select 1 from platform.sync_conflict c where c.arrival_id = a.id and c.site_id = a.site_id and c.kind = 'zone_conflict' and c.status = 'open')
               from (select arrival_id from triage.arrival_state where site_id = $1 and status <> 'closed'
-                    union all
+                    union
                     select arrival_id from triage.arrival_without_state where site_id = $1) o
               join registration.arrival a on a.id = o.arrival_id
               left join triage.arrival_state s on s.arrival_id = a.id
