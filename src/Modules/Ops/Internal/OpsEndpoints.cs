@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Audit.Contracts;
 using TriageHub.Modules.Identity.Contracts;
 using TriageHub.Modules.Triage.Contracts;
 using TriageHub.Modules.Trial.Contracts;
@@ -52,7 +53,7 @@ internal static class OpsEndpoints
 
     private static async Task<IResult> SummaryAsync(
         RequestSession session, IDeviceStatusReader devices, ISiteDirectory sites, ITriageCounts triages, RequestStats stats,
-        PlatformProbe platform, LiveDatabaseProbe database, ILiveConnectionCount? live, TimeProvider time, CancellationToken cancel)
+        PlatformProbe platform, LiveDatabaseProbe database, ILiveConnectionCount? live, TimeProvider time, IAuditChain audit, CancellationToken cancel)
     {
         if (Refuse(session) is { } refused)
         {
@@ -87,7 +88,7 @@ internal static class OpsEndpoints
         {
             generatedAt = now,
             scope = session.IsCentral ? "all_sites" : "site",
-            health = new { database = await PingAsync(database, cancel), liveUpdates = await platform.LiveUpdatesAsync(now, cancel) },
+            health = new { database = await PingAsync(database, cancel), liveUpdates = await platform.LiveUpdatesAsync(now, cancel), auditLog = await AuditAsync(audit, cancel) },
             // The last full minute, so the figure does not dip at the start of each minute.
             requestsPerSecond = Math.Round(minutes[^2].Requests / 60.0, 2),
             readP95Ms = stats.P95(5, write: false),
@@ -122,6 +123,18 @@ internal static class OpsEndpoints
         catch (Exception e) when (e is not OperationCanceledException)
         {
             return "down";
+        }
+    }
+
+    private static async Task<AuditChainStatus> AuditAsync(IAuditChain audit, CancellationToken cancel)
+    {
+        try
+        {
+            return await audit.StatusAsync(cancel);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return new("unknown", null);
         }
     }
 

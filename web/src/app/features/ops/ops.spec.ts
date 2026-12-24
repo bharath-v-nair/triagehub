@@ -129,6 +129,7 @@ describe('headline', () => {
     health: {
       database: 'ok',
       liveUpdates: { status: 'ok', oldestPendingSeconds: 0, deadLetters: 0 },
+      auditLog: { status: 'ok', checkedAt: '2026-12-10T21:00:00Z' },
     },
     requestsPerSecond: 1,
     readP95Ms: 40,
@@ -179,6 +180,7 @@ describe('headline', () => {
         health: {
           ...base.health,
           liveUpdates: { status: 'stopped', oldestPendingSeconds: 90, deadLetters: 0 },
+          auditLog: { status: 'ok', checkedAt: null },
         },
       }).title,
     ).toBe('Live updates stopped');
@@ -190,6 +192,7 @@ describe('headline', () => {
       health: {
         ...base.health,
         liveUpdates: { status: 'unknown', oldestPendingSeconds: null, deadLetters: 0 },
+        auditLog: { status: 'ok', checkedAt: null },
       },
     });
     expect(h.tone).toBe('warning');

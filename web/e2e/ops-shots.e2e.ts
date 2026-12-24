@@ -45,6 +45,7 @@ test('S7 review screenshots', async ({ page }) => {
     health: {
       database: 'ok',
       liveUpdates: { status: 'lagging', oldestPendingSeconds: 40, deadLetters: 0 },
+      auditLog: { status: 'ok', checkedAt: '2026-12-10T21:00:00Z' },
     },
     minutes: minutes((i) => Math.round(55 + 30 * noise(i, 3) + (i > 48 ? 70 : 0))).map((m, i) => ({
       ...m,

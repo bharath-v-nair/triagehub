@@ -27,6 +27,7 @@ export function summary(o: Record<string, unknown> = {}) {
     health: {
       database: 'ok',
       liveUpdates: { status: 'ok', oldestPendingSeconds: 0, deadLetters: 0 },
+      auditLog: { status: 'ok', checkedAt: '2026-12-10T21:00:00Z' },
     },
     requestsPerSecond: 1.4,
     readP95Ms: 64,

@@ -81,3 +81,24 @@ If the incident may involve personal data or a security breach: CERT-In Directio
 | Demo RTO | n/a | Rollback in Render: minutes; empty-database rebuild: one redeploy (`start.sh` migrates and seeds) |
 
 Restore drill (runs in CI on every build: `RestoreDrillTests`, postgres:18 container, synthetic data; the job summary shows the numbers). First measurement, 11 Dec 2026, on a laptop: 72 synthetic arrivals plus the seed, **backup 0.2 s, restore 0.3 s**. That is a tiny database. The number shows the procedure works; it does not predict the time for a year of real data. Plan: re-measure on the 1,000-patient-day replay (P4a item 2) before quoting an RTO to anyone.
+
+## 7. The audit log was changed
+You are here because live ops says "The audit log was changed", or `verify-audit.sh` or a restore printed FAIL for the audit log.
+
+1. **Repair nothing, delete nothing.** The database as it is now is the evidence. Take a dump of it (§ 4) and store it apart from the normal backups.
+2. **Find out what does not fit.** Use the admin role, and give the manifests of earlier backups from the place where the database's administrators cannot write:
+   ```bash
+   DATABASE_URL='<admin url>' deploy/ops/verify-audit.sh path/to/triagehub-*.manifest
+   ```
+   | It says | It means |
+   |---|---|
+   | `row_changed`, `row_removed` | a log row was edited or deleted after it was written |
+   | `row_unlinked` | a row was put in without the trigger |
+   | `link_missing`, `link_changed` | the chain itself was edited |
+   | "rewritten or cut" | the chain is shorter than, or different from, the one an earlier backup saw |
+3. **Bound the time.** The newest manifest that still fits is before the change; the first one that does not is after it. The application log has the same heads for every night ("Audit chain head").
+4. **Treat it as a security incident:** § 5 has the clock. Only an owner or admin connection can do this; the API's roles have no right to. Change those passwords and look at who used them.
+5. **Get the old rows** from the last dump that fits, restored into a separate database. Compare; do not copy them back over the evidence.
+6. The screen shows the result of the last check. After the case is closed and written down, the system owner decides whether to go on with the database or with the restored one.
+
+A correct restore of an older dump does not raise this alarm: it brings its own check history with it.

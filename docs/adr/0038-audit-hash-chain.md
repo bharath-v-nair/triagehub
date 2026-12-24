@@ -1,0 +1,26 @@
+# 0038: A hash chain over the audit log, linked after the write
+
+**Status:** Accepted, 24 Dec 2026. Carries out the "tamper evidence" of ADR 0011 the way ADR 0015 (review S8) left it for later: a background chainer per site.
+
+## Context
+Every audit row has a SHA-256 of its own content. That shows a changed row, but not a removed one, and someone who can change a row can also compute its hash again. ADR 0011 asked for the previous row's hash in each row. Done inside the writing transaction, that makes every write of a site wait for the one before it, or forks the chain.
+
+## Decision
+- **Writers only queue.** A trigger puts each new row's id in `audit.chain_queue`, in the same transaction. Every 30 seconds one job takes the queue in batches and appends links. A row whose transaction commits late is linked late; it is never skipped.
+- **The chain is its own table,** `audit.chain_link`: number, the row's hash, the previous link's hash, and the hash of the three. One chain per site, and one for rows without a site. The log itself stays insert only, so the unused `prev_hash` column goes.
+- **The rights stay in the database.** Linking and checking are functions that run as the owner role. The API's roles may call them, but still cannot read the log or change a link.
+- **A check every night at 02:30 IST** goes through every row and link, and looks for the heads (last links) of the check before. The live-ops screen shows the result. No check for 26 hours shows as a warning, never as fine.
+- **Witnesses outside the database.** Someone with full rights can remove a row and compute the whole chain again. So the heads also go into each backup's manifest and into the application log. `deploy/ops/verify-audit.sh` compares the chain with any earlier manifest, and `restore.sh` does it after each restore.
+
+## Consequences
+- The chain shows that something changed. It does not prevent it, and it does not bring the old value back; the backup does.
+- A row changed in the first 30 seconds, before it is linked, together with its hash, is not found.
+- The manifests only help when they are kept where the database's administrators cannot write.
+- Each audit row costs one more small insert, one link of about 200 bytes, and one delete.
+- A check reads the whole log. If that takes too long one day, check month by month and keep the full run for the weekend.
+
+## Alternatives rejected
+- The previous hash inside the writing transaction: one lock per site for every clinical write.
+- One chain for all sites: a site's log could not be handed over and checked alone.
+- Finding new rows by time instead of a queue: a transaction that commits late would be missed.
+- A ledger database or a public timestamp service: another system to run, or a cost, for a gain that the manifests mostly give.
