@@ -6789,7 +6789,7 @@ export interface components {
         VoiceReply: {
             /**
              * Format: uuid
-             * @description For /ai/calls/{callId}/reviews
+             * @description For /ai/calls/{callId}/reviews; all zeros when the server itself failed, then there is nothing to review
              */
             callId: string;
             /** @enum {string} */
@@ -6803,7 +6803,7 @@ export interface components {
                  * @enum {string|null}
                  */
                 unit: "F" | "C" | null;
-                /** @description The words of the text, cut out by the server */
+                /** @description The words of the text from the sign to the number, cut out by the server */
                 heard: string;
                 /**
                  * @description What the nurse must look at twice
@@ -6814,7 +6814,7 @@ export interface components {
             refused: {
                 sign: components["schemas"]["VoiceSign"];
                 /** @enum {string} */
-                problem: "not_in_transcript" | "other_number" | "other_sign" | "other_person" | "said_twice" | "taken_back" | "not_sure" | "unreadable" | "out_of_range" | "wrong_unit" | "talks_to_program";
+                problem: "not_proposed" | "not_in_transcript" | "other_number" | "other_sign" | "other_person" | "said_twice" | "taken_back" | "not_sure" | "unreadable" | "out_of_range" | "wrong_unit" | "talks_to_program";
             }[];
         };
         /** @enum {string} */

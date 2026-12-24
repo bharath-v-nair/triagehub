@@ -24,7 +24,7 @@ public class VitalsCheckTests
         var (sign, rest) = (m[..m.IndexOf('=')], m[(m.IndexOf('=') + 1)..]);
         var at = rest.IndexOf('@');
         return new HeardVital(Short[sign], at < 0 ? rest : rest[..at], at < 0 ? transcript : rest[(at + 1)..]);
-    })]).Select(v => $"{Short.First(s => s.Value == v.Sign).Key}={v.Value ?? v.Problem}{v.Unit}{(v.Note is null ? "" : "?" + v.Note)}"));
+    })]).Where(v => model.Split(" & ").Any(m => Short[m[..m.IndexOf('=')]] == v.Sign)).Select(v => $"{Short.First(s => s.Value == v.Sign).Key}={v.Value ?? v.Problem}{v.Unit}{(v.Note is null ? "" : "?" + v.Note)}"));
 
     [Theory]
     [InlineData("Pulse 98", "hr=98", "hr=98")]
@@ -63,7 +63,12 @@ public class VitalsCheckTests
     [InlineData("pulse 98, sorry, saturation 97", "hr=98 & spo2=97", "hr=taken_back spo2=97")]
     [InlineData("pulse 98 scratch that", "hr=98", "hr=taken_back")]
     [InlineData("pulse was 120, now 98", "hr=98", "hr=98")]
-    [InlineData("BP was 180/110 yesterday, pulse 84", "sys=180 & dia=110 & hr=84", "sys=not_sure dia=not_sure hr=84")]
+    [InlineData("BP was 180/110 yesterday, pulse 84", "sys=180 & dia=110 & hr=84", "sys=not_sure dia=not_sure hr=not_sure")]
+    [InlineData("BP was 180/110 yesterday, now pulse 84, sugar 146", "sys=180 & dia=110 & hr=84 & grbs=146", "sys=not_sure dia=not_sure hr=84 grbs=146")]
+    [InlineData("Yesterday pulse was 120 and BP 180/110", "hr=120 & sys=180 & dia=110", "hr=not_sure sys=not_sure dia=not_sure")]
+    [InlineData("yesterday pulse 120, BP 180/110", "sys=180 & dia=110", "sys=not_sure dia=not_sure")]
+    [InlineData("In the PHC her BP was 180/110, pulse 120", "hr=120", "hr=not_sure")]
+    [InlineData("brother's BP 150/90, pulse 84", "hr=84", "hr=other_person")]
     [InlineData("BP 180/110, yesterday, pulse 84", "sys=180 & hr=84", "sys=not_sure hr=not_sure")]
     [InlineData("pulse 90, saturation 95, pulse 96", "hr=96 & spo2=95", "hr=said_twice spo2=95")]
     public void The_last_value_counts_only_when_the_words_correct_it(string transcript, string model, string expected) => Assert.Equal(expected, Run(transcript, model));
@@ -193,8 +198,25 @@ public class VitalsCheckTests
     public void The_words_shown_are_cut_from_the_transcript_by_code()
     {
         var vital = Assert.Single(VitalsCheck.Check("Pulse is Ninety Eight today", [new HeardVital("heartRate", "98", "pulse is ninety eight")]));
-        Assert.Equal(("98", "Ninety Eight"), (vital.Value, vital.Heard));
+        Assert.Equal(("98", "Pulse is Ninety Eight"), (vital.Value, vital.Heard));
     }
+
+    [Fact]
+    public void An_impossible_value_costs_only_its_own_sign() =>
+        Assert.Equal(["heartRate:out_of_range", "respiratoryRate:"],
+            VitalsCheck.Check("pulse 350, respiratory rate 18", [new HeardVital("heartRate", "350", "pulse 350"), new HeardVital("respiratoryRate", "18", "18")]).Select(v => $"{v.Sign}:{v.Problem}"));
+
+    [Fact]
+    public void The_weakest_path_shows_the_word_in_front_of_the_number()
+    {
+        var vital = VitalsCheck.Check("gave Dolo 650, pulse 98", [new HeardVital("grbsMgDl", "650", "Dolo 650")])[0];
+        Assert.Equal(("650", "Dolo 650", "sign_not_named"), (vital.Value, vital.Heard, vital.Note));
+    }
+
+    [Fact]
+    public void A_sign_that_was_said_and_the_model_left_out_is_named_with_its_reason() =>
+        Assert.Equal(["heartRate:not_sure", "systolicBp:not_proposed", "diastolicBp:not_proposed"],
+            VitalsCheck.Check("pulse nearly 98, BP 120/80", []).Select(v => $"{v.Sign}:{v.Problem}"));
 
     [Theory]
     [InlineData("")]

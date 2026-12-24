@@ -41,18 +41,16 @@ internal static class VoiceEndpoints
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_transcript", $"Say or type up to {MaxChars} characters");
         }
 
-        AiResult result;
         try
         {
-            result = await gateway.SuggestAsync(new AiRequest(AiFeatures.VoiceVitals, transcript, new AiCaller(author.StaffId, author.SiteId)), cancel);
+            var result = await gateway.SuggestAsync(new AiRequest(AiFeatures.VoiceVitals, transcript, new AiCaller(author.StaffId, author.SiteId)), cancel);
+            return TypedResults.Ok(Reply(transcript, result));
         }
         catch (Exception) when (!cancel.IsCancellationRequested)
         {
             // Never a 500: the nurse types the values and triage goes on.
             return TypedResults.Ok(new VoiceReply(Guid.Empty, "unavailable", [], []));
         }
-
-        return TypedResults.Ok(Reply(transcript, result));
     }
 
     internal static VoiceReply Reply(string transcript, AiResult result)

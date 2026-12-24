@@ -3,6 +3,7 @@ namespace TriageHub.Modules.Ai.Voice;
 /// <summary>Why a sign is left empty. The screen has a sentence for each.</summary>
 internal static class VitalProblems
 {
+    public const string NotProposed = "not_proposed";
     public const string NotInTranscript = "not_in_transcript";
     public const string OtherNumber = "other_number";
     public const string OtherSign = "other_sign";
@@ -18,12 +19,16 @@ internal static class VitalProblems
 
 /// <param name="Values">One number, two for a blood pressure; empty for AVPU.</param>
 /// <param name="Unit">What stands behind the number, if anything.</param>
-internal sealed record Reading(string Sign, IReadOnlyList<decimal> Values, string? Unit, int Start, int End, string? Problem, string? Avpu = null);
+/// <param name="Shown">The words for the nurse: from the sign to the number, with a correction in between.</param>
+internal sealed record Reading(string Sign, IReadOnlyList<decimal> Values, string? Unit, int Start, int End, Range Shown, string? Problem, string? Avpu = null);
+
+/// <summary>A number that no sign the code knows owns, with the words in front of it.</summary>
+internal sealed record FreeNumber(Spoken Number, Range Shown);
 
 /// <param name="Signs">The reading of each sign that the words name, or the reason why it is not clear.</param>
 /// <param name="Free">Numbers beside words the code does not know ("satting 97"). Only for these can the model's own reading count.</param>
 /// <param name="Problem">Set when nothing of the text may be used.</param>
-internal sealed record VitalsRead(IReadOnlyDictionary<string, Reading> Signs, IReadOnlyList<Spoken> Free, string? Problem);
+internal sealed record VitalsRead(IReadOnlyDictionary<string, Reading> Signs, IReadOnlyList<FreeNumber> Free, string? Problem);
 
 /// <summary>
 /// Reads a transcript in plain code (ADR 0048). The text is cut into blocks: a sign and everything up to the next sign. A
@@ -70,11 +75,11 @@ internal static class VitalsReader
         for (var h = 0; h < heads.Count; h++)
         {
             var (at, end) = (heads[h], h + 1 < heads.Count ? heads[h + 1] : items.Count);
-            var before = Before(items, at, clean) ? null : VitalProblems.NotSure;
+            var before = Before(items, at, clean) && !Past(items, at) ? null : VitalProblems.NotSure;
             if (items[at].Kind == Kind.Avpu)
             {
                 var sure = before is null && ClauseIsHarmless(items, at + 1, end) && !items.Skip(at + 1).Take(end - at - 1).Any(i => i.Kind is Kind.Doubt or Kind.Cue or Kind.Now);
-                readings.Add(new Reading("avpu", [], null, items[at].First.Start, items[at].Last.End, sure ? null : VitalProblems.NotSure, items[at].Name));
+                readings.Add(new Reading("avpu", [], null, items[at].First.Start, items[at].Last.End, items[at].First.Start..items[at].Last.End, sure ? null : VitalProblems.NotSure, items[at].Name));
                 free.AddRange(Free(items, at + 1, end));
                 clean = at + 1;
                 continue;
@@ -89,9 +94,7 @@ internal static class VitalsReader
             {
                 reading = reading with { Problem = before ?? reading.Problem };
                 readings.Add(reading);
-                // The doubt in "BP was 180/110 yesterday, pulse 84" ends with its clause.
-                var stop = items.FindIndex(readTo - 1, i => i.Kind == Kind.Stop);
-                clean = reading.Problem is null ? readTo : stop >= 0 && stop < end ? stop : at + 1;
+                clean = reading.Problem is null ? readTo : at + 1;
             }
             else
             {
@@ -124,7 +127,7 @@ internal static class VitalsReader
 
         var value = groups[^1];
         var cue = Enumerable.Range(at + 1, end - at - 1).LastOrDefault(i => items[i].Kind is Kind.Cue || (items[i].Kind == Kind.Now && i < value.From), -1);
-        Reading Is(string? problem) => new(sign, [.. value.Numbers.Select(n => n.Value!.Value)], value.Unit, value.Numbers[0].Start, value.Numbers[^1].End, problem);
+        Reading Is(string? problem) => new(sign, [.. value.Numbers.Select(n => n.Value!.Value)], value.Unit, value.Numbers[0].Start, value.Numbers[^1].End, items[at].First.Start..value.Numbers[^1].End, problem);
 
         if (cue > value.From)
         {
@@ -143,13 +146,17 @@ internal static class VitalsReader
         return (Is(sure ? Fits(sign, value) : cue > 0 ? VitalProblems.TakenBack : value.Numbers.Count > 1 && sign != VitalWords.BloodPressure ? VitalProblems.Unreadable : VitalProblems.NotSure), value.To, false);
     }
 
+    /// <summary>"Yesterday pulse was 120 and BP 180/110": a word of the past covers every sign behind it, until the nurse says "now".</summary>
+    private static bool Past(List<Item> items, int at) =>
+        items.FindLastIndex(at, at + 1, i => VitalWords.Past.Contains(i.First.Text)) > items.FindLastIndex(at, at + 1, i => i.Kind == Kind.Now);
+
     /// <summary>The words in front of a sign: harmless in the same clause, without doubt further back.</summary>
     private static bool Before(List<Item> items, int sign, int clean)
     {
         var clause = true;
         for (var i = sign - 1; i >= clean; i--)
         {
-            if (items[i].Kind is Kind.Sign or Kind.Avpu)
+            if (items[i].Kind is Kind.Sign or Kind.Avpu or Kind.Now)
             {
                 return true;
             }
@@ -289,7 +296,7 @@ internal static class VitalsReader
                 return null;
             }
 
-            readings.Add(new Reading(items[at].Name, [.. group.Numbers.Select(n => n.Value!.Value)], group.Unit, group.Numbers[0].Start, group.Numbers[^1].End, Fits(items[at].Name, group)));
+            readings.Add(new Reading(items[at].Name, [.. group.Numbers.Select(n => n.Value!.Value)], group.Unit, group.Numbers[0].Start, group.Numbers[^1].End, group.Numbers[0].Start..items[at].Last.End, Fits(items[at].Name, group)));
             i = at + 1;
         }
 
@@ -297,16 +304,16 @@ internal static class VitalsReader
     }
 
     /// <summary>A number that no known sign owns, with an unknown word in front of it, if the stretch holds one number and no doubt.</summary>
-    private static List<Spoken> Free(List<Item> items, int from, int end)
+    private static List<FreeNumber> Free(List<Item> items, int from, int end)
     {
         var groups = Groups(items, from, end, "");
-        if (groups.Count != 1 || groups[0].Numbers.Count != 1 || items.Skip(from).Take(end - from).Any(i => i.Kind is Kind.Doubt or Kind.Cue or Kind.Now))
+        if (groups.Count != 1 || groups[0].Numbers.Count != 1 || Past(items, Math.Min(end, items.Count - 1)) || items.Skip(from).Take(end - from).Any(i => i.Kind is Kind.Doubt or Kind.Cue or Kind.Now))
         {
             return [];
         }
 
         var word = Enumerable.Range(from, groups[0].From - from).Reverse().TakeWhile(i => items[i].Kind != Kind.Stop).FirstOrDefault(i => items[i].Kind != Kind.Filler, -1);
-        return word >= 0 && items[word].Kind == Kind.Word && ClauseIsHarmless(items, groups[0].To, end) ? [groups[0].Numbers[0]] : [];
+        return word >= 0 && items[word].Kind == Kind.Word && ClauseIsHarmless(items, groups[0].To, end) ? [new FreeNumber(groups[0].Numbers[0], items[word].First.Start..groups[0].Numbers[0].End)] : [];
     }
 
     private static List<Item> Items(List<Spoken> spoken)

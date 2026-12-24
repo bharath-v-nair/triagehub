@@ -15,7 +15,7 @@ internal static partial class PiiMasker
     {
         "is", "was", "has", "had", "with", "and", "from", "who", "aged", "age", "came", "brought", "complains", "says", "said",
         "back", "again", "the", "a", "an", "of", "on", "in", "at", "to", "for", "by", "years", "yrs", "male", "female", "pulse",
-        "bp", "sats", "spo2", "temp", "temperature", "rr", "gcs", "grbs", "heart", "rate", "pain", "since", "not", "no",
+        "bp", "sats", "spo2", "temp", "temperature", "rr", "gcs", "grbs", "heart", "rate", "pain", "saturation", "sugar", "alert", "oxygen", "respiratory", "blood", "since", "not", "no",
         // Protocol questions ("can a patient stay…", "a patient in red…"): words no one is named.
         "stay", "stays", "stayed", "wait", "waits", "waiting", "waited", "should", "must", "can", "needs", "need", "gets", "goes", "arrives",
         "arrived", "leaves", "are", "does", "do", "be", "been", "seen", "after", "before", "when", "if", "or", "that", "which", "lowered",

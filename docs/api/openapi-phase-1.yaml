@@ -3513,7 +3513,7 @@ components:
       type: object
       required: [callId, outcome, values, refused]
       properties:
-        callId: { type: string, format: uuid, description: 'For /ai/calls/{callId}/reviews' }
+        callId: { type: string, format: uuid, description: 'For /ai/calls/{callId}/reviews; all zeros when the server itself failed, then there is nothing to review' }
         outcome: { type: string, enum: [read, nothing, off, over_budget, unavailable] }
         values:
           type: array
@@ -3524,7 +3524,7 @@ components:
               sign: { $ref: '#/components/schemas/VoiceSign' }
               value: { type: string, description: 'A number with a decimal point, or the AVPU word' }
               unit: { type: string, nullable: true, enum: [F, C, null], description: 'Only for the temperature' }
-              heard: { type: string, description: 'The words of the text, cut out by the server' }
+              heard: { type: string, description: 'The words of the text from the sign to the number, cut out by the server' }
               note: { type: string, nullable: true, enum: [sign_not_named, unit_not_said, null], description: 'What the nurse must look at twice' }
         refused:
           type: array
@@ -3535,7 +3535,7 @@ components:
               sign: { $ref: '#/components/schemas/VoiceSign' }
               problem:
                 type: string
-                enum: [not_in_transcript, other_number, other_sign, other_person, said_twice, taken_back, not_sure, unreadable, out_of_range, wrong_unit, talks_to_program]
+                enum: [not_proposed, not_in_transcript, other_number, other_sign, other_person, said_twice, taken_back, not_sure, unreadable, out_of_range, wrong_unit, talks_to_program]
     VoiceSign: { type: string, enum: [heartRate, systolicBp, diastolicBp, respiratoryRate, spo2, temperature, grbsMgDl, painScore, avpu] }
     ProtocolReply:
       type: object

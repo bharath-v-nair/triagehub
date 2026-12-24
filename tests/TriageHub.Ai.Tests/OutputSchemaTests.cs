@@ -33,8 +33,8 @@ public class OutputSchemaTests
     }
 
     [Theory]
-    [InlineData("""{"heartRate":{"value":400,"heard":"x"}}""", "Maximum", "$.heartRate.value")]
-    [InlineData("""{"temperature":{"value":2,"heard":"x"}}""", "Minimum", "$.temperature.value")]
+    [InlineData("""{"heartRate":{"value":40000,"heard":"x"}}""", "Maximum", "$.heartRate.value")]
+    [InlineData("""{"temperature":{"value":-2,"heard":"x"}}""", "Minimum", "$.temperature.value")]
     [InlineData("""{"heartRate":{"value":112.5,"heard":"x"}}""", "Type", "$.heartRate.value")]
     [InlineData("""{"heartRate":{"value":"112","heard":"x"}}""", "Type", "$.heartRate.value")]
     [InlineData("""{"heartRate":{"value":112}}""", "Required", "$.heartRate")]

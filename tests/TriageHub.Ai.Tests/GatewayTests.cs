@@ -57,7 +57,7 @@ public class GatewayTests
 
     [Theory]
     [InlineData("not json at all")]
-    [InlineData("""{"heartRate":{"value":900,"heard":"pulse 900"}}""")]
+    [InlineData("""{"heartRate":{"value":90000,"heard":"pulse 90000"}}""")]
     [InlineData("""{"heartRate":{"value":112,"heard":"pulse 112"},"zone":"red"}""")]
     public async Task Invalid_twice_falls_back_to_enter_manually_and_never_keeps_part_of_it(string bad)
     {

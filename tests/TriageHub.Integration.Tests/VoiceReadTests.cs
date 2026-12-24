@@ -33,7 +33,7 @@ public sealed class VoiceReadTests(SessionEnvironment env) : IClassFixture<Sessi
 
         Assert.Equal("read", reply.GetProperty("outcome").GetString());
         Assert.Equal("heartRate=89 respiratoryRate=22 painScore=6", Show(reply));
-        Assert.Equal("89", reply.GetProperty("values")[0].GetProperty("heard").GetString());
+        Assert.Equal("Pulse 98, no, 89", reply.GetProperty("values")[0].GetProperty("heard").GetString());
         var review = await nurse.SendAsync(HttpMethod.Post, $"/api/v1/ai/calls/{reply.GetProperty("callId").GetGuid()}/reviews",
             new { fields = new[] { new { field = "heartRate", decision = "accepted" } } });
         Assert.Equal(HttpStatusCode.Created, review.StatusCode);
@@ -42,7 +42,7 @@ public sealed class VoiceReadTests(SessionEnvironment env) : IClassFixture<Sessi
     [Fact]
     public async Task A_value_of_yesterday_that_the_model_proposes_stays_empty()
     {
-        var reply = await Browser.JsonAsync(await ReadAsync(await NurseAsync(), "BP was 180 over 110 yesterday, pulse 84, sugar 146"));
+        var reply = await Browser.JsonAsync(await ReadAsync(await NurseAsync(), "BP was 180 over 110 yesterday, now pulse 84, sugar 146"));
 
         Assert.Equal("heartRate=84 grbsMgDl=146 systolicBp:not_sure diastolicBp:not_sure", Show(reply));
     }
