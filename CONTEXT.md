@@ -212,6 +212,14 @@ _Avoid_: Test patient, sample
 Whether a site is currently in the control period (paper triage, keyed in later) or the TriageHub period (live use).
 _Avoid_: Arm, phase
 
+**Paper form**:
+A triage form that a hospital filled in on paper in its control period and that is keyed in later (ADR 0045). It is not an arrival and never shows on a live screen.
+_Avoid_: Retrospective arrival, backlog entry
+
+**Second entry**:
+Another person keys the same paper form without seeing the first entry. Drawn by the server for a sample. A difference is **settled** from the paper, with a reason.
+_Avoid_: Double check, verification
+
 **Switch date**:
 The day a site moves from control to TriageHub. Three dates that are never mixed: the **locked plan** (set by the stepped-wedge schedule, never edited), the **plan now** (after approved moves) and the **actual switch** (the day it happened, recorded by one person and approved by a second).
 

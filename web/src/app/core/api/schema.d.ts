@@ -4411,6 +4411,308 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/paper/forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paper forms of the control period at this site, newest first, at most 100 (ADR 0045)
+         * @description Data entry operator and hospital manager. The day and the zones of a form that waits for its second entry are null.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: components["schemas"]["PaperFormStatus"];
+                    /** @description The start of a form number */
+                    formNo?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The paper period, the count per status, and the forms */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description The days this hospital worked on paper, by trial control; null when it has none */
+                            period: {
+                                /** Format: date */
+                                from?: string;
+                                /**
+                                 * Format: date
+                                 * @description The day before the switch
+                                 */
+                                to?: string;
+                            } | null;
+                            counts: {
+                                [key: string]: number;
+                            };
+                            forms: {
+                                /** Format: uuid */
+                                id?: string;
+                                formNo?: string;
+                                /**
+                                 * Format: date
+                                 * @description Null while the form waits for its second entry
+                                 */
+                                day?: string | null;
+                                /** @description The day is no longer in the paper period; the study does not count the form */
+                                outsidePeriod?: boolean;
+                                status?: components["schemas"]["PaperFormStatus"];
+                                /** @description As written on the form */
+                                zone?: string | null;
+                                ruleZone?: string | null;
+                                enteredBy?: string;
+                                /** Format: date-time */
+                                enteredAt?: string;
+                                /** @description The caller made the first entry */
+                                mine?: boolean;
+                            }[];
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /**
+         * Key in a paper form: the first entry (ADR 0045)
+         * @description No Idempotency-Key: the form number is unique at the site. 409 already_entered; not_paper_period (trial control decides); same_content (another form says exactly the same: send otherPatient after checking); no_rule_version.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Written on the paper */
+                        formNo: string;
+                        values: components["schemas"]["PaperValues"];
+                        /** @default false */
+                        otherPatient?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Entered, or waiting for a second entry when the server drew it */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id?: string;
+                            status?: components["schemas"]["PaperFormStatus"];
+                            writtenZone?: string | null;
+                            ruleZone?: string | null;
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/paper/forms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One paper form with its entries (ADR 0045)
+         * @description 403 second_entry_waiting while the form waits, so that the second entry is blind.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The form */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id?: string;
+                            formNo?: string;
+                            status?: components["schemas"]["PaperFormStatus"];
+                            canSettle?: boolean;
+                            entries?: {
+                                /** @enum {string} */
+                                kind?: "first" | "second" | "settled";
+                                values?: components["schemas"]["PaperValues"];
+                                ruleZone?: string | null;
+                                /** @description Fields in which the second entry differs from the first */
+                                differs?: string[];
+                                reason?: string | null;
+                                enteredBy?: string;
+                                /** Format: date-time */
+                                enteredAt?: string;
+                            }[];
+                        };
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/paper/forms/{id}/second": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The second entry, by another person who has not seen the first (ADR 0045) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        values: components["schemas"]["PaperValues"];
+                    };
+                };
+            };
+            responses: {
+                /** @description matched, or differs with the names of the fields */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id?: string;
+                            status?: components["schemas"]["PaperFormStatus"];
+                            differs?: string[];
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/paper/forms/{id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle the differing fields from the paper, with a reason (ADR 0045)
+         * @description Anyone who may key forms, but not the person who made the first entry. Only the differing fields may change.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        values: components["schemas"]["PaperValues"];
+                        /** @enum {string} */
+                        reason: "typing_error" | "misread" | "unclear_writing" | "left_out";
+                    };
+                };
+            };
+            responses: {
+                /** @description Settled; this entry counts from now on */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id?: string;
+                            status?: components["schemas"]["PaperFormStatus"];
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/data/status": {
         parameters: {
             query?: never;
@@ -6752,6 +7054,53 @@ export interface components {
              * @description "Open in eHealth" by UHID; null while UHID pending
              */
             ehealthLink?: string | null;
+        };
+        /** @enum {string} */
+        PaperFormStatus: "entered" | "waiting" | "matched" | "differs" | "settled";
+        /** @description What the paper says. A blank field is null or left out, and is not stored. Any other field in a request is not stored. */
+        PaperValues: {
+            /**
+             * Format: date
+             * @description Inside the paper period of the hospital
+             */
+            day: string;
+            /**
+             * Format: date-time
+             * @description From the register; not on the G.O. form
+             */
+            arrivedAt?: string | null;
+            /** Format: date-time */
+            examinedAt?: string | null;
+            ageMonths?: number | null;
+            /** @enum {string|null} */
+            sex?: "male" | "female" | "other" | null;
+            /** @description The form has no name */
+            nameBlank?: boolean | null;
+            /** @enum {string|null} */
+            modeOfArrival?: "walk_in" | "ambulance" | "referral" | "police" | "other" | null;
+            respiratoryRate?: number | null;
+            spo2?: number | null;
+            heartRate?: number | null;
+            systolicBp?: number | null;
+            diastolicBp?: number | null;
+            /** @enum {string|null} */
+            avpu?: "alert" | "voice" | "pain" | "unresponsive" | null;
+            gcs?: number | null;
+            singleBreathCount?: number | null;
+            temperatureC?: number | null;
+            grbsMgDl?: number | null;
+            /** @description Boxes of the G.O. form by id */
+            ticked?: string[] | null;
+            /**
+             * @description As written
+             * @enum {string|null}
+             */
+            zone?: "red" | "yellow" | "green" | null;
+            /** Format: date-time */
+            firstDoctorAt?: string | null;
+            disposition?: components["schemas"]["DispositionKind"];
+            /** Format: date-time */
+            dispositionAt?: string | null;
         };
         /** @description G.O. 998/2020 Triage Format plus the inputs the rule versions need (ADR 0007, ADR 0017; version 2 from step R1). Missing = unknown. A new triage never copies an earlier triage's values. Each version reads only the inputs it declares and ignores the rest. */
         TriageInputs: {
