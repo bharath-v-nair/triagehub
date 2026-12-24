@@ -166,7 +166,7 @@ def build(results: dict, method: dict) -> str:
     other_table = table(["Outcome", "Paper", "TriageHub", "Difference (95% interval)"], [outcome(s) for s in results["secondary"]], "Other outcomes")
     people = [(c["group"], c["level"], c) for c in results["characteristics"]] + [("How the visit ended", ENDINGS.get(e["level"], e["level"]), e) for e in results["endings"]]
     people_table = table(["", "Patients", "Paper", "TriageHub"], [[escape(g) if i == 0 or people[i - 1][0] != g else "", escape(level), n(c["control"]), n(c["triagehub"])] for i, (g, level, c) in enumerate(people)],
-                         "Patients in each group. “Hidden” stands for 1 to 4 people, or for the next smallest count when the total would give those away", numbers_from=2)
+                         "Patients in each group. “Hidden” stands for 1 to 4 people, or for the next smallest count when the total would give those away", numbers_from=2).replace("<table>", '<table class="long">', 1)
     fault_table = table(["Fault", "Paper", "TriageHub"], [[escape(f["title"]), *(f"{100 * f[g]['faults'] / f[g]['base']:.1f}% ({n(f[g]['faults'])})" for g in GROUP)] for f in quality["faults"]], "Share of visits with each fault")
     method_table = table(["Generated trials", "True ratio", "Found, main model", "Found, check S1", "Intervals that hold it", "Significant"],
                          [[f"{t}, {s['trials']} trials", f"{s['plantedRatio']:.3f}", f"{s['meanRatio']:.3f}", f"{s['s1']['meanRatio']:.3f}", f"{s['coverage']['percent']:.1f}%", f"{s['significant']['percent']:.1f}%"]
@@ -335,5 +335,7 @@ footer{position:fixed;inset:auto 0 0;padding:6px;text-align:center;font-size:.88
 @page{size:A4;margin:18mm 18mm 20mm;@bottom-left{content:"Demonstration on demo data";font:600 9pt sans-serif}@bottom-right{content:counter(page) " / " counter(pages);font:9pt sans-serif}}
 @media print{body{max-width:none;padding:0;font-size:10.5pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}footer{display:none}
 .cover{min-height:235mm;padding-top:40mm}.summary h2{margin-top:0}.cover,.summary{break-after:page}
-h2,h3,caption{break-after:avoid}h3+p{break-after:avoid}figure,tr,li,table,section:last-of-type{break-inside:avoid}h2{margin-top:32px}h3{margin-top:20px}thead{display:table-header-group}}
+h2,h3,caption{break-after:avoid}h3+p{break-inside:avoid;break-after:avoid}figure,tr,li,table,section:last-of-type{break-inside:avoid}p,li{orphans:3;widows:3}
+/* The long table may go over two pages, but only between two groups: a row whose next row has no group name stays with it. */
+.long{break-inside:auto}.long tr:has(+tr td:first-child:empty){break-after:avoid}h2{margin-top:24px}h3{margin-top:16px}thead{display:table-header-group}}
 """
