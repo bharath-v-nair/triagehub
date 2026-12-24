@@ -4257,6 +4257,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/audit/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the audit log by days, hospital, person, role and kind of action (S10, ADR 0046)
+         * @description System admin (own hospital, or all) or clinical architect. The newest 200 rows: who, when, what and which fields, never a value and never a patient's name. Only the admin searches by person and gets names. Every search is an audit row, also one that finds nothing.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description First day (IST) */
+                    from: string;
+                    /** @description Last day (IST), at most 31 days in all */
+                    to: string;
+                    /** @description The hospital's code */
+                    site?: string;
+                    kind?: components["schemas"]["AuditKind"];
+                    /** @description The role that the person acted in */
+                    role?: string;
+                    /** @description Part of a name of staff, at least two letters; admin only */
+                    person?: string;
+                    /** @description For older rows: the time of the last row shown, with beforeId */
+                    before?: string;
+                    /** @description The id of the last row shown */
+                    beforeId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rows, newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuditSearch"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trial/control": {
         parameters: {
             query?: never;
@@ -4590,42 +4648,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** @description The days this hospital worked on paper, by trial control; null when it has none */
-                            period: {
-                                /** Format: date */
-                                from?: string;
-                                /**
-                                 * Format: date
-                                 * @description The day before the switch
-                                 */
-                                to?: string;
-                            } | null;
-                            counts: {
-                                [key: string]: number;
-                            };
-                            forms: {
-                                /** Format: uuid */
-                                id?: string;
-                                formNo?: string;
-                                /**
-                                 * Format: date
-                                 * @description Null while the form waits for its second entry
-                                 */
-                                day?: string | null;
-                                /** @description The day is no longer in the paper period; the study does not count the form */
-                                outsidePeriod?: boolean;
-                                status?: components["schemas"]["PaperFormStatus"];
-                                /** @description As written on the form */
-                                zone?: string | null;
-                                ruleZone?: string | null;
-                                enteredBy?: string;
-                                /** Format: date-time */
-                                enteredAt?: string;
-                                /** @description The caller made the first entry */
-                                mine?: boolean;
-                            }[];
-                        };
+                        "application/json": components["schemas"]["PaperFormList"];
                     };
                 };
                 400: components["responses"]["Problem"];
@@ -4713,25 +4736,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: uuid */
-                            id?: string;
-                            formNo?: string;
-                            status?: components["schemas"]["PaperFormStatus"];
-                            canSettle?: boolean;
-                            entries?: {
-                                /** @enum {string} */
-                                kind?: "first" | "second" | "settled";
-                                values?: components["schemas"]["PaperValues"];
-                                ruleZone?: string | null;
-                                /** @description Fields in which the second entry differs from the first */
-                                differs?: string[];
-                                reason?: string | null;
-                                enteredBy?: string;
-                                /** Format: date-time */
-                                enteredAt?: string;
-                            }[];
-                        };
+                        "application/json": components["schemas"]["PaperFormDetail"];
                     };
                 };
                 403: components["responses"]["Problem"];
@@ -4831,8 +4836,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         values: components["schemas"]["PaperValues"];
-                        /** @enum {string} */
-                        reason: "typing_error" | "misread" | "unclear_writing" | "left_out";
+                        reason: components["schemas"]["PaperSettleReason"];
                     };
                 };
             };
@@ -6514,6 +6518,36 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** @enum {string} */
+        AuditKind: "changed" | "opened" | "searched" | "signed_in" | "refused" | "setup";
+        AuditSearch: {
+            /** @description There are more than the 200 rows given */
+            more: boolean;
+            rows: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                at: string;
+                /** @description The hospital's code */
+                site: string | null;
+                /** @description The name of the device */
+                device: string | null;
+                role: string | null;
+                person: string | null;
+                action: string;
+                entity: string;
+                fields: string[];
+                /** @description The row matches its own hash */
+                intact: boolean;
+                visit: {
+                    /** Format: uuid */
+                    arrivalId: string;
+                    token: string;
+                    /** Format: date */
+                    day: string;
+                } | null;
+            }[];
+        };
         Timeline: {
             visit: {
                 siteCode: string;
@@ -7204,6 +7238,63 @@ export interface components {
              */
             ehealthLink?: string | null;
         };
+        PaperFormList: {
+            /** @description The days this hospital worked on paper, by trial control; null when it has none */
+            period: {
+                /** Format: date */
+                from: string;
+                /**
+                 * Format: date
+                 * @description The day before the switch
+                 */
+                to: string;
+            } | null;
+            counts: {
+                [key: string]: number;
+            };
+            forms: {
+                /** Format: uuid */
+                id: string;
+                formNo: string;
+                /**
+                 * Format: date
+                 * @description Null while the form waits for its second entry
+                 */
+                day: string | null;
+                /** @description The day is no longer in the paper period; the study does not count the form */
+                outsidePeriod: boolean;
+                status: components["schemas"]["PaperFormStatus"];
+                /** @description As written on the form */
+                zone: string | null;
+                ruleZone: string | null;
+                enteredBy: string;
+                /** Format: date-time */
+                enteredAt: string;
+                /** @description The caller made the first entry */
+                mine: boolean;
+            }[];
+        };
+        PaperFormDetail: {
+            /** Format: uuid */
+            id: string;
+            formNo: string;
+            status: components["schemas"]["PaperFormStatus"];
+            canSettle: boolean;
+            entries: {
+                /** @enum {string} */
+                kind: "first" | "second" | "settled";
+                values: components["schemas"]["PaperValues"];
+                ruleZone: string | null;
+                /** @description Fields in which the second entry differs from the first */
+                differs: string[];
+                reason: string | null;
+                enteredBy: string;
+                /** Format: date-time */
+                enteredAt: string;
+            }[];
+        };
+        /** @enum {string} */
+        PaperSettleReason: "typing_error" | "misread" | "unclear_writing" | "left_out";
         /** @enum {string} */
         PaperFormStatus: "entered" | "waiting" | "matched" | "differs" | "settled";
         /** @description What the paper says. A blank field is null or left out, and is not stored. Any other field in a request is not stored. */

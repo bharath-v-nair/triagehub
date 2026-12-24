@@ -181,6 +181,49 @@ public sealed class ReportingCopyTests(ReportingCopyTests.Environment env) : ICl
     }
 
     [Fact]
+    public async Task A_re_triage_counts_when_it_came_due_before_the_patient_left_and_an_unknown_due_time_counts_as_unknown()
+    {
+        await RefreshAsync();
+        // A closed visit with one triage. Three earlier triages go in before it: the first is followed in time, the next two are not.
+        var visit = await env.Session.ScalarAsync("""
+            select v.research_id from analytics.research_visit v join research.pseudonym p on p.research_id = v.research_id
+              join triage.triage t on t.arrival_id = p.source_id join triage.ed_exit e on e.arrival_id = p.source_id
+             where v.triage_count = 1 and e.at > t.clinical_at order by v.research_id limit 1
+            """);
+        async Task<int[]> CountsAsync() => [.. (await env.Session.ScalarAsync(
+            $"select concat_ws('|', coalesce(retriage_due, -1), coalesce(retriage_on_time, -1)) from analytics.research_visit where research_id = '{visit}'"))
+            .Split('|').Select(int.Parse)];
+        var before = await CountsAsync();
+        var columns = await env.Session.ScalarAsync("""
+            select string_agg(quote_ident(column_name), ', ') from information_schema.columns
+             where table_schema = 'triage' and table_name = 'triage' and is_generated = 'NEVER' and is_identity = 'NO'
+            """);
+        async Task AddAsync(int seq, int minutesBefore, string due) => await Sql.ExecuteAsync(env.Session.Database.Superuser, $"""
+            create temp table extra as select t.* from triage.triage t join research.pseudonym p on p.source_id = t.arrival_id where p.research_id = '{visit}' and t.seq = 1;
+            update extra set id = gen_random_uuid(), seq = {seq}, clinical_at = clinical_at - interval '{minutesBefore} minutes', remark = 'due-time test',
+                   retriage_due_at = clinical_at - interval '{minutesBefore} minutes' + {due};
+            insert into triage.triage ({columns}) select {columns} from extra;
+            drop table extra;
+            """);
+        try
+        {
+            await AddAsync(2, 100, "interval '15 minutes'");
+            await AddAsync(3, 90, "interval '15 minutes'");
+            await AddAsync(4, 60, "interval '15 minutes'");
+            await RefreshAsync();
+            Assert.Equal(new[] { before[0] + 3, before[1] + 1 }, await CountsAsync());
+
+            await AddAsync(5, 30, "null::interval");
+            await RefreshAsync();
+            Assert.Equal(new[] { -1, -1 }, await CountsAsync());
+        }
+        finally
+        {
+            await Sql.ExecuteAsync(env.Session.Database.Superuser, "delete from triage.triage where remark = 'due-time test'");
+        }
+    }
+
+    [Fact]
     public async Task Refreshes_asked_for_at_the_same_time_all_succeed_and_leave_one_row_per_arrival()
     {
         var browser = await SignedInAsync("Analyst", null);

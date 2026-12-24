@@ -1,6 +1,6 @@
 # Statistical analysis plan
 
-Version 1.3, 24 December 2026. Version 1.0 was written before the analysis code and before any result was read; §13 lists what changed since.
+Version 1.4, 24 December 2026. Version 1.0 was written before the analysis code and before any result was read; §13 lists what changed since.
 
 > **Demonstration on demo data.** Every visit is generated (ADR 0008). The effect in the data is invented and planted on purpose, so that the method can be checked against a known answer. No hospital and no funder ran this study or found these results.
 
@@ -53,7 +53,7 @@ The flow table shows the count at each step, by group.
 | Completeness | All five vital signs (respiratory rate, SpO2, heart rate, systolic pressure, temperature) recorded and possible for a person | Triaged visits |
 | Left without being seen | `disposition` = `absconded` and no `first_doctor_at` | Study set |
 | Zone lowered without a reason | `override_reason_missing` = 1 | Triaged visits |
-| Re-triage on time | Re-triages done by their due time ÷ re-triages due | **Not in the freeze.** The freeze holds the first triage and a count of triages, not the due times. It is reported as "not available", never estimated |
+| Re-triage on time | `retriage_on_time` ÷ `retriage_due`. A re-triage is due when its due time came while the patient was in the department. It is on time when the next triage was made by then. Without 5 or more patients behind each count, it is not shown | Re-triages due, of the study set. A visit with a due time that was not stored is left out and counted in the data quality table |
 
 "Possible" uses the limits of the data checks (`docs/lld/phase-2.md` §4).
 
@@ -73,7 +73,7 @@ A **linear mixed model** on the natural logarithm of the minutes:
 - The triage zone is **not** in the model. It is set at the triage itself, so it can be changed by TriageHub.
 
 ## 6. Secondary outcomes
-Yes-or-no outcomes are analysed as the share in each hospital-period. A weighted linear regression (weight = visits) has hospital, period and TriageHub as fixed terms. The result is a difference in percentage points with a 95% interval (41 degrees of freedom). These outcomes support the main one. Their intervals are not corrected for the number of outcomes, so none of them alone proves an effect.
+Yes-or-no outcomes are analysed as the share in each hospital-period. A weighted linear regression (weight = visits; for re-triage on time, re-triages due) has hospital, period and TriageHub as fixed terms. The result is a difference in percentage points with a 95% interval (41 degrees of freedom when every hospital-period has data). These outcomes support the main one. Their intervals are not corrected for the number of outcomes, so none of them alone proves an effect.
 
 If an outcome has fewer than 10 events in total, only the counts are shown, without a model.
 
@@ -119,6 +119,7 @@ By simulation from the same model, because the usual formulas assume equal perio
 - Seven hospitals are few. The interval depends on the t distribution and on the hospital-in-period term.
 - The demo effect does not grow or fade with time since the switch, and does not differ between hospitals. A real one might.
 - The data comes from a generator with a shape close to the one the model assumes. Recovery shows that the program is right. It does not show that the model fits a real hospital.
+- Re-triage on time (added in version 1.4): one long stay gives many re-triages, and a late one moves the later due times. A patient whose exit was not recorded counts as still there. When two triages conflict, the board keeps the earlier due time and the study counts by the stored times.
 
 ## 13. Tools and reproduction
 Python with pinned versions, `pandas` and `statsmodels`, in `analysis/`. One command turns a freeze into the same numbers, figures and report each time. Any change to this plan after version 1.0 goes in the table below, with its reason, and in the report.
@@ -129,6 +130,7 @@ Python with pinned versions, `pandas` and `statsmodels`, in `analysis/`. One com
 | 1.1 | 24 Dec 2026 | §9: says which tables hide small counts and which are exact. No change to any analysis. Made after the first run of the program |
 | 1.2 | 24 Dec 2026 | §8 S7: states the degrees of freedom. §9: one hidden count also hides a second one. The program now fits the main model from the totals of each hospital-period, because the general routine could stop at a wrong optimum in small subgroups; the model is the same. Made after a review that had seen the first results |
 | 1.3 | 24 Dec 2026 | §10: a second set of 400 trials with the effect (seeds 1001 to 1400) and the score of check S1 on all trials, to explain a small bias seen in the first set. §10 harder data and §11: the simulations are analysed as check S1, because it takes one step where the main model takes a search. No change to any analysis of the freeze. Made after the results were seen |
+| 1.4 | 24 Dec 2026 | **Added after the first results were seen.** §4, §6: re-triage on time is now analysed. Version 1.0 named the outcome, but the freeze did not hold the due times, so its exact definition (what counts as due and as on time) and its analysis were written only now. The application now stores the due time of each triage, and a new freeze replaces the first one: the same generated visits, with their re-triages added. The size of this effect in the demo data was already public in the generator's parameters. No change to the main model or to any other outcome |
 
 ## Sources
 1. Gamble C, et al. Guidelines for the content of statistical analysis plans in clinical trials. *JAMA* 2017;318:2337. <https://doi.org/10.1001/jama.2017.18556>

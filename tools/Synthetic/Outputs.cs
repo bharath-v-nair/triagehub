@@ -16,6 +16,12 @@ public static class Outputs
 
     private const int ArrivalsPerTransaction = 200;
 
+    /// <summary>
+    /// A study arrival brings all its re-triages, about six triages in place of one, and the hosted demo loads the study with a heap of
+    /// 64 MB: the text of 200 arrivals does not fit there.
+    /// </summary>
+    private const int StudyArrivalsPerTransaction = 20;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true, NewLine = "\n" };
 
     public static void Generate(Parameters parameters, string profileName, ulong seed, DateTimeOffset now, string directory, int poolSize = 4)
@@ -37,7 +43,7 @@ public static class Outputs
             foreach (var batch in Arrivals(generator, profile, now).Chunk(ArrivalsPerTransaction))
             {
                 ids.UnionWith(batch.Select(a => a.Id));
-                sql.Write(Batch(batch, profile.Hours is not null, now));
+                sql.Write(Batch(batch, profile.Hours is not null, now, profileName == "study" ? parameters : null));
                 foreach (var a in batch)
                 {
                     summary.Add(a);
@@ -86,10 +92,10 @@ public static class Outputs
             await schedule.ExecuteNonQueryAsync();
         }
 
-        foreach (var batch in Arrivals(generator, profile, now).Chunk(ArrivalsPerTransaction))
+        foreach (var batch in Arrivals(generator, profile, now).Chunk(profileName == "study" ? StudyArrivalsPerTransaction : ArrivalsPerTransaction))
         {
             loaded?.AddRange(batch);
-            await using var command = new NpgsqlCommand(Batch(batch, profile.Hours is not null, now), connection);
+            await using var command = new NpgsqlCommand(Batch(batch, profile.Hours is not null, now, profileName == "study" ? parameters : null), connection);
             await command.ExecuteNonQueryAsync();
             count += batch.Length;
         }
@@ -144,12 +150,13 @@ public static class Outputs
         return History.Sql(History.Schedule(parameters), History.Days(parameters, seed, today, profile.StartDate is null ? profile.Scale : 1.0));
     }
 
-    private static string Batch(SyntheticArrival[] batch, bool events, DateTimeOffset asOf)
+    /// <param name="study">The study's parameters: its arrivals also get their re-triages, on time as often as their period's planted share.</param>
+    private static string Batch(SyntheticArrival[] batch, bool events, DateTimeOffset asOf, Parameters? study)
     {
         var sql = new StringBuilder(SqlWriter.Begin);
         foreach (var a in batch)
         {
-            SqlWriter.Load(sql, a, events, asOf);
+            SqlWriter.Load(sql, a, events, asOf, 1 - study?.Number("trial", "retriageOnTimeShare", a.SiteMode));
         }
 
         return sql.Append(SqlWriter.Commit).ToString();

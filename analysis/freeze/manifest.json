@@ -9,20 +9,20 @@
     {
       "name": "visits.csv",
       "rows": 13742,
-      "bytes": 4393559,
-      "sha256": "a4271a40278d6178a70a9b94fd32a0aee1ca196943e81c9029782a0b458d9a2f"
+      "bytes": 4456829,
+      "sha256": "7a8bbb091d31018089f2bfd621aa749939e6894f798c99320777898a4717efdb"
     },
     {
       "name": "data-queries.csv",
       "rows": 49,
       "bytes": 9766,
-      "sha256": "83709e9a9cc1a8c05baca5d3b289543afc0c913fc7c1212ad1cff3df1cd553c9"
+      "sha256": "f434fbb3013b6d9cd5ac52e2d29d733c4f9e424dcb7e7cf23cc6bad7a2eb4ed4"
     },
     {
       "name": "data-dictionary.csv",
-      "rows": 31,
-      "bytes": 3227,
-      "sha256": "18c440969f4d39b27b1bb43e6a07f64f6c713ff27485ed7300cd492ea378d3f8"
+      "rows": 33,
+      "bytes": 3490,
+      "sha256": "14188ba0c04b8a2ecdb07ef3ec044decd577c4ae08c220176c5ce403152fdebb"
     },
     {
       "name": "README.txt",

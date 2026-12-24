@@ -24,8 +24,6 @@ SECONDARY = (
     ("lowered_no_reason", "Zone lowered without a reason", "triaged"),
 )
 
-# The freeze has the first triage and a count of triages, not the due times (§4).
-RETRIAGE = {"code": "retriage_on_time", "title": "Re-triage on time", "notAvailable": "The data freeze does not hold the times when a re-triage was due."}
 
 
 def number(value: float, digits: int) -> float | None:
@@ -63,7 +61,7 @@ def build(freeze: Freeze) -> dict:
             "residualSd": number(math.sqrt(main.residual_variance), 3),
         },
         "cells": _cells(timed),
-        "secondary": [_share(code, title, triaged if base == "triaged" else data) for code, title, base in SECONDARY] + [RETRIAGE],
+        "secondary": [_share(code, title, triaged if base == "triaged" else data) for code, title, base in SECONDARY] + [_retriage(data)],
         "sensitivity": _sensitivity(data, timed),
         "subgroups": [_subgroup(timed, column, title, level) for column, title, levels in SUBGROUPS for level in levels],
         # On the same visits as the subgroups and the triage outcomes: a difference between two tables would show a hidden count.
@@ -95,6 +93,20 @@ def _share(code: str, title: str, base: pd.DataFrame) -> dict:
     effect = summaries(base.assign(**{code: base[code].astype(float)}), code, weighted=True)
     low, high = effect.interval
     return row | {"difference": number(100 * effect.estimate, 1), "low": number(100 * low, 1), "high": number(100 * high, 1), "p": number(effect.p, 4)}
+
+
+def _retriage(data: pd.DataFrame) -> dict:
+    """§4: one row for each re-triage that came due. A visit with an unknown due time is left out."""
+    code, title = "retriage_on_time", "Re-triage on time (of re-triages due)"
+    known = data[data["retriage_due"].notna()]
+    due = known.loc[known.index.repeat(known["retriage_due"].astype(int))]
+    due = due.assign(**{code: due.groupby(level=0).cumcount() < due[code]})
+    if any(rows.empty for _, rows in _groups(due)):
+        return {"code": code, "title": title, "notAvailable": "In one group no re-triage came due."}
+    # One patient can have many re-triages, so the small-count rule looks at the patients behind the counts.
+    if any(hidden(rows.loc[rows[code] == done, "person_id"].nunique()) is None for _, rows in _groups(due) for done in (True, False)):
+        return {"code": code, "title": title, "notAvailable": "Fewer than 5 patients stand behind one of the counts."}
+    return _share(code, title, due)
 
 
 def _sensitivity(data: pd.DataFrame, timed: pd.DataFrame) -> list[dict]:
@@ -157,6 +169,7 @@ def _quality(data: pd.DataFrame, triaged: pd.DataFrame, queries: pd.DataFrame) -
             fault("Triage time missing", data, data["triaged_at"].isna()),
             *(fault(f"{names[v]} missing or impossible", triaged, ~triaged[v].between(*limits)) for v, limits in VITALS.items()),
             fault("Triage entered over 60 minutes late", triaged, triaged["late"]),
+            fault("Time of the next triage not stored", triaged, triaged["retriage_due"].isna()),
         ],
         "queries": len(queries),
         "openQueries": int((queries["status"] != "closed").sum()),

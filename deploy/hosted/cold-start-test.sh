@@ -89,7 +89,7 @@ load_study
 for _ in $(seq 1 240); do docker logs th-hosted-test-app 2>&1 | grep "^Study data" > /dev/null && break; sleep 2; done
 logs="$(docker logs th-hosted-test-app 2>&1)"
 grep -q "^Pilot data loaded" <<<"$logs" || { echo "FAIL: pilot data not loaded" >&2; tail -n 20 <<<"$logs" >&2; exit 1; }
-grep -q "^Study data loaded" <<<"$logs" || { echo "FAIL: study data not loaded" >&2; tail -n 20 <<<"$logs" >&2; exit 1; }
+grep -q "^Study data loaded" <<<"$logs" || { echo "FAIL: study data not loaded" >&2; grep -a -A 8 -E "^(Unhandled exception|Out of memory|Fatal error|Study data not)" <<<"$logs" >&2; tail -n 20 <<<"$logs" >&2; exit 1; }
 if ! deploy/hosted/smoke.sh http://localhost:10080; then docker logs --tail 80 th-hosted-test-app; exit 1; fi
 kills="$(docker exec th-hosted-test-app awk '$1 == "oom_kill" { print $2 }' /sys/fs/cgroup/memory.events)"
 [[ "$kills" == "0" ]] || { echo "FAIL: $kills processes stopped by the 512 MB memory limit" >&2; exit 1; }
