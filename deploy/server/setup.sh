@@ -8,7 +8,8 @@ set -euo pipefail
 usage() { sed -n '3,4p' "$0" | sed 's/^# *//' >&2; exit 2; }
 th="$(cd "$(dirname "$0")" && pwd)/th"
 sql() { "$th" exec -T -e PGOPTIONS='-c app.scope=system' postgres sh -c 'PGPASSWORD="$TRIAGEHUB_SYSTEM_PASSWORD" exec psql -h 127.0.0.1 -U triagehub_system -d triagehub -v ON_ERROR_STOP=1 -qtA -1'; }
-quote() { printf "'%s'" "${1//\'/\'\'}"; } # a value as SQL text; the server runs with standard_conforming_strings
+q="'"
+quote() { printf '%s' "$q${1//$q/$q$q}$q"; } # a value as SQL text; the server runs with standard_conforming_strings
 
 case "${1:-}" in
 hospital)
