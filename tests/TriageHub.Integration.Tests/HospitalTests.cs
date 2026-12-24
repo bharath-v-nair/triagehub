@@ -144,7 +144,7 @@ public sealed class HospitalTests(SessionEnvironment env) : IClassFixture<Sessio
             new(at, false, "green", "green", triaged, doctor, "discharged", left, false, "green"),
             new(at, false, null, null, null, doctor, "discharged", left, false), // a doctor before any triage
         ];
-        Assert.Equal(expected.Select(v => v.ToString()).Order(StringComparer.Ordinal), visits.Select(v => v.ToString()).Order(StringComparer.Ordinal));
+        Assert.Equal(expected.Select(v => v.ToString()).Order(StringComparer.Ordinal), visits.Select(v => (v with { DecidedAt = null }).ToString()).Order(StringComparer.Ordinal));
         Assert.Equal(new WaitFigure(6, 1, 0, 5), SiteFigures.From(visits, Now.AddYears(1)).Triage with { MedianMinutes = 5 });
     }
 

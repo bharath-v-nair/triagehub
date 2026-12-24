@@ -1,0 +1,392 @@
+/* S16 reports: an inbox beside one sheet of paper. The sheet is what the printer gets, so it holds everything a reader needs. */
+:host {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hint,
+small {
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+.r {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.inbox {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: var(--card);
+}
+.inbox > .hint,
+.inbox li.hint {
+  padding: 12px 16px;
+}
+.kind {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+.inbox ul {
+  overflow: auto;
+}
+.inbox button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--density-small);
+}
+.inbox button b {
+  font-size: 1rem;
+  font-weight: 500;
+}
+.inbox button[data-status='new'] b {
+  font-weight: 700;
+}
+.rev {
+  grid-column: 1 / -1;
+}
+.inbox button.more {
+  display: block;
+  min-height: 48px;
+  font-weight: 600;
+  text-align: center;
+}
+.inbox button b,
+.inbox button .status {
+  grid-row: 1;
+}
+.inbox button .status {
+  grid-column: 2;
+  align-self: center;
+}
+.inbox button[data-status='new'] .status {
+  font-weight: 700;
+  color: var(--primary);
+}
+.inbox button:hover {
+  background: var(--muted);
+}
+.inbox button:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
+}
+.inbox button[aria-current] {
+  background: var(--muted);
+  box-shadow: inset 4px 0 0 var(--primary);
+}
+
+.reader {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+.reader > * {
+  width: 100%;
+  max-width: 920px;
+}
+.done:empty {
+  display: none;
+}
+.done {
+  font-weight: 600;
+}
+.empty {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+.tools label {
+  display: grid;
+  gap: 2px;
+  margin-left: auto;
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+.old {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-left: 6px solid var(--alert-warning-fill);
+  background: var(--alert-warning-tint);
+}
+
+article {
+  display: grid;
+  gap: 16px;
+  padding: 32px 36px 24px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.org {
+  font-weight: 600;
+}
+h2 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.period {
+  font-size: 1.125rem;
+}
+h3 {
+  margin-bottom: 4px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px 20px;
+  padding: 12px 0;
+  border-block: 2px solid var(--foreground);
+}
+.totals dt {
+  font-size: var(--density-small);
+}
+.totals dd {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.totals > div {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  gap: 2px;
+}
+.totals small {
+  display: block;
+  font-size: var(--density-small);
+  font-weight: 400;
+  white-space: nowrap;
+}
+h3 small {
+  margin-left: 6px;
+  font-weight: 400;
+}
+.part {
+  font-weight: 700;
+}
+.print-only {
+  display: none;
+}
+.month {
+  display: flex;
+  gap: 3px;
+}
+.month li {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  /* A number wider than its bar must not make the bar wider. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 20px 90px 20px;
+  justify-items: center;
+  font-size: var(--density-small);
+  white-space: nowrap;
+}
+.month i {
+  align-self: end;
+  width: 100%;
+  height: var(--h);
+  background: var(--primary);
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 6px 10px 6px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: baseline;
+}
+th.r,
+td.r {
+  text-align: right;
+}
+thead th {
+  font-size: var(--density-small);
+  font-weight: 600;
+  vertical-align: bottom;
+}
+tbody th {
+  font-weight: 500;
+}
+td small {
+  display: block;
+}
+.two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px 36px;
+}
+.days li {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--density-small);
+  line-height: 1.5;
+}
+.track {
+  height: 8px;
+}
+.track i {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+.note {
+  max-width: 72ch;
+  font-size: var(--density-small);
+}
+article footer {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: var(--density-small);
+}
+.hash {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.log li {
+  padding: 4px 0;
+}
+
+@media (max-width: 900px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 240px minmax(0, 1fr);
+  }
+  .inbox {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  article {
+    padding: 20px 16px;
+  }
+}
+
+@media print {
+  .print-only {
+    display: inline;
+  }
+  :host,
+  .reader {
+    flex: none;
+    display: block;
+    overflow: visible;
+    padding: 0;
+  }
+  .inbox,
+  .tools,
+  .old,
+  .log,
+  .done,
+  .alert {
+    display: none;
+  }
+  .reader > * {
+    max-width: none;
+  }
+  article {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  article > * {
+    margin-bottom: 10px;
+  }
+  .note {
+    max-width: none;
+  }
+  article footer {
+    break-inside: avoid;
+  }
+  .totals {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  tr,
+  .totals,
+  .days li {
+    break-inside: avoid;
+  }
+  /* Browsers drop backgrounds on paper, and the bars and zone chips are backgrounds. */
+  article {
+    print-color-adjust: exact;
+  }
+  h3 {
+    break-after: avoid;
+  }
+  .month {
+    break-inside: avoid;
+  }
+  /* A month on one sheet: outcomes in two columns, the parts of a share on its line. */
+  th,
+  td {
+    padding-block: 4px;
+  }
+  td small {
+    display: inline;
+  }
+  .two table,
+  .two tbody {
+    display: block;
+  }
+  .two tbody {
+    columns: 2;
+    column-gap: 36px;
+  }
+  .two tr {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .two th,
+  .two td {
+    border: 0;
+  }
+}

@@ -1,5 +1,15 @@
 <div class="pv">
   <a class="btn btn-ghost btn-sm back" routerLink="/board"><svg thIcon="arrowLeft"></svg>Board</a>
+  @if (detail(); as d) {
+    @if (isDoctor()) {
+      <a
+        class="btn btn-ghost btn-sm back"
+        routerLink="/timeline"
+        [queryParams]="{ arrival: d.arrivalId }"
+        ><svg thIcon="clock"></svg>Timeline</a
+      >
+    }
+  }
 
   @switch (state()) {
     @case ('loading') {

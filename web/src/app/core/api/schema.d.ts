@@ -3050,6 +3050,196 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reports inbox (S16)
+         * @description The last revision of each period, newest first. A hospital manager gets the own hospital's reports; the coordinator and the PI get all, and the funder's. `more` says that older ones were left out.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: components["schemas"]["ReportKind"];
+                    /** @description How many of the newest to leave out */
+                    skip?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description At most 200 reports */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportList"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{reportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One stored report (S16)
+         * @description The stored content is checked against its SHA-256 first. When they differ the answer is 409 report_changed, without the content.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    reportId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report, its revisions, and who opened or forwarded it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Report"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{reportId}/opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a report as opened by this person
+         * @description Counts once per person, so it needs no idempotency key.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    reportId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Marked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{reportId}/forwarded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that this person has forwarded a report
+         * @description TriageHub sends nothing itself. Counts once per person and recipient, so it needs no idempotency key.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    reportId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        recipient: components["schemas"]["ReportRecipient"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/overview/sites": {
         parameters: {
             query?: never;
@@ -3732,6 +3922,335 @@ export interface paths {
                 409: components["responses"]["Problem"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/safety/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Safety cases by week and hospital (S13, ADR 0041)
+         * @description Clinical architect or PI. The last 12 weeks, this week included. Arrivals are the arrivals with a record, so a rate is cases for each 100 of them. Without a kind, every kind except long delays.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: components["schemas"]["SafetyKind"];
+                    /** @description Only for the counts that are not closed */
+                    site?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every hospital, and the cases of each kind that are not closed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SafetyTrend"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/safety/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The safety cases (S13)
+         * @description Newest first. Without a kind, every kind except long delays. Without a status, every case that is not closed. `more` says that there are older ones; ask for them with `after`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: components["schemas"]["SafetyKind"];
+                    /** @description The hospital's code */
+                    site?: string;
+                    status?: components["schemas"]["SafetyStatus"];
+                    /** @description The last case of the page before */
+                    after?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description At most 200 cases */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SafetyCases"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /**
+         * Report an incident
+         * @description The page makes the id, so a repeat changes nothing and needs no idempotency key.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        siteCode: string;
+                        /** @description The number in the hazard log */
+                        hazard: string;
+                        /**
+                         * Format: date
+                         * @description In the last year (IST)
+                         */
+                        day: string;
+                        /** @description What happened. No names */
+                        text: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/safety/cases/{caseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One safety case with its notes (S13)
+         * @description Audited.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The case, and its notes from the oldest */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SafetyCaseDetail"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/safety/cases/{caseId}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Comment on, take up, close or open a case again
+         * @description `after` names the last note this person saw. When there is a newer one the answer is 409 case_changed, so a repeat changes nothing and needs no idempotency key. A step that does not fit the status gives 409 wrong_status.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WriteSafetyNote"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a visit by hospital, day and token (S10, ADR 0042)
+         * @description Doctor (own hospital), system admin or clinical architect. A role of one hospital finds that hospital's visits only.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The hospital's code; required for a role of all hospitals */
+                    site?: string;
+                    /** @description The day of the token */
+                    day: string;
+                    token: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The visit */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            arrivalId: string;
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timeline/{arrivalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                arrivalId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One visit, event by event, and the audit rows of its records (S10)
+         * @description Audited. Never the patient's name. Readings and notes only for a doctor and the clinical architect; names of staff only for a doctor and the admin. The audit rows name the changed fields, not the values.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    arrivalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The visit; its events by clinical time; the changes from the newest */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Timeline"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5544,6 +6063,291 @@ export interface components {
                 [key: string]: number;
             };
         };
+        Timeline: {
+            visit: {
+                siteCode: string;
+                token: string;
+                /** Format: date */
+                day: string;
+                /** Format: date-time */
+                arrivedAt: string;
+                /** @description The zone of the last triage by clinical time */
+                zone: string | null;
+                outcome: string | null;
+                left: string | null;
+            };
+            /** @description This role gets the readings and notes */
+            readings: boolean;
+            events: {
+                /**
+                 * Format: date-time
+                 * @description The clinical time
+                 */
+                at: string;
+                /** Format: date-time */
+                receivedAt: string;
+                /** @enum {string} */
+                kind: "arrived" | "triaged" | "retriaged" | "called" | "still_here" | "doctor_seen" | "assessed" | "treated" | "mlc_raised" | "mlc_confirmed" | "mlc_cleared" | "decided" | "left" | "conflict" | "conflict_resolved";
+                role: string | null;
+                person: string | null;
+                /** @description Which ones depends on the kind */
+                facts: {
+                    mode?: string;
+                    zone?: string;
+                    rules?: string;
+                    server?: string | null;
+                    reason?: string | null;
+                    note?: string | null;
+                    offline?: boolean;
+                    flags?: string[];
+                    inputs?: {
+                        [key: string]: unknown;
+                    };
+                    applied?: boolean;
+                    amended?: boolean;
+                    outcome?: string | null;
+                    how?: string;
+                    conflict?: string;
+                    held?: string | null;
+                    /**
+                     * @description What a lowering lacks
+                     * @enum {string|null}
+                     */
+                    missing?: "reason" | "note" | "code" | null;
+                    /** @description The remark of a re-triage, for the doctors of the hospital only */
+                    remark?: string | null;
+                    /** @description The doctor who saw the patient */
+                    doctor?: string;
+                    givenBy?: string;
+                };
+            }[];
+            /** @description Older changes were left out */
+            more: boolean;
+            changes: {
+                /** Format: date-time */
+                at: string;
+                role: string | null;
+                person: string | null;
+                action: string;
+                entity: string;
+                /** @description The changed fields of an update */
+                fields: string[];
+                /** @description The row still matches its own hash */
+                intact: boolean;
+            }[];
+        };
+        /** @enum {string} */
+        SafetyKind: "red_lowered" | "no_reason" | "under_triage" | "long_delay" | "incident";
+        /** @enum {string} */
+        SafetyStatus: "open" | "reviewing" | "closed";
+        /** @enum {string} */
+        SafetyFinding: "care_correct" | "process" | "training" | "rule" | "system" | "record_wrong";
+        SafetyCase: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["SafetyKind"];
+            /** @enum {string} */
+            sign: "red_lowered" | "no_reason" | "rules_disagree" | "then_died" | "green_then_icu" | "green_then_red" | "late_doctor" | "left_unseen" | "zone_conflict" | "reported";
+            siteCode: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /**
+             * Format: date-time
+             * @description The facts are from the records at this moment
+             */
+            foundAt: string;
+            /** @description Codes and minutes only; which ones depends on the sign */
+            facts: {
+                token?: string;
+                /**
+                 * Format: date
+                 * @description The day of the token
+                 */
+                day?: string;
+                /** @description The zone the person gave */
+                given?: string;
+                /** @description The zone the rules said */
+                rules?: string;
+                /** @description The zone the rules on the device said, when the server said another */
+                device?: string;
+                /** @description The role that triaged */
+                role?: string;
+                /** @description The lowering reason (ADR 0023) */
+                reason?: string | null;
+                /**
+                 * @description What the lowering lacks: any reason, the note its reason needs, or only the code (an older record with free text)
+                 * @enum {string|null}
+                 */
+                missing?: "reason" | "note" | "code" | null;
+                outcome?: string;
+                minutes?: number;
+                target?: number;
+                seen?: boolean;
+                /** @description The zone the board kept in a conflict */
+                held?: string;
+                hazard?: string;
+            };
+            status: components["schemas"]["SafetyStatus"];
+            notes: number;
+        };
+        SafetyCases: {
+            more: boolean;
+            cases: components["schemas"]["SafetyCase"][];
+        };
+        SafetyCaseDetail: {
+            case: components["schemas"]["SafetyCase"];
+            notes: {
+                id: number;
+                /** @enum {string} */
+                kind: "comment" | "reviewing" | "closed" | "reopened";
+                finding: (string & components["schemas"]["SafetyFinding"]) | null;
+                text: string | null;
+                person: string;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
+        WriteSafetyNote: {
+            /** @enum {string} */
+            kind: "comment" | "reviewing" | "closed" | "reopened";
+            /** @description Only when closing, and then required */
+            finding?: components["schemas"]["SafetyFinding"];
+            /** @description Required unless the kind is reviewing. No names */
+            text?: string;
+            /** @description The last note this person saw */
+            after: number | null;
+        };
+        SafetyTrend: {
+            notClosed: {
+                red_lowered: number;
+                no_reason: number;
+                under_triage: number;
+                long_delay: number;
+                incident: number;
+            };
+            /** @description Mondays, the oldest first */
+            weeks: string[];
+            sites: {
+                code: string;
+                arrivals: number[];
+                cases: number[];
+            }[];
+        };
+        /** @enum {string} */
+        ReportKind: "daily" | "weekly" | "monthly" | "funder";
+        /**
+         * @description Directorate of Health Services, Directorate of Medical Education, the hospital itself, or the study funder
+         * @enum {string}
+         */
+        ReportRecipient: "dhs" | "dme" | "institution" | "funder";
+        ReportList: {
+            more: boolean;
+            reports: {
+                /** Format: uuid */
+                id: string;
+                kind: components["schemas"]["ReportKind"];
+                /** @description Null for the funder report */
+                siteCode: string | null;
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                revision: number;
+                /** Format: date-time */
+                createdAt: string;
+                /**
+                 * @description Opened by this person; forwarded by anyone
+                 * @enum {string}
+                 */
+                status: "new" | "opened" | "forwarded";
+                /** @description The last earlier revision that someone forwarded */
+                forwardedRevision: number | null;
+            }[];
+        };
+        Report: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["ReportKind"];
+            siteCode: string | null;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            sha256: string;
+            /** @description FunderReport when the kind is funder, else SiteReport */
+            content: components["schemas"]["SiteReport"] | components["schemas"]["FunderReport"];
+            revisions: {
+                /** Format: uuid */
+                id: string;
+                revision: number;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+            events: {
+                /** @enum {string} */
+                kind: "opened" | "forwarded";
+                /** @enum {string|null} */
+                recipient: "dhs" | "dme" | "institution" | "funder" | null;
+                person: string;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
+        SiteReport: {
+            layout: number;
+            siteCode: string;
+            siteName: string;
+            /** @description All arrivals of the period; `figures.arrivals` is how many of them have a record to count from */
+            arrivals: number;
+            days: {
+                /** Format: date */
+                day: string;
+                arrivals: number;
+            }[];
+            figures: components["schemas"]["SiteFigures"];
+            /** @description As known at 06:00 after the period; null in a daily report */
+            stayedOver24h: number | null;
+            /** @description Null unless every day of the period has the count */
+            retriage: {
+                due: number;
+                onTime: number;
+            } | null;
+            triageTargetMinutes: number;
+        };
+        FunderReport: {
+            layout: number;
+            arrivals: number;
+            arrivalsToDate: number;
+            days: number;
+            sites: {
+                siteCode: string;
+                siteName: string;
+                /**
+                 * Format: date
+                 * @description The plan the study started with
+                 */
+                plannedSwitch: string | null;
+                /**
+                 * Format: date
+                 * @description The plan after approved moves
+                 */
+                planNow: string | null;
+                /**
+                 * Format: date
+                 * @description The recorded switch day
+                 */
+                switched: string | null;
+                arrivals: number;
+                arrivalsToDate: number;
+                triaged: number;
+                /** @description Records with every required item; null when not known for every day */
+                complete: number | null;
+                daysWithArrivals: number;
+            }[];
+        };
         HospitalToday: {
             /** Format: date-time */
             asOf: string;
@@ -6569,6 +7373,8 @@ export interface components {
             status?: number;
             /** @description Machine-readable reason for sign-in and pipeline refusals, e.g. csrf, device_required, device_revoked, session_required, session_idle, session_expired, pin_blocked, rate_limited */
             code?: string;
+            /** @description On a 401 from a registered device: its kind, so the app asks nothing that kind of device may not read */
+            deviceKind?: string;
             detail?: string;
             traceId?: string;
             errors?: {

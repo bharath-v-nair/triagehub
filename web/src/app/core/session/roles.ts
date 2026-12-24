@@ -87,6 +87,8 @@ export const ROUTE_ROLES = {
   sync: ['DEO', 'Nurse', 'Doctor'],
   // The hospital dashboard (S9, ADR 0039): the manager's own hospital.
   hospital: ['HospitalManager'],
+  // The stored reports (S16, ADR 0040): the own hospital's for the manager, all for the study's coordinator and PI.
+  reports: ['HospitalManager', 'Coordinator', 'PI'],
   ops: ['Admin', 'HospitalManager'],
   overview: [
     'PI',
@@ -101,6 +103,10 @@ export const ROUTE_ROLES = {
   trial: ['PI', 'Coordinator', 'FieldCoordinator', 'Biostatistician'],
   // The rules workbench (ADR 0035): the architect writes, a second architect or the PI signs off.
   rules: ['ClinicalArchitect', 'PI'],
+  // The safety review (S13, ADR 0041): cases of all hospitals, without names.
+  safety: ['ClinicalArchitect', 'PI'],
+  // One visit, event by event, with its audit rows (S10, ADR 0042).
+  timeline: ['Doctor', 'Admin', 'ClinicalArchitect'],
   // Users, devices and sites (ADR 0036): the API asks for the central admin.
   setup: ['CentralAdmin'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
@@ -192,7 +198,9 @@ export const RAIL: readonly {
     | 'lock'
     | 'intervals'
     | 'users'
-    | 'sync';
+    | 'sync'
+    | 'table'
+    | 'clock';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
@@ -202,6 +210,9 @@ export const RAIL: readonly {
   { path: 'ops', label: 'Live ops', icon: 'gauge' },
   { path: 'overview', label: 'Overview', icon: 'chart' },
   { path: 'trial', label: 'Trial control', icon: 'columns' },
+  { path: 'reports', label: 'Reports', icon: 'table' },
+  { path: 'safety', label: 'Safety', icon: 'shield' },
+  { path: 'timeline', label: 'Timeline', icon: 'clock' },
   { path: 'rules', label: 'Rules', icon: 'rules' },
   { path: 'setup', label: 'Setup', icon: 'users' },
   { path: 'data', label: 'Pilot data', icon: 'database' },
