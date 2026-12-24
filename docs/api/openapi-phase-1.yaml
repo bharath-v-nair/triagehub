@@ -1426,6 +1426,76 @@ paths:
           description: The reply to show
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /trial/control:
+    get:
+      tags: [Trial]
+      summary: 'S11 trial control: locked plan, plan now and actual switch per site, and every schedule change (ADR 0034)'
+      description: PI, coordinator, field coordinator or biostatistician. Audited.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrialControl' }
+          description: Every site, S01 first, and every change, newest first
+        '403': { $ref: '#/components/responses/Problem' }
+  /trial/changes:
+    post:
+      tags: [Trial]
+      summary: 'Ask to move a planned switch date, or record the actual switch (ADR 0034)'
+      description: >
+        PI or coordinator. Nothing changes until a second person approves. No Idempotency-Key: a site has at most one pending change of
+        each kind (409 already_pending).
+      parameters:
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [siteId, kind, date, reason]
+              properties:
+                siteId: { type: string, format: uuid }
+                kind: { $ref: '#/components/schemas/ScheduleChangeKind' }
+                date: { type: string, format: date, description: 'plan: after today. actual: today or earlier (IST)' }
+                reason: { $ref: '#/components/schemas/ScheduleChangeReason' }
+                note: { type: string, nullable: true, maxLength: 300, description: Required when the reason is other }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScheduleChangeState' }
+          description: Waiting for a second person
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /trial/changes/{id}/decision:
+    post:
+      tags: [Trial]
+      summary: 'Approve or reject another person''s change, or withdraw your own (ADR 0034)'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approve, reject, withdraw] }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScheduleChangeState' }
+          description: Decided
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /ai/data/status:
     get:
       tags: [AI]
@@ -1764,6 +1834,60 @@ components:
         hiddenCells: { type: integer, description: 'Counts of 1-4 shown as "<5"' }
         hiddenRows: { type: integer, description: Groups of fewer than 5 patients left out }
         message: { type: string, nullable: true }
+    ScheduleChangeKind: { type: string, enum: [plan, actual] }
+    ScheduleChangeReason:
+      type: string
+      enum: [as_planned, site_not_ready, training_incomplete, staff_shortage, technical_problem, approval_delay, date_correction, other]
+    ScheduleChangeState:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, approved, rejected, withdrawn] }
+    TrialControl:
+      type: object
+      required: [today, canChange, sites, changes]
+      properties:
+        today: { type: string, format: date }
+        canChange: { type: boolean }
+        sites:
+          type: array
+          items: { $ref: '#/components/schemas/SiteSwitch' }
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/ScheduleChange' }
+    SiteSwitch:
+      type: object
+      required: [siteId, code, name, lockedPlan, planNow, switchedOn, state, daysFromPlan]
+      properties:
+        siteId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        lockedPlan: { type: string, format: date, nullable: true, description: The date the study started with; never edited }
+        planNow: { type: string, format: date, nullable: true, description: The locked plan after approved moves }
+        switchedOn: { type: string, format: date, nullable: true }
+        state:
+          type: string
+          enum: [control, transition, due, triagehub, unplanned]
+          description: 'due: the planned day has come and no switch is recorded'
+        daysFromPlan: { type: integer, nullable: true, description: 'Days after (+) or before (-) the locked plan' }
+    ScheduleChange:
+      type: object
+      required: [id, siteId, kind, fromDate, toDate, reason, note, requestedBy, requestedAt, status, decidedBy, decidedAt, mine]
+      properties:
+        id: { type: string, format: uuid }
+        siteId: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/ScheduleChangeKind' }
+        fromDate: { type: string, format: date, nullable: true }
+        toDate: { type: string, format: date }
+        reason: { $ref: '#/components/schemas/ScheduleChangeReason' }
+        note: { type: string, nullable: true }
+        requestedBy: { type: string }
+        requestedAt: { type: string, format: date-time }
+        status: { type: string, enum: [pending, approved, rejected, withdrawn] }
+        decidedBy: { type: string, nullable: true }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        mine: { type: boolean, description: The signed-in person asked for it }
     DataStatus:
       type: object
       required: [available, message]

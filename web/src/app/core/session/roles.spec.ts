@@ -173,7 +173,8 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
     [['Doctor'], ['Triage', 'Board', 'Pilot data']],
     [['Admin'], ['Live ops', 'Overview', 'Pilot data']],
     [['HospitalManager'], ['Live ops']],
-    [['Coordinator'], ['Overview']],
+    [['Coordinator'], ['Overview', 'Trial control']],
+    [['Analyst'], ['Overview']],
     [[], []],
   ])('%j sees %j', (roles, labels) => expect(rail(roles)).toEqual(labels));
 });

@@ -17,6 +17,7 @@ public static class TrialModule
     public static IEndpointRouteBuilder MapTrialModule(this IEndpointRouteBuilder api)
     {
         OverviewEndpoints.Map(api);
+        ControlEndpoints.Map(api);
         return api;
     }
 }

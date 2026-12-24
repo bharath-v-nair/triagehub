@@ -68,6 +68,13 @@ export const routes: Routes = [
       import('./features/overview/overview-screen').then((m) => m.OverviewScreen),
   },
   {
+    path: 'trial',
+    title: 'Trial control',
+    canMatch: [roleGuard(ROUTE_ROLES.trial)],
+    loadComponent: () =>
+      import('./features/trial-control/control-screen').then((m) => m.ControlScreen),
+  },
+  {
     // The data assistant (ADR 0032): a question becomes SQL that a person reads and approves before it runs.
     path: 'data',
     title: 'Ask the pilot data',

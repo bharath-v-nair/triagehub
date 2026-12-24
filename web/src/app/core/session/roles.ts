@@ -92,6 +92,8 @@ export const ROUTE_ROLES = {
     'FieldCoordinator',
     'Admin',
   ],
+  // Trial control (ADR 0034): the coordinator and the PI change it, the others read it.
+  trial: ['PI', 'Coordinator', 'FieldCoordinator', 'Biostatistician'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
   data: ['Doctor', 'Admin'],
 } as const satisfies Record<string, readonly string[]>;
@@ -156,13 +158,14 @@ export function rerouteAfterRefresh(
 export const RAIL: readonly {
   path: keyof typeof ROUTE_ROLES;
   label: string;
-  icon: 'register' | 'activity' | 'stethoscope' | 'gauge' | 'chart' | 'database';
+  icon: 'register' | 'activity' | 'stethoscope' | 'gauge' | 'chart' | 'database' | 'columns';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
   { path: 'board', label: 'Board', icon: 'stethoscope' },
   { path: 'ops', label: 'Live ops', icon: 'gauge' },
   { path: 'overview', label: 'Overview', icon: 'chart' },
+  { path: 'trial', label: 'Trial control', icon: 'columns' },
   { path: 'data', label: 'Pilot data', icon: 'database' },
 ];
 
