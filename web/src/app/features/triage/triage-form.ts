@@ -14,6 +14,7 @@ import {
 import { uuidv7 } from '../../core/ids/uuidv7';
 import { LABELS } from '../../core/labels';
 import { triagedBySelf } from '../../core/session/roles';
+import { LiveConnection } from '../../core/live/live-connection';
 import { SessionService } from '../../core/session/session.service';
 import { CommandService } from '../../core/sync/command.service';
 import { Icon } from '../../ui/icon';
@@ -218,6 +219,7 @@ function vars(node: unknown, out: Set<string>): Set<string> {
 export class TriageForm {
   readonly #commands = inject(CommandService);
   readonly #session = inject(SessionService);
+  readonly #live = inject(LiveConnection);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly patient = input.required<TriagePatient>();
   readonly ruleVersion = input<Record<string, unknown> | null>(null);
@@ -642,6 +644,7 @@ export class TriageForm {
         ruleVersionId: String(version['ruleVersionId']),
         performedAt: new Date().toISOString(),
         stubToken: p.stub ? p.token : null,
+        dataAsOf: this.#live.dataAsOf(),
       },
     );
     this.errors.set(errors);

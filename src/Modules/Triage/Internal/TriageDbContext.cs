@@ -36,7 +36,7 @@ internal sealed class TriageRecord
 
     public required string Inputs { get; init; }
 
-    public required string[] ValidationFlags { get; init; }
+    public required string[] ValidationFlags { get; set; }
 
     public required string SuggestedZone { get; init; }
 
@@ -66,6 +66,9 @@ internal sealed class TriageRecord
 
     /// <summary>The offline tablet's own id for the arrival, when the triage came from a token-linked stub (ADR 0015 B4).</summary>
     public Guid? StubArrivalId { get; init; }
+
+    /// <summary>The device that sent it (ADR 0037); null for rows from before and for imports.</summary>
+    public Guid? DeviceId { get; init; }
 
     /// <summary>The nurse's optional short note on a re-triage (ADR 0020 §5): plain text, drives no rule, kept whole (flagged over 280 characters).</summary>
     public string? Remark { get; init; }

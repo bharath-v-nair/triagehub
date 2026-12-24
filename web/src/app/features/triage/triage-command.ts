@@ -196,7 +196,12 @@ export function buildTriage(
   f: TriageForm,
   e: Evaluation,
   d: Decision,
-  ids: { ruleVersionId: string; performedAt: string; stubToken?: string | null },
+  ids: {
+    ruleVersionId: string;
+    performedAt: string;
+    stubToken?: string | null;
+    dataAsOf?: string | null;
+  },
 ): { errors: TriageError[]; body: RecordTriage | null } {
   const errors: TriageError[] = [];
   if (ageMonths(f) === null) errors.push('age');
@@ -218,6 +223,7 @@ export function buildTriage(
     errors: [],
     body: {
       performedAt: ids.performedAt,
+      dataAsOf: ids.dataAsOf ?? null,
       ruleVersionId: ids.ruleVersionId,
       inputs: buildInputs(f) as Schemas['TriageInputs'],
       suggestedZone: e.suggestion,

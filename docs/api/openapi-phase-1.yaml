@@ -215,6 +215,35 @@ paths:
               schema: { $ref: '#/components/schemas/EnrolledDevice' }
         '202': { description: Waiting for the admin to bind the code }
         '404': { description: 'Unknown, expired, wrong secret or already collected' }
+  /sync-conflicts:
+    get:
+      tags: [Sync]
+      summary: 'Conflicts of the site: the open ones and those decided in the last 7 days (S19, ADR 0037)'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncConflictList' }
+          description: Open ones first
+        '403': { $ref: '#/components/responses/Problem' }
+  /sync-conflicts/{id}/resolve:
+    post:
+      tags: [Sync]
+      summary: 'A person ends a conflict, once. No outcome lowers a zone or changes a disposition'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResolveConflict' }
+      responses:
+        '204':
+          description: Decided
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /admin/setup:
     get:
       tags: [Setup]
@@ -2760,6 +2789,62 @@ components:
       properties:
         name: { type: string, minLength: 2, maxLength: 80 }
         district: { type: string, maxLength: 80, nullable: true }
+    ConflictSide:
+      type: object
+      nullable: true
+      required: [zone, disposition, at, receivedAt, by]
+      properties:
+        zone: { type: string, enum: [red, yellow, green, black], nullable: true }
+        disposition: { type: string, nullable: true }
+        at: { type: string, format: date-time, description: When it was done }
+        receivedAt: { type: string, format: date-time, nullable: true, description: When the server got it }
+        by: { type: string, nullable: true }
+    ConflictOutcome: { type: string, enum: [kept_urgent, first_stands, second_right, linked, no_patient] }
+    SyncConflictItem:
+      type: object
+      required: [id, kind, arrivalId, token, patient, createdAt, heldZone, first, second, third, choices, outcome, note, resolvedAt, resolvedBy]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [zone_conflict, second_disposition, stub_merge, uhid_clash] }
+        arrivalId: { type: string, format: uuid, nullable: true, description: Null for a triage that has no patient yet }
+        token: { type: string, nullable: true }
+        patient: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        heldZone: { type: string, enum: [red, yellow, green, black], nullable: true, description: 'zone_conflict: the zone on the board while open, then the zone that was kept' }
+        first: { $ref: '#/components/schemas/ConflictSide' }
+        second: { $ref: '#/components/schemas/ConflictSide' }
+        third: { $ref: '#/components/schemas/ConflictSide' }
+        choices: { type: array, items: { $ref: '#/components/schemas/ConflictOutcome' }, description: What the signed-in person may decide }
+        outcome: { type: string, nullable: true, description: 'A choice, retriaged or visit_ended; null while open, and for older ones the system ended' }
+        note: { type: string, nullable: true }
+        resolvedAt: { type: string, format: date-time, nullable: true }
+        resolvedBy: { type: string, nullable: true, description: Null when the system ended it }
+    SyncConflictList:
+      type: object
+      required: [items, waiting]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SyncConflictItem' } }
+        waiting:
+          type: array
+          description: 'While a triage without a patient is open: the patients it can belong to, untriaged ones first'
+          items:
+            type: object
+            required: [arrivalId, token, patient, ageYears, sex, arrivedAt, zone]
+            properties:
+              arrivalId: { type: string, format: uuid }
+              token: { type: string }
+              patient: { type: string }
+              ageYears: { type: integer }
+              sex: { type: string }
+              arrivedAt: { type: string, format: date-time }
+              zone: { type: string, enum: [red, yellow, green, black], nullable: true, description: Null while nobody has triaged this patient }
+    ResolveConflict:
+      type: object
+      required: [outcome]
+      properties:
+        outcome: { $ref: '#/components/schemas/ConflictOutcome' }
+        arrivalId: { type: string, format: uuid, nullable: true, description: 'Needed for linked' }
+        note: { type: string, maxLength: 300, nullable: true, description: 'Needed for second_right and no_patient' }
     TrialControl:
       type: object
       required: [today, canChange, sites, changes]
@@ -3185,6 +3270,7 @@ components:
         overrideReason: { type: string, nullable: true, deprecated: true, description: 'Joined "Label: note" text from apps before ADR 0023; mapped to overrideReasonCode and overrideNote when no code is sent' }
         draftAuthorId: { type: string, format: uuid, nullable: true }
         stubToken: { type: string, nullable: true, description: 'Token-linked stub (ADR 0015 B4): the slip token when the path id is the tablet''s own stub id' }
+        dataAsOf: { type: string, format: date-time, nullable: true, description: 'Until when the device had data from the server (device clock); a triage by someone else that came later was unknown to this one (ADR 0037). Missing = until the triage itself' }
         remark: { type: string, nullable: true, description: 'Optional short note on a re-triage (ADR 0020 §5), up to 280 characters; plain text that drives no rule. Longer is kept whole and flagged remark_too_long (never rejected for content)' }
     Triage:
       type: object
@@ -3443,7 +3529,7 @@ components:
         version: { type: integer, format: int64 }
         entity: { type: string, enum: [arrival] }
         entityId: { type: string, format: uuid }
-        type: { type: string, enum: [ArrivalRegistered, TriageRecorded, TriageAlert, StubMerged, ArrivalSeen, DispositionRecorded, LeftEd, PatientCalled, ArrivalPatientLinked, RetriageDue] }
+        type: { type: string, enum: [ArrivalRegistered, TriageRecorded, TriageAlert, StubMerged, ArrivalSeen, DispositionRecorded, LeftEd, PatientCalled, ArrivalPatientLinked, RetriageDue, ConflictResolved] }
         data:
           type: object
           nullable: true
@@ -3459,6 +3545,7 @@ components:
             - $ref: '#/components/schemas/PatientCalledChange'
             - $ref: '#/components/schemas/ArrivalPatientLinkedChange'
             - $ref: '#/components/schemas/RetriageDueChange'
+            - $ref: '#/components/schemas/ConflictResolvedChange'
     ArrivalRegisteredChange:
       type: object
       properties: { arrivalId: { type: string, format: uuid }, patientId: { type: string, format: uuid, nullable: true }, token: { type: string }, possibleMlc: { type: boolean }, broughtDead: { type: boolean }, isUnknown: { type: boolean } }
@@ -3477,6 +3564,9 @@ components:
     DispositionRecordedChange:
       type: object
       properties: { arrivalId: { type: string, format: uuid }, kind: { type: string }, zone: { type: string, nullable: true } }
+    ConflictResolvedChange:
+      type: object
+      properties: { arrivalId: { type: string, format: uuid }, kind: { type: string } }
     LeftEdChange:
       type: object
       properties: { arrivalId: { type: string, format: uuid } }
