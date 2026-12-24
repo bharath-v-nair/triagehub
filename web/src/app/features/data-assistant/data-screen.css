@@ -64,6 +64,24 @@ pre {
   justify-content: space-between;
   gap: 8px 16px;
 }
+.examples ul {
+  padding: 0;
+  list-style: none;
+}
+.example {
+  min-height: 44px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .over {
   color: var(--alert-warning-fg);
   font-weight: 600;

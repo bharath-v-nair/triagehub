@@ -68,6 +68,14 @@ describe('DataScreen', () => {
   it('labels the data as a simulated pilot from the start', () =>
     expect(setup().text('[data-source]')).toBe('Simulated pilot data'));
 
+  it('an example goes into the box, and nothing is sent until the person asks', () => {
+    const { http, el, click } = setup();
+    click('[data-example]');
+    const box = el.querySelector<HTMLTextAreaElement>('textarea')!;
+    expect(box.value).toBe(el.querySelector('[data-example]')!.textContent!.trim());
+    http.expectNone(ASK);
+  });
+
   it('a server without the pilot data says so and offers nothing to type or run', async () => {
     const { http, el, text, settle } = setup();
     const message = 'Pilot data is not available on this server.';
