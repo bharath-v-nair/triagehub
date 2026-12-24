@@ -161,7 +161,7 @@ Schema `reporting`, owned by the Reporting module (`ReportingDbContext`, migrati
 |---|---|
 | 2 Trial & research | reporting copy, data queries and freezes: built, see research above |
 | 3 Resilience | conflict resolution screen on the Phase 1 `sync_conflict` table; `backup_run`; `incident` |
-| 4 AI | (`ai.call`, `ai.suggestion_review`, `ai.feature_switch` built in AI0, above); `eval_run`, `eval_case`; `kb_document`, `kb_chunk` (embeddings, pgvector) for the help assistant; `voice_intake` (audio ref, transcript, WER sample flag) |
+| 4 AI | (`ai.call`, `ai.suggestion_review`, `ai.feature_switch` built in AI0, above); `eval_run`, `eval_case`; `kb_document`, `kb_chunk` (embeddings, pgvector) for the help assistant; no table for voice entry: audio and transcript are never stored (ADR 0048) |
 | 5 Story | none (content only) |
 
 ## Identifying columns and where they may go
