@@ -40,7 +40,7 @@ Outside recipients (no login; receive reports): DHS / DME (monthly triage report
 | S12 Rules workbench: versioned rule sets, test cases, publish with sign-off | clinical architect | 2 |
 | S13 Safety review: overrides, possible under-triage, critical delays, hazard events | clinical architect, PI | 2 |
 | S14 Data checks: missing, impossible, late and duplicate values by site and week; data queries raised, answered and closed | analyst, biostatistician; sites answer (registration desk, hospital manager) | 2 |
-| S15 Research export: data freezes, de-identified datasets, data dictionary, download log | biostatistician, analyst | 2 |
+| S15 Data freezes: locked de-identified files with a hash for each, data dictionary, download log | biostatistician, analyst | 2 |
 | S16 Reports: scheduled daily / weekly / monthly (DHS/DME) PDFs, sent-reports inbox | coordinator, manager, PI | 2 |
 | S17 Site readiness + training mode (sandbox with fake patients) | field coordinator, coordinator | 2 |
 | S18 Users, devices, sites setup | you | 2 |
