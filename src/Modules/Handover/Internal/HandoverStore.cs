@@ -49,7 +49,7 @@ internal sealed class HandoverStore(RequestTransaction transaction, AuditWriter 
                 newItems = Items(entries.GetValueOrDefault(p.ArrivalId)),
                 closedItems = entries.GetValueOrDefault(p.ArrivalId)?.ClosedItems ?? [],
             }),
-            left = draft.Left,
+            left = draft.Left.Select(l => new { l.Id, l.ArrivalId, l.Token, l.Text, l.OpenedAt }),
             closedLeft = body.ClosedLeft ?? [],
         }, Json);
         await ExecuteAsync("insert into handover.sheet (id, site_id, areas, prepared_at, approved_at, approved_by, approver_name, content) values ($1, $2, $3, $4, $5, $6, $7, $8)", cancel,
@@ -84,14 +84,27 @@ internal sealed class HandoverStore(RequestTransaction transaction, AuditWriter 
         return id;
     }
 
-    public async Task<SheetRow?> LatestAsync(Guid siteId, string[] areas, CancellationToken cancel)
+    /// <summary>
+    /// For each area the last approved sheet that covers it; an area that no sheet covers is not in the answer. A patient with
+    /// no known zone is on every sheet, so any sheet covers the triage desk.
+    /// </summary>
+    public async Task<IReadOnlyList<(string Area, SheetRow Sheet)>> LatestAsync(Guid siteId, string[] areas, CancellationToken cancel)
     {
-        await using var command = transaction.CreateCommand(
-            "select id, areas, approved_at, approver_name, content::text from handover.sheet where site_id = $1 and ('all' = any($2) or 'all' = any(areas) or areas @> $2) order by approved_at desc, id desc limit 1", siteId, areas);
+        await using var command = transaction.CreateCommand("""
+            select a.area, s.id, s.areas, s.approved_at, s.approver_name, s.content::text from unnest($2::text[]) a(area)
+             cross join lateral (
+               select * from handover.sheet h
+                where h.site_id = $1 and (a.area = 'triage_desk' or 'all' = any(h.areas) or a.area = any(h.areas))
+                order by h.approved_at desc, h.id desc limit 1) s
+            """, siteId, areas);
         await using var reader = await command.ExecuteReaderAsync(cancel);
-        return await reader.ReadAsync(cancel)
-            ? new SheetRow(reader.GetGuid(0), reader.GetFieldValue<string[]>(1), reader.GetFieldValue<DateTimeOffset>(2), reader.GetString(3), reader.GetString(4))
-            : null;
+        var rows = new List<(string, SheetRow)>();
+        while (await reader.ReadAsync(cancel))
+        {
+            rows.Add((reader.GetString(0), new SheetRow(reader.GetGuid(1), reader.GetFieldValue<string[]>(2), reader.GetFieldValue<DateTimeOffset>(3), reader.GetString(4), reader.GetString(5))));
+        }
+
+        return rows;
     }
 
     public static string? Trimmed(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

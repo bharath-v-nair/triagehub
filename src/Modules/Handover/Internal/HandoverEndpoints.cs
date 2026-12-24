@@ -16,6 +16,9 @@ internal static class HandoverEndpoints
     public const int MaxItem = 200;
     public const int MaxNewItems = 10;
 
+    /// <summary>A draft older than a shift is made again, not approved.</summary>
+    private static readonly TimeSpan MaxAge = TimeSpan.FromHours(12);
+
     public static void Map(IEndpointRouteBuilder api)
     {
         var handover = api.MapGroup("/handover");
@@ -39,8 +42,7 @@ internal static class HandoverEndpoints
 
         var draft = await facts.ReadAsync(author.SiteId, filter, cancel);
         // The sheet shows each patient's record, so each one counts as opened.
-        await audit.WriteAsync([.. draft.Patients.Select(p =>
-            new AuditEntry("record.view", "registration.arrival", p.ArrivalId.ToString(), null, null, new JsonObject { ["via"] = "handover" }))], cancel);
+        await audit.WriteAsync(Views(draft.Patients.Select(p => p.ArrivalId).Concat(draft.Left.Select(l => l.ArrivalId))), cancel);
         return TypedResults.Ok(new { areas = filter, preparedAt = time.GetUtcNow(), draft.Fingerprint, draft.Patients, draft.Left });
     }
 
@@ -52,7 +54,7 @@ internal static class HandoverEndpoints
             return Forbidden();
         }
 
-        if (CareAreas.Parse(body.Areas ?? "") is not { } areas || body.Fingerprint is not { Length: > 0 } || body.PreparedAt is not { } preparedAt || preparedAt > time.GetUtcNow().AddMinutes(1))
+        if (CareAreas.Parse(body.Areas ?? "") is not { } areas || body.Fingerprint is not { Length: > 0 } || body.PreparedAt is not { } preparedAt || preparedAt > time.GetUtcNow().AddMinutes(1) || preparedAt < time.GetUtcNow() - MaxAge)
         {
             return Invalid("areas, fingerprint and preparedAt come from the draft");
         }
@@ -71,6 +73,11 @@ internal static class HandoverEndpoints
         if (entries.Any(e => e.Note?.Trim().Length > MaxNote || e.NewItems?.Count > MaxNewItems || e.NewItems?.Any(i => i?.Trim().Length > MaxItem) == true))
         {
             return Invalid($"A note has at most {MaxNote} characters, an item {MaxItem}, and a patient {MaxNewItems} new items");
+        }
+
+        if (entries.SelectMany(e => (e.NewItems ?? []).Append(e.Note)).Any(t => t?.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')) == true))
+        {
+            return Invalid("A note or an item has a character that cannot be stored");
         }
 
         await store.LockAsync(author.SiteId, cancel);
@@ -94,7 +101,10 @@ internal static class HandoverEndpoints
         return TypedResults.Created("/api/v1/handover/latest", new { id });
     }
 
-    /// <summary>The last approved sheet that covers the areas, with the names as they are now. For all areas: the last one of any area.</summary>
+    /// <summary>
+    /// The last approved sheet of each area, with the names as they are now. Two areas can have two sheets, and an area with
+    /// none is named, so nobody takes the sheet of one area for the whole department.
+    /// </summary>
     private static async Task<IResult> LatestAsync(string? areas, HttpContext http, ICommandAuthor authors, RequestSession session, HandoverStore store, IArrivals arrivals, AuditWriter audit, CancellationToken cancel)
     {
         if (Author(http, authors) is not { } author)
@@ -107,23 +117,32 @@ internal static class HandoverEndpoints
             return InvalidAreas();
         }
 
-        if (await store.LatestAsync(author.SiteId, filter, cancel) is not { } sheet)
+        string[] wanted = filter.Contains(CareAreas.All) ? CareAreas.Areas : [.. filter.Distinct()];
+        var found = await store.LatestAsync(author.SiteId, wanted, cancel);
+        if (found.Count == 0)
         {
             return Problems.Result(StatusCodes.Status404NotFound, "not_found", "No handover has been approved yet");
         }
 
-        var content = JsonNode.Parse(sheet.Content)!;
-        var patients = content["patients"]!.AsArray();
-        Guid[] ids = [.. patients.Select(p => p!["arrivalId"]!.GetValue<Guid>())];
+        var sheets = found.Select(f => f.Sheet).DistinctBy(s => s.Id).OrderByDescending(s => s.ApprovedAt).Select(s => (Row: s, Content: JsonNode.Parse(s.Content)!)).ToList();
+        var people = sheets.SelectMany(s => s.Content["patients"]!.AsArray().Concat(s.Content["left"]!.AsArray())).ToList();
+        Guid[] ids = [.. people.Select(p => p!["arrivalId"]!.GetValue<Guid>()).Distinct()];
         var names = (await arrivals.ListCardsAsync(ids, cancel)).ToDictionary(c => c.Id, c => c.DisplayName);
-        foreach (var patient in patients)
+        foreach (var person in people)
         {
-            patient!["displayName"] = names.GetValueOrDefault(patient["arrivalId"]!.GetValue<Guid>(), "");
+            person!["displayName"] = names.GetValueOrDefault(person["arrivalId"]!.GetValue<Guid>(), "");
         }
 
-        await audit.WriteAsync([.. ids.Select(id => new AuditEntry("record.view", "registration.arrival", id.ToString(), null, null, new JsonObject { ["via"] = "handover" }))], cancel);
-        return TypedResults.Ok(new { sheet.Id, sheet.Areas, sheet.ApprovedAt, sheet.ApproverName, content });
+        await audit.WriteAsync(Views(ids), cancel);
+        return TypedResults.Ok(new
+        {
+            sheets = sheets.Select(s => new { s.Row.Id, s.Row.Areas, s.Row.ApprovedAt, s.Row.ApproverName, s.Content }),
+            uncovered = wanted.Except(found.Select(f => f.Area)),
+        });
     }
+
+    private static AuditEntry[] Views(IEnumerable<Guid> arrivals) =>
+        [.. arrivals.Distinct().Select(id => new AuditEntry("record.view", "registration.arrival", id.ToString(), null, null, new JsonObject { ["via"] = "handover" }))];
 
     private static CommandAuthor? Author(HttpContext http, ICommandAuthor authors) =>
         authors.Resolve(http) is { } author && author.InRole("Nurse", "Doctor") ? author : null;
