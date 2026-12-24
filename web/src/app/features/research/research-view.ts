@@ -226,3 +226,20 @@ export function matrix(q: DataQuality, week: string | null): Matrix {
     ),
   };
 }
+
+/** The last day that was over, in Indian time, when the study data was refreshed; the API takes no later one. */
+export function lastFullDay(refreshedAt: string | null): string {
+  if (!refreshedAt) return '';
+  return new Date(Date.parse(refreshedAt) + (5.5 - 24) * 3_600_000).toISOString().slice(0, 10);
+}
+
+const LONG_DAY = new Intl.DateTimeFormat('en-GB', {
+  ...IST,
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+export const longDay = (day: string): string => LONG_DAY.format(new Date(`${day}T12:00:00+05:30`));
+
+export const fileSize = (bytes: number): string =>
+  bytes < 1_000_000 ? `${Math.ceil(bytes / 1000)} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`;

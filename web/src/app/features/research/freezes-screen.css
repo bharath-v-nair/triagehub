@@ -1,0 +1,160 @@
+/* S15 in direction D: each freeze is one sealed set, so its files and their hashes stand together. */
+:host {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 24px 24px;
+}
+:host > * {
+  flex: none;
+  width: 100%;
+  max-width: 1240px;
+}
+p,
+h2 {
+  margin: 0;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.done {
+  flex: 1;
+  font-weight: 600;
+}
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px;
+}
+.field {
+  display: grid;
+  gap: 4px;
+}
+.field.grow {
+  flex: 1 1 280px;
+}
+.field label {
+  font-weight: 600;
+}
+.field .input {
+  padding: 0 12px;
+}
+.last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 16px;
+}
+.last p {
+  flex: 1 1 280px;
+}
+summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  cursor: pointer;
+}
+summary > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.freeze[open] summary > svg {
+  transform: rotate(90deg);
+}
+summary:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
+}
+.freeze[open] summary {
+  border-bottom: 1px solid var(--border);
+}
+.number {
+  min-width: 2rem;
+  font-size: var(--text-page);
+  font-weight: 700;
+}
+.what {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.old {
+  padding: 0 8px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-sm);
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+.fact {
+  white-space: nowrap;
+}
+.when {
+  color: var(--muted-foreground);
+}
+.scroll {
+  overflow-x: auto;
+}
+.log {
+  max-height: 40vh;
+  overflow: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 8px 16px;
+  text-align: left;
+  font-weight: 400;
+}
+thead th {
+  color: var(--muted-foreground);
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+tbody tr {
+  border-top: 1px solid var(--border);
+}
+tbody th {
+  font-weight: 600;
+}
+tbody th .hint {
+  display: block;
+  font-weight: 400;
+}
+td:last-child:has(button) {
+  text-align: right;
+}
+.n {
+  text-align: right;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+/* The whole hash, on two lines of 32: a person compares it with the one their own computer gives. */
+.hash {
+  width: 34ch;
+  min-width: 34ch;
+  box-sizing: content-box;
+  font-family: var(--font-mono);
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1000px) {
+  summary {
+    flex-wrap: wrap;
+  }
+}
