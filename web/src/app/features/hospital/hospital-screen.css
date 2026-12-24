@@ -157,6 +157,9 @@ h3 {
   color: var(--muted-foreground);
 }
 .also dd {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   font-weight: 700;
 }
 
@@ -197,15 +200,15 @@ h3 {
   font-size: var(--density-small);
   color: var(--muted-foreground);
 }
-.key {
+.swatch {
   width: 18px;
   height: 10px;
 }
-.key.today {
+.swatch.today {
   border-radius: 2px;
   background: var(--chart-live);
 }
-.key.usual {
+.swatch.usual {
   height: 0;
   margin-left: 8px;
   border-top: 2px dashed var(--foreground);

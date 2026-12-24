@@ -188,6 +188,8 @@ public sealed class HospitalTests(SessionEnvironment env) : IClassFixture<Sessio
     {
         if (await Sql.CountAsync(env.Database.Superuser, "registration.arrival") == 0)
         {
+            // As in the demo: a sample of the closed days for the shape of a typical day, and today with the full rollups.
+            await Outputs.LoadAsync(Parameters.Load(), "study", Outputs.DefaultSeed, Now, env.Database.System, poolSize: 2);
             await Outputs.LoadAsync(Parameters.Load(), "demo", 11, Now, env.Database.System, poolSize: 2);
         }
     }
