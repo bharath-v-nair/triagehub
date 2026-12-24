@@ -20,6 +20,7 @@ ol {
   color: var(--muted-foreground);
 }
 .bar {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: end;

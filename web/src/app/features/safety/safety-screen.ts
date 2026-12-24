@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -45,6 +47,7 @@ type NoteKind = Schemas['WriteSafetyNote']['kind'];
 })
 export class SafetyScreen {
   readonly #http = inject(HttpClient);
+  readonly #injector = inject(Injector);
 
   protected readonly KINDS = KINDS;
   protected readonly STATUS = STATUS;
@@ -172,7 +175,8 @@ export class SafetyScreen {
     this.problem.set(null);
     this.done.set('');
     await this.#read(id);
-    this.heading()?.nativeElement.focus();
+    // The heading of the case is drawn after this answer.
+    afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.#injector });
   }
 
   protected close(): void {
