@@ -41,3 +41,4 @@ Seven sites, a peak of about 25 requests/second (500 arrivals/day per site, see 
 - Lucky Penny's community licence for MediatR/AutoMapper **excludes government and quasi-government entities and universities**, so a government hospital deployment would need a paid licence. This makes the no-mediator choice a requirement, not just a preference. MassTransit v8 (Apache-2.0) is supported only to 31 Dec 2026; v9 is commercial.
 - Architecture tests use **NetArchTest** (MIT, v1.3.2 May 2026); ArchUnitNET is mid-migration to a new project.
 - 25 Oct 2026: **ADR 0015** (Phase 0 review resolutions) overrides conflicting text here.
+- 24 Dec 2026: **ADR 0039** lets the Reporting module read other modules' tables with SQL, select only.
