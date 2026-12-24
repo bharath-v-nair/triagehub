@@ -447,6 +447,61 @@ test.describe('S3 triage', () => {
     await expect(page.locator('#tf-title')).toContainText('061');
   });
 
+  test('leaving through the menu or browser back asks before a half-filled form is lost', async ({
+    page,
+  }) => {
+    const api = await fakeApiFor(page, 'Nurse');
+    api.board = [deskItem('061')];
+    await signIn(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const asked: string[] = [];
+    let leave = false;
+    page.on('dialog', (d) => {
+      asked.push(d.message());
+      void (leave ? d.accept() : d.dismiss());
+    });
+    const menu = (name: string) =>
+      page.getByRole('navigation', { name: 'Screens' }).getByRole('link', { name });
+    const row = page.getByTestId('retriage-row').filter({ hasText: '061' });
+    const pulse = page.getByLabel('Pulse (/min)', { exact: true });
+
+    // An open form with nothing entered asks nothing.
+    await menu('Board').click();
+    await expect(page).toHaveURL(/\/board$/);
+    await menu('Triage').click();
+    await row.click();
+    await menu('Board').click();
+    await expect(page).toHaveURL(/\/board$/);
+    expect(asked).toEqual([]);
+
+    await menu('Triage').click();
+    await row.click();
+    await pulse.fill('84');
+    await menu('Board').click();
+    await expect.poll(() => asked.length).toBe(1);
+    expect(asked[0]).toContain('This triage is not saved');
+    await expect(page).toHaveURL(/\/triage$/);
+    await expect(pulse).toHaveValue('84');
+
+    await page.evaluate(() => history.back());
+    await expect.poll(() => asked.length).toBe(2);
+    await expect(page).toHaveURL(/\/triage$/);
+    await expect(pulse).toHaveValue('84');
+
+    leave = true;
+    await menu('Board').click();
+    await expect(page).toHaveURL(/\/board$/);
+    expect(asked).toHaveLength(3);
+
+    // A lock never waits for an answer.
+    await menu('Triage').click();
+    await row.click();
+    await pulse.fill('84');
+    await page.getByRole('button', { name: 'Lock / Switch user' }).click();
+    await expect(page).toHaveURL(/\/signin/);
+    expect(asked).toHaveLength(3);
+  });
+
   test('a double tap on "Yes" saves one triage', async ({ page }) => {
     const api = await fakeApiFor(page, 'Nurse');
     await signIn(page);
