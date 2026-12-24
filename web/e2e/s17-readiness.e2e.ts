@@ -132,6 +132,7 @@ test.describe('S17 site readiness', () => {
 
   test('an open hospital shows who is missing, and "ready" asks why', async ({ page }) => {
     const { api, sites } = await readiness(page, 'Coordinator');
+    expect(api.sent('GET', '/trial/readiness')[0].headers['x-user-activity']).toBe('1');
     const s03 = card(page, 'S03');
     await expect(s03).toContainText('1 person still to train');
     await expect(s03).toContainText('No device to check yet');
@@ -165,8 +166,10 @@ test.describe('S17 site readiness', () => {
     // Once with the form of S03 still open, and once after Cancel.
     await page.getByRole('button', { name: 'Record S02 as ready' }).click();
     await expect.poll(() => api.sent('POST', post(1)).length).toBe(1);
-    await page.getByRole('button', { name: 'Record S03 as ready' }).click();
-    await page.getByLabel(/Why is S03 ready anyway/).fill('Nurse Two finishes tomorrow');
+    // What was typed for S03 is still there: recording S02 takes nothing away.
+    await expect(page.getByLabel(/Why is S03 ready anyway/)).toHaveValue(
+      'Nurse Two finishes tomorrow',
+    );
     await card(page, 'S03').getByRole('button', { name: 'Cancel' }).click();
     await page.getByRole('button', { name: 'Record S02 as ready' }).click();
     await expect.poll(() => api.sent('POST', post(1)).length).toBe(2);
@@ -183,6 +186,9 @@ test.describe('S17 site readiness', () => {
     await expect
       .poll(() => api.sent('POST', `/trial/readiness/${sites[2].siteId}`).map((r) => r.body))
       .toEqual([{ ready: false, note: null }]);
+    expect(
+      api.sent('POST', `/trial/readiness/${sites[2].siteId}`)[0].headers['x-user-activity'],
+    ).toBe('1');
   });
 
   test('fits a phone without sideways scrolling', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../../core/api/api';
+import { failureText } from '../../core/api/failure';
 import { Icon } from '../../ui/icon';
 import {
   FACTS,
@@ -23,6 +24,9 @@ import {
   openFacts,
   outOfDate,
 } from './readiness';
+
+/** Work on this screen keeps the session alive (ADR 0015 B5). */
+const BY_PERSON = { headers: { 'X-User-Activity': '1' } };
 
 /** S17 site readiness (ADR 0043): what each hospital still lacks before its switch day, and who recorded it as ready. */
 @Component({
@@ -63,7 +67,9 @@ export class ReadinessScreen {
   protected async load(): Promise<void> {
     this.loadError.set(null);
     try {
-      this.data.set(await firstValueFrom(this.#http.get<Readiness>(`${API_BASE}/trial/readiness`)));
+      this.data.set(
+        await firstValueFrom(this.#http.get<Readiness>(`${API_BASE}/trial/readiness`, BY_PERSON)),
+      );
     } catch (e) {
       this.loadError.set(failure(e));
     }
@@ -101,10 +107,10 @@ export class ReadinessScreen {
     this.message.set(null);
     try {
       await firstValueFrom(
-        this.#http.post(`${API_BASE}/trial/readiness/${s.siteId}`, { ready, note }),
+        this.#http.post(`${API_BASE}/trial/readiness/${s.siteId}`, { ready, note }, BY_PERSON),
       );
-      this.noting.set(null);
-      this.note.set('');
+      // A note that is being typed for another hospital stays open.
+      if (this.noting() === s.siteId) this.noting.set(null);
       this.message.set({
         text: `${s.code}: recorded as ${ready ? 'ready' : 'not ready'}.`,
         tone: 'info',
@@ -125,8 +131,4 @@ export class ReadinessScreen {
 }
 
 /** A refusal carries the server's own sentence. */
-function failure(e: unknown): string {
-  const title =
-    e instanceof HttpErrorResponse ? (e.error as { title?: string } | null)?.title : null;
-  return title ? `${title}.` : 'The server did not answer. Try again.';
-}
+const failure = (e: unknown): string => failureText(e).replace(/[^.]$/, '$&.');
