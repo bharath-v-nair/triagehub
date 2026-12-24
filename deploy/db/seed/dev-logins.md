@@ -12,7 +12,7 @@ No codes, passwords or PIN to choose. In the browser's address bar type the page
 
 1. **Step 1: use this browser as…** click **Registration desk**, **Tablet / phone** or **Laptop**. Once per browser; again
    after `docker compose down -v`.
-2. **Step 2: sign in as…** click **DEO**, **Nurse**, **Doctor**, **Manager**, **Admin (live ops)** **Coordinator (trial overview)**, **Data analyst** or **Biostatistician**. The app opens, signed in.
+2. **Step 2: sign in as…** click **DEO**, **Nurse**, **Doctor**, **Manager**, **Admin (live ops)**, **Coordinator (trial overview)**, **Data analyst** or **Biostatistician**. The app opens, signed in.
 3. When the screen locks, the PIN is **`4821`** for everyone signed in this way.
 
 To change person, open the page again and click another Step 2 button. **Admin**, **Coordinator**, **Data analyst** and **Biostatistician** are central roles with
