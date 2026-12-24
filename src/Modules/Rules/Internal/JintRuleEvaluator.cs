@@ -16,7 +16,7 @@ internal sealed class JintRuleEvaluator : IRuleEvaluator
 
     public RuleEvaluation Evaluate(string ruleVersionJson, string inputsJson)
     {
-        using var result = JsonDocument.Parse(Checked("evaluate", ruleVersionJson, inputsJson));
+        using var result = JsonDocument.Parse(Checked("evaluate", 1, ruleVersionJson, inputsJson));
         return Read(result.RootElement);
     }
 
@@ -25,16 +25,16 @@ internal sealed class JintRuleEvaluator : IRuleEvaluator
         // In parts, each in its own engine: the memory limit counts everything an engine ever allocated.
         return [.. inputsJson.Chunk(40).SelectMany(part =>
         {
-            using var results = JsonDocument.Parse(Checked("evaluateAll", ruleVersionJson, $"[{string.Join(',', part)}]"));
+            using var results = JsonDocument.Parse(Checked("evaluateAll", part.Length, ruleVersionJson, $"[{string.Join(',', part)}]"));
             return results.RootElement.EnumerateArray().Select(Read).ToList();
         })];
     }
 
-    private static string Checked(string function, string ruleVersionJson, string inputsJson)
+    private static string Checked(string function, int cases, string ruleVersionJson, string inputsJson)
     {
         try
         {
-            return Call(function, ruleVersionJson, inputsJson);
+            return Call(function, cases, ruleVersionJson, inputsJson);
         }
         catch (JavaScriptException e) when (e.Message.StartsWith("Rule version fails lint", StringComparison.Ordinal))
         {
@@ -56,14 +56,15 @@ internal sealed class JintRuleEvaluator : IRuleEvaluator
         Strings(root, "invalidInputs"));
 
     public IReadOnlyList<string> Lint(string ruleVersionJson) =>
-        JsonSerializer.Deserialize<string[]>(Call("lint", ruleVersionJson))!;
+        JsonSerializer.Deserialize<string[]>(Call("lint", 1, ruleVersionJson))!;
 
-    private static string Call(string function, params string[] arguments)
+    private static string Call(string function, int cases, params string[] arguments)
     {
         // The timeout guards against a runaway rule, not speed: each call lints the whole version, and on a busy
-        // 2-core CI runner that took just over 2 s.
+        // 2-core CI runner that took just over 2 s. A part with many cases gets more time: 40 cases take 0.4 s on a free
+        // machine, and took over 10 s beside three other test hosts.
         var engine = new Engine(options => options
-            .TimeoutInterval(TimeSpan.FromSeconds(10))
+            .TimeoutInterval(TimeSpan.FromSeconds(9 + cases))
             .LimitRecursion(256)
             .LimitMemory(64 * 1024 * 1024));
         engine.Execute(JsonLogic);
