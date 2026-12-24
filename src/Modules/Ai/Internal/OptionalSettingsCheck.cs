@@ -14,7 +14,7 @@ internal sealed partial class OptionalSettingsCheck(DatabaseConnections connecti
     {
         if (!connections.HasAnalyst)
         {
-            FeatureOff(log, "Pilot data (data assistant and weekly report)", "ConnectionStrings__Analyst");
+            FeatureOff(log, "Pilot data (data assistant and weekly report) and research data", "ConnectionStrings__Analyst");
         }
 
         if (options.KeyMissing)

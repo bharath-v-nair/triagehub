@@ -9,6 +9,7 @@ With `docker compose up` running (Postgres on `127.0.0.1:5432`), from the reposi
 
 ```bash
 dotnet run --project tools/Synthetic -- load --profile demo
+dotnet run --project tools/Synthetic -- load --profile study   # rows for the research data screens: the whole trial, 1 in 20 arrivals
 ```
 
 This loads the last 8 hours at all 7 sites, ending now: arrivals, triages, doctor-seen state and dispositions, together

@@ -25,6 +25,7 @@ public static class Outputs
         var generator = new Generator(parameters, new VitalsPool(seed, poolSize), seed);
         var summary = new Summary();
         var snapshot = new List<object>();
+        var ids = new HashSet<Guid>();
         using (var sql = new StreamWriter(Path.Combine(directory, "data.sql"), false, new UTF8Encoding(false)) { NewLine = "\n" })
         {
             sql.Write($"-- Synthetic data (ADR 0008): profile {profileName}, seed {seed}. Run as triagehub_system; safe to re-run.\n");
@@ -33,8 +34,9 @@ public static class Outputs
                 sql.Write(history);
             }
 
-            foreach (var batch in generator.Arrivals(profile, now).Chunk(ArrivalsPerTransaction))
+            foreach (var batch in Arrivals(generator, profile, now).Chunk(ArrivalsPerTransaction))
             {
+                ids.UnionWith(batch.Select(a => a.Id));
                 sql.Write(Batch(batch, profile.Hours is not null, now));
                 foreach (var a in batch)
                 {
@@ -53,7 +55,7 @@ public static class Outputs
         }
 
         var (from, to) = Generator.Window(profile, now);
-        Write(directory, "manifest.json", new { profile = profileName, seed, plantedErrors = generator.Manifest, plantedOps = PlantedOps(profileName) });
+        Write(directory, "manifest.json", new { profile = profileName, seed, plantedErrors = generator.Manifest.Where(e => ids.Contains(e.ArrivalId)), plantedOps = PlantedOps(profileName) });
         Write(directory, "summary.json", summary.ToJson(profileName, seed, from, to, parameters));
         if (profileName == "snapshot")
         {
@@ -62,7 +64,10 @@ public static class Outputs
     }
 
     /// <summary>Generates a profile straight into a database as the system role, one transaction per batch.</summary>
-    public static async Task<int> LoadAsync(Parameters parameters, string profileName, ulong seed, DateTimeOffset now, string connectionString, int poolSize = 4)
+    /// <param name="loaded">Filled with the arrivals written, for tests that compare with them.</param>
+    /// <param name="planted">Filled with the planted errors among <paramref name="loaded"/>.</param>
+    public static async Task<int> LoadAsync(Parameters parameters, string profileName, ulong seed, DateTimeOffset now, string connectionString, int poolSize = 4,
+        List<SyntheticArrival>? loaded = null, List<PlantedError>? planted = null)
     {
         var generator = new Generator(parameters, new VitalsPool(seed, poolSize), seed);
         await using var connection = new NpgsqlConnection(connectionString);
@@ -81,8 +86,9 @@ public static class Outputs
             await schedule.ExecuteNonQueryAsync();
         }
 
-        foreach (var batch in generator.Arrivals(profile, now).Chunk(ArrivalsPerTransaction))
+        foreach (var batch in Arrivals(generator, profile, now).Chunk(ArrivalsPerTransaction))
         {
+            loaded?.AddRange(batch);
             await using var command = new NpgsqlCommand(Batch(batch, profile.Hours is not null, now), connection);
             await command.ExecuteNonQueryAsync();
             count += batch.Length;
@@ -96,7 +102,29 @@ public static class Outputs
             await doctors.ExecuteNonQueryAsync();
         }
 
+        if (planted is not null)
+        {
+            var ids = loaded?.Select(a => a.Id).ToHashSet();
+            planted.AddRange(generator.Manifest.Where(e => ids?.Contains(e.ArrivalId) ?? true));
+        }
+
         return count;
+    }
+
+    /// <summary>
+    /// The profile's arrivals. The study profile keeps only finished stays, so no old arrival stays open on today's board.
+    /// </summary>
+    private static IEnumerable<SyntheticArrival> Arrivals(Generator generator, Profile profile, DateTimeOffset now)
+    {
+        if (profile.StartDate is null)
+        {
+            return generator.Arrivals(profile, now);
+        }
+
+        // A patient is written with their first arrival: when that one is left out, so are their later ones.
+        var written = new HashSet<Guid>();
+        return generator.Arrivals(profile, now, now)
+            .Where(a => a.Disposition is not null && a.Disposition.At <= now && (a.NewPatient ? written.Add(a.Patient.Id) : written.Contains(a.Patient.Id)));
     }
 
     /// <summary>Ops scenarios planted in the demo profile, so the ops view (S7) can be checked against them.</summary>
@@ -113,7 +141,7 @@ public static class Outputs
         }
 
         var today = DateOnly.FromDateTime(Generator.Window(profile, now).To.ToOffset(Generator.Ist).DateTime);
-        return History.Sql(History.Schedule(parameters), History.Days(parameters, seed, today, profile.Scale));
+        return History.Sql(History.Schedule(parameters), History.Days(parameters, seed, today, profile.StartDate is null ? profile.Scale : 1.0));
     }
 
     private static string Batch(SyntheticArrival[] batch, bool events, DateTimeOffset asOf)
