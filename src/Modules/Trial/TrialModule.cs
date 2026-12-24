@@ -10,8 +10,18 @@ namespace TriageHub.Modules.Trial;
 /// <remarks>Other modules see only <c>Contracts</c>; everything else stays <c>internal</c> under <c>Internal</c>.</remarks>
 public static class TrialModule
 {
-    public static IServiceCollection AddTrialModule(this IServiceCollection services, IConfiguration configuration) =>
-        services.AddModuleDbContext<TrialDbContext>(TrialDbContext.Schema).AddScoped<Contracts.ISiteDirectory, SiteDirectory>();
+    public static IServiceCollection AddTrialModule(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<TrialDbContext>(TrialDbContext.Schema)
+            .AddScoped<Contracts.ISiteDirectory, SiteDirectory>()
+            .AddSingleton<DailyTotals>();
+        if (configuration.GetValue("DailyTotals:Enabled", true))
+        {
+            services.AddHostedService<NightlyTotals>();
+        }
+
+        return services;
+    }
 
     /// <param name="api">The <c>/api/v1</c> route group.</param>
     public static IEndpointRouteBuilder MapTrialModule(this IEndpointRouteBuilder api)

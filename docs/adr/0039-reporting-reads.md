@@ -24,7 +24,7 @@ A hospital manager asks "how is my ED right now, and today?". The answer needs a
 ## Consequences
 - A change of a clinical table can break a report. The integration tests run the real SQL against the real schema, so CI finds it.
 - The targets are written twice, here and in the web board. They move to the rule version when the protocol sets them.
-- The typical day needs the daily rollup. The demo data has one; no job in the API writes it yet. Without it the screen says that there is no typical day.
+- The typical day needs the daily rollup. A nightly job writes it from the visits (`DailyTotals`, 01:00 IST), with the definitions of the overview, so a day keeps its figures when it closes. It catches up after missed nights and counts the last seven days again for late offline triages. A day without arrivals gets no row, so an outage does not lower the typical day. With fewer than 7 closed days the screen says that there is no typical day.
 - Door-to-triage uses the first triage by clinical time here, and the first received on the overview. After a late offline triage the two can differ.
 - The typical day does not know weekdays or festivals. The screen calls a difference real only when it is more than twice the spread that chance gives.
 - The dashboard writes no audit row: it holds counts of one hospital, for that hospital's manager, and it asks again every minute.
