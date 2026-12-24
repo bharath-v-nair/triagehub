@@ -1,0 +1,130 @@
+/* S22: a desk job with a pile of paper. The number on the paper leads every row and every form. */
+:host {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 24px 24px;
+}
+:host > * {
+  flex: none;
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+}
+p,
+h2,
+h3 {
+  margin-block: 0;
+}
+.done {
+  font-weight: 600;
+}
+/* Stays on the page while it is empty: a screen reader announces only a region it already knows. */
+.done:empty {
+  margin-bottom: -16px;
+}
+[tabindex='-1']:focus {
+  outline: none;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px 32px;
+}
+.head h2 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.tools .input {
+  width: 12rem;
+  padding: 0 12px;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.filter {
+  min-height: var(--density-control);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+}
+.filter[aria-pressed='true'] {
+  border-color: var(--primary);
+  font-weight: 600;
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 8px 16px;
+  text-align: start;
+  vertical-align: middle;
+}
+thead th {
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+tbody tr {
+  border-top: 1px solid var(--border);
+}
+tbody th {
+  font-weight: 700;
+}
+.outside {
+  display: block;
+  font-weight: 600;
+}
+.empty {
+  padding: 24px 16px;
+}
+.number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.number .input {
+  width: 12rem;
+  padding: 0 12px;
+}
+.number .num {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.why {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+.compare td {
+  max-width: 24rem;
+}
+.compare td span {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

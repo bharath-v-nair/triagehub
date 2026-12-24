@@ -107,10 +107,7 @@ export const STATUS: Readonly<Record<PaperStatus, string>> = {
   settled: 'Settled',
 };
 
-export const REASONS: readonly (readonly [
-  Schemas['PaperSettleReason'],
-  string,
-])[] = [
+export const REASONS: readonly (readonly [Schemas['PaperSettleReason'], string])[] = [
   ['typing_error', 'Typing error'],
   ['misread', 'Misread'],
   ['unclear_writing', 'Unclear writing'],
@@ -141,7 +138,8 @@ export function toValues(draft: Draft): PaperValues {
     const text = typed.trim();
     if (text) values[field] = field in CHOICES ? text : Number(text.replace(',', '.'));
   }
-  if (draft.age.trim()) values['ageMonths'] = Number(draft.age) * (draft.ageUnit === 'years' ? 12 : 1);
+  if (draft.age.trim())
+    values['ageMonths'] = Number(draft.age) * (draft.ageUnit === 'years' ? 12 : 1);
   if (draft.nameBlank) values['nameBlank'] = true;
   for (const field of CLOCKS) {
     const clock = draft.clocks[field];
@@ -188,7 +186,12 @@ export function problemOf(draft: Draft): string | null {
     : null;
 }
 
-const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const DAY = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
 export const dayText = (day: string): string => DAY.format(new Date(`${day}T00:00:00Z`));
 
 /** One reading of a field, for a person who compares two. */
@@ -206,11 +209,19 @@ export function reading(field: string, values: PaperValues): string {
   const clock = toDraft(values).clocks[field as Field];
   if (clock) return clock.plus ? `${clock.time}, ${plusText(clock.plus)}` : clock.time;
   const choice = CHOICES[field as Field]?.find(([code]) => code === value);
-  return choice ? choice[1] : `${value} ${NUMBERS.find((n) => n.field === field)?.unit ?? ''}`.trim();
+  return choice
+    ? choice[1]
+    : `${value} ${NUMBERS.find((n) => n.field === field)?.unit ?? ''}`.trim();
 }
 
 export const plusText = (days: number): string =>
-  days === 0 ? 'same day' : days === 1 ? 'next day' : days < 0 ? 'day before' : `${days} days later`;
+  days === 0
+    ? 'same day'
+    : days === 1
+      ? 'next day'
+      : days < 0
+        ? 'day before'
+        : `${days} days later`;
 
 /** The boxes whose words begin with, or else hold, what was typed. */
 export function findItems(items: readonly string[], typed: string): string[] {

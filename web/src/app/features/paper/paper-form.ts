@@ -122,7 +122,9 @@ export class PaperForm {
     const problem = problemOf(this.draft());
     this.problem.set(problem);
     if (problem) {
-      this.#host.querySelector<HTMLElement>(this.draft().day ? '.numbers input' : '#pf-day')?.focus();
+      this.#host
+        .querySelector<HTMLElement>(this.draft().day ? '.numbers input' : '#pf-day')
+        ?.focus();
       return;
     }
     this.saved.emit(toValues(this.draft()));

@@ -1,0 +1,243 @@
+<p class="done" role="status">{{ done() }}</p>
+@if (problem(); as text) {
+  <div id="ps-problem" class="alert" data-tone="warning" role="alert" tabindex="-1">
+    <svg thIcon="alert"></svg>
+    <p>{{ text }}</p>
+  </div>
+}
+@if (twin(); as t) {
+  <div id="ps-problem" class="alert" data-tone="warning" role="alert" tabindex="-1">
+    <svg thIcon="alert"></svg>
+    <p>{{ t.text }}</p>
+    <button type="button" class="btn btn-outline" (click)="save(t.values, true)">
+      It is another patient: save
+    </button>
+  </div>
+}
+
+@if (work(); as w) {
+  <header class="head">
+    <h2 id="ps-work" tabindex="-1">
+      @switch (w.kind) {
+        @case ('new') {
+          New paper form
+        }
+        @case ('second') {
+          Second entry: form {{ w.form.formNo }}
+        }
+        @case ('settle') {
+          Settle form {{ w.form.formNo }}
+        }
+      }
+    </h2>
+    @if (w.kind === 'second') {
+      <p class="hint">Key what the paper says. You do not see the first entry.</p>
+    } @else if (w.kind === 'settle') {
+      <p class="hint">Take the paper. Only the fields that differ can change.</p>
+    }
+  </header>
+  <th-paper-form
+    [start]="start()"
+    [period]="list()?.period ?? null"
+    [open]="readings()?.fields ?? null"
+    [busy]="busy()"
+    [action]="
+      w.kind === 'new' ? 'Save, next form' : w.kind === 'second' ? 'Save second entry' : 'Settle'
+    "
+    (saved)="save($event)"
+    (cancelled)="close()"
+  >
+    @if (w.kind === 'new') {
+      <label class="number">
+        <b>Form number</b>
+        <input
+          id="pf-no"
+          class="input num"
+          maxlength="20"
+          autocapitalize="characters"
+          [value]="formNo()"
+          (input)="formNo.set(value($event))"
+        />
+        <span class="hint">Written on the paper. It leads back to the form.</span>
+      </label>
+    }
+    @if (readings(); as r) {
+      <section class="panel" aria-labelledby="ps-differs">
+        <div class="panel-head">
+          <h3 id="ps-differs" class="panel-title">What does the paper say?</h3>
+        </div>
+        <table class="compare">
+          <thead>
+            <tr>
+              <th scope="col">Field</th>
+              <th scope="col">First entry, {{ r.first.enteredBy }}</th>
+              <th scope="col">Second entry, {{ r.second.enteredBy }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (field of r.fields; track field) {
+              <tr>
+                <th scope="row">{{ fieldLabel(field) }}</th>
+                @for (entry of [r.first, r.second]; track entry.kind) {
+                  <td>
+                    <span>{{ reading(field, entry.values!) }}</span>
+                    <button
+                      type="button"
+                      class="btn btn-outline"
+                      [attr.aria-label]="
+                        'Use the ' + entry.kind + ' entry for ' + fieldLabel(field)
+                      "
+                      (click)="use(field, entry.values!)"
+                    >
+                      Use this
+                    </button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+        <label class="number why">
+          <b>Why did they differ?</b>
+          <select id="pf-reason" class="input" (change)="reason.set($any(value($event)))">
+            <option value="">Choose…</option>
+            @for (o of reasons; track o[0]) {
+              <option [value]="o[0]" [selected]="reason() === o[0]">{{ o[1] }}</option>
+            }
+          </select>
+          <span class="hint">If both are wrong, type the right value below.</span>
+        </label>
+      </section>
+    }
+  </th-paper-form>
+} @else if (list(); as l) {
+  <header class="head">
+    <div>
+      <h2>Paper forms</h2>
+      @if (l.period; as p) {
+        <p>
+          This hospital worked on paper from <b class="num">{{ dayText(p.from) }}</b> to
+          <b class="num">{{ dayText(p.to) }}</b
+          >. Forms of these days are keyed in here.
+        </p>
+      } @else {
+        <p>This hospital has no paper period in the study plan, so there is nothing to key in.</p>
+      }
+    </div>
+    @if (l.period) {
+      <button id="ps-add" type="button" class="btn btn-primary" (click)="add()">
+        Key in a form
+      </button>
+    }
+  </header>
+
+  <section class="panel" aria-label="Forms keyed in">
+    <div class="tools">
+      <div class="filters" role="group" aria-label="Show">
+        <button
+          type="button"
+          class="filter"
+          [attr.aria-pressed]="shown() === null"
+          (click)="filter(null)"
+        >
+          All <b class="num">{{ total() }}</b>
+        </button>
+        @for (s of statuses; track s) {
+          <button
+            type="button"
+            class="filter"
+            [attr.aria-pressed]="shown() === s"
+            (click)="filter(s)"
+          >
+            {{ status[s] }} <b class="num">{{ l.counts[s] ?? 0 }}</b>
+          </button>
+        }
+      </div>
+      <input
+        class="input"
+        type="search"
+        aria-label="Find a form number"
+        placeholder="Form number"
+        [value]="search()"
+        (input)="find($event)"
+      />
+    </div>
+    @if (l.forms.length) {
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Form</th>
+              <th scope="col">Date on the form</th>
+              <th scope="col">Zone on the form</th>
+              <th scope="col">Zone by the rules</th>
+              <th scope="col">First entry</th>
+              <th scope="col">State</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of l.forms; track f.id) {
+              <tr>
+                <th scope="row" class="num">{{ f.formNo }}</th>
+                @if (f.status === 'waiting') {
+                  <td colspan="3" class="hint">Hidden until the second entry</td>
+                } @else {
+                  <td class="num">
+                    {{ dayText(f.day!) }}
+                    @if (f.outsidePeriod) {
+                      <span class="outside">Outside the paper period: not counted</span>
+                    }
+                  </td>
+                  <td>
+                    @if (f.zone) {
+                      <th-zone-chip [zone]="f.zone" />
+                    } @else {
+                      Blank
+                    }
+                  </td>
+                  <td>{{ f.ruleZone ? zoneWord(f.ruleZone) : '–' }}</td>
+                }
+                <td>
+                  {{ f.enteredBy }}<br /><span class="hint num">{{ dayTime(f.enteredAt!) }}</span>
+                </td>
+                <td>
+                  @if (f.status === 'waiting' && !f.mine) {
+                    <button
+                      type="button"
+                      class="btn btn-outline"
+                      [attr.aria-label]="'Second entry for form ' + f.formNo"
+                      (click)="second(f)"
+                    >
+                      Second entry
+                    </button>
+                  } @else if (f.status === 'differs' && !f.mine) {
+                    <button
+                      type="button"
+                      class="btn btn-outline"
+                      [attr.aria-label]="'Settle form ' + f.formNo"
+                      (click)="settle(f)"
+                    >
+                      Settle
+                    </button>
+                  } @else if (f.status === 'waiting') {
+                    Waits for another person
+                  } @else if (f.status === 'differs') {
+                    Another person settles it
+                  } @else {
+                    {{ status[f.status!] }}
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="empty">
+        {{ shown() || search().trim() ? 'No form like this.' : 'No form keyed in yet.' }}
+      </p>
+    }
+  </section>
+} @else if (!problem()) {
+  <p class="hint">Loading…</p>
+}

@@ -4,32 +4,35 @@ using TriageHub.Modules.Rules.Contracts;
 namespace TriageHub.Modules.Paper.Internal;
 
 /// <summary>What the rules say about a paper form: stored beside the written zone, never in its place (ADR 0045).</summary>
-internal sealed record RuleResult(string? Zone, Guid? VersionId);
+/// <param name="Missing">What the rules needed and the paper did not say.</param>
+internal sealed record RuleResult(string? Zone, Guid? VersionId, IReadOnlyList<string> Missing);
 
 internal sealed class PaperRules(IRuleVersions versions, IRuleEvaluator evaluator)
 {
     private static readonly string[] Urgency = ["green", "incomplete", "yellow", "red"];
 
     /// <summary>Null when the hospital has no rule version at all. A form that shows no triage has no zone.</summary>
-    public async Task<RuleResult?> EvaluateAsync(Guid siteId, PaperValues form, DateTimeOffset now, CancellationToken cancel)
+    /// <param name="versionId">The version of the first entry: a later entry of the same form is judged by the same rules.</param>
+    public async Task<RuleResult?> EvaluateAsync(Guid siteId, PaperValues form, Guid? versionId, DateTimeOffset now, CancellationToken cancel)
     {
         if (!form.Triaged)
         {
-            return new(null, null);
+            return new(null, null, []);
         }
 
         // The hospital may have had no version yet while it worked on paper: then the one in effect today.
         var at = form.ExaminedAt ?? form.ArrivedAt ?? new DateTimeOffset(form.Day!.Value.ToDateTime(new TimeOnly(12, 0)), new TimeSpan(5, 30, 0)).ToUniversalTime();
-        if ((await versions.InEffectAsync(siteId, at, cancel) ?? await versions.InEffectAsync(siteId, now, cancel)) is not { } version)
+        if (((versionId is { } known ? await versions.FindAsync(known, cancel) : null) ?? await versions.InEffectAsync(siteId, at, cancel) ?? await versions.InEffectAsync(siteId, now, cancel)) is not { } version)
         {
             return null;
         }
 
-        var zone = evaluator.Evaluate(version.Definition, Inputs(form).ToJsonString()).Suggestion;
+        var result = evaluator.Evaluate(version.Definition, Inputs(form).ToJsonString());
+        var zone = result.Suggestion;
         var ticked = form.Ticked ?? [];
         // A box that stands for a measured value counts as ticked: the number behind it is often not on the paper.
         var boxes = ticked.Any(FormItems.RedFindings.Contains) ? "red" : ticked.Contains("v_on_avpu_or_gcs_13_or_14") ? "yellow" : "green";
-        return new(Array.IndexOf(Urgency, boxes) > Array.IndexOf(Urgency, zone) ? boxes : zone, version.Id);
+        return new(Array.IndexOf(Urgency, boxes) > Array.IndexOf(Urgency, zone) ? boxes : zone, version.Id, result.MissingInputs);
     }
 
     private static JsonObject Inputs(PaperValues form)

@@ -39,7 +39,10 @@
           </select>
         </span>
       </div>
-      <ng-container [ngTemplateOutlet]="choice" [ngTemplateOutletContext]="{ $implicit: 'sex', name: 'Sex' }" />
+      <ng-container
+        [ngTemplateOutlet]="choice"
+        [ngTemplateOutletContext]="{ $implicit: 'sex', name: 'Sex' }"
+      />
       <ng-container
         [ngTemplateOutlet]="time"
         [ngTemplateOutletContext]="{ $implicit: 'examinedAt', name: 'Time of examination' }"
@@ -70,7 +73,10 @@
           />
         </label>
       }
-      <ng-container [ngTemplateOutlet]="choice" [ngTemplateOutletContext]="{ $implicit: 'avpu', name: 'AVPU' }" />
+      <ng-container
+        [ngTemplateOutlet]="choice"
+        [ngTemplateOutletContext]="{ $implicit: 'avpu', name: 'AVPU' }"
+      />
     </div>
   </section>
 

@@ -50,12 +50,14 @@ internal static partial class PaperEndpoints
 
         var forms = await store.ListAsync(status, string.IsNullOrWhiteSpace(formNo) ? null : Clean(formNo), author.StaffId, cancel);
         var counts = await store.CountsAsync(cancel);
+        var period = await periods.ForSiteAsync(author.SiteId, cancel);
         await audit.WriteAsync([new AuditEntry("record.view", "paper.form", null, author.SiteId, null, new JsonObject { ["records"] = forms.Count })], cancel);
         return TypedResults.Ok(new
         {
-            period = await periods.ForSiteAsync(author.SiteId, cancel),
+            period,
             counts = Statuses.ToDictionary(s => s, s => counts.GetValueOrDefault(s)),
-            forms,
+            // The switch day can move after a form was keyed, and a second reading can show another date: such a form is not control data.
+            forms = forms.Select(f => new { f.Id, f.FormNo, f.Day, f.Status, f.Zone, f.RuleZone, f.EnteredBy, f.EnteredAt, f.Mine, outsidePeriod = f.Day is { } day && period?.Has(day) != true }),
         });
     }
 
@@ -102,32 +104,45 @@ internal static partial class PaperEndpoints
         }
 
         var now = time.GetUtcNow();
-        var (values, ruled, refusal) = await CheckAsync(body.Values, author.SiteId, rules, periods, now, cancel);
+        var (values, ruled, refusal) = await CheckAsync(body.Values, author.SiteId, rules, null, now, cancel);
         if (refusal is not null)
         {
             return refusal;
         }
 
-        var already = await store.LockAndCountAsync(author.SiteId, cancel);
-        if (!body.OtherPatient && await store.SameContentAsync(author.SiteId, values!.Hash(), cancel) is { } twin && twin != formNo)
+        if (await periods.ForSiteAsync(author.SiteId, cancel) is not { } period || !period.Has(values!.Day!.Value))
         {
-            return Problems.Result(StatusCodes.Status409Conflict, "same_content", $"Form {twin} says exactly the same. Check that this is another patient.");
+            return Problems.Result(StatusCodes.Status409Conflict, "not_paper_period", "This hospital did not work on paper on this day");
+        }
+
+        var already = await store.LockAndCountAsync(author.SiteId, cancel);
+        // The number first: with a used one, the check below would tell a second person for free whether their reading is the hidden one.
+        if (await store.HasNumberAsync(author.SiteId, formNo, cancel))
+        {
+            return AlreadyEntered(formNo);
+        }
+
+        if (!body.OtherPatient && await store.SameContentAsync(author.SiteId, values.Hash(), cancel) is { } twin)
+        {
+            await audit.WriteAsync([new AuditEntry("paper.same_content", "paper.form", formNo, author.SiteId, null, null)], cancel);
+            return Problems.Result(StatusCodes.Status409Conflict, "same_content",
+                $"{(twin.Waiting ? "Another form" : $"Form {twin.FormNo}")} says exactly the same. Check that this is another patient.");
         }
 
         var id = ids.NewId();
-        var secondEntry = already < PaperStore.FirstForms || RandomNumberGenerator.GetInt32(PaperStore.OneIn) == 0;
+        var secondEntry = PaperStore.NeedsSecondEntry(already, RandomNumberGenerator.GetInt32(PaperStore.OneIn));
         if (!await store.AddFormAsync(id, author.SiteId, formNo, secondEntry, now, cancel))
         {
-            return Problems.Result(StatusCodes.Status409Conflict, "already_entered", $"Form {formNo} is already entered");
+            return AlreadyEntered(formNo);
         }
 
-        await store.AddEntryAsync(id, author.SiteId, "first", values!, ruled!, [], null, author.StaffId, session.DisplayName, now, cancel);
-        await audit.WriteAsync([Entry("paper.form_entered", id, author.SiteId, new JsonObject { ["day"] = values!.Day!.Value.ToString("O"), ["secondEntry"] = secondEntry })], cancel);
+        await store.AddEntryAsync(id, author.SiteId, "first", values, ruled!, [], null, author.StaffId, session.DisplayName, now, cancel);
+        await audit.WriteAsync([Entry("paper.form_entered", id, author.SiteId, new JsonObject { ["day"] = values.Day!.Value.ToString("O"), ["secondEntry"] = secondEntry, ["otherPatient"] = body.OtherPatient })], cancel);
         return TypedResults.Created($"/api/v1/paper/forms/{id}", new { id, status = secondEntry ? "waiting" : "entered", writtenZone = values.Zone, ruleZone = ruled!.Zone });
     }
 
     private static async Task<IResult> SecondAsync(Guid id, SecondEntry body, HttpContext http, ICommandAuthor authors, RequestSession session, PaperStore store, PaperRules rules,
-        IPaperPeriods periods, AuditWriter audit, TimeProvider time, CancellationToken cancel)
+        AuditWriter audit, TimeProvider time, CancellationToken cancel)
     {
         if (Author(http, authors) is not { } author)
         {
@@ -150,7 +165,7 @@ internal static partial class PaperEndpoints
         }
 
         var now = time.GetUtcNow();
-        var (values, ruled, refusal) = await CheckAsync(body.Values, author.SiteId, rules, periods, now, cancel);
+        var (values, ruled, refusal) = await CheckAsync(body.Values, author.SiteId, rules, form.Entries[0].RuleVersionId, now, cancel);
         if (refusal is not null)
         {
             return refusal;
@@ -167,7 +182,7 @@ internal static partial class PaperEndpoints
     }
 
     private static async Task<IResult> SettleAsync(Guid id, Settlement body, HttpContext http, ICommandAuthor authors, RequestSession session, PaperStore store, PaperRules rules,
-        IPaperPeriods periods, AuditWriter audit, TimeProvider time, CancellationToken cancel)
+        AuditWriter audit, TimeProvider time, CancellationToken cancel)
     {
         if (Author(http, authors) is not { } author)
         {
@@ -195,7 +210,7 @@ internal static partial class PaperEndpoints
         }
 
         var now = time.GetUtcNow();
-        var (values, ruled, refusal) = await CheckAsync(body.Values, author.SiteId, rules, periods, now, cancel);
+        var (values, ruled, refusal) = await CheckAsync(body.Values, author.SiteId, rules, form.Entries[0].RuleVersionId, now, cancel);
         if (refusal is not null)
         {
             return refusal;
@@ -217,7 +232,7 @@ internal static partial class PaperEndpoints
         return TypedResults.Ok(new { id, status = "settled" });
     }
 
-    private static async Task<(PaperValues? Values, RuleResult? Rules, IResult? Refusal)> CheckAsync(PaperValues? sent, Guid siteId, PaperRules rules, IPaperPeriods periods,
+    private static async Task<(PaperValues? Values, RuleResult? Rules, IResult? Refusal)> CheckAsync(PaperValues? sent, Guid siteId, PaperRules rules, Guid? versionId,
         DateTimeOffset now, CancellationToken cancel)
     {
         if (sent is null || sent.Problem(now) is not null)
@@ -226,12 +241,7 @@ internal static partial class PaperEndpoints
         }
 
         var values = sent.Normal();
-        if (await periods.ForSiteAsync(siteId, cancel) is not { } period || !period.Has(values.Day!.Value))
-        {
-            return (null, null, Problems.Result(StatusCodes.Status409Conflict, "not_paper_period", "This hospital did not work on paper on this day"));
-        }
-
-        return await rules.EvaluateAsync(siteId, values, now, cancel) is { } ruled
+        return await rules.EvaluateAsync(siteId, values, versionId, now, cancel) is { } ruled
             ? (values, ruled, null)
             : (null, null, Problems.Result(StatusCodes.Status409Conflict, "no_rule_version", "This hospital has no rule version yet"));
     }
@@ -247,6 +257,8 @@ internal static partial class PaperEndpoints
     private static IResult Forbidden() => Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "The data entry operator and the hospital manager key in the paper forms of their site");
 
     private static IResult NotFound() => Problems.Result(StatusCodes.Status404NotFound, "not_found", "No paper form with this id at this site");
+
+    private static IResult AlreadyEntered(string formNo) => Problems.Result(StatusCodes.Status409Conflict, "already_entered", $"Form {formNo} is already entered");
 
     private static IResult NotWaiting() => Problems.Result(StatusCodes.Status409Conflict, "not_waiting", "This form does not wait for a second entry");
 

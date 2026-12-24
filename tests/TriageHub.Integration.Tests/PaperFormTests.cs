@@ -108,6 +108,9 @@ public sealed class PaperFormTests(SessionEnvironment env) : IClassFixture<Sessi
     [Theory]
     [InlineData("day", null)]
     [InlineData("examinedAt", "2027-08-03T10:00:00+05:30")]
+    [InlineData("day", "2027-08-03")]
+    [InlineData("arrivedAt", "2026-11-20T10:00:00+05:30")] // a visit after the switch, under a day before it
+    [InlineData("examinedAt", "2026-08-02T10:00:00+05:30")]
     [InlineData("zone", "black")]
     [InlineData("sex", "m")]
     [InlineData("disposition", "home")]
@@ -129,7 +132,10 @@ public sealed class PaperFormTests(SessionEnvironment env) : IClassFixture<Sessi
 
         // Neither the list nor the form shows what the first person keyed.
         var row = (await Browser.JsonAsync(await other.GetAsync($"{Forms}?status=waiting"))).GetProperty("forms")[0];
-        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), (row.GetProperty("zone").ValueKind, row.GetProperty("ruleZone").ValueKind));
+        Assert.All(["day", "zone", "ruleZone"], name => Assert.Equal(JsonValueKind.Null, row.GetProperty(name).ValueKind));
+        // Nor does a used number, or an unused one, tell which form has the same values.
+        Assert.Equal("already_entered", await Browser.CodeAsync(await PostAsync(other, "1", Form())));
+        Assert.DoesNotContain("Form 1", await (await PostAsync(other, "2", Form())).Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal("second_entry_waiting", await Browser.CodeAsync(await other.GetAsync($"{Forms}/{id}")));
         Assert.Equal("second_person", await Browser.CodeAsync(await SecondAsync(desk, id, Form())));
 
@@ -164,9 +170,76 @@ public sealed class PaperFormTests(SessionEnvironment env) : IClassFixture<Sessi
     }
 
     [Fact]
+    public async Task A_second_reading_with_another_day_is_a_difference_also_when_that_day_is_outside_the_period()
+    {
+        var (site, desk) = await SiteWithDeskAsync();
+        var id = await AddAsync(desk, "1", new JsonObject { ["day"] = "2026-08-03", ["zone"] = "green" });
+        var other = await StaffAsync("DEO", site);
+        var after = new JsonObject { ["day"] = "2026-10-03", ["zone"] = "green" };
+        Assert.Equal("differs", (await Browser.JsonAsync(await SecondAsync(other, id, after))).GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await SettleAsync(other, id, after, "misread")).StatusCode);
+        var row = (await Browser.JsonAsync(await other.GetAsync(Forms))).GetProperty("forms")[0];
+        Assert.Equal(("2026-10-03", true), (row.GetProperty("day").GetString(), row.GetProperty("outsidePeriod").GetBoolean()));
+    }
+
+    [Fact]
+    public async Task Two_second_entries_at_the_same_moment_leave_one()
+    {
+        var (site, desk) = await SiteWithDeskAsync();
+        var id = await AddAsync(desk, "1", Form());
+        var (one, two) = (await StaffAsync("DEO", site), await StaffAsync("DEO", site));
+        var replies = await Task.WhenAll(SecondAsync(one, id, Form()), SecondAsync(two, id, Form()));
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], replies.Select(r => r.StatusCode).Order());
+    }
+
+    [Theory]
+    [InlineData(null, "green")]
+    [InlineData("respiratoryRate", "incomplete")] // a blank never gives Green
+    public async Task A_calm_form_is_green_by_the_rules_and_a_blank_makes_it_incomplete(string? blank, string expected)
+    {
+        var (_, desk) = await SiteWithDeskAsync();
+        var id = await AddAsync(desk, "1", Form(f =>
+        {
+            f["ticked"] = new JsonArray("fever", "patent_airway");
+            if (blank is not null)
+            {
+                f.Remove(blank);
+            }
+        }));
+        Assert.Equal($"{expected},{{{blank}}}", await env.ScalarAsync($"select rule_zone || ',' || rule_missing::text from paper.current_form where id = '{id}'"));
+    }
+
+    [Fact]
+    public async Task A_hospital_with_no_rule_version_at_that_time_uses_the_first_entrys_version_for_every_entry()
+    {
+        var (site, desk) = await SiteWithDeskAsync();
+        await Sql.ExecuteAsync(env.Database.Superuser, $"update rules.site_rule_rollout set effective_from = '2026-10-01+05:30' where site_id = '{site}'");
+        var id = await AddAsync(desk, "1", Form());
+        await Sql.ExecuteAsync(env.Database.Superuser, $"""
+            insert into rules.site_rule_rollout (site_id, rule_version_id, effective_from) values ('{site}', '01930000-0010-7000-8000-000000000002', '2026-10-02+05:30')
+            """);
+        Assert.Equal(HttpStatusCode.OK, (await SecondAsync(await StaffAsync("DEO", site), id, Form())).StatusCode);
+        Assert.Equal($"2,{RuleVersion1}", await env.ScalarAsync($"select count(*) || ',' || min(rule_version_id::text) from paper.entry where form_id = '{id}' group by rule_version_id"));
+    }
+
+    [Fact]
+    public async Task The_application_role_has_no_right_to_change_an_entry()
+    {
+        foreach (var table in new[] { "paper.form", "paper.entry", "paper.current_form" })
+        {
+            Assert.Equal("False", await env.ScalarAsync($"""
+                select bool_or(has_table_privilege(r, '{table}', p)) from unnest(array['triagehub_app', 'triagehub_system']) r, unnest(array['update', 'delete', 'truncate']) p
+                """));
+        }
+    }
+
+    [Fact]
     public async Task After_the_first_ten_only_a_sample_waits_for_a_second_entry()
     {
         var (site, desk) = await SiteWithDeskAsync();
+        Assert.True(Modules.Paper.Internal.PaperStore.NeedsSecondEntry(9, 5));
+        Assert.True(Modules.Paper.Internal.PaperStore.NeedsSecondEntry(10, 0));
+        Assert.False(Modules.Paper.Internal.PaperStore.NeedsSecondEntry(10, 1));
         for (var i = 1; i <= 40; i++)
         {
             await AddAsync(desk, $"{i}", Form(f => f["heartRate"] = 40 + i));
