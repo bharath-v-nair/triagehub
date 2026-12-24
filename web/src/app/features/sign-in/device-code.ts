@@ -17,7 +17,7 @@ type Problem = 'refused' | 'too-many' | 'not-responding';
       <h1 id="device-title" class="page-title">Connect this device</h1>
       <p class="hint">
         TriageHub does not know this device yet. An admin makes a code for it in Setup, under
-        Devices. For a staff wall board, open /wall on the TV instead.
+        Devices. On a TV, open /display (waiting room) or /wall (staff wall board) instead.
       </p>
       @if (problem(); as p) {
         <div

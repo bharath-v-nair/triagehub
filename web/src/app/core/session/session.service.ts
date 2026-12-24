@@ -7,6 +7,12 @@ import { LiveDb } from '../store/live-db';
 const CACHE_KEY = 'session';
 const ROSTER_KEY = 'roster';
 
+/** The server does not know this browser as a device (never connected, or removed): only a new code helps. */
+export const isUnknownDevice = (e: unknown): boolean =>
+  e instanceof HttpErrorResponse &&
+  e.status === 401 &&
+  ['device_required', 'device_revoked'].includes((e.error as { code?: string } | null)?.code ?? '');
+
 /** Someone signed in on this device this shift: who the lock screen offers to resume (ADR 0009). */
 export interface RosterEntry {
   session: Session;
@@ -57,9 +63,7 @@ export class SessionService {
 
   /** Any refusal can be the first news that an admin removed this device, so sign-in and resume pass theirs here too. */
   noteRefusal(e: unknown): boolean {
-    const code =
-      e instanceof HttpErrorResponse && e.status === 401 ? (e.error?.code as unknown) : null;
-    const unknown = code === 'device_required' || code === 'device_revoked';
+    const unknown = isUnknownDevice(e);
     if (unknown) this.#unknownDevice.set(true);
     return unknown;
   }

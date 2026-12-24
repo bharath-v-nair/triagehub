@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -9,8 +10,11 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { LiveConnection } from '../../core/live/live-connection';
 import { SessionService } from '../../core/session/session.service';
+import { DemoInfoService, demoStartFor } from '../../core/session/demo-info';
+import { TvPairing } from '../tv-pairing/tv-pairing';
 import { isStale, pageOf, panels } from './display';
 import { DisplayFeed } from './display-feed';
 
@@ -42,6 +46,7 @@ const hhmm = (t: number) =>
 @Component({
   selector: 'th-display-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TvPairing],
   templateUrl: './display-screen.html',
   styleUrl: './display-screen.css',
   host: {
@@ -55,6 +60,11 @@ export class DisplayScreen {
   protected readonly feed = new DisplayFeed(inject(HttpClient));
   protected readonly live = inject(LiveConnection);
   readonly #session = inject(SessionService);
+  readonly #demoInfo = inject(DemoInfoService);
+  readonly #router = inject(Router);
+  readonly #document = inject(DOCUMENT);
+  /** Not paired, and not a demo stack, where the start page pairs the screens. */
+  readonly #mayPair = signal(false);
   protected readonly demo = computed(() => !!this.#session.session()?.demo);
   protected readonly now = signal(Date.now());
 
@@ -71,6 +81,7 @@ export class DisplayScreen {
   protected readonly view = computed(() => {
     const s = this.feed.state();
     if (s === 'denied') return 'denied';
+    if (s === 'unpaired') return this.#mayPair() ? 'pairing' : 'loading';
     if (this.feed.lastGoodAt() !== null) return 'board';
     return s === 'loading' ? 'loading' : 'error';
   });
@@ -131,12 +142,18 @@ export class DisplayScreen {
         wasLive = isLive;
       });
     });
+    effect(() => {
+      if (this.feed.state() === 'unpaired') untracked(() => void this.#unpaired());
+    });
     const poll = setInterval(() => {
+      if (this.view() === 'pairing') return;
       if (this.live.state() !== 'live' || this.feed.state() !== 'ok') void this.feed.catchUp();
     }, POLL_MS);
     // After its automatic retries the hub gives up and the screen polls every 10 s; a TV runs all day, so try again.
     const rehub = setInterval(() => {
       if (this.live.state() === 'polling') void this.live.start(() => undefined);
+      // The check after pairing got no answer: without a session the app shell never starts the live connection.
+      if (this.feed.state() === 'ok' && !this.#session.session()) void this.#session.refresh();
     }, REHUB_MS);
     destroy.onDestroy(() => {
       clearInterval(tick);
@@ -145,6 +162,20 @@ export class DisplayScreen {
       unlisten();
     });
     void this.feed.load();
+  }
+
+  /** Paired: the session names this TV, which starts the live connection (app shell), and the tokens load. */
+  protected async start(): Promise<void> {
+    await this.#session.refresh();
+    // Removed and paired again: the shell sees the same kind of device and does not connect again by itself.
+    if (this.live.state() === 'polling') void this.live.start(() => undefined);
+    await this.feed.load();
+  }
+
+  async #unpaired(): Promise<void> {
+    const start = demoStartFor(this.#router.url, null, await this.#demoInfo.load());
+    if (start) this.#document.location.replace(start);
+    else this.#mayPair.set(true);
   }
 
   /** 1..n, for the page dots beside "1/2"; past 5 pages the numbers alone say it (the dots would not fit). */

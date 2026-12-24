@@ -11,7 +11,11 @@ export function roleGuard(roles: readonly string[]): CanMatchFn {
   };
 }
 
+/**
+ * The waiting-room display: a paired TV, or a browser nobody is signed in on, which may be a TV that still needs its pairing
+ * code (the server decides). A signed-in person and the wall board go to their own screen.
+ */
 export const displayGuard: CanMatchFn = () => {
-  const session = inject(SessionService).session();
-  return session?.deviceKind === 'display' || inject(Router).parseUrl(homeFor(session));
+  const home = homeFor(inject(SessionService).session());
+  return home === '/display' || home === '/signin' || inject(Router).parseUrl(home);
 };

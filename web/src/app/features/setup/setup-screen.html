@@ -111,9 +111,9 @@
           <input
             class="input num"
             inputmode="numeric"
-            maxlength="6"
+            maxlength="7"
             [value]="code()"
-            (input)="code.set(value($event))"
+            (input)="code.set(value($event).replace(' ', ''))"
           />
         </label>
       }

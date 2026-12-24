@@ -27,7 +27,8 @@ export function readDemoInfo(body: unknown): DemoInfo | null {
 
 /**
  * Where a signed-out visitor goes instead of the sign-in screen on a demo stack: the start page, unless they asked for the
- * real sign-in (`/signin?manual=1`, linked from the start page). Anyone signed in, or a paired TV, stays.
+ * real sign-in (`/signin?manual=1`, linked from the start page). The same for a TV that is not paired (`/display`): its code
+ * would wait for an admin whom a demo does not have. Anyone signed in, or a paired TV, stays.
  */
 export function demoStartFor(
   url: string,
@@ -36,7 +37,7 @@ export function demoStartFor(
 ): string | null {
   if (!info || session) return null;
   const [path, query = ''] = url.split('#')[0].split('?');
-  if (path !== '/' && path !== '/signin') return null;
+  if (!['/', '/signin', '/display'].includes(path)) return null;
   return new URLSearchParams(query).has('manual') ? null : info.startPage;
 }
 

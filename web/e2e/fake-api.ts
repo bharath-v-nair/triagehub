@@ -87,8 +87,8 @@ export class FakeApi {
   displayChanges: { version: number }[] = [];
   /** GET /wall-board items (staff wall board, ADR 0019 §10); null = this browser is not a paired wall board (401). */
   wallBoard: Record<string, unknown>[] | null = null;
-  /** The admin has typed the wall board's pairing code: the next poll collects the credential. */
-  wallPairingBound = false;
+  /** The admin has typed the TV's pairing code: the next poll collects the credential. */
+  pairingBound = false;
   /** Runs after a command is answered, e.g. to change the board and push a change through the hub. */
   afterCommand: ((path: string, body: unknown) => void) | null = null;
   hub: FakeHub | null = null;
@@ -197,7 +197,10 @@ export class FakeApi {
       return { status: 200, body: { feedVersion: this.feedVersion, items: this.board } };
     if (method === 'GET' && path === '/staff/doctors-on-shift')
       return { status: 200, body: { items: this.doctors } };
-    if (method === 'GET' && path === '/display') return { status: 200, body: this.display };
+    if (method === 'GET' && path === '/display')
+      return this.deviceCode
+        ? problem(401, 'device_required')
+        : { status: 200, body: this.display };
     if (method === 'GET' && path === '/wall-board')
       return this.wallBoard
         ? { status: 200, body: { feedVersion: this.feedVersion, items: this.wallBoard } }
@@ -208,9 +211,14 @@ export class FakeApi {
         body: { pairingId: 'pairing-1', code: '482913', pollSecret: 'secret', expiresAt: '' },
       };
     if (method === 'GET' && path === '/display/pairing/pairing-1') {
-      if (!this.wallPairingBound) return { status: 202, body: { status: 'waiting' } };
-      this.wallBoard ??= [];
-      return { status: 200, body: { deviceId: 'd', siteId: 's', kind: 'wall_board', label: 'TV' } };
+      if (!this.pairingBound) return { status: 202, body: { status: 'waiting' } };
+      const kind = this.sent('POST', '/display/pairing').at(-1)?.body.kind;
+      if (kind === 'wall_board') this.wallBoard ??= [];
+      else {
+        this.deviceCode = null;
+        this.signedIn = this.account;
+      }
+      return { status: 200, body: { deviceId: 'd', siteId: 's', kind, label: 'TV' } };
     }
     if (method === 'GET' && path === '/display/changes') {
       const since = Number(url.searchParams.get('since'));
