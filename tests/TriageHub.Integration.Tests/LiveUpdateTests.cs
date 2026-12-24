@@ -490,7 +490,7 @@ public sealed class LiveUpdateDelayTests(SessionEnvironment env) : IClassFixture
     public async Task A_commit_on_one_instance_wakes_the_dispatcher_of_another_without_waiting_for_the_poll()
     {
         await FreeTheLeaseAsync();
-        Dictionary<string, string?> slowPoll = new() { ["Outbox:Enabled"] = "true", ["Outbox:PollSeconds"] = "20" };
+        Dictionary<string, string> slowPoll = new() { ["Outbox:Enabled"] = "true", ["Outbox:PollSeconds"] = "20" };
         await using var leader = env.Create(slowPoll);
         var watcher = await LiveUpdateTests.StaffAsync(env, "Nurse", SessionEnvironment.Site1, leader);
         await using var board = await Live.ConnectAsync(leader, watcher);
