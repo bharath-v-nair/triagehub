@@ -13,6 +13,14 @@ const screen = (title: string, note: string) => ({
   data: { title, note },
 });
 
+/** A screen with a half-filled form asks before another one replaces it. A lock removes the screen (null) and never waits for an answer; nor does a sign-out. */
+const mayLeave = (
+  screen: { mayLeave(): boolean } | null,
+  _: unknown,
+  __: unknown,
+  next: RouterStateSnapshot,
+): boolean => next.url.startsWith('/signin') || !screen || screen.mayLeave();
+
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: () => homeFor(inject(SessionService).session()) },
   { path: 'signin', title: 'Sign in', data: { signIn: true }, component: SignInPage },
@@ -20,17 +28,14 @@ export const routes: Routes = [
     path: 'registration',
     title: 'Registration',
     canMatch: [roleGuard(ROUTE_ROLES.registration)],
-    canDeactivate: [
-      (screen: RegistrationScreen, _: unknown, __: unknown, next: RouterStateSnapshot) =>
-        // A lock or a sign-out never waits for an answer.
-        next.url.startsWith('/signin') || screen.mayLeave(),
-    ],
+    canDeactivate: [mayLeave],
     component: RegistrationScreen,
   },
   {
     path: 'triage',
     title: 'Triage',
     canMatch: [roleGuard(ROUTE_ROLES.triage)],
+    canDeactivate: [mayLeave],
     // Lazy: the rule evaluator and the form stay out of the desk's and the doctor's first load.
     loadComponent: () => import('./features/triage/triage-screen').then((m) => m.TriageScreen),
   },
