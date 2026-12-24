@@ -432,6 +432,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sync-conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conflicts of the site: the open ones and those decided in the last 7 days (S19, ADR 0037) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Open ones first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SyncConflictList"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sync-conflicts/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A person ends a conflict, once. No outcome lowers a zone or changes a disposition */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ResolveConflict"];
+                };
+            };
+            responses: {
+                /** @description Decided */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/setup": {
         parameters: {
             query?: never;
@@ -5186,6 +5267,85 @@ export interface components {
             name: string;
             district?: string | null;
         };
+        ConflictSide: {
+            /** @enum {string|null} */
+            zone: "red" | "yellow" | "green" | "black" | null;
+            disposition: string | null;
+            /**
+             * Format: date-time
+             * @description When it was done
+             */
+            at: string;
+            /**
+             * Format: date-time
+             * @description When the server got it
+             */
+            receivedAt: string | null;
+            by: string | null;
+        } | null;
+        /** @enum {string} */
+        ConflictOutcome: "kept_urgent" | "first_stands" | "second_right" | "linked" | "no_patient";
+        SyncConflictItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "zone_conflict" | "second_disposition" | "stub_merge" | "uhid_clash";
+            /**
+             * Format: uuid
+             * @description Null for a triage that has no patient yet
+             */
+            arrivalId: string | null;
+            token: string | null;
+            patient: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * @description zone_conflict: the zone on the board while open, then the zone that was kept
+             * @enum {string|null}
+             */
+            heldZone: "red" | "yellow" | "green" | "black" | null;
+            first: components["schemas"]["ConflictSide"];
+            second: components["schemas"]["ConflictSide"];
+            third: components["schemas"]["ConflictSide"];
+            /** @description What the signed-in person may decide */
+            choices: components["schemas"]["ConflictOutcome"][];
+            /** @description A choice, retriaged or visit_ended; null while open, and for older ones the system ended */
+            outcome: string | null;
+            note: string | null;
+            /** Format: date-time */
+            resolvedAt: string | null;
+            /** @description Null when the system ended it */
+            resolvedBy: string | null;
+        };
+        SyncConflictList: {
+            items: components["schemas"]["SyncConflictItem"][];
+            /** @description While a triage without a patient is open: the patients it can belong to, untriaged ones first */
+            waiting: {
+                /** Format: uuid */
+                arrivalId: string;
+                token: string;
+                patient: string;
+                ageYears: number;
+                sex: string;
+                /** Format: date-time */
+                arrivedAt: string;
+                /**
+                 * @description Null while nobody has triaged this patient
+                 * @enum {string|null}
+                 */
+                zone: "red" | "yellow" | "green" | "black" | null;
+            }[];
+        };
+        ResolveConflict: {
+            outcome: components["schemas"]["ConflictOutcome"];
+            /**
+             * Format: uuid
+             * @description Needed for linked
+             */
+            arrivalId?: string | null;
+            /** @description Needed for second_right and no_patient */
+            note?: string | null;
+        };
         TrialControl: {
             /** Format: date */
             today: string;
@@ -5750,6 +5910,11 @@ export interface components {
             draftAuthorId?: string | null;
             /** @description Token-linked stub (ADR 0015 B4): the slip token when the path id is the tablet's own stub id */
             stubToken?: string | null;
+            /**
+             * Format: date-time
+             * @description Until when the device had data from the server (device clock); a triage by someone else that came later was unknown to this one (ADR 0037). Missing = until the triage itself
+             */
+            dataAsOf?: string | null;
             /** @description Optional short note on a re-triage (ADR 0020 §5), up to 280 characters; plain text that drives no rule. Longer is kept whole and flagged remark_too_long (never rejected for content) */
             remark?: string | null;
         };
@@ -6118,9 +6283,9 @@ export interface components {
             /** Format: uuid */
             entityId: string;
             /** @enum {string} */
-            type: "ArrivalRegistered" | "TriageRecorded" | "TriageAlert" | "StubMerged" | "ArrivalSeen" | "DispositionRecorded" | "LeftEd" | "PatientCalled" | "ArrivalPatientLinked" | "RetriageDue";
+            type: "ArrivalRegistered" | "TriageRecorded" | "TriageAlert" | "StubMerged" | "ArrivalSeen" | "DispositionRecorded" | "LeftEd" | "PatientCalled" | "ArrivalPatientLinked" | "RetriageDue" | "ConflictResolved";
             /** @description null for a type this client does not know; reload that arrival */
-            data?: (components["schemas"]["ArrivalRegisteredChange"] | components["schemas"]["TriageRecordedChange"] | components["schemas"]["TriageAlertChange"] | components["schemas"]["StubMergedChange"] | components["schemas"]["ArrivalSeenChange"] | components["schemas"]["DispositionRecordedChange"] | components["schemas"]["LeftEdChange"] | components["schemas"]["PatientCalledChange"] | components["schemas"]["ArrivalPatientLinkedChange"] | components["schemas"]["RetriageDueChange"]) | null;
+            data?: (components["schemas"]["ArrivalRegisteredChange"] | components["schemas"]["TriageRecordedChange"] | components["schemas"]["TriageAlertChange"] | components["schemas"]["StubMergedChange"] | components["schemas"]["ArrivalSeenChange"] | components["schemas"]["DispositionRecordedChange"] | components["schemas"]["LeftEdChange"] | components["schemas"]["PatientCalledChange"] | components["schemas"]["ArrivalPatientLinkedChange"] | components["schemas"]["RetriageDueChange"] | components["schemas"]["ConflictResolvedChange"]) | null;
         };
         ArrivalRegisteredChange: {
             /** Format: uuid */
@@ -6170,6 +6335,11 @@ export interface components {
             arrivalId?: string;
             kind?: string;
             zone?: string | null;
+        };
+        ConflictResolvedChange: {
+            /** Format: uuid */
+            arrivalId?: string;
+            kind?: string;
         };
         LeftEdChange: {
             /** Format: uuid */
