@@ -83,6 +83,8 @@ export const ROUTE_ROLES = {
   registration: ['DEO'],
   triage: ['Nurse', 'Doctor'],
   board: ['Nurse', 'Doctor'],
+  // The shift handover (S23, ADR 0044): the sheet for the next nurse.
+  handover: ['Nurse', 'Doctor'],
   // Sync status and conflicts (S19, ADR 0037): everyone whose device keeps work.
   sync: ['DEO', 'Nurse', 'Doctor'],
   // Training mode (S17, ADR 0043): practice patients for those who triage, the connection check for every ED device.
@@ -196,6 +198,7 @@ export const RAIL: readonly {
     | 'register'
     | 'activity'
     | 'stethoscope'
+    | 'handover'
     | 'gauge'
     | 'chart'
     | 'columns'
@@ -216,6 +219,7 @@ export const RAIL: readonly {
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
   { path: 'board', label: 'Board', icon: 'stethoscope' },
+  { path: 'handover', label: 'Handover', icon: 'handover' },
   { path: 'sync', label: 'Sync', icon: 'sync' },
   { path: 'training', label: 'Training', icon: 'training' },
   { path: 'hospital', label: 'Hospital', icon: 'chart' },

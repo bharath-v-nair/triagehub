@@ -1,0 +1,142 @@
+/* S23: read once from top to bottom, then approve. The bar with the button stays in reach. */
+:host {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 24px 0;
+}
+:host > * {
+  flex: none;
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+}
+:host > :last-child {
+  margin-bottom: 24px;
+}
+p,
+h2,
+h3 {
+  margin-block: 0;
+}
+small {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+[tabindex='-1']:focus {
+  outline: none;
+}
+.head,
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 32px;
+}
+.head h2 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+.done {
+  font-weight: 600;
+}
+.done:empty {
+  margin-bottom: -16px;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.filter {
+  min-height: var(--density-control);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+}
+.filter[aria-pressed='true'] {
+  border-color: var(--primary);
+  font-weight: 600;
+}
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.jump .filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-color: var(--border);
+}
+.assistant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.left {
+  padding: 4px 16px 8px;
+}
+.tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: var(--density-control);
+  padding: 8px 0;
+  cursor: pointer;
+}
+.tick + .tick {
+  border-top: 1px solid var(--border);
+}
+.tick input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--primary);
+}
+.closed {
+  text-decoration: line-through;
+}
+.empty {
+  padding: 24px 0;
+}
+.approve p {
+  flex: 1;
+}
+.approve {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+:host > .approve:last-child {
+  margin-bottom: 0;
+}
+.stored {
+  display: grid;
+  gap: 16px;
+}
+.stored h3 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.stored h3 span {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}

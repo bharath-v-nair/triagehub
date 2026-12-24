@@ -1811,38 +1811,60 @@ paths:
       parameters:
         - { name: areas, in: query, required: false, description: "all, or one or more of triage_desk, red, yellow, green; else the device's setting", schema: { type: string } }
       responses:
-        '200': { description: "areas, preparedAt, fingerprint, patients, left (open items of patients who have left, with token and name)" }
-        '400': { description: Not an area }
-        '403': { description: Not a nurse or a doctor of a site }
+        '200':
+          description: The sheet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HandoverDraft' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /handover/approve:
     post:
       summary: Approve the sheet; only this stores anything (ADR 0044)
-      description: Body with areas, fingerprint and preparedAt of the draft, a note, the kept lines (part, source, quote, edited), new items and closed items for each patient, and closedLeft.
+      description: >
+        409 records_changed: a record changed after the draft was made. 400 invalid_handover: a patient, an item or a line is not on
+        this sheet, or a text is too long. Areas, fingerprint and preparedAt come from the draft. Of a patient only what the person adds is sent; the server reads the facts itself.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApproveHandover' }
       responses:
         '201': { description: Stored }
-        '400': { description: "A patient or an item is not on this sheet, or a text is too long" }
-        '403': { description: Not a nurse or a doctor of a site }
-        '409': { description: "records_changed: a record changed after the draft was made" }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /handover/patients/{arrivalId}/lines:
     post:
-      summary: Short lines from one patient's notes, each with its quote (ADR 0044)
+      summary: Sentences of one patient's notes that the next nurse should see (ADR 0044)
       description: One agent run with read-only tools, for this patient only. Nothing is stored. Without lines (AI off, a limit, no notes) the sheet is still complete.
       parameters:
         - { name: arrivalId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: "callId, outcome (lines, nothing_to_read, off, over_budget, unavailable), lines (id, part, source, quote; the quote is whole sentences of the record), removed (why the check refused a line), read, steps" }
-        '403': { description: Not a nurse or a doctor of a site }
-        '404': { description: No open patient with this id }
+        '200':
+          description: The lines, or why there are none
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HandoverLines' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /handover/latest:
     get:
       summary: The last approved handover of each area, with the names as they are now
       parameters:
         - { name: areas, in: query, required: false, description: "all, or one or more of triage_desk, red, yellow, green; else the device's setting", schema: { type: string } }
       responses:
-        '200': { description: "sheets (newest first; one sheet can cover several areas) and uncovered (the areas that have none)" }
-        '400': { description: Not an area }
-        '403': { description: Not a nurse or a doctor of a site }
-        '404': { description: None approved yet }
+        '200':
+          description: Newest first; one sheet can cover several areas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HandoverLatest' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /safety/cases:
     get:
       tags: [Reporting]
@@ -4156,6 +4178,148 @@ components:
                 presumedLeft: { type: boolean }
                 callable: { type: boolean, description: 'Call and LWBS are allowed: not Red, not no signs of life, not doctor-seen, not decided, not left' }
             ehealthLink: { type: string, format: uri, nullable: true, description: '"Open in eHealth" by UHID; null while UHID pending' }
+    HandoverPatient:
+      type: object
+      required: [arrivalId, token, displayName, ageYears, sex, zone, arrivedAt, facts, missing, toDo, carried]
+      properties:
+        arrivalId: { type: string, format: uuid }
+        token: { type: string }
+        displayName: { type: string }
+        ageYears: { type: integer }
+        sex: { type: string }
+        zone: { type: string, nullable: true }
+        arrivedAt: { type: string, format: date-time }
+        facts:
+          type: array
+          items:
+            type: object
+            required: [id, part, label, text, at, freeText]
+            properties:
+              id: { type: string, description: Only for this draft; a new record can move it }
+              part: { type: string, enum: [situation, background, assessment] }
+              label: { type: string }
+              text: { type: string }
+              at: { type: string, format: date-time, nullable: true }
+              freeText: { type: boolean, description: Typed by a person }
+        missing: { type: array, items: { type: string }, description: What was not recorded }
+        toDo:
+          type: array
+          items:
+            type: object
+            required: [kind, at, late]
+            properties:
+              kind: { type: string }
+              at: { type: string, format: date-time, nullable: true }
+              late: { type: boolean }
+        carried:
+          type: array
+          description: Open items of an earlier handover
+          items:
+            type: object
+            required: [id, text, openedAt]
+            properties:
+              id: { type: string, format: uuid }
+              text: { type: string }
+              openedAt: { type: string, format: date-time }
+    HandoverLeftItem:
+      type: object
+      description: An open item of a patient who has left
+      required: [id, arrivalId, token, displayName, text, openedAt]
+      properties:
+        id: { type: string, format: uuid }
+        arrivalId: { type: string, format: uuid }
+        token: { type: string }
+        displayName: { type: string }
+        text: { type: string }
+        openedAt: { type: string, format: date-time }
+    HandoverDraft:
+      type: object
+      required: [areas, preparedAt, fingerprint, patients, left]
+      properties:
+        areas: { type: array, items: { type: string } }
+        preparedAt: { type: string, format: date-time }
+        fingerprint: { type: string }
+        patients: { type: array, items: { $ref: '#/components/schemas/HandoverPatient' } }
+        left: { type: array, items: { $ref: '#/components/schemas/HandoverLeftItem' } }
+    HandoverKeptLine:
+      type: object
+      required: [part, source, quote]
+      properties:
+        part: { type: string, enum: [situation, background, assessment] }
+        source: { type: string, description: The id of the fact it stands in }
+        quote: { type: string, description: The whole sentence }
+        edited: { type: string, nullable: true, maxLength: 400, description: The person's own words }
+    ApproveHandover:
+      type: object
+      required: [areas, fingerprint, preparedAt, patients, closedLeft]
+      properties:
+        areas: { type: string, description: "all, or a comma-separated list" }
+        fingerprint: { type: string }
+        preparedAt: { type: string, format: date-time }
+        patients:
+          type: array
+          items:
+            type: object
+            required: [arrivalId]
+            properties:
+              arrivalId: { type: string, format: uuid }
+              note: { type: string, maxLength: 500 }
+              newItems: { type: array, maxItems: 10, items: { type: string, maxLength: 200 } }
+              closedItems: { type: array, items: { type: string, format: uuid } }
+              lines: { type: array, maxItems: 6, items: { $ref: '#/components/schemas/HandoverKeptLine' } }
+        closedLeft: { type: array, items: { type: string, format: uuid } }
+    HandoverLines:
+      type: object
+      required: [callId, outcome, lines, removed, read, steps]
+      properties:
+        callId: { type: string, format: uuid, nullable: true }
+        outcome: { type: string, enum: [lines, nothing_to_read, 'off', over_budget, unavailable] }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [id, part, source, quote]
+            properties:
+              id: { type: string, description: Its field name in the suggestion ledger }
+              part: { type: string, enum: [situation, background, assessment] }
+              source: { type: string }
+              quote: { type: string, description: Whole sentences of the record }
+        removed: { type: array, items: { type: string }, description: Why the check refused a line }
+        read: { type: array, items: { type: string } }
+        steps: { type: integer }
+    HandoverLatest:
+      type: object
+      required: [sheets, uncovered]
+      properties:
+        uncovered: { type: array, items: { type: string }, description: Areas without an approved handover }
+        sheets:
+          type: array
+          items:
+            type: object
+            required: [id, areas, approvedAt, approverName, content]
+            properties:
+              id: { type: string, format: uuid }
+              areas: { type: array, items: { type: string } }
+              approvedAt: { type: string, format: date-time }
+              approverName: { type: string }
+              content:
+                type: object
+                required: [patients, left, closedLeft]
+                properties:
+                  patients:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/HandoverPatient'
+                        - type: object
+                          required: [note, lines, newItems, closedItems]
+                          properties:
+                            note: { type: string, nullable: true }
+                            lines: { type: array, items: { $ref: '#/components/schemas/HandoverKeptLine' } }
+                            newItems: { type: array, items: { type: string } }
+                            closedItems: { type: array, items: { type: string } }
+                  left: { type: array, items: { $ref: '#/components/schemas/HandoverLeftItem' } }
+                  closedLeft: { type: array, items: { type: string } }
     PaperFormList:
       type: object
       required: [period, counts, forms]

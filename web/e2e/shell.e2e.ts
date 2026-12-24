@@ -109,7 +109,7 @@ test.describe('app shell', () => {
     await new FakeApi(sessionFor('Nurse')).attach(page);
     await signIn(page);
     const rail = page.getByRole('navigation', { name: 'Screens' });
-    await expect(rail.getByRole('link')).toHaveText(['Triage', 'Board', 'Sync', 'Training']);
+    await expect(rail.getByRole('link')).toHaveText(['Triage', 'Board', 'Handover', 'Sync', 'Training']);
     await expect(rail.getByRole('link', { name: 'Triage' })).toHaveAttribute(
       'aria-current',
       'page',

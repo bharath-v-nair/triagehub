@@ -1,0 +1,209 @@
+:host {
+  display: block;
+}
+p,
+h3,
+h4,
+h5,
+dl,
+dd,
+ul {
+  margin: 0;
+}
+ul {
+  padding: 0;
+  list-style: none;
+}
+h3 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+h3:focus {
+  outline: none;
+}
+h4 {
+  font-weight: 700;
+}
+h5 {
+  margin-top: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+small {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px 12px;
+}
+.who {
+  color: var(--muted-foreground);
+}
+.changed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-weight: 700;
+}
+/* The records keep the wider side: they are the source, and the person reads them against the right side. */
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+}
+.cols > section {
+  padding: 12px 16px 16px;
+}
+.over {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  border-left: 1px solid var(--border);
+}
+.over h5 {
+  margin: 0 0 -8px;
+}
+dl > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+  gap: 0 16px;
+  padding: 2px 0;
+}
+dt {
+  color: var(--muted-foreground);
+}
+dt .num {
+  margin-left: 4px;
+  white-space: nowrap;
+  font-size: 0.875rem;
+}
+dd {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+/* A marker pen on the record: dotted while it is only offered, filled when it is handed over. */
+mark {
+  background: none;
+  color: inherit;
+  text-decoration: underline dotted var(--primary) 2px;
+  text-underline-offset: 4px;
+}
+mark.kept {
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  text-decoration-style: solid;
+}
+.missing {
+  margin-top: 12px;
+}
+.todo {
+  display: grid;
+  gap: 6px;
+}
+.todo li {
+  display: flex;
+  gap: 8px;
+}
+.todo svg {
+  flex: none;
+  margin-top: 3px;
+}
+.late {
+  font-weight: 700;
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0;
+  font-weight: 600;
+}
+.tick {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: var(--density-control);
+  padding: 8px 0;
+  cursor: pointer;
+}
+.tick input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--primary);
+}
+.tick small,
+.line p small {
+  display: block;
+}
+.closed {
+  text-decoration: line-through;
+}
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.line.open {
+  flex-direction: column;
+  padding: 8px 0 12px;
+}
+.line.open .field {
+  width: 100%;
+}
+.closed small {
+  display: inline-block;
+  width: 100%;
+}
+.line + .line,
+.tick + .tick {
+  border-top: 1px solid var(--border);
+}
+.line p {
+  padding: 8px 0;
+}
+.field {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  font-weight: 600;
+}
+.field small,
+.field .hint {
+  font-weight: 400;
+}
+.field textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 12px;
+  font-weight: 400;
+  resize: vertical;
+  field-sizing: content;
+}
+.new {
+  padding-left: 20px;
+  list-style: disc;
+}
+.note {
+  white-space: pre-line;
+}
+.problem {
+  font-weight: 700;
+}
+@media (max-width: 860px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .over {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+}
