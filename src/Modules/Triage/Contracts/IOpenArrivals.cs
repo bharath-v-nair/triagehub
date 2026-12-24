@@ -12,11 +12,13 @@ public sealed record TriageAlertRef(Guid TriageId, string[] Reasons, string Conf
 /// <see cref="Decision"/> is the doctor's disposition of a patient who has not left the ED yet (ADR 0025), else null.
 /// <see cref="Calls"/> is the unanswered calls since the patient was last known to be here, <see cref="LastCalledAt"/> the latest
 /// counted call, and <see cref="PresumedLeft"/> asks for a hall check (ADR 0026); none of them changes the zone or the timer.
+/// <see cref="RulesZones"/> is what the rules said at the latest triage, on the device and on the server, alert or not.
 /// </summary>
 public sealed record OpenArrival(Guid ArrivalId, string? Zone, string Stage, string Status, DateTimeOffset? NextRetriageDueAt,
     string TimerState, string? MainComplaint, TriageAlertRef? Alert, DateTimeOffset? FirstDoctorAt = null, Guid? ResponsibleDoctorId = null,
     DateTimeOffset? RetriageDueAt = null, Guid? TriagedBy = null, string? TriagedByRole = null, DecisionRef? Decision = null,
-    int Calls = 0, DateTimeOffset? LastCalledAt = null, bool PresumedLeft = false, string MlcStatus = "none");
+    int Calls = 0, DateTimeOffset? LastCalledAt = null, bool PresumedLeft = false, string MlcStatus = "none",
+    IReadOnlyList<string>? RulesZones = null);
 
 /// <summary>A disposition (the doctor's decision), when and by whom: the start of the boarding clock for an admission (ADR 0025 §6).</summary>
 public sealed record DecisionRef(string Kind, DateTimeOffset At, Guid? DoctorId = null);

@@ -11,6 +11,7 @@
     <Project Path="src/Modules/Integration/TriageHub.Modules.Integration.csproj" />
     <Project Path="src/Modules/Ops/TriageHub.Modules.Ops.csproj" />
     <Project Path="src/Modules/Registration/TriageHub.Modules.Registration.csproj" />
+    <Project Path="src/Modules/Reporting/TriageHub.Modules.Reporting.csproj" />
     <Project Path="src/Modules/Research/TriageHub.Modules.Research.csproj" />
     <Project Path="src/Modules/Rules/TriageHub.Modules.Rules.csproj" />
     <Project Path="src/Modules/Triage/TriageHub.Modules.Triage.csproj" />

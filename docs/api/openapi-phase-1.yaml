@@ -1378,6 +1378,20 @@ paths:
                     status: { type: string, enum: [alert, unsent, ok, never_seen] }
           description: Devices
         '403': { $ref: '#/components/responses/Problem' }
+  /hospital/today:
+    get:
+      tags: [Reporting]
+      summary: The hospital's ED now and today (S9)
+      description: >-
+        For the hospital manager, own hospital only. Counts and minutes, no patients. A wait is measured from arrival against the
+        more urgent of the zone given and the zone of the rules. `figures` is by the zone of the first triage, over everyone who arrived today.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HospitalToday' }
+          description: Counts now, today's figures, and arrivals by hour against a typical day
+        '403': { $ref: '#/components/responses/Problem' }
   /overview/sites:
     get:
       tags: [Trial]
@@ -2980,6 +2994,104 @@ components:
         sites:
           type: array
           items: { $ref: '#/components/schemas/SiteOverview' }
+    WaitFigure:
+      type: object
+      description: Waits against the target. `waiting` is neither met nor missed yet; leaving before the wait ended counts as `over`.
+      required: [within, over, waiting, medianMinutes]
+      properties:
+        within: { type: integer }
+        over: { type: integer }
+        waiting: { type: integer }
+        medianMinutes: { type: integer, nullable: true, description: Of the waits that ended; null when there is none }
+    SiteFigures:
+      type: object
+      required: [arrivals, triaged, broughtDead, lwbs, triage, zones, dispositions]
+      properties:
+        arrivals: { type: integer }
+        triaged: { type: integer }
+        broughtDead: { type: integer }
+        lwbs: { type: integer, description: 'Left without being seen, and absconded with no doctor contact' }
+        triage: { $ref: '#/components/schemas/WaitFigure' }
+        zones:
+          type: array
+          items:
+            type: object
+            required: [zone, arrivals, targetMinutes, doctor]
+            properties:
+              zone: { type: string, enum: [red, yellow, green] }
+              arrivals: { type: integer }
+              targetMinutes: { type: integer }
+              doctor: { $ref: '#/components/schemas/WaitFigure' }
+        dispositions:
+          type: object
+          description: Count per disposition kind
+          additionalProperties: { type: integer }
+    HospitalToday:
+      type: object
+      required: [asOf, today, siteCode, siteName, targets, now, figures, arrivals]
+      properties:
+        asOf: { type: string, format: date-time }
+        today: { type: string, format: date, description: The IST day }
+        siteCode: { type: string }
+        siteName: { type: string }
+        targets:
+          type: object
+          required: [triageMinutes, red, yellow, green, provisional]
+          properties:
+            triageMinutes: { type: integer }
+            red: { type: integer }
+            yellow: { type: integer }
+            green: { type: integer }
+            provisional: { type: boolean, description: True until the trial protocol sets the targets }
+        now:
+          type: object
+          required: [open, zones, red, retriageOverdue, waitingForBed, longestBedWaitMinutes, awaitingDeathConfirmation, deceased, openOver24h]
+          properties:
+            open: { type: integer, description: 'Patients in the ED, without the three groups counted apart below' }
+            zones:
+              type: array
+              items:
+                type: object
+                required: [zone, here, waiting, overTarget, longestWaitMinutes, targetMinutes]
+                properties:
+                  zone: { type: string, enum: [none, red, yellow, green], description: none = not triaged yet }
+                  here: { type: integer }
+                  waiting: { type: integer, description: 'Waiting for a doctor; for `none`, waiting for triage' }
+                  overTarget: { type: integer, description: 'Against the target of the most urgent zone, given or by the rules' }
+                  longestWaitMinutes: { type: integer, nullable: true }
+                  targetMinutes: { type: integer }
+            red:
+              type: object
+              description: 'Waits past the Red target, in whichever zone the patient is'
+              required: [over, overByRulesOnly, longestWaitMinutes]
+              properties:
+                over: { type: integer }
+                overByRulesOnly: { type: integer, description: 'Of these, Red by the rules but not by the zone given' }
+                longestWaitMinutes: { type: integer, nullable: true }
+            retriageOverdue: { type: integer }
+            waitingForBed: { type: integer, description: 'Admitted, still in the ED' }
+            longestBedWaitMinutes: { type: integer, nullable: true }
+            awaitingDeathConfirmation: { type: integer }
+            deceased: { type: integer, description: 'A death is recorded; still in the ED (ADR 0027)' }
+            openOver24h: { type: integer, description: 'No decision after 24 h, never a Red; probably left (ADR 0024)' }
+        figures: { $ref: '#/components/schemas/SiteFigures' }
+        arrivals:
+          type: object
+          required: [soFar, typicalSoFar, typicalPerDay, typicalDays, hours]
+          properties:
+            soFar: { type: integer }
+            typicalSoFar: { type: number, nullable: true, description: Null when there is too little history }
+            typicalPerDay: { type: number, nullable: true }
+            typicalDays: { type: integer, nullable: true, description: Closed days behind the level }
+            hours:
+              type: array
+              items:
+                type: object
+                required: [hour, count, typical]
+                properties:
+                  hour: { type: integer }
+                  count: { type: integer, nullable: true, description: Null for an hour that has not come }
+                  typical: { type: number, nullable: true }
     SiteOverview:
       type: object
       required: [siteId, code, name, district, mode, switchesOn, today, last7Days, periods]

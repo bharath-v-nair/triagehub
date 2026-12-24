@@ -1,5 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 import { signIn } from './fake-api';
+import { HOSPITAL } from './hospital-data';
 import { admin, devices, stuckDevice, summary } from './ops-data';
 import { smallText } from './text-size';
 
@@ -98,7 +99,13 @@ test.describe('S7 live ops', () => {
       status: 200,
       body: devices().filter((d) => d.siteCode === 'S01'),
     }));
+    fake.answers.set('GET /hospital/today', () => ({ status: 200, body: HOSPITAL }));
     await signIn(page);
+    await expect(page).toHaveURL(/\/hospital$/);
+    await page
+      .getByRole('navigation', { name: 'Screens' })
+      .getByRole('link', { name: 'Live ops' })
+      .click();
     await expect(page).toHaveURL(/\/ops$/);
     await expect(page.getByText('Site S01')).toBeVisible();
   });
