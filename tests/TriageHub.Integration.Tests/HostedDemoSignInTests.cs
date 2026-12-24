@@ -79,7 +79,7 @@ public sealed class HostedDemoSignInTests(PostgresFixture postgres)
         foreach (var (screen, device, role) in new[]
         {
             ("desk", "desk", "DEO"), ("nurse", "tablet", "Nurse"), ("doctor", "laptop", "Doctor"),
-            ("coordinator", "laptop", "Coordinator"), ("wall", "wall_board", ""), ("tv", "display", ""),
+            ("coordinator", "laptop", "Coordinator"), ("analyst", "laptop", "Analyst"), ("wall", "wall_board", ""), ("tv", "display", ""),
         })
         {
             Assert.Matches($"data-screen=\"{screen}\"[^>]*data-device=\"{device}\"[^>]*data-role=\"{role}\"", html);
@@ -148,7 +148,7 @@ public sealed class HostedDemoSignInTests(PostgresFixture postgres)
     [Theory]
     [InlineData("Admin")]
     [InlineData("HospitalManager")]
-    [InlineData("Analyst")]
+    [InlineData("Biostatistician")]
     public async Task A_role_the_page_does_not_offer_is_refused(string role)
     {
         var (api, clock, _) = await StartAsync(On);
