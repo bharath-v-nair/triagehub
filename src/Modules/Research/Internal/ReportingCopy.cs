@@ -53,8 +53,21 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
     // The first triage by clinical time, not by receipt (seq): an offline tablet's first triage can arrive after a re-triage. A
     // reason is due only for a lowering, with "incomplete" as Yellow (ADR 0023; also written in LoweringCounts). A vital that is not a number is null. Age is in
     // whole years on the day, then a 5-year band. No name, phone, address, UHID, birth date, staff id, token or free text.
+    // A re-triage is due when its due time came while the patient was in the department (up to the refresh, $1), and on time when the next
+    // triage was made by then. One triage without a stored due time leaves both counts of the visit empty: unknown, not zero.
     private const string Rows = """
         insert into analytics.research_visit
+               (research_id, person_id, site_id, day, week_start, arrived_at,
+                period_index, site_mode, mode_of_arrival, sex,
+                age_band,
+                brought_dead, unknown_patient, phone_reason_missing,
+                triaged_at, received_at,
+                respiratory_rate, spo2, heart_rate,
+                systolic_bp, temperature_c,
+                temperature_not_measured,
+                suggested_zone, zone,
+                override_reason_missing,
+                triage_count, first_doctor_at, disposition, disposition_at, retriage_due, retriage_on_time)
         select v.research_id, person.research_id, a.site_id, a.token_day, date_trunc('week', a.token_day)::date, a.arrived_at,
                p.period_index, p.planned_mode, a.mode_of_arrival, pt.sex,
                case when g.age is null then null when g.age >= 90 then '90+' else (g.age / 5 * 5) || '-' || (g.age / 5 * 5 + 4) end,
@@ -68,8 +81,7 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
                          or (t.suggested_zone in ('yellow', 'incomplete') and t.confirmed_zone = 'green'))
                         and nullif(trim(t.override_reason), '') is null and nullif(trim(t.override_note), '') is null
                         and coalesce(t.override_reason_code, 'other') in ('other', 'clinical_judgement'), false),
-               (select count(*) from triage.triage n where n.site_id = a.site_id and n.arrival_id = a.id)::int,
-               s.first_doctor_at, d.kind, d.at
+               n.triages, s.first_doctor_at, d.kind, d.at, n.due, n.on_time
           from registration.arrival a
           join registration.patient pt on pt.id = a.patient_id
           join research.pseudonym v on v.source_id = a.id
@@ -81,6 +93,14 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
                               order by f.clinical_at, f.seq limit 1) t on true
           left join triage.arrival_state s on s.arrival_id = a.id
           left join triage.disposition d on d.arrival_id = a.id
+          left join triage.ed_exit e on e.arrival_id = a.id
+          cross join lateral (
+            select count(*)::int as triages,
+                   case when bool_or(x.due is null) then null else count(*) filter (where x.due < x.until)::int end as due,
+                   case when bool_or(x.due is null) then null else count(*) filter (where x.due < x.until and x.next_at <= x.due)::int end as on_time
+              from (select r.retriage_due_at as due, lead(r.clinical_at) over (order by r.clinical_at, r.seq) as next_at,
+                           least(e.at, case when d.kind in ('died_in_ed', 'brought_dead') then d.at end, $1) as until
+                      from triage.triage r where r.site_id = a.site_id and r.arrival_id = a.id) x) n
           cross join lateral (select coalesce(extract(year from age(a.token_day, pt.birth_date))::int, pt.age_estimate_years) as age) g
          where not a.is_training
         """;
@@ -100,7 +120,7 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
         await ExecuteAsync(transaction, OneAtATime, cancel);
         await ExecuteAsync(transaction, Pseudonyms, cancel);
         await ExecuteAsync(transaction, "delete from analytics.research_visit", cancel);
-        var rows = await ExecuteAsync(transaction, Rows, cancel);
+        var rows = await ExecuteAsync(transaction, Rows, cancel, started);
         await Corrections.ApplyAsync(transaction, cancel);
         // Every row is new. Until the planner knows them, the counts of a whole trial (130,000 visits) run for more than 25 s, not under 2.
         await ExecuteAsync(transaction, "analyze analytics.research_visit", cancel);
@@ -130,9 +150,9 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
         return await reader.ReadAsync(cancel) ? new(reader.GetString(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt32(2)) : null;
     }
 
-    private static async Task<int> ExecuteAsync(RequestTransaction transaction, string sql, CancellationToken cancel)
+    private static async Task<int> ExecuteAsync(RequestTransaction transaction, string sql, CancellationToken cancel, params object[] values)
     {
-        await using var command = transaction.CreateCommand(sql);
+        await using var command = transaction.CreateCommand(sql, values);
         command.CommandTimeout = 300;
         return await command.ExecuteNonQueryAsync(cancel);
     }

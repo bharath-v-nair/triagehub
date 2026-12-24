@@ -138,6 +138,10 @@ public sealed class DataQueryTests(QualityTests.Environment env) : IClassFixture
             env.Session.Clock.Now += TimeSpan.FromSeconds(1); // The later answer counts.
             Assert.Equal(found, (await FindingsAsync("triage_before_arrival")).Any(f => f.Id == record.Id));
         }
+
+        // The re-triages were counted from the wrong time.
+        Assert.Equal("unknown", await env.Session.ScalarAsync(
+            $"select case when retriage_due is null and retriage_on_time is null then 'unknown' else 'counted' end from analytics.research_visit where research_id = '{record.Id}'"));
     }
 
     [Fact]

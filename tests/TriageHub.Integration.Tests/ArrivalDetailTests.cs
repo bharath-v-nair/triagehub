@@ -56,6 +56,11 @@ public sealed class ArrivalDetailTests(SessionEnvironment env) : IClassFixture<S
         Assert.Equal("green", detail.GetProperty("currentZone").GetString());
         Assert.Equal("waiting", detail.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.String, detail.GetProperty("nextRetriageDueAt").ValueKind);
+        // Each triage keeps its own due time (study outcome "re-triage on time"); the newest one's is the patient's.
+        Assert.Equal("2|t", await env.ScalarAsync($"""
+            select count(t.retriage_due_at) || '|' || case when max(t.retriage_due_at) = min(s.next_retriage_due_at) then 't' else 'f' end
+              from triage.triage t join triage.arrival_state s on s.arrival_id = t.arrival_id where t.arrival_id = '{arrival}'
+            """));
         Assert.Equal(JsonValueKind.String, detail.GetProperty("firstDoctorAt").ValueKind);
         var patient = detail.GetProperty("patient");
         Assert.Equal(detail.GetProperty("patientId").GetGuid(), patient.GetProperty("patientId").GetGuid());

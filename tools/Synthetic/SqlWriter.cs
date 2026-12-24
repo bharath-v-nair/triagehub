@@ -21,7 +21,8 @@ public static class SqlWriter
     /// <paramref name="events"/>, written event by event with the outbox rows, so the change feed that drives the boards
     /// and displays has them too (the live-window profiles; the 2-year datasets skip the feed). A stay still open at
     /// <paramref name="asOf"/> names a doctor of the shift on duty then.</summary>
-    public static void Load(StringBuilder sql, SyntheticArrival a, bool events, DateTimeOffset asOf)
+    /// <param name="lateShare">Without events: also write the re-triages, this share of them late. Null: only the first triage.</param>
+    public static void Load(StringBuilder sql, SyntheticArrival a, bool events, DateTimeOffset asOf, double? lateShare = null)
     {
         if (events)
         {
@@ -42,6 +43,12 @@ public static class SqlWriter
         if (a.Triage is { } t)
         {
             Triage(sql, a, t);
+        }
+
+        foreach (var next in lateShare is { } late ? Replay.Retriages(a, asOf, late) : [])
+        {
+            Triage(sql, a, next);
+            a = a with { Triage = next };
         }
 
         if (a.Disposition is { } d)
@@ -148,8 +155,8 @@ public static class SqlWriter
     }
 
     private static void Triage(StringBuilder sql, SyntheticArrival a, SyntheticTriage t) => sql.Append($"""
-        insert into triage.triage (id, arrival_id, site_id, seq, performed_at, clinical_at, received_at, triaged_by, triaged_by_role, rule_version_id, inputs, validation_flags, suggested_zone, fired_rules, confirmed_zone, override_reason, override_reason_code, override_note, server_zone, server_rule_version_id, server_result, mismatch_flag, offline, remark)
-        values ({G(t.Id)}, {G(a.Id)}, {G(a.SiteId)}, {t.Seq}, {T(t.PerformedAt)}, {T(t.ClinicalAt)}, {T(t.ReceivedAt)}, {G(t.TriagedBy)}, 'Nurse', '{VitalsPool.RuleVersionId}', {L(t.Inputs)}::jsonb, {Flags(t.Flags)}, {L(t.Suggested)}, {L(JsonSerializer.Serialize(t.FiredRules))}::jsonb, {L(t.Confirmed)}, {L(t.OverrideReason)}, {L(t.OverrideReasonCode)}, {L(t.OverrideNote)}, {L(t.Suggested)}, '{VitalsPool.RuleVersionId}', {L(t.Result)}::jsonb, false, {B(t.Offline)}, {L(t.Remark)})
+        insert into triage.triage (id, arrival_id, site_id, seq, performed_at, clinical_at, received_at, triaged_by, triaged_by_role, rule_version_id, inputs, validation_flags, suggested_zone, fired_rules, confirmed_zone, override_reason, override_reason_code, override_note, server_zone, server_rule_version_id, server_result, mismatch_flag, offline, remark, retriage_due_at)
+        values ({G(t.Id)}, {G(a.Id)}, {G(a.SiteId)}, {t.Seq}, {T(t.PerformedAt)}, {T(t.ClinicalAt)}, {T(t.ReceivedAt)}, {G(t.TriagedBy)}, 'Nurse', '{VitalsPool.RuleVersionId}', {L(t.Inputs)}::jsonb, {Flags(t.Flags)}, {L(t.Suggested)}, {L(JsonSerializer.Serialize(t.FiredRules))}::jsonb, {L(t.Confirmed)}, {L(t.OverrideReason)}, {L(t.OverrideReasonCode)}, {L(t.OverrideNote)}, {L(t.Suggested)}, '{VitalsPool.RuleVersionId}', {L(t.Result)}::jsonb, false, {B(t.Offline)}, {L(t.Remark)}, {T(t.NextDueAt)})
         on conflict (id) do nothing;
 
         """);

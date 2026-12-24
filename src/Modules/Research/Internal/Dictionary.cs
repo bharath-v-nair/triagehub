@@ -44,6 +44,8 @@ internal static class Dictionary
         Code("zone", Zones, "Zone the nurse or doctor confirmed at first triage"),
         Flag("override_reason_missing", "The zone was lowered and no reason was given"),
         Number("triage_count", "count", "Triages of this visit, the first one included. 0 = not triaged"),
+        Number("retriage_due", "count", "Re-triages whose due time came while the patient was in the department. Empty when a due time was not stored, or the site corrected the time of the first triage"),
+        Number("retriage_on_time", "count", "Of those, the ones done by the due time"),
         At("first_doctor_at", "First contact with a doctor. Empty when not yet at the refresh"),
         Code("disposition", "admitted_ward, admitted_icu, discharged, referred_higher_centre, lama_dama, absconded, died_in_ed, brought_dead, sent_to_op_fast_track",
             "How the visit ended. Empty when not yet at the refresh. lama_dama: left against medical advice"),
