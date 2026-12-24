@@ -1,7 +1,7 @@
 import type { Schemas } from '../../core/api/api';
 import { label } from '../../core/labels';
 import { duration } from '../board/duration';
-import { dispositionLabel, triageFindings } from '../board/labels';
+import { UNITS, dispositionLabel, triageFindings } from '../board/labels';
 
 export type Timeline = Schemas['Timeline'];
 export type Event = Timeline['events'][number];
@@ -133,7 +133,13 @@ export function readings(e: Event, before?: Event) {
   return found(e)
     .map((f) => {
       const was = old.get(f.key);
-      return { ...f, was: was !== undefined && was !== f.value ? was : null };
+      // Some labels name the unit already ("SpO₂ %"), and a temperature carries its own ("99.3 °F").
+      const unit = UNITS[f.key] ?? '';
+      return {
+        ...f,
+        unit: f.label.includes(unit) ? '' : unit,
+        was: was !== undefined && was !== f.value ? was : null,
+      };
     })
     .sort((a, b) => Number(b.was !== null) - Number(a.was !== null));
 }

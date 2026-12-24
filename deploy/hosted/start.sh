@@ -95,6 +95,7 @@ services+=($!)
 
 # Production, with Demo:Enabled: the one-tap page (/api/v1/try) and the lock screen's demo PIN. The dev routes stay off
 # (Development only). nginx's password gate is optional: set DEMO_GATE_PASSWORD to turn it back on.
+# Outbox__Listen=false: the small database keeps its few connections, so live updates come from the 1 s poll (ADR 0015 S6).
 # AI replays recorded answers only: there is no model key on the demo (ADR 0029).
 env ASPNETCORE_URLS=http://127.0.0.1:5000 \
   ASPNETCORE_ENVIRONMENT="${HOSTED_ENVIRONMENT:-Production}" \
@@ -106,6 +107,7 @@ env ASPNETCORE_URLS=http://127.0.0.1:5000 \
   ConnectionStrings__Analyst="$analyst_cs" \
   ConnectionStrings__Pilot="$pilot_cs" \
   Database__MaxPoolSize=10 \
+  Outbox__Listen=false \
   Proxies__KnownProxies__0=127.0.0.1 \
   RateLimits__IpPerMinute=60 \
   Ehealth__Adapter=Http \

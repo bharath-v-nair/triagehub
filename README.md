@@ -14,7 +14,7 @@ Needs Docker and the .NET 10 SDK.
 - Tests: `dotnet test --verbosity quiet` (integration tests start `pgvector/pgvector:pg18` (PostgreSQL 18 + pgvector) with Testcontainers, so Docker must be running).
 
 ## Run with your own keys
-The AI features (voice vitals, "Ask the protocol"; ADR 0029, 0031) run in one of four modes, set by `Ai:Mode`. Triage works the same in every mode: the AI never sets a zone, and with AI off or down the nurse uses the printed chart.
+The AI features (voice vitals, "Ask the protocol", "Ask the pilot data"; ADR 0029, 0031, 0032) run in one of four modes, set by `Ai:Mode`. Triage works the same in every mode: the AI never sets a zone, and with AI off or down the nurse uses the printed chart.
 
 | Mode | What it does | Key |
 |---|---|---|
@@ -33,6 +33,7 @@ The provider is any OpenAI-compatible endpoint: Gemini (default) or an Azure AI 
    - **Azure App Service:** store the key in Key Vault and set the app setting `Ai__ApiKey` to a Key Vault reference, `@Microsoft.KeyVault(SecretUri=https://<vault>.vault.azure.net/secrets/ai-api-key/)`; give the app's managed identity the **Key Vault Secrets User** role.
 3. Check: sign in as the **Triage nurse**, click **Ask the protocol**, ask "How often do I re-triage a Yellow patient?". An answer shows a quote and its source. The first question at a site takes a few seconds longer: it builds that site's index (one embedding call for the whole corpus).
 4. Limits: each person and each feature has a daily token budget (`Ai:Budget:UserTokensPerDay`, `Ai:Budget:FeatureTokensPerDay`); at the limit the screen says so. A free-tier key is rate-limited (HTTP 429): the screen then says "Protocol help is unavailable. Use the printed chart.", and questions already answered at the site still come from the answer cache.
+   "Ask the pilot data" was measured with a real model: scores, method and limits in [docs/evals/data-assistant.md](docs/evals/data-assistant.md).
 5. A site admin switches a feature off for the site with `PUT /api/v1/ai/features/<feature>`; the next question sees it.
 
 ## Run the whole stack (laptop and phone)

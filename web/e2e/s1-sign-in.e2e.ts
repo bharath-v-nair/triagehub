@@ -211,6 +211,19 @@ test.describe('S1 sign-in and lock', () => {
     expect(api.sent('GET', '/pulse')).toHaveLength(1);
   });
 
+  test('a laptop with nobody signed in never asks for counts it may not read', async ({ page }) => {
+    const api = await fakeApiFor(page, 'Analyst');
+    api.answers.set('GET /session', () => ({
+      status: 401,
+      body: { code: 'session_required', deviceKind: 'laptop' },
+    }));
+    await page.goto('/signin');
+    await expect(page.getByLabel('Username')).toBeVisible();
+    await expect.poll(() => api.sent('GET', '/session').length).toBeGreaterThan(0);
+    await page.waitForTimeout(500);
+    expect(api.sent('GET', '/pulse')).toHaveLength(0);
+  });
+
   test('without counts the panel shows no pulse at all, never made-up numbers', async ({
     page,
   }) => {

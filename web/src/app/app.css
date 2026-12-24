@@ -197,6 +197,25 @@
   }
 }
 
+/* A phone: the lock keeps its icon and its accessible name, so the bar fits beside the title. */
+@media (max-width: 600px) {
+  .bar {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .bar-divider,
+  .bar-lock span {
+    display: none;
+  }
+  .bar-lock {
+    min-width: 44px;
+    padding-inline: 12px;
+  }
+  .person {
+    padding-left: 0;
+  }
+}
+
 /* ---------- Rail ---------- */
 .rail {
   position: sticky;

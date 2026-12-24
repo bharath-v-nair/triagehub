@@ -8,6 +8,14 @@
   display: grid;
   gap: 16px;
 }
+.cp-practice {
+  margin: -24px -24px 0;
+  padding: 8px 24px;
+  color: var(--background);
+  background: var(--foreground);
+  font-weight: 600;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
 .confirm h2 {
   font-size: 1.25rem;
 }
