@@ -15,7 +15,7 @@ dotnet run --project tools/Synthetic -- load --profile study   # rows for the re
 This loads the last 8 hours at all 7 sites, ending now: arrivals, triages, doctor-seen state and dispositions, together
 with the change-feed events the boards and displays read. It also writes the stepped-wedge schedule
 (`trial.site_mode_period`) and a daily rollup for each closed trial day before today (`trial.site_day_summary`), which the
-seven-site overview (S8) reads; in production a nightly job would write those rollups from the rows. It runs as `triagehub_system` with the Compose default password.
+seven-site overview (S8) reads; in production a nightly job writes those rollups from the visits, and leaves the generated ones as they are. It runs as `triagehub_system` with the Compose default password.
 For another database, pass `--connection "<Npgsql connection string>"` or set `TRIAGEHUB_SYSTEM_CONNECTION`. Re-running
 with the same `--seed` and `--now` adds nothing new.
 

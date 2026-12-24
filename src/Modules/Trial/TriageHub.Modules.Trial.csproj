@@ -8,5 +8,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Internal/Practice/cases.json" LogicalName="TriageHub.PracticeCases.json" />
+    <InternalsVisibleTo Include="TriageHub.Integration.Tests" />
   </ItemGroup>
 </Project>
