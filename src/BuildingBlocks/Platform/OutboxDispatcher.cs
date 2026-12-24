@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -228,11 +229,16 @@ public sealed class OutboxDispatcher(
     }
 }
 
-/// <summary>Runs the dispatcher: a batch every second (sooner while batches are full) and pruning hourly.</summary>
-internal sealed class OutboxDispatcherService(OutboxDispatcher dispatcher, TimeProvider time, ILogger<OutboxDispatcherService> logger)
+/// <summary>
+/// Runs the dispatcher: a batch as soon as <see cref="OutboxListener"/> hears a commit, at once again while batches are full,
+/// and at least every second (<c>Outbox__PollSeconds</c>), which also finds retries that fell due and any wake-up that was
+/// lost. Prunes hourly.
+/// </summary>
+internal sealed class OutboxDispatcherService(
+    OutboxDispatcher dispatcher, OutboxWake wake, TimeProvider time, IConfiguration configuration, ILogger<OutboxDispatcherService> logger)
     : BackgroundService
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
+    private readonly TimeSpan _pollInterval = TimeSpan.FromSeconds(configuration.GetValue("Outbox:PollSeconds", 1));
     private static readonly TimeSpan PruneInterval = TimeSpan.FromHours(1);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -266,7 +272,7 @@ internal sealed class OutboxDispatcherService(OutboxDispatcher dispatcher, TimeP
 
             if (dispatched != OutboxDispatcher.BatchSize)
             {
-                await Task.Delay(PollInterval, time, stoppingToken);
+                await wake.WaitAsync(_pollInterval, time, stoppingToken);
             }
         }
     }

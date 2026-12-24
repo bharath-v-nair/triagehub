@@ -73,6 +73,9 @@
                         <dt>{{ f.label }}</dt>
                         <dd [class.changed]="f.was">
                           {{ f.value }}
+                          @if (f.unit) {
+                            <small>{{ f.unit }}</small>
+                          }
                           @if (f.was) {
                             <span>(was {{ f.was }})</span>
                           }
