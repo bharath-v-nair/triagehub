@@ -5,9 +5,15 @@ namespace TriageHub.Integration.Tests;
 /// <summary>The board finds open arrivals by index (docs/nfr.md, N6) and still leaves out only the closed ones.</summary>
 public sealed class OpenArrivalsTests(SessionEnvironment env) : IClassFixture<SessionEnvironment>
 {
-    /// <summary>The rule as it was first written: every arrival of the site whose state does not say closed.</summary>
-    private const string Rule = """
-        select coalesce(string_agg(a.id::text, ',' order by a.id), '') from registration.arrival a left join triage.arrival_state s on s.arrival_id = a.id
+    /// <summary>
+    /// The query as it was before the index (every arrival of the site whose state does not say closed), in the board's order: zone,
+    /// then arrival time. Arrivals of the same minute had no fixed order before; now the id decides.
+    /// </summary>
+    private const string Before = """
+        select coalesce(string_agg(a.id || ' ' || coalesce(s.current_zone, '-') || ' ' || coalesce(s.stage, 'registered') || ' '
+                 || coalesce(s.status, case when a.brought_dead_flag then 'awaiting_death_confirmation' else 'waiting' end), E'\n'
+                 order by array_position(array['red', 'yellow', 'green', 'black'], s.current_zone) nulls first, a.arrived_at, a.id), '')
+          from registration.arrival a left join triage.arrival_state s on s.arrival_id = a.id
          where a.site_id = '{0}' and (s.status is null or s.status <> 'closed')
         """;
 
@@ -22,9 +28,13 @@ public sealed class OpenArrivalsTests(SessionEnvironment env) : IClassFixture<Se
         await Sql.ExecuteAsync(env.Database.Superuser, $"""
             with fresh as (select id from registration.arrival where site_id = '{SessionEnvironment.Site1}' order by id limit 2)
             delete from triage.arrival_state where arrival_id in (select id from fresh);
-            insert into triage.arrival_without_state select a.id, a.site_id from registration.arrival a
-             where not exists (select 1 from triage.arrival_state s where s.arrival_id = a.id) on conflict do nothing;
             """);
+        // Arrivals of the same minute, in every zone: the order may not depend on how the database finds them.
+        await Sql.ExecuteAsync(env.Database.Superuser, $"""
+            update registration.arrival a set arrived_at = date_trunc('hour', a.arrived_at) from triage.arrival_state s
+             where s.arrival_id = a.id and s.status <> 'closed' and a.site_id = '{SessionEnvironment.Site1}'
+            """);
+        Assert.NotEqual("0", await env.ScalarAsync($"select count(*) from (select 1 from registration.arrival a join triage.arrival_state s on s.arrival_id = a.id where s.status <> 'closed' and a.site_id = '{SessionEnvironment.Site1}' group by a.arrived_at, s.current_zone having count(*) > 1) t"));
         await SameAsync(browser);
 
         await Sql.ExecuteAsync(env.Database.Superuser, "insert into triage.arrival_state (arrival_id, site_id, status, stage, mlc_status, is_pregnant, has_drug_allergy) select arrival_id, site_id, 'waiting', 'registered', 'none', false, false from triage.arrival_without_state limit 1");
@@ -37,8 +47,9 @@ public sealed class OpenArrivalsTests(SessionEnvironment env) : IClassFixture<Se
     private async Task SameAsync(Browser browser)
     {
         var board = await Browser.JsonAsync(await browser.GetAsync("/api/v1/board"));
-        var shown = string.Join(',', board.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("arrivalId").GetGuid().ToString()).Order(StringComparer.Ordinal));
+        var shown = string.Join('\n', board.GetProperty("items").EnumerateArray().Select(i =>
+            $"{i.GetProperty("arrivalId").GetGuid()} {i.GetProperty("zone").GetString() ?? "-"} {i.GetProperty("stage").GetString()} {i.GetProperty("status").GetString()}"));
         Assert.NotEqual("", shown);
-        Assert.Equal(await env.ScalarAsync(string.Format(null, Rule, SessionEnvironment.Site1)), shown);
+        Assert.Equal(await env.ScalarAsync(string.Format(null, Before, SessionEnvironment.Site1)), shown);
     }
 }

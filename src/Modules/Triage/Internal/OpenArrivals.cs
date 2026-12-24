@@ -9,6 +9,7 @@ namespace TriageHub.Modules.Triage.Internal;
 /// disposition, so "open" is every registered arrival of the site without a closed state: the open states, and the arrivals
 /// in <c>arrival_without_state</c>, which triggers keep. Both are found by index, so a read costs what is open, not what the
 /// hospital ever registered. Fail safe: an arrival is left out only when its state says <c>closed</c>.
+/// Longest waiting first, then by id, so two reads of the same data never swap two patients.
 /// </summary>
 internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArrivals
 {
@@ -30,6 +31,7 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
               left join triage.triage t on t.id = s.latest_triage_id
               left join triage.disposition d on d.arrival_id = a.id
              where a.site_id = $1
+             order by a.arrived_at, a.id
             """, siteId);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var open = new List<OpenArrival>();

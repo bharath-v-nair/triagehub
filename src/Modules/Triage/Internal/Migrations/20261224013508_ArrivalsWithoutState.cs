@@ -41,6 +41,17 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
                 create trigger arrival_state_made after insert on triage.arrival_state
                   referencing new table as added for each statement execute function triage.arrival_state_made();
 
+                -- Nothing deletes a state today. If something ever does, the patient goes back on the board, not off it.
+                create function triage.arrival_state_gone() returns trigger language plpgsql set search_path = pg_catalog
+                as $$ begin
+                  insert into triage.arrival_without_state (arrival_id, site_id)
+                  select a.id, a.site_id from gone g join registration.arrival a on a.id = g.arrival_id
+                  on conflict do nothing;
+                  return null;
+                end $$;
+                create trigger arrival_state_gone after delete on triage.arrival_state
+                  referencing old table as gone for each statement execute function triage.arrival_state_gone();
+
                 alter table registration.arrival no force row level security;
                 alter table triage.arrival_state no force row level security;
                 insert into triage.arrival_without_state (arrival_id, site_id)
@@ -55,6 +66,8 @@ namespace TriageHub.Modules.Triage.Internal.Migrations
         protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
             drop trigger arrival_registered on registration.arrival;
             drop trigger arrival_state_made on triage.arrival_state;
+            drop trigger arrival_state_gone on triage.arrival_state;
+            drop function triage.arrival_state_gone();
             drop function triage.arrival_registered();
             drop function triage.arrival_state_made();
             drop table triage.arrival_without_state;
