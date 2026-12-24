@@ -9,6 +9,7 @@ using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
 using TriageHub.Modules.Ai.Contracts;
 using TriageHub.Modules.Ai.Internal;
+using TriageHub.Modules.Ai.Protocol;
 
 namespace TriageHub.Modules.Ai.Data;
 
@@ -55,6 +56,7 @@ internal static class DataMessages
     public const string Off = "The data assistant is off at this site. The weekly report still works.";
     public const string OverBudget = "The data assistant has reached today's limit. The weekly report still works.";
     public const string Empty = "No rows to show.";
+    public const string FirstHidden = "The first 200 groups had fewer than 5 patients each, so none is shown. Ask for fewer groups.";
     public const string AllHidden = "Every group had fewer than 5 patients, so none is shown.";
     public const string Timeout = "The query took longer than 5 seconds and was stopped. Ask for fewer weeks or groups.";
     public const string Failed = "The database could not run this query. Ask the question in other words.";
@@ -91,6 +93,7 @@ internal sealed partial class DataAssistant(
             return new(refused.Id, DataOutcomes.Unavailable, null, null, DataMessages.NotAvailable);
         }
 
+        question = ProtocolGuard.CleanQuestion(question); // the marks that frame it as data cannot be typed
         var check = new DraftCheck(question, prompt.Text);
         AiResult result;
         try
@@ -164,7 +167,7 @@ internal sealed partial class DataAssistant(
                 var empty = data.Rows.Count == 0;
                 run = new(empty ? DataOutcomes.Empty : DataOutcomes.Ran, data.Columns, [.. data.Rows.Select(r => r.Select(Cell).ToArray())],
                     check.Ordered, data.More, data.HiddenCells, data.HiddenRows,
-                    !empty ? null : data.HiddenRows > 0 ? DataMessages.AllHidden : DataMessages.Empty);
+                    !empty ? null : data.More ? DataMessages.FirstHidden : data.HiddenRows > 0 ? DataMessages.AllHidden : DataMessages.Empty);
             }
             catch (Exception e)
             {

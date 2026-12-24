@@ -23,6 +23,9 @@ export class SessionService {
   readonly #http = inject(HttpClient);
   readonly #db = inject(LiveDb);
   readonly session = signal<Session | null>(null);
+  /** Known once the server answered, even with nobody signed in: a 401 from a registered device names its kind. */
+  readonly #signedOutKind = signal<string | null>(null);
+  readonly deviceKind = computed(() => this.session()?.deviceKind ?? this.#signedOutKind());
   readonly staffId = computed(() => this.session()?.staffId ?? null);
   readonly mode = computed(() => (this.staffId() ? 'live' : 'tour'));
   #markChecked: () => void = () => undefined;
@@ -70,6 +73,7 @@ export class SessionService {
         await this.#db.setMeta(ROSTER_KEY, [...roster, { session: fresh, signedInAt: Date.now() }]);
     } catch (e) {
       if (e instanceof HttpErrorResponse && e.status === 401) {
+        this.#signedOutKind.set((e.error as { deviceKind?: string } | null)?.deviceKind ?? null);
         this.session.set(null);
         await this.#db.meta.delete(CACHE_KEY);
       }

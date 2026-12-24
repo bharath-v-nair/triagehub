@@ -23,21 +23,28 @@ public interface IOutboxHandler
 /// <summary>
 /// Adds events to <c>platform.outbox</c> on the request connection, in the request transaction (ADR 0002, ADR 0015 B8):
 /// an event exists exactly when the change that raised it commits. The dispatcher publishes it afterwards.
+/// The same statement raises <see cref="WakeChannel"/>: PostgreSQL delivers it only when the transaction commits (a rollback
+/// wakes nobody) and once per transaction, to the dispatcher of every API instance.
 /// </summary>
 public sealed class Outbox(RequestTransaction transaction, IIdGenerator ids, TimeProvider time)
 {
+    /// <summary>The NOTIFY channel <see cref="OutboxListener"/> hears. It carries no payload: the outbox rows are the truth.</summary>
+    public const string WakeChannel = "triagehub_outbox";
+
     /// <summary>camelCase, so a payload record and an anonymous payload store the same field names.</summary>
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task EnqueueAsync(OutboxEvent outboxEvent, CancellationToken cancellationToken)
     {
         await using var command = transaction.CreateCommand("""
-            insert into platform.outbox (id, site_id, type, entity, entity_id, payload, occurred_at)
-            values ($1, $2, $3, $4, $5, $6, $7)
+            with added as (
+              insert into platform.outbox (id, site_id, type, entity, entity_id, payload, occurred_at)
+              values ($1, $2, $3, $4, $5, $6, $7))
+            select pg_notify($8, '')
             """,
             ids.NewId(), outboxEvent.SiteId, outboxEvent.Type, outboxEvent.Entity, outboxEvent.EntityId,
             new NpgsqlParameter { Value = JsonSerializer.Serialize(outboxEvent.Payload, Json), NpgsqlDbType = NpgsqlDbType.Jsonb },
-            time.GetUtcNow());
+            time.GetUtcNow(), WakeChannel);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 }
