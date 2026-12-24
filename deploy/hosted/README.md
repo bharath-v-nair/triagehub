@@ -77,6 +77,12 @@ The live feed (`tools/Synthetic live`) starts 12 hours before the last arrival i
 database, at most 48), so a morning wake-up shows a full ED;
 each hour is generated from the seed and the hour, and every write skips rows already there, so restarts add nothing twice.
 
+With the analyst password set, two loads follow in the background, once per database, three tries each: the pilot's 13 weeks
+([ADR 0030](../../docs/adr/0030-simulated-pilot-b.md)) into a second database, `<database>_pilot`, then the study's rows. The
+pilot has its own database because its weeks would clash with the study's at the same hospital. Its file is generated with the
+image and streamed in, because generating it here would need too much memory. A new version migrates that database too. Until
+the pilot is in, the Pilot data screen asks to try again in a minute.
+
 ## Run it locally (the same image)
 
 ```bash

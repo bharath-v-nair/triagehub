@@ -145,6 +145,7 @@ noted() { echo "select count(*) from public.hosted_deploy where commit_sha like 
 # of them is newer than the live feed's.
 if [[ -n "$analyst_cs" ]]; then
   (
+    renice -n 15 -p "$BASHPID" > /dev/null # visitors come first
     sleep "${PILOT_DATA_DELAY:-60}"
     # A new name (pilot-data-2) loads the file again after its views or rows change; rows that are there already are kept.
     if [[ "$(noted pilot-data-1)" == "0" && "$(noted 'pilot-data-1-try-%')" -lt 3 ]]; then
@@ -159,7 +160,7 @@ if [[ -n "$analyst_cs" ]]; then
     done_study="$(echo "select count(*) from public.hosted_deploy where commit_sha = 'study-data-1'" | psql "$admin_url" -qtA)"
     if [[ "$done_study" == "0" && "$seen" -lt 3 ]]; then
       note "study-data-1-try-$((seen + 1))"
-      if nice -n 15 env DOTNET_GCHeapHardLimit=0x4000000 dotnet synthetic/TriageHub.Synthetic.dll load --profile study \
+      if env DOTNET_GCHeapHardLimit=0x4000000 dotnet synthetic/TriageHub.Synthetic.dll load --profile study \
         --now 2026-12-22T00:00:00+05:30 --connection "$system_cs;Command Timeout=300" && note study-data-1; then
         echo "Study data loaded; the analyst's copy takes it at the next refresh"
       else

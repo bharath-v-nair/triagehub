@@ -105,5 +105,5 @@ logs="$(docker logs th-hosted-test-app 2>&1)"
 ! grep -q "^Loaded \|^Pilot data" <<<"$logs" && [[ "$(study_rows)" == "$rows" && "$(pilot_rows)" == "$pilot" ]] || { echo "FAIL: the study or pilot data was loaded again" >&2; exit 1; }
 expect_pilot_data "true ran"
 echo "ok  pilot data: $pilot arrivals, $(docker exec th-hosted-test-db psql -qtA -U postgres -c "select pg_size_pretty(pg_database_size('demo_pilot'))"), loaded once"
-echo "ok  study data: $rows arrivals, loaded once"
+echo "ok  study data: $rows arrivals, loaded once; both databases $(docker exec th-hosted-test-db psql -qtA -U postgres -c "select pg_size_pretty(pg_database_size('demo') + pg_database_size('demo_pilot'))")"
 echo "Cold-start test passed"
