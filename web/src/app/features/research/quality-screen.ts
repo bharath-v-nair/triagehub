@@ -52,6 +52,7 @@ export class QualityScreen {
   protected readonly shortId = shortId;
   protected readonly doubtful = doubtful;
   protected readonly answerText = answerText;
+  protected readonly count = (n: number) => n.toLocaleString('en-IN');
 
   protected readonly view = signal<'checks' | 'queries'>('checks');
   protected readonly quality = signal<DataQuality | null>(null);
@@ -172,12 +173,12 @@ export class QualityScreen {
     this.problem.set(null);
     try {
       let copy = await firstValueFrom(
-        this.#http.post<Schemas['ResearchCopy']>(`${API_BASE}/research/copy/refresh`, null),
+        this.#http.post<Schemas['ReportingCopy']>(`${API_BASE}/research/copy/refresh`, null),
       );
       while (copy.refreshing && !this.#gone) {
         await new Promise((next) => setTimeout(next, POLL_MS));
         copy = await firstValueFrom(
-          this.#http.get<Schemas['ResearchCopy']>(`${API_BASE}/research/copy`),
+          this.#http.get<Schemas['ReportingCopy']>(`${API_BASE}/research/copy`),
         );
       }
       await this.#load();

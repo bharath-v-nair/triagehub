@@ -19,7 +19,7 @@
             <span class="what">
               <b>{{ q.query.question }}</b>
               <span class="hint">
-                {{ checkLabel(q.query.check) }} · now
+                {{ checkLabel(q.query.check) }} ·
                 {{ doubtful(q.query.check, q.query.field, q.query.oldValue) }}
                 @if (q.arrivedAt) {
                   · arrived {{ dayTime(q.arrivedAt) }}

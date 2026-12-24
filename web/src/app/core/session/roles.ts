@@ -160,7 +160,7 @@ export const RAIL: readonly {
   path: keyof typeof ROUTE_ROLES;
   label: string;
   icon:
-    'register' | 'activity' | 'stethoscope' | 'gauge' | 'chart' | 'database' | 'shield' | 'file';
+    'register' | 'activity' | 'stethoscope' | 'gauge' | 'chart' | 'database' | 'shield' | 'paper';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
@@ -169,7 +169,7 @@ export const RAIL: readonly {
   { path: 'overview', label: 'Overview', icon: 'chart' },
   { path: 'data', label: 'Pilot data', icon: 'database' },
   { path: 'quality', label: 'Data checks', icon: 'shield' },
-  { path: 'queries', label: 'Data queries', icon: 'file' },
+  { path: 'queries', label: 'Data queries', icon: 'paper' },
 ];
 
 const AREA: Record<string, string> = {

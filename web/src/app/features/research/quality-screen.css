@@ -101,6 +101,7 @@ thead th {
   border-top: 1px solid var(--border);
 }
 .matrix tr[data-check] th {
+  height: 37px;
   white-space: nowrap;
 }
 .visits > * {

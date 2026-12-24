@@ -22,7 +22,7 @@
     [attr.aria-disabled]="refreshing() || null"
     (click)="refresh()"
   >
-    <svg thIcon="refresh"></svg>{{ refreshing() ? 'Refreshing…' : 'Refresh' }}
+    <svg thIcon="sync"></svg>{{ refreshing() ? 'Refreshing…' : 'Refresh' }}
   </button>
 </div>
 
@@ -59,9 +59,9 @@
               <tr class="visits">
                 <th scope="row">Visits</th>
                 @for (v of m.visits; track $index) {
-                  <td class="n">{{ v }}</td>
+                  <td class="n">{{ count(v) }}</td>
                 }
-                <td class="n">{{ m.totalVisits }}</td>
+                <td class="n">{{ count(m.totalVisits) }}</td>
               </tr>
             </thead>
             @for (g of m.groups; track g.kind) {
@@ -134,7 +134,8 @@
                     <span class="what">
                       <b>{{ doubtful(s.check, field(), r.value) }}</b>
                       <span class="hint"
-                        >{{ site(r.siteId) }} · arrived {{ dayTime(r.arrivedAt) }}</span
+                        >{{ s.siteId ? 'Arrived' : site(r.siteId) + ' · arrived' }}
+                        {{ dayTime(r.arrivedAt) }}</span
                       >
                     </span>
                     @if (unfinished().has(r.researchId + '|' + s.check)) {
