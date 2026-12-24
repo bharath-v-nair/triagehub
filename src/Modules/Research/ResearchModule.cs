@@ -29,6 +29,7 @@ public static class ResearchModule
     public static IEndpointRouteBuilder MapResearchModule(this IEndpointRouteBuilder api)
     {
         CopyEndpoints.Map(api);
+        QualityEndpoints.Map(api);
         return api;
     }
 }
