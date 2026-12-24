@@ -125,6 +125,15 @@ Schema `research`, owned by the Research module (`ResearchDbContext`, migration 
 | `research.freeze_file` | freeze_id, name, rows, bytes, sha256, content (compressed) | insert only, same trigger |
 | `research.download` | freeze_id, file, staff_id, at | insert only, same trigger |
 
+### handover (ADR 0044)
+Schema `handover`, owned by the Handover module (`HandoverDbContext`, migration bundle `29-handover`). A draft is never stored.
+
+| Table | Columns | Notes |
+|---|---|---|
+| `handover.sheet` **[site]** | id, areas, prepared_at, approved_at, approved_by, approver_name, content (jsonb) | an approved handover: the facts that the server read at approval, and the person's notes; no patient name; insert only, a trigger refuses a change |
+| `handover.open_item` **[site]** | id, sheet_id, arrival_id, body (≤ 200), opened_at | a task that a person wrote; it is on every later sheet until it is closed; insert only |
+| `handover.item_closed` **[site]** | item_id (key), sheet_id, closed_at, closed_by | the closing of an item, once; insert only |
+
 ### reporting (ADR 0039, ADR 0040)
 Schema `reporting`, owned by the Reporting module (`ReportingDbContext`, migration bundle `29-reporting`). The hospital dashboard has no tables; it reads.
 

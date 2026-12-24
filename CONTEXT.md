@@ -154,6 +154,16 @@ What TriageHub sends eHealth for an arrival after its disposition: FHIR-shaped E
 **Doctor-wait target**: The minutes a patient of a zone should wait for a doctor (provisional: Red 10, Yellow 30, Green 120, until the trial's protocol sets them). The board's wait bar fills to it; near from 75%, over past it, critical past twice it; measured against the rules' zone when the rules say more urgent (ADR 0019 §2, §5).
 _Avoid_: SLA, deadline
 
+## Shift handover (ADR 0044)
+
+**Handover sheet**:
+The list of every patient still in the ED, with the recorded facts, the gaps and what is still to do, that one shift gives to the next. A draft until a nurse or a doctor approves it.
+_Avoid_: Shift report, summary
+
+**Open item**:
+A task that a person wrote on a handover sheet. It comes back on every later sheet until a person closes it.
+_Avoid_: Ticket, to-do (that is what code works out from the records)
+
 ## Rules
 
 **Rule set**:
