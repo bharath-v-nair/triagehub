@@ -72,7 +72,7 @@ if ! deploy/hosted/smoke.sh http://localhost:10080; then docker logs --tail 80 t
 # Logs captured first: grep -q stops reading early, and under pipefail the SIGPIPE to docker logs would fail the check.
 logs="$(docker logs th-hosted-test-app 2>&1)"
 grep -q "already migrated and seeded" <<<"$logs" || { echo "FAIL: restart migrated again" >&2; exit 1; }
-expect_pilot_data "true unavailable" # its database is made in the background, not yet here
+expect_pilot_data "true failed" # its database is made in the background, not yet here
 # Each arrival registered once: the backfill after a restart rewrote nothing (a second write would add a second token).
 dupes="$(docker exec th-hosted-test-db psql -qtA -U postgres -d demo -c "select (select count(*) from registration.arrival) - (select count(*) from platform.outbox where type = 'ArrivalRegistered')")"
 [[ "$dupes" == "0" ]] || { echo "FAIL: arrivals and their registration events differ by $dupes after restart" >&2; exit 1; }
