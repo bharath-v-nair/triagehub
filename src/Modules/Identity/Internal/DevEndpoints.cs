@@ -45,6 +45,7 @@ internal static class DevEndpoints
         // Central: no TOTP here (Development only, like the missing password); a locked screen resumes with the dev password.
         ["Admin"] = "central.admin",
         ["Coordinator"] = "central.coordinator",
+        ["PI"] = "central.pi",
     };
 
     public static bool Enabled(IHostEnvironment environment, IConfiguration configuration) =>
@@ -262,6 +263,7 @@ internal static class DevEndpoints
               <button type="button" class="small" data-role="HospitalManager">Manager</button>
               <button type="button" class="small" data-role="Admin">Admin (live ops)</button>
               <button type="button" class="small" data-role="Coordinator">Coordinator</button>
+              <button type="button" class="small" data-role="PI">Principal investigator</button>
             </div>
             <p>Admin and Coordinator are central roles: use a Laptop browser; the lock screen asks for the password <strong>dev-only-pass</strong>.</p>
           </details>
