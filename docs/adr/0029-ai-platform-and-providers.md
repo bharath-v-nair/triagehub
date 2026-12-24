@@ -11,7 +11,7 @@ Supersedes only the **provider list** of ADR 0013 (Ollama in development, DeepSe
 The AI layer (AI0 platform, then AI1 voice vitals, AI2 protocol assistant, AI4 study-data assistant) needs one place where every model call is controlled. The pilot uses synthetic data only and has no budget; a real deployment holds health data under the DPDP Act 2023 and must keep it in India. CI and the hosted demo must run with no API key and no cost.
 
 ## Decision
-- **One gateway, `src/Modules/Ai`, behind Microsoft.Extensions.AI `IChatClient` (11.1.0).** Every call goes: feature switch → budget → mask identifiers → model → schema check (one repair) → unmask → ledger id. Other modules see only `Contracts` (`IAiGateway`).
+- **One gateway, `src/Modules/Ai`, behind Microsoft.Extensions.AI `IChatClient` (10.11.1).** Every call goes: feature switch → budget → mask identifiers → model → schema check (one repair) → unmask → ledger id. Other modules see only `Contracts` (`IAiGateway`).
 - **Provider = any OpenAI-compatible chat endpoint, chosen by configuration only** (`Ai:Endpoint`, `Ai:Model`, key):
   - synthetic pilot: **Gemini API free tier** through its OpenAI-compatible endpoint (`generativelanguage.googleapis.com/v1beta/openai/`);
   - production: **Azure AI Foundry, Central India region** (data residency), the same client pointed at the resource's `/openai/v1/` endpoint. Production auth is a managed identity (added with the deployment; not run in the pilot).
