@@ -14,7 +14,7 @@ public class ModuleBoundaryTests
     [Fact]
     public void Phase_1_modules_exist()
     {
-        string[] expected = ["Ai", "Audit", "Board", "Identity", "Integration", "Ops", "Registration", "Reporting", "Research", "Rules", "Triage", "Trial"];
+        string[] expected = ["Ai", "Audit", "Board", "Identity", "Integration", "Ops", "Paper", "Registration", "Reporting", "Research", "Rules", "Triage", "Trial"];
         Assert.Equal(expected, Solution.ModuleNames);
     }
 

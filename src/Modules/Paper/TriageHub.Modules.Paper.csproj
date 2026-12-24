@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
+    <ProjectReference Include="../Identity/TriageHub.Modules.Identity.csproj" />
+    <ProjectReference Include="../Rules/TriageHub.Modules.Rules.csproj" />
+    <ProjectReference Include="../Trial/TriageHub.Modules.Trial.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TriageHub.Integration.Tests" />
+  </ItemGroup>
+</Project>
