@@ -75,10 +75,25 @@ public sealed class QualityLimitTests(SessionEnvironment env) : IClassFixture<Se
         var id = Guid.NewGuid();
         var row = new Dictionary<string, string>
         {
-            ["research_id"] = $"'{id}'", ["person_id"] = $"'{person}'", ["site_id"] = $"'{SessionEnvironment.Site1}'", ["day"] = "'2026-08-03'", ["week_start"] = "'2026-08-03'",
-            ["arrived_at"] = Clean, ["triaged_at"] = Clean, ["received_at"] = Clean, ["brought_dead"] = "false", ["unknown_patient"] = "false",
-            ["phone_reason_missing"] = "false", ["override_reason_missing"] = "false", ["temperature_not_measured"] = "false", ["triage_count"] = "1",
-            ["respiratory_rate"] = "18", ["spo2"] = "98", ["heart_rate"] = "80", ["systolic_bp"] = "120", ["temperature_c"] = "37",
+            ["research_id"] = $"'{id}'",
+            ["person_id"] = $"'{person}'",
+            ["site_id"] = $"'{SessionEnvironment.Site1}'",
+            ["day"] = "'2026-08-03'",
+            ["week_start"] = "'2026-08-03'",
+            ["arrived_at"] = Clean,
+            ["triaged_at"] = Clean,
+            ["received_at"] = Clean,
+            ["brought_dead"] = "false",
+            ["unknown_patient"] = "false",
+            ["phone_reason_missing"] = "false",
+            ["override_reason_missing"] = "false",
+            ["temperature_not_measured"] = "false",
+            ["triage_count"] = "1",
+            ["respiratory_rate"] = "18",
+            ["spo2"] = "98",
+            ["heart_rate"] = "80",
+            ["systolic_bp"] = "120",
+            ["temperature_c"] = "37",
         };
         foreach (var (column, sql) in changed)
         {
