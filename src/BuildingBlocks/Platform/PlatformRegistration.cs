@@ -15,7 +15,8 @@ public static class PlatformRegistration
     /// <summary>
     /// Clock, ids, actor, audit writer, outbox and its dispatcher, problem details, and the <c>platform</c> schema
     /// (review N6). Tests register their own <see cref="TimeProvider"/> or <see cref="IIdGenerator"/> first to replace them.
-    /// <c>Outbox__Enabled=false</c> stops the background dispatcher (tests run it by hand).
+    /// <c>Outbox__Enabled=false</c> stops the background dispatcher (tests run it by hand); <c>Outbox__Listen=false</c> leaves
+    /// it on the poll alone, for a database behind a transaction pooler (LISTEN needs a direct connection, ADR 0015 S6).
     /// </summary>
     public static IServiceCollection AddPlatform(this IServiceCollection services, IConfiguration configuration)
     {
@@ -33,7 +34,12 @@ public static class PlatformRegistration
         services.TryAddSingleton<OutboxDispatcher>();
         if (configuration.GetValue("Outbox:Enabled", true))
         {
+            services.AddSingleton<OutboxWake>();
             services.AddHostedService<OutboxDispatcherService>();
+            if (configuration.GetValue("Outbox:Listen", true))
+            {
+                services.AddHostedService<OutboxListener>();
+            }
         }
 
         services.AddModuleDbContext<PlatformDbContext>(PlatformDbContext.Schema);

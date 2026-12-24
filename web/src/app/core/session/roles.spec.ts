@@ -172,8 +172,8 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
   it.each([
     [['DEO'], ['Register', 'Sync', 'Training', 'Data queries']],
     [['Nurse'], ['Triage', 'Board', 'Sync', 'Training']],
-    [['Doctor'], ['Triage', 'Board', 'Sync', 'Training', 'Pilot data']],
-    [['Admin'], ['Live ops', 'Overview', 'Setup', 'Pilot data']],
+    [['Doctor'], ['Triage', 'Board', 'Sync', 'Training', 'Timeline', 'Pilot data']],
+    [['Admin'], ['Live ops', 'Overview', 'Timeline', 'Setup', 'Pilot data']],
     [['HospitalManager'], ['Hospital', 'Live ops', 'Reports', 'Data queries']],
     [['Coordinator'], ['Overview', 'Trial control', 'Site readiness', 'Reports']],
     [['FieldCoordinator'], ['Overview', 'Trial control', 'Site readiness']],
@@ -182,14 +182,14 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
       ['Biostatistician'],
       ['Overview', 'Trial control', 'Data checks', 'Data freezes', 'Study results'],
     ],
-    [['PI'], ['Overview', 'Trial control', 'Site readiness', 'Reports', 'Rules', 'Study results']],
+    [['PI'], ['Overview', 'Trial control', 'Site readiness', 'Reports', 'Safety', 'Rules', 'Study results']],
     [[], []],
   ])('%j sees %j', (roles, labels) =>
     // Every admin here is the central one; the admin of one site has no Setup (ADR 0036).
     expect(rail(roles, roles.includes('Admin'))).toEqual(labels),
   );
   it('the admin of one site has no Setup', () =>
-    expect(rail(['Admin'])).toEqual(['Live ops', 'Overview', 'Pilot data']));
+    expect(rail(['Admin'])).toEqual(['Live ops', 'Overview', 'Timeline', 'Pilot data']));
 });
 
 describe('device line', () => {

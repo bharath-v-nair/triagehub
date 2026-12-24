@@ -13,10 +13,16 @@ public static class ReportingModule
     public static IServiceCollection AddReportingModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<ReportingDbContext>(ReportingDbContext.Schema)
-            .AddSingleton<ReportMaker>();
+            .AddSingleton<ReportMaker>()
+            .AddSingleton<SafetyFinder>();
         if (configuration.GetValue("Reports:Enabled", true))
         {
             services.AddHostedService<MorningReports>();
+        }
+
+        if (configuration.GetValue("Safety:Enabled", true))
+        {
+            services.AddHostedService<HourlySafetyLook>();
         }
 
         return services;
@@ -27,6 +33,8 @@ public static class ReportingModule
     {
         HospitalEndpoints.Map(api);
         ReportEndpoints.Map(api);
+        SafetyEndpoints.Map(api);
+        TimelineEndpoints.Map(api);
         return api;
     }
 }
