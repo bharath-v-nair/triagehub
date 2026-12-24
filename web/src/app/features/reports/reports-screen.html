@@ -165,7 +165,9 @@
                   </td>
                   <td class="r">
                     {{ w.met === null ? '–' : w.met + '%' }}
-                    <small>{{ count(w.wait.within) }}</small>
+                    <small
+                      >{{ count(w.wait.within) }} of {{ count(w.wait.within + w.wait.over) }}</small
+                    >
                   </td>
                   <td class="r">{{ count(w.wait.over) }}</td>
                 </tr>
