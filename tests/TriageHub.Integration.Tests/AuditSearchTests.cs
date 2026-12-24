@@ -196,7 +196,7 @@ public sealed partial class AuditSearchTests(SessionEnvironment env) : IClassFix
         Assert.All(named.Where(a => a != "record.view"), a => Assert.Contains($"'{a}':", words, StringComparison.Ordinal));
     }
 
-    [GeneratedRegex("(?:AuditEntry|ChangeAsync|AuditAsync|Entry|new)\\((?:[a-zA-Z_.]+(?:<AuditWriter>\\(\\))?, |scope\\.ServiceProvider, )*\"([a-z_]+\\.[a-z_.]+)\", ")]
+    [GeneratedRegex("(?:(?:AuditEntry|Entry|new)\\(|(?:ChangeAsync|AuditAsync)\\([^\"()]*)\"([a-z_]+\\.[a-z_.]+)\", ")]
     private static partial Regex Entry();
 
     [GeneratedRegex("AuditEntry\\((?!\")")]
