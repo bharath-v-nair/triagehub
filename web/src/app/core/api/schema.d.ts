@@ -432,6 +432,298 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every staff member and device, for the setup screen (S18, ADR 0036); central admin only */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Staff and devices, revoked devices included */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Setup"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a person; the answer carries the password, which is shown once */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewStaff"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewStaffCredentials"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the roles of a person; their open shifts end */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StaffRoles"];
+                };
+            };
+            responses: {
+                /** @description Changed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff/{id}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a new password, shown once; the old one stops working and open shifts end */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The new password */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            password: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                /** @description Your own account (code: not_yourself) */
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Block or unblock a person; a block ends their open shifts at once */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StaffActive"];
+                };
+            };
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The hospitals with their name and district; central admin only */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description By code */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetupSite"][];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/sites/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the name and district of a hospital; the code and the trial plan stay */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SiteEdit"];
+                };
+            };
+            responses: {
+                /** @description Changed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/enrolment-codes": {
         parameters: {
             query?: never;
@@ -441,7 +733,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Admin makes a one-time device enrolment code for a site */
+        /** Admin makes a one-time device enrolment code for their site (any site for a central admin) */
         post: {
             parameters: {
                 query?: never;
@@ -673,7 +965,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Admin enrols (or replaces) the TOTP secret of a central-role user */
+        /** Central admin makes (or replaces) the TOTP secret of a central-role user */
         post: {
             parameters: {
                 query?: never;
@@ -699,6 +991,8 @@ export interface paths {
                 };
                 400: components["responses"]["Problem"];
                 403: components["responses"]["Problem"];
+                /** @description Your own account (code: not_yourself) */
+                409: components["responses"]["Problem"];
             };
         };
         delete?: never;
@@ -4584,6 +4878,80 @@ export interface components {
             /** @description Needed for a return */
             note?: string | null;
         };
+        /** @enum {string} */
+        SiteRoleName: "DEO" | "Nurse" | "Doctor" | "HospitalManager" | "PI" | "Coordinator" | "ClinicalArchitect" | "Biostatistician" | "Analyst" | "FieldCoordinator" | "Admin";
+        StaffRoles: {
+            roles: components["schemas"]["SiteRoleName"][];
+            /**
+             * Format: uuid
+             * @description The hospital of hospital roles; null for central roles
+             */
+            siteId?: string | null;
+        };
+        NewStaff: {
+            /** @description Small letters, digits, dots and dashes */
+            userName: string;
+            displayName: string;
+            roles: components["schemas"]["SiteRoleName"][];
+            /** Format: uuid */
+            siteId?: string | null;
+        };
+        NewStaffCredentials: {
+            /** Format: uuid */
+            id: string;
+            password: string;
+        };
+        StaffActive: {
+            active: boolean;
+        };
+        SetupStaff: {
+            /** Format: uuid */
+            id: string;
+            userName: string;
+            displayName: string;
+            isActive: boolean;
+            hasPassword: boolean;
+            /** @description Has an authenticator key; a central role cannot sign in without one */
+            hasTotp: boolean;
+            roles: components["schemas"]["SiteRoleName"][];
+            /** Format: uuid */
+            siteId: string | null;
+            /** Format: date-time */
+            lastShiftAt: string | null;
+            self: boolean;
+        };
+        SetupDevice: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            siteId: string;
+            /** @enum {string} */
+            kind: "tablet" | "desk" | "workstation" | "display" | "laptop" | "wall_board";
+            label: string;
+            /** Format: date-time */
+            enrolledAt: string;
+            /** Format: date-time */
+            lastSeenAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            careAreas: string[] | null;
+        };
+        Setup: {
+            staff: components["schemas"]["SetupStaff"][];
+            devices: components["schemas"]["SetupDevice"][];
+        };
+        SetupSite: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            district: string | null;
+            isLead: boolean;
+        };
+        SiteEdit: {
+            name: string;
+            district?: string | null;
+        };
         TrialControl: {
             /** Format: date */
             today: string;
@@ -4820,6 +5188,8 @@ export interface components {
             shiftExpiresAt?: string;
             /** @description True only in a DEMO_MODE deployment (show the demo banner) */
             demo?: boolean;
+            /** @description The person holds a central role; the role Admin also exists for one site */
+            central?: boolean;
             /** @description The device's care areas; the list filter resets to them at every sign-in (ADR 0020 §2); [all] when none is set */
             careAreas?: components["schemas"]["CareAreas"];
             /**
