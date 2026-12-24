@@ -78,7 +78,7 @@
 
   <div class="side">
     @if (reporting()) {
-      <section class="sheet" aria-labelledby="sf-new">
+      <section class="pane" aria-labelledby="sf-new">
         <header>
           <h2 id="sf-new">Report an incident</h2>
           <button type="button" class="btn" (click)="close()">Back to the trend</button>
@@ -121,7 +121,7 @@
         </form>
       </section>
     } @else if (open(); as d) {
-      <section class="sheet" aria-labelledby="sf-case">
+      <section class="pane" aria-labelledby="sf-case">
         <header>
           <div>
             <h2 id="sf-case" #heading tabindex="-1">{{ KINDS[d.case.kind] }}</h2>
@@ -234,7 +234,7 @@
         <p class="hint" role="status">Opening the case…</p>
       }
     } @else if (trend(); as t) {
-      <section class="sheet" aria-labelledby="sf-trend">
+      <section class="pane" aria-labelledby="sf-trend">
         <h2 id="sf-trend">{{ kindTitle() }} by week</h2>
         <p class="hint">
           Cases for each 100 arrivals, closed ones too. A sign is a question, not a finding: more
