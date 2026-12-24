@@ -58,6 +58,13 @@ it('a re-triage says first which readings changed, and what they were', () => {
   expect(readings(first).every((f) => f.was === null)).toBe(true);
 });
 
+it('says the unit of a reading, once', () => {
+  const inputs = { heartRate: 96, systolicBp: 104, spo2: 95, temperatureC: 37, gcs: 15 };
+  expect(
+    readings(event('triaged', { inputs })).map((f) => [f.label, f.value, f.unit].join('|')),
+  ).toEqual(['Pulse|96|/min', 'SBP|104|mmHg', 'SpO₂ %|95|', 'Temperature|37 °C|', 'GCS|15|']);
+});
+
 it('titles and people in words', () => {
   expect(title(event('decided', { outcome: 'admitted_icu' }))).toMatch(
     /^Doctor's decision: Admitted/,
