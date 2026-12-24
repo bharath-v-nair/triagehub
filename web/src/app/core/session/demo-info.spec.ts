@@ -25,6 +25,8 @@ describe('demo info (demo stacks only)', () => {
     expect(demoStartFor('/', null, info)).toBe('/api/v1/dev');
     expect(demoStartFor('/signin', null, info)).toBe('/api/v1/dev');
     expect(demoStartFor('/signin?next=1', null, info)).toBe('/api/v1/dev');
+    expect(demoStartFor('/display', null, info)).toBe('/api/v1/dev');
+    expect(demoStartFor('/display?manual=1', null, info)).toBeNull();
   });
 
   it('keeps the real sign-in on ?manual, for anyone signed in or paired, elsewhere, and in production', () => {

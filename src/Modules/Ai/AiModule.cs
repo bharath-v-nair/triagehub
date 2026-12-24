@@ -31,6 +31,8 @@ public static class AiModule
             .AddSingleton(_ => Protocol.ProtocolCorpus.Embedded) // loaded on first use: a bad corpus never stops triage starting
             .AddScoped<Protocol.ProtocolSearch>()
             .AddScoped<Protocol.ProtocolAssistant>()
+            .AddScoped<IProtocolPassages, Protocol.ProtocolPassages>()
+            .AddSingleton<ITextMasker, Protocol.TextMasker>()
             .AddScoped<Data.DataAssistant>()
             .AddHostedService<OptionalSettingsCheck>();
         return services;

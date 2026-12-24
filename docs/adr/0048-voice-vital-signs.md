@@ -5,6 +5,8 @@ date: 2026-12-25
 
 # 0048 Voice entry of vital signs: a model proposes, code checks the words, a nurse confirms each value
 
+**Built so far (25 December 2026):** the safety checks and the server call. There is no screen and no evaluation, so nobody can use voice entry yet.
+
 Builds on the AI gateway and the boundaries of ADR 0013. Replaces one line of ADR 0029: speech recognition is no longer Azure AI Speech.
 
 ## Context

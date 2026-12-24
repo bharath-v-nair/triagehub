@@ -27,8 +27,8 @@ const snap = (feedVersion: number, waiting: string[]) => ({
   queues: [{ zone: null, tokens: waiting }],
   withDoctor: [],
 });
-const fail = (status: number) => () => {
-  throw new HttpErrorResponse({ status });
+const fail = (status: number, code?: string) => () => {
+  throw new HttpErrorResponse({ status, error: { code } });
 };
 
 describe('DisplayFeed', () => {
@@ -150,7 +150,59 @@ describe('DisplayFeed', () => {
     expect(feed.lastGoodAt()).toBe(9000);
   });
 
-  it('tells an unpaired or revoked display apart from a failure', async () => {
+  it('a removed display forgets its tokens: it may be paired again for another hospital', async () => {
+    let answer: () => unknown = () => ({ feedVersion: 6, changes: [] });
+    const { http } = fakeHttp({ '/display': snap(5, ['012']), '/display/changes': () => answer() });
+    const feed = new DisplayFeed(http, () => 1000);
+    await feed.load();
+    answer = fail(401, 'device_revoked');
+    await feed.catchUp();
+    expect(feed.state()).toBe('unpaired');
+    expect(feed.lastGoodAt()).toBeNull();
+    expect(feed.board().tokens.size).toBe(0);
+    expect(feed.board().version).toBeNull();
+  });
+
+  it('a push held while a removal is found out never comes back on the emptied list', async () => {
+    const ref: { feed?: DisplayFeed } = {};
+    const { http } = fakeHttp({
+      '/display': snap(5, ['012']),
+      '/display/changes': () => {
+        ref.feed?.push({ version: 101, token: '077', zone: null, state: 'waiting' });
+        return fail(401, 'device_revoked')();
+      },
+    });
+    const feed = (ref.feed = new DisplayFeed(http, () => 1000));
+    await feed.load();
+    await feed.catchUp();
+    expect(feed.board().tokens.size).toBe(0);
+    expect(feed.board().version).toBeNull();
+  });
+
+  it('a push after a failed first read does not hide who was already waiting', async () => {
+    let answer: () => unknown = fail(500);
+    const { http, calls } = fakeHttp({ '/display': () => answer() });
+    const feed = new DisplayFeed(http, () => 1000);
+    await feed.load();
+    feed.push({ version: 101, token: '077', zone: null, state: 'waiting' });
+    answer = () => snap(101, ['012', '077']);
+    await feed.catchUp();
+    expect(calls).toEqual(['/display', '/display']);
+    expect(panels(feed.board()).triage).toEqual(['012', '077']);
+  });
+
+  it('may pair only a browser the server does not know', async () => {
+    for (const [code, state] of [
+      ['device_required', 'unpaired'],
+      ['session_required', 'denied'],
+    ] as const) {
+      const feed = new DisplayFeed(fakeHttp({ '/display': fail(401, code) }).http, () => 0);
+      await feed.load();
+      expect(feed.state()).toBe(state);
+    }
+  });
+
+  it('tells another kind of device apart from a failure', async () => {
     const denied = new DisplayFeed(fakeHttp({ '/display': fail(403) }).http, () => 0);
     await denied.load();
     expect(denied.state()).toBe('denied');

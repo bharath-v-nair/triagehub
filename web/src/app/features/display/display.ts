@@ -26,7 +26,8 @@ export interface Panels {
   green: string[];
   withDoctor: string[];
 }
-export type DisplayFeedState = 'loading' | 'ok' | 'offline' | 'error' | 'denied';
+/** `unpaired`: the server does not know this browser as a device, so it may pair. `denied`: another kind of device. */
+export type DisplayFeedState = 'loading' | 'ok' | 'offline' | 'error' | 'unpaired' | 'denied';
 
 /** Fewer than this many rows from /display/changes means the display is up to date. */
 export const CHANGES_PAGE = 500;

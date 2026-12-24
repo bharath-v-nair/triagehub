@@ -71,6 +71,8 @@ internal static class ModuleRegistration
             .MapHandoverModule()
             .MapPaperModule();
 
+        app.MapHandoverMcp();
+
         // The hub is outside the group: no request transaction for a long-lived connection (see LiveHub).
         app.MapHub<LiveHub>("/api/v1/hubs/live").RequireSession().AllowDisplay().RequireCsrf().AllowHubFrames();
         return app;

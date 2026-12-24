@@ -50,6 +50,9 @@ internal static partial class LineCheck
         return Zone().IsMatch(text) ? (null, "zone") : text.Length > MaxText ? (null, "too_long") : (text, null);
     }
 
+    /// <summary>The record gives an order to a program: no part of it goes to a model or an AI client as a fact.</summary>
+    public static bool TalksToAProgram(string text) => Order().IsMatch(text);
+
     /// <summary>Where the quote stands. "PE" is the word PE first, and only then the letters in "pedal".</summary>
     private static int Find(string record, string quote)
     {

@@ -64,9 +64,7 @@ internal static class HandoverEndpoints
         }
 
         await audit.WriteAsync(Views([arrivalId]), cancel);
-        // An unknown patient's "name" is words such as "Unknown male": masking those would only spoil the text.
-        var unknown = (await arrivals.ListCardsAsync([arrivalId], cancel)).Single().IsUnknown;
-        var identifiers = new KnownIdentifiers(unknown ? [] : [patient.DisplayName], [], await arrivals.UhidAsync(arrivalId, cancel) is { } uhid ? [uhid, patient.Token] : [patient.Token]);
+        var identifiers = (await arrivals.KnownAsync([arrivalId], cancel))[arrivalId];
         // The records are read and the opening is audited. The agent may take most of a minute, and holds no connection.
         await transaction.CommitAndReleaseAsync(cancel);
         return TypedResults.Ok(await lines.WriteAsync(patient.Facts, identifiers, new AiCaller(author.StaffId, author.SiteId), cancel));

@@ -4169,6 +4169,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/handover/tool-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A read token for an AI client (ADR 0044 §9); 404 unless the server has Mcp:Enabled
+         * @description For the caller's own session, 30 minutes at most, for the named read tools of /mcp only. An earlier token of the session stops working. Shown once.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        tools: ("board" | "patient_records" | "open_items" | "protocol_search")[];
+                    };
+                };
+            };
+            responses: {
+                /** @description The token */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            token: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            tools: string[];
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/handover/latest": {
         parameters: {
             query?: never;

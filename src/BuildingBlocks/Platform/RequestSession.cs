@@ -31,6 +31,9 @@ public sealed class RequestSession
 
     public DateTimeOffset ShiftExpiresAt { get; private set; }
 
+    /// <summary>The read tools that this request may use: empty unless it came with a tool token (ADR 0044 §9).</summary>
+    public IReadOnlyList<string> Tools { get; set; } = [];
+
     public bool IsCentral { get; private set; }
 
     /// <summary>Holds the Admin role with no site, so may administer every site's devices.</summary>

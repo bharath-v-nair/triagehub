@@ -65,6 +65,7 @@ export const routes: Routes = [
   {
     path: 'display',
     title: 'Display',
+    data: { kiosk: true },
     canMatch: [displayGuard],
     loadComponent: () => import('./features/display/display-screen').then((m) => m.DisplayScreen),
   },

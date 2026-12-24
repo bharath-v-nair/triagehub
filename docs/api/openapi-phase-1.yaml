@@ -1878,6 +1878,34 @@ paths:
               schema: { $ref: '#/components/schemas/HandoverLines' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /handover/tool-token:
+    post:
+      summary: A read token for an AI client (ADR 0044 §9); 404 unless the server has Mcp:Enabled
+      description: For the caller's own session, 30 minutes at most, for the named read tools of /mcp only. An earlier token of the session stops working. Shown once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tools]
+              properties:
+                tools: { type: array, minItems: 1, items: { type: string, enum: [board, patient_records, open_items, protocol_search] } }
+      responses:
+        '200':
+          description: The token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, expiresAt, tools]
+                properties:
+                  token: { type: string }
+                  expiresAt: { type: string, format: date-time }
+                  tools: { type: array, items: { type: string } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /handover/latest:
     get:
       summary: The last approved handover of each area, with the names as they are now

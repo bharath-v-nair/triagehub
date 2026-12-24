@@ -63,7 +63,10 @@ internal static partial class PiiMasker
 
         foreach (var uhid in known.Uhids.Where(u => !string.IsNullOrWhiteSpace(u)))
         {
-            text = Regex.Replace(text, Regex.Escape(uhid.Trim()), _ => map.For("UHID", uhid.Trim()), RegexOptions.IgnoreCase);
+            // A queue token is a number such as 108, and so is a blood pressure: a short number is an identifier only after a word that says so.
+            var id = uhid.Trim();
+            var before = id.Length <= 4 && id.All(char.IsAsciiDigit) ? @"(?<=\b(?:token|tkn|queue|uhid)\b[\s:#.\-]*(?:(?:no|number|is)\b[\s:#.\-]*)?)" : @"(?<![\p{L}\d])";
+            text = Regex.Replace(text, $@"{before}{Regex.Escape(id)}(?![\p{{L}}\d])", _ => map.For("UHID", id), RegexOptions.IgnoreCase);
         }
 
         // A known phone in any spacing ("98470 00111", "0471-2345678"); unknown numbers are found by shape below.

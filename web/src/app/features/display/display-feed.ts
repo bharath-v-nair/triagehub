@@ -2,6 +2,7 @@ import { type HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../../core/api/api';
+import { isUnknownDevice } from '../../core/session/session.service';
 import {
   CHANGES_PAGE,
   type DisplayBoard,
@@ -13,6 +14,7 @@ import {
 } from './display';
 
 const stateOf = (e: unknown): DisplayFeedState => {
+  if (isUnknownDevice(e)) return 'unpaired';
   const status = e instanceof HttpErrorResponse ? e.status : 0;
   return status === 0 ? 'offline' : status === 401 || status === 403 ? 'denied' : 'error';
 };
@@ -43,7 +45,15 @@ export class DisplayFeed {
   push(change: unknown): void {
     if (typeof (change as DisplayChange | null)?.token !== 'string') return;
     if (this.#busy) this.#held.push(change as DisplayChange);
-    else this.board.update((b) => applyChanges(b, [change as DisplayChange]));
+    else this.#apply([change as DisplayChange]);
+  }
+
+  /**
+   * Only onto a list that was read. On an empty one (the first read failed, or this display was removed) a push would set a
+   * version, and the next catch-up would then skip everyone who was already waiting. The next read is the whole list.
+   */
+  #apply(changes: DisplayChange[]): void {
+    this.board.update((b) => (b.version === null ? b : applyChanges(b, changes)));
   }
 
   /** One load at a time; a second call while one runs shares it. */
@@ -68,7 +78,7 @@ export class DisplayFeed {
       if (--this.#busy === 0) {
         const held = this.#held;
         this.#held = [];
-        this.board.update((b) => applyChanges(b, held));
+        this.#apply(held);
       }
     }
   }
@@ -79,7 +89,7 @@ export class DisplayFeed {
       this.board.set(fromSnapshot(s));
       this.#good();
     } catch (e) {
-      this.state.set(stateOf(e));
+      this.#bad(e);
     }
   }
 
@@ -108,8 +118,18 @@ export class DisplayFeed {
     } catch (e) {
       // 410: too far behind; the reload is the whole truth again.
       if (e instanceof HttpErrorResponse && e.status === 410) await this.#load();
-      else this.state.set(stateOf(e));
+      else this.#bad(e);
     }
+  }
+
+  /** A removed TV forgets its tokens: it may be paired again for another hospital. */
+  #bad(e: unknown): void {
+    const state = stateOf(e);
+    if (state === 'unpaired') {
+      this.board.set({ version: null, tokens: new Map() });
+      this.lastGoodAt.set(null);
+    }
+    this.state.set(state);
   }
 
   #good(): void {

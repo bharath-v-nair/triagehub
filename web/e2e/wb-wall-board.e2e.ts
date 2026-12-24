@@ -92,7 +92,7 @@ test.describe('Staff wall board (ADR 0019 §10)', () => {
 
     await expect(page.getByTestId('pairing-code')).toHaveText('482 913');
     expect(api.sent('POST', '/display/pairing')[0]?.body).toEqual({ kind: 'wall_board' });
-    api.wallPairingBound = true;
+    api.pairingBound = true;
 
     await expect(group(page, 'Red')).toBeVisible({ timeout: 8_000 });
     await expect(group(page, 'Red')).toContainText('None');

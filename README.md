@@ -15,7 +15,7 @@ Needs Docker and the .NET 10 SDK.
 - Tests: `dotnet test --verbosity quiet` (integration tests start `pgvector/pgvector:pg18` (PostgreSQL 18 + pgvector) with Testcontainers, so Docker must be running).
 
 ## Run with your own keys
-The AI features (voice vitals, "Ask the protocol", "Ask the pilot data"; ADR 0029, 0031, 0032) run in one of four modes, set by `Ai:Mode`. Triage works the same in every mode: the AI never sets a zone, and with AI off or down the nurse uses the printed chart.
+The AI features ("Ask the protocol", "Ask the pilot data"; ADR 0029, 0031, 0032) run in one of four modes, set by `Ai:Mode`. Triage works the same in every mode: the AI never sets a zone, and with AI off or down the nurse uses the printed chart. Voice entry of vital signs is not usable yet: the server call and its safety checks exist, the screen and the evaluation do not (ADR 0048).
 
 | Mode | What it does | Key |
 |---|---|---|
@@ -36,6 +36,12 @@ The provider is any OpenAI-compatible endpoint: Gemini (default) or an Azure AI 
 4. Limits: each person and each feature has a daily token budget (`Ai:Budget:UserTokensPerDay`, `Ai:Budget:FeatureTokensPerDay`); at the limit the screen says so. A free-tier key is rate-limited (HTTP 429): the screen then says "Protocol help is unavailable. Use the printed chart.", and questions already answered at the site still come from the answer cache.
    "Ask the pilot data" was measured with a real model: scores, method and limits in [docs/evals/data-assistant.md](docs/evals/data-assistant.md).
 5. A site admin switches a feature off for the site with `PUT /api/v1/ai/features/<feature>`; the next question sees it.
+
+### Let your own AI client read the department (off by default)
+The API can offer four read-only tools through MCP (Model Context Protocol; [ADR 0044 §9](docs/adr/0044-shift-handover.md)). Use it with demo data only: the records go to the model of your client.
+1. Start the API with `Mcp__Enabled=true`.
+2. Sign in as a nurse or a doctor. In that session send `POST /api/v1/handover/tool-token` with `{ "tools": ["board", "patient_records", "open_items", "protocol_search"] }`. The answer holds a token for 30 minutes.
+3. In the client, add a server of the type "streamable HTTP": address `<API address>/mcp`, header `Authorization: Bearer <token>`.
 
 ## Run the whole stack (laptop and phone)
 Works on Intel and Apple-silicon Macs and on Linux: the images build for the machine's own CPU. Needs Docker Desktop running and about 6 GB free disk. Everything below is Development only, with synthetic data.

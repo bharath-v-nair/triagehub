@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
 import { type Page, expect, test } from '@playwright/test';
 import { FakeApi, FakeHub, collectConsole } from './fake-api';
 import { smallText } from './text-size';
@@ -246,7 +247,9 @@ test.describe('S6 waiting-room display (ADR 0016)', () => {
     await expect(page.getByText('None')).toHaveCount(0);
   });
 
-  test('an unpaired or revoked display says so', async ({ page }) => {
+  test('another kind of device says it is not a display, and is never paired from here', async ({
+    page,
+  }) => {
     const api = displayApi();
     api.answers.set('GET /display', () => ({ status: 403, body: { status: 403 } }));
     await api.attach(page);
@@ -256,5 +259,175 @@ test.describe('S6 waiting-room display (ADR 0016)', () => {
     await expect(
       page.getByText('Staff will call you in person. Please ask at the desk.'),
     ).toBeVisible();
+    await page.waitForTimeout(3_500); // one pairing poll period
+    expect(api.sent('POST', '/display/pairing')).toEqual([]);
+  });
+});
+
+/** A TV fresh from its box: the server knows no device, and nobody is signed in. */
+function newTv(): FakeApi {
+  const api = displayApi();
+  api.signedIn = null;
+  api.deviceCode = 'none';
+  return api;
+}
+const code = (page: Page) => page.getByTestId('pairing-code');
+
+test.describe('S6 pairing a waiting-room display (ADR 0009)', () => {
+  for (const [name, width, height, colorScheme] of [
+    ['TV, dark', 1920, 1080, 'dark'],
+    ['TV, light', 1920, 1080, 'light'],
+    ['small TV', 1280, 720, 'dark'],
+    ['tablet, light', 1280, 800, 'light'],
+    ['tablet upright', 800, 1280, 'dark'],
+  ] as const)
+    test(`a new screen shows its code: ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme });
+      const api = newTv();
+      await api.attach(page);
+      await page.goto('/display');
+
+      await expect(code(page)).toHaveText('482 913');
+      expect(api.sent('POST', '/display/pairing').map((r) => r.body)).toEqual([
+        { kind: 'display' },
+      ]);
+      // People in the waiting room read it too, and must not take the code for a token.
+      await expect(page.getByText('a pairing code, not a token')).toBeVisible();
+      await expect(page.getByText('Staff will call you in person')).toBeVisible();
+      // Before pairing it knows nothing about a patient, and has no way into the staff app.
+      await expect(page.locator('[data-token]')).toHaveCount(0);
+      await expect(page.getByRole('link')).toHaveCount(0);
+      await expect(page.getByRole('button')).toHaveCount(0);
+
+      const screen = page.locator('th-display-screen');
+      expect(await smallText(screen, 16)).toEqual([]);
+      const cut = await screen.evaluate((host) =>
+        [...host.querySelectorAll('p, h1:not(.sr-only)')]
+          .filter((e) => {
+            const r = e.getBoundingClientRect();
+            return (
+              r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1
+            );
+          })
+          .map((e) => e.textContent),
+      );
+      expect(cut).toEqual([]);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations
+          .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+          .map((v) => v.id),
+      ).toEqual([]);
+      if (process.env['SCREENSHOTS'])
+        await page.screenshot({
+          path: `test-results/pairing-${name.replace(/\W+/g, '-')}.png`,
+        });
+    });
+
+  test('starts the display by itself once an admin has typed the code', async ({ page }) => {
+    const api = newTv();
+    await api.attach(page);
+    const hub = new FakeHub();
+    await hub.attach(page, api);
+    await page.goto('/display');
+    await expect(code(page)).toBeVisible();
+
+    api.pairingBound = true;
+    await expect(panel(page, 'Yellow waiting')).toContainText('038', { timeout: 8_000 });
+    await expect(code(page)).toHaveCount(0);
+    await expect.poll(() => hub.connected).toBe(1);
+    hub.push('displayChanged', { version: 41, token: '077', zone: 'yellow', state: 'waiting' });
+    await expect(panel(page, 'Yellow waiting')).toContainText('077', { timeout: 2_000 });
+
+    // The TV is switched off and on: straight back to the board.
+    await page.reload();
+    await expect(panel(page, 'Yellow waiting')).toContainText('038');
+    expect(api.sent('POST', '/display/pairing')).toHaveLength(1);
+  });
+
+  test('a display that an admin removed drops its tokens, shows a new code and can be paired again', async ({
+    page,
+  }) => {
+    const api = displayApi();
+    const hub = await open(page, api);
+    await expect.poll(() => hub.connected).toBe(1);
+    api.signedIn = null;
+    api.deviceCode = 'none';
+    api.answers.set('GET /display/changes', () => ({
+      status: 401,
+      body: { code: 'device_revoked' },
+    }));
+    hub.drop();
+
+    await expect(code(page)).toHaveText('482 913', { timeout: 15_000 });
+    await expect(page.locator('[data-token]')).toHaveCount(0);
+
+    // Paired again, for another hospital: its list only.
+    api.answers.delete('GET /display/changes');
+    api.display = {
+      feedVersion: 3,
+      queues: [{ zone: 'yellow', tokens: ['901'] }],
+      withDoctor: [],
+    };
+    api.pairingBound = true;
+    await expect(page.locator('[data-token]')).toHaveText(['901'], { timeout: 8_000 });
+  });
+
+  test('a registered desk where nobody is signed in is never paired by opening /display', async ({
+    page,
+  }) => {
+    const api = displayApi();
+    api.signedIn = null;
+    api.answers.set('GET /display', () => ({ status: 401, body: { code: 'session_required' } }));
+    await api.attach(page);
+    await page.goto('/display');
+    await expect(page.getByText("This display isn't paired to a site")).toBeVisible();
+    await page.waitForTimeout(3_500); // one pairing poll period
+    await expect(code(page)).toHaveCount(0);
+    expect(api.sent('POST', '/display/pairing')).toEqual([]);
+  });
+
+  test('an expired code is replaced by a new one', async ({ page }) => {
+    const api = newTv();
+    await api.attach(page);
+    await page.goto('/display');
+    await expect(code(page)).toHaveText('482 913');
+
+    api.answers.set('GET /display/pairing/pairing-1', () => ({ status: 404 }));
+    api.answers.set('POST /display/pairing', () => ({
+      status: 201,
+      body: { pairingId: 'pairing-2', code: '170246', pollSecret: 's2' },
+    }));
+    await expect(code(page)).toHaveText('170 246', { timeout: 8_000 });
+  });
+
+  test('no code from the server: the screen says so and asks again', async ({ page }) => {
+    await page.clock.install();
+    const api = newTv();
+    api.answers.set('POST /display/pairing', () => ({ status: 503, body: { status: 503 } }));
+    await api.attach(page);
+    await page.goto('/display');
+    await expect(page.getByText('no code yet')).toBeVisible();
+
+    api.answers.delete('POST /display/pairing');
+    await page.clock.runFor(31_000);
+    await expect(code(page)).toHaveText('482 913');
+  });
+
+  test('on a demo stack a new visitor goes to the start page, not to a code nobody can approve', async ({
+    page,
+  }) => {
+    const api = newTv();
+    api.answers.set('GET /try/info', () => ({
+      status: 200,
+      body: { pin: '4821', startPage: '/api/v1/try' },
+    }));
+    await api.attach(page);
+    await page.route('**/api/v1/try', (r) =>
+      r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Demo start</title>' }),
+    );
+    await page.goto('/display');
+    await page.waitForURL('**/api/v1/try');
   });
 });

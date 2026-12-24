@@ -3,6 +3,8 @@ import { signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../../core/api/api';
 
+/** The two TVs (ADR 0016, ADR 0019 §10); the server binds a code only as the kind that asked for it. */
+export type ScreenKind = 'display' | 'wall_board';
 export type PairingState = 'starting' | 'waiting' | 'paired' | 'failed';
 interface Started {
   pairingId?: string;
@@ -15,23 +17,25 @@ export const spaced = (code: string) =>
   code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
 
 /**
- * Pairing an unpaired TV as a staff wall board (ADR 0009, as the waiting-room display): it shows a six-digit code, an admin
- * types it for the site, and the TV collects its device credential (an HttpOnly cookie) on its next poll. An expired or
+ * Pairing an unpaired TV (ADR 0009): it shows a six-digit code, an admin types it for the site, and the TV collects its device credential (an HttpOnly cookie) on its next poll. An expired or
  * unknown pairing starts over with a new code; a network error keeps the code and tries again.
  */
-export class WallPairing {
+export class ScreenPairing {
   readonly code = signal<string | null>(null);
   readonly state = signal<PairingState>('starting');
   #pairing: Started | null = null;
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(
+    private readonly http: HttpClient,
+    private readonly kind: () => ScreenKind,
+  ) {}
 
   /** Asks for a new code. */
   async start(): Promise<void> {
     this.state.set('starting');
     try {
       const s = await firstValueFrom(
-        this.http.post<Started>(`${API_BASE}/display/pairing`, { kind: 'wall_board' }),
+        this.http.post<Started>(`${API_BASE}/display/pairing`, { kind: this.kind() }),
       );
       this.#pairing = s;
       this.code.set(s.code ?? null);
