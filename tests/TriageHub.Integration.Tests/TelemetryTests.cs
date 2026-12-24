@@ -14,7 +14,8 @@ public class TelemetryTests
         var response = await api.CreateClient().GetAsync("/api/v1/not-a-route", TestContext.Current.CancellationToken);
 
         var traceparent = Assert.Single(response.Headers.GetValues("traceparent"));
-        Assert.Matches("^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$", traceparent);
+        // The last digit is two flags of W3C Trace Context: 1 = sampled, 2 = the trace id is random (sent since DiagnosticSource 11).
+        Assert.Matches("^00-[0-9a-f]{32}-[0-9a-f]{16}-0[0-3]$", traceparent);
     }
 
     [Fact]
