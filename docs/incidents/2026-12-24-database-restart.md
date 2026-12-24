@@ -43,5 +43,8 @@ Killed at the same load, earlier that day: ready again 1.2 s later, 20 of 3,382 
 | The API answers 500 for a lost database connection. 503 would say "try again" and keep real program errors apart in the logs | Map connection faults to 503 with `Retry-After` | done 25 Dec: `DatabaseUnavailableHandler`, one warning in the log and no stack trace |
 | The restart here was immediate, by our script. A real fault also needs time to be noticed, and a server that is gone needs a restore | Do not quote 0.7 s as the recovery time of a hospital. The restore drill (runbook § 6) is the longer case | noted |
 
+## The same stop after the changes (25 Dec 2026)
+20 of 3,377 requests failed within 1 second, all with 503 and none with 500, and 371 of 371 confirmed arrivals and triages were stored. A stop of two minutes sent one alert after 61 seconds and one all-clear. Numbers: `docs/nfr.md`.
+
 ## Repeat it
 `tools/load/README.md`, `peak.js` with `restart.sh postgres` or `restart.sh api` after 45 seconds.
