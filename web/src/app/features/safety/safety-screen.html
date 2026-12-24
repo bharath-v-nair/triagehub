@@ -140,7 +140,7 @@
         <p class="ask">{{ QUESTIONS[d.case.sign] }}</p>
         @if (architect() && d.case.facts.token) {
           <a
-            class="btn take"
+            class="btn btn-outline take"
             routerLink="/timeline"
             [queryParams]="{
               site: d.case.siteCode,
