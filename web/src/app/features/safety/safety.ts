@@ -111,7 +111,8 @@ const who = (role: string | undefined): string => (role ?? 'person').toLowerCase
 function why(f: SafetyCase['facts']): string {
   if (f.missing === 'reason') return 'No reason was given.';
   if (f.missing === 'code') return 'The reason is in the old free text of the record.';
-  const reason = REASONS[f.reason ?? ''] ?? f.reason ?? 'none';
+  const reason = REASONS[f.reason ?? ''] ?? f.reason;
+  if (!reason) return 'No reason was given.';
   return `Reason: ${reason}${f.missing === 'note' ? ', without the note that it needs' : ''}.`;
 }
 
