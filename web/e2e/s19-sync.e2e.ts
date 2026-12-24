@@ -18,6 +18,7 @@ const conflict = (o: object) => ({
   createdAt: '2026-12-10T05:10:00Z',
   heldZone: null,
   first: null,
+  third: null,
   outcome: null,
   note: null,
   resolvedAt: null,
@@ -88,6 +89,7 @@ async function open(page: Page) {
                 ageYears: 40,
                 sex: 'male',
                 arrivedAt: '2026-12-10T04:50:00Z',
+                zone: 'green',
               },
             ],
           },
@@ -143,7 +145,7 @@ test('a triage without a patient is linked by keyboard; "no such patient" needs 
   expect(api.sent('POST', '/sync-conflicts/stub/resolve')).toHaveLength(0);
   await stub.getByRole('button', { name: 'Cancel' }).press('Enter');
   await stub.getByRole('button', { name: 'Link to a patient' }).press('Enter');
-  await stub.getByLabel('Patient without a triage').selectOption('w1');
+  await stub.getByLabel('Which patient?').selectOption('w1');
   expect(await axe(page)).toEqual([]);
   api.answers.set('POST /sync-conflicts/stub/resolve', () => ({
     status: 409,

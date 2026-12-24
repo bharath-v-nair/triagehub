@@ -1,3 +1,4 @@
+import { uuidv7 } from '../ids/uuidv7';
 import { signal } from '@angular/core';
 import type { LiveDb, OutboxEntry } from '../store/live-db';
 import { backoffMs, classify } from './error-class';
@@ -113,11 +114,14 @@ export class SyncWorker {
     return this.db.outbox.where('status').anyOf('pending', 'rejected', 'conflict').sortBy('seq');
   }
 
-  /** A refused command, sent once more as it is (for example after an update of the app). */
+  /**
+   * A refused command, sent once more (for example after an update of the app). The server wrote nothing for it and answers
+   * the old key with the old refusal, so it goes under a new one.
+   */
   async sendAgain(seq: number): Promise<void> {
     await this.db.outbox
       .where({ seq, status: 'rejected' })
-      .modify({ status: 'pending', problem: undefined });
+      .modify({ id: uuidv7(), status: 'pending', problem: undefined });
     await this.drain();
   }
 

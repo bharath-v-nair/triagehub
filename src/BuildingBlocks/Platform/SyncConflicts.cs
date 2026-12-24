@@ -46,6 +46,14 @@ public sealed class SyncConflicts(RequestTransaction transaction, IIdGenerator i
         $"select {Columns} from platform.sync_conflict where site_id = $1 and arrival_id = $2 and kind = 'zone_conflict' and status = 'open' for update",
         cancellationToken, siteId, arrivalId)).SingleOrDefault();
 
+    /// <summary>When a person last looked at the patient and kept the more urgent zone; null when nobody did.</summary>
+    public async Task<DateTimeOffset?> LastLookAsync(Guid siteId, Guid arrivalId, CancellationToken cancellationToken)
+    {
+        await using var command = transaction.CreateCommand(
+            "select max(resolved_at) from platform.sync_conflict where site_id = $1 and arrival_id = $2 and kind = 'zone_conflict' and outcome = 'kept_urgent'", siteId, arrivalId);
+        return await command.ExecuteScalarAsync(cancellationToken) is DateTime at ? new DateTimeOffset(at, TimeSpan.Zero) : null;
+    }
+
     /// <param name="staffId">Null when the system resolved it.</param>
     /// <param name="facts">Added to the payload, for example what a triage was linked to.</param>
     public async Task ResolveAsync(Guid id, Guid? staffId, string outcome, string? note, object? facts, CancellationToken cancellationToken)

@@ -31,6 +31,7 @@ import {
   ownNote,
   story,
   workName,
+  zoneName,
 } from './sync-view';
 
 /**
@@ -56,6 +57,7 @@ export class SyncScreen {
   protected readonly choiceName = CHOICE;
   protected readonly dispositionName = dispositionName;
   protected readonly workName = workName;
+  protected readonly zoneName = zoneName;
   protected readonly deviceState = deviceState;
   protected readonly ownNote = ownNote;
 
@@ -89,9 +91,35 @@ export class SyncScreen {
     effect(() => {
       this.worker.unsent();
       this.worker.conflicts();
-      void this.worker.unsettled().then((e) => this.device.set(e));
+      this.worker.rejected();
+      void this.#loadDevice();
     });
     void this.load();
+  }
+
+  async #loadDevice(): Promise<void> {
+    this.device.set(await this.worker.unsettled());
+  }
+
+  protected async sendAgain(seq: number): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.worker.sendAgain(seq);
+    } finally {
+      this.busy.set(false);
+    }
+    await this.#loadDevice();
+    const refused = this.device().some((e) => e.seq === seq && e.status === 'rejected');
+    this.message.set(
+      refused
+        ? {
+            text: 'The server refused it again. It stays on this device; tell the coordinator.',
+            tone: 'warning',
+          }
+        : { text: 'Sent, or waiting for a connection.', tone: 'info' },
+    );
+    this.#focus('#sy-message');
   }
 
   protected async load(): Promise<void> {
@@ -100,6 +128,8 @@ export class SyncScreen {
         await firstValueFrom(this.#http.get<ConflictList>(`${API_BASE}/sync-conflicts`)),
       );
       this.error.set(null);
+      // A chosen patient who left the list is not silently linked.
+      if (!this.data()!.waiting.some((w) => w.arrivalId === this.patient())) this.patient.set('');
     } catch (e) {
       this.error.set(failure(e, 'The list of the hospital needs a connection.'));
     }
@@ -112,6 +142,12 @@ export class SyncScreen {
   /** Written without a connection: worth showing when the server got it. */
   protected late(at: string, receivedAt: string): boolean {
     return Date.parse(receivedAt) - Date.parse(at) > 120_000;
+  }
+
+  /** The patients who came at most a day before the triage was sent. */
+  protected candidates(c: Conflict) {
+    const from = Date.parse(c.createdAt) - 86_400_000;
+    return this.data()?.waiting.filter((w) => Date.parse(w.arrivedAt) >= from) ?? [];
   }
 
   protected choose(c: Conflict, outcome: Outcome): void {

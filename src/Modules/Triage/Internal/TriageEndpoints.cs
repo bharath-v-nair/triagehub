@@ -138,12 +138,15 @@ internal static class TriageEndpoints
             Remark = remark,
             Signature = author.Signature,
         };
+        var hold = false;
         if (arrival is not null && !finished)
         {
             // The device's clock error is in both times, so the same correction applies to both.
-            var knownAt = body.DataAsOf is { } asOf && asOf < performedAt ? asOf + (clinicalAt - performedAt) : clinicalAt;
-            var hold = await ZoneConflicts.HoldAsync(db, conflicts, triage, triage.Offline, knownAt, cancel);
-            if (hold)
+            // A device in contact sends no dataAsOf. A triage on a slip had no patient on the screen, so it knew of no other triage.
+            DateTimeOffset? knownAt = stubId is not null ? null
+                : body.DataAsOf is { } asOf && asOf < performedAt ? asOf + (clinicalAt - performedAt) : clinicalAt;
+            (hold, var open) = await ZoneConflicts.HoldAsync(db, conflicts, triage, triage.Offline || body.DataAsOf is not null || stubId is not null, knownAt, cancel);
+            if (open)
             {
                 flags.Add(ZoneConflicts.Kind);
                 triage.ValidationFlags = [.. flags];
@@ -158,7 +161,7 @@ internal static class TriageEndpoints
 
         var site = author.SiteId;
         await outbox.EnqueueAsync(new OutboxEvent(site, "TriageRecorded", "arrival", targetId.ToString(),
-            new { arrivalId = targetId, triageId = triage.Id, triage.Seq, zone = flags.Contains(ZoneConflicts.Kind) ? (await db.States.FirstAsync(s => s.ArrivalId == targetId, cancel)).CurrentZone : ZoneLowering.BoardZone(triage) }), cancel);
+            new { arrivalId = targetId, triageId = triage.Id, triage.Seq, zone = hold ? (await db.States.FirstAsync(s => s.ArrivalId == targetId, cancel)).CurrentZone : ZoneLowering.BoardZone(triage) }), cancel);
         if (arrival is not null)
         {
             await DisplayEndpoints.EnqueueAsync(outbox, db, arrival, cancel);

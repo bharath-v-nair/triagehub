@@ -11,6 +11,7 @@ const conflict = (o: Partial<Conflict>): Conflict => ({
   heldZone: 'red',
   first: null,
   second: null,
+  third: null,
   choices: [],
   outcome: null,
   note: null,

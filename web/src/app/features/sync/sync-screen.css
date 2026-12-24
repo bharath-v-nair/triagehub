@@ -52,7 +52,7 @@ header {
 }
 .sides {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   border-block: 1px solid var(--border);
 }
 .side {

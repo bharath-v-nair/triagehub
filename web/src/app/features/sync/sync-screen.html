@@ -30,7 +30,7 @@
           </header>
           <p>{{ story(c).text }}</p>
           <div class="sides">
-            @for (s of [c.first, c.second]; track $index) {
+            @for (s of [c.first, c.second, c.third]; track $index) {
               @if (s) {
                 <div class="side">
                   @if (s.disposition) {
@@ -58,17 +58,18 @@
             <form class="fill" (submit)="save($event)">
               @if (open()!.outcome === 'linked') {
                 <label class="field">
-                  <span>Patient without a triage</span>
+                  <span>Which patient?</span>
                   <select
                     class="input"
                     [attr.data-fill]="c.id"
                     (change)="patient.set(value($event))"
                   >
-                    <option value="">Choose…</option>
-                    @for (w of data()!.waiting; track w.arrivalId) {
-                      <option [value]="w.arrivalId">
+                    <option value="" [selected]="!patient()">Choose…</option>
+                    @for (w of candidates(c); track w.arrivalId) {
+                      <option [value]="w.arrivalId" [selected]="w.arrivalId === patient()">
                         {{ w.token }} · {{ w.patient }}, {{ w.ageYears }} ·
-                        {{ w.arrivedAt | date: 'HH:mm' : '+0530' }}
+                        {{ w.arrivedAt | date: 'HH:mm' : '+0530' }} ·
+                        {{ w.zone ? 'triaged ' + zoneName(w.zone) : 'no triage yet' }}
                       </option>
                     }
                   </select>
@@ -150,7 +151,12 @@
               }
             </div>
             @if (e.status === 'rejected') {
-              <button type="button" class="btn btn-outline" (click)="worker.sendAgain(e.seq!)">
+              <button
+                type="button"
+                class="btn btn-outline"
+                [attr.aria-disabled]="busy() || null"
+                (click)="sendAgain(e.seq!)"
+              >
                 Send again
               </button>
             } @else if (e.status === 'conflict') {

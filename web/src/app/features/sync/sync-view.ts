@@ -55,6 +55,7 @@ export function ending(c: Conflict): string {
   const ends: Record<string, string> = {
     kept_urgent: `Seen; ${zoneName(c.heldZone)} kept`,
     retriaged: 'Triaged again',
+    visit_ended: 'The patient left the ED',
     first_stands: 'First decision stands',
     second_right: 'Second decision is right',
     linked: c.resolvedBy ? 'Linked by hand' : 'Joined by the slip number',

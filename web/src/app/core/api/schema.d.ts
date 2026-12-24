@@ -4835,15 +4835,16 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /**
-             * @description zone_conflict: the zone the board kept
+             * @description zone_conflict: the zone on the board while open, then the zone that was kept
              * @enum {string|null}
              */
             heldZone: "red" | "yellow" | "green" | "black" | null;
             first: components["schemas"]["ConflictSide"];
             second: components["schemas"]["ConflictSide"];
+            third: components["schemas"]["ConflictSide"];
             /** @description What the signed-in person may decide */
             choices: components["schemas"]["ConflictOutcome"][];
-            /** @description A choice, or retriaged; null while open, and for older ones the system ended */
+            /** @description A choice, retriaged or visit_ended; null while open, and for older ones the system ended */
             outcome: string | null;
             note: string | null;
             /** Format: date-time */
@@ -4853,7 +4854,7 @@ export interface components {
         };
         SyncConflictList: {
             items: components["schemas"]["SyncConflictItem"][];
-            /** @description Patients of the last day without a triage, while a triage without a patient is open */
+            /** @description While a triage without a patient is open: the patients it can belong to, untriaged ones first */
             waiting: {
                 /** Format: uuid */
                 arrivalId: string;
@@ -4863,6 +4864,11 @@ export interface components {
                 sex: string;
                 /** Format: date-time */
                 arrivedAt: string;
+                /**
+                 * @description Null while nobody has triaged this patient
+                 * @enum {string|null}
+                 */
+                zone: "red" | "yellow" | "green" | "black" | null;
             }[];
         };
         ResolveConflict: {

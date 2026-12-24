@@ -18,6 +18,9 @@ internal sealed record ResolveConflictRequest(string? Outcome, Guid? ArrivalId, 
 /// <summary>The conflicts of the sync screen (S19, ADR 0037): a person of the site sees both sides and decides.</summary>
 internal static class ConflictEndpoints
 {
+    /// <summary>A triage without a patient belongs to someone who came at most a day before it was sent.</summary>
+    private static readonly TimeSpan LinkWindow = TimeSpan.FromDays(1);
+
     private static readonly string[] Staff = ["DEO", "Nurse", "Doctor"];
     private static readonly string[] Floor = ["Nurse", "Doctor"];
     private static readonly string[] Doctor = ["Doctor"];
@@ -60,22 +63,30 @@ internal static class ConflictEndpoints
         var arrivalIds = list.Select(c => c.ArrivalId).ToHashSet();
         var dispositions = await db.Dispositions.AsNoTracking().Where(d => arrivalIds.Contains(d.ArrivalId)).ToDictionaryAsync(d => d.ArrivalId, cancel);
 
-        // For a triage without a patient: this site's arrivals of the last day that nobody has triaged.
+        // For a triage without a patient: the arrivals it can belong to. Also those someone else triaged meanwhile, because that is
+        // how two triages of one patient meet and the more urgent one is kept.
         var waiting = new List<Guid>();
-        if (list.Any(c => c is { Open: true, Kind: "stub_merge" }))
+        if (list.Where(c => c is { Open: true, Kind: "stub_merge" }).Select(c => (DateTimeOffset?)c.CreatedAt).Min() is { } oldest)
         {
-            var recent = (await arrivals.ListSinceAsync(site, now.AddDays(-1), cancel)).Select(a => a.Id).ToList();
-            var triaged = await db.Triages.Where(t => recent.Contains(t.ArrivalId)).Select(t => t.ArrivalId).Distinct().ToListAsync(cancel);
-            waiting = [.. recent.Except(triaged)];
+            waiting = [.. (await arrivals.ListSinceAsync(site, oldest - LinkWindow, cancel)).Select(a => a.Id)];
         }
+
+        var states = await db.States.AsNoTracking().Where(s => waiting.Contains(s.ArrivalId) || arrivalIds.Contains(s.ArrivalId)).ToDictionaryAsync(s => s.ArrivalId, cancel);
+        // While a conflict is open, a third triage can raise the zone: show the one that set it.
+        var openZones = list.Where(c => c is { Open: true, Kind: ZoneConflicts.Kind }).Select(c => c.ArrivalId).ToHashSet();
+        var others = (await db.Triages.AsNoTracking().Where(t => openZones.Contains(t.ArrivalId) && !triageIds.Contains(t.Id)).ToListAsync(cancel)).ToLookup(t => t.ArrivalId);
 
         var cards = (await arrivals.ListCardsAsync([.. arrivalIds, .. waiting], cancel)).ToDictionary(c => c.Id);
         var people = await directory.DisplayNamesAsync(site,
-            [.. triages.Values.Select(t => t.TriagedBy).Concat(dispositions.Values.Select(d => d.DoctorId)).Concat(list.Select(LosingDoctor).OfType<Guid>())
+            [.. triages.Values.Concat(others.SelectMany(t => t)).Select(t => t.TriagedBy).Concat(dispositions.Values.Select(d => d.DoctorId)).Concat(list.Select(LosingDoctor).OfType<Guid>())
                 .Concat(list.Select(c => c.ResolvedBy).OfType<Guid>()).Distinct()], cancel);
         string? Name(Guid? id) => id is { } known ? people.GetValueOrDefault(known) : null;
-        object? Triage(string reference) => triages.TryGetValue(Id(reference), out var t)
+        object? Side(TriageRecord? t) => t is not null
             ? new { zone = ZoneLowering.BoardZone(t), disposition = (string?)null, at = t.ClinicalAt, receivedAt = (DateTimeOffset?)t.ReceivedAt, by = Name(t.TriagedBy) } : null;
+        object? Triage(string reference) => Side(triages.GetValueOrDefault(Id(reference)));
+        string? Zone(Guid arrival) => states.GetValueOrDefault(arrival)?.CurrentZone;
+        object? Raised(SyncConflict c) => Text(c, "heldZone") == Zone(c.ArrivalId) ? null
+            : Side(others[c.ArrivalId].Where(t => t.ReceivedAt >= c.CreatedAt && ZoneLowering.BoardZone(t) == Zone(c.ArrivalId)).MaxBy(t => t.ReceivedAt));
         object? Decision(string? kind, DateTimeOffset at, Guid? by) => new { zone = (string?)null, disposition = kind, at, receivedAt = (DateTimeOffset?)null, by = Name(by) };
 
         return TypedResults.Ok(new
@@ -88,7 +99,7 @@ internal static class ConflictEndpoints
                 token = cards.GetValueOrDefault(c.ArrivalId)?.Token ?? Text(c, "token"),
                 patient = cards.GetValueOrDefault(c.ArrivalId)?.DisplayName,
                 c.CreatedAt,
-                heldZone = Text(c, "heldZone"),
+                heldZone = c.Kind != ZoneConflicts.Kind ? null : c.Open ? Zone(c.ArrivalId) : Text(c, "keptZone") ?? Text(c, "heldZone"),
                 first = c.Kind switch
                 {
                     ZoneConflicts.Kind => Triage(c.FirstRef),
@@ -96,18 +107,19 @@ internal static class ConflictEndpoints
                     _ => null,
                 },
                 second = c.Kind == "second_disposition" ? Decision(Text(c, "kind"), c.Payload.GetProperty("at").GetDateTimeOffset(), LosingDoctor(c)) : Triage(c.SecondRef),
+                third = openZones.Contains(c.ArrivalId) && c.Kind == ZoneConflicts.Kind && c.Open ? Raised(c) : null,
                 choices = c.Open ? Outcomes.Where(o => o.Key.Kind == c.Kind && o.Value.Roles.Any(session.InRole)).Select(o => o.Key.Outcome) : [],
                 c.Outcome,
                 c.Note,
                 c.ResolvedAt,
                 resolvedBy = Name(c.ResolvedBy),
             }),
-            waiting = waiting.Where(cards.ContainsKey).Select(id => cards[id]).OrderByDescending(a => a.ArrivedAt)
-                .Select(a => new { arrivalId = a.Id, a.Token, patient = a.DisplayName, a.AgeYears, a.Sex, a.ArrivedAt }),
+            waiting = waiting.Where(cards.ContainsKey).Select(id => cards[id]).OrderBy(a => Zone(a.Id) is not null).ThenByDescending(a => a.ArrivedAt)
+                .Select(a => new { arrivalId = a.Id, a.Token, patient = a.DisplayName, a.AgeYears, a.Sex, a.ArrivedAt, zone = Zone(a.Id) }),
         });
     }
 
-    private static async Task<IResult> ResolveAsync(Guid id, ResolveConflictRequest body, RequestSession session, SyncConflicts conflicts, StubMerge merge,
+    private static async Task<IResult> ResolveAsync(Guid id, ResolveConflictRequest body, RequestSession session, SyncConflicts conflicts, StubMerge merge, TriageDbContext db,
         IArrivals arrivals, RequestTransaction transaction, AuditWriter audit, Outbox outbox, CancellationToken cancel)
     {
         if (session.IsCentral || !Staff.Any(session.InRole))
@@ -144,7 +156,7 @@ internal static class ConflictEndpoints
 
         if (body.Outcome == "linked")
         {
-            if (body.ArrivalId is not { } arrivalId || await arrivals.FindAsync(arrivalId, cancel) is not { } arrival)
+            if (body.ArrivalId is not { } arrivalId || await arrivals.FindAsync(arrivalId, cancel) is not { } arrival || arrival.ArrivedAt < conflict.CreatedAt - LinkWindow)
             {
                 return Problems.Result(StatusCodes.Status400BadRequest, "arrival_required", "Choose the patient this triage belongs to");
             }
@@ -153,7 +165,9 @@ internal static class ConflictEndpoints
         }
         else
         {
-            await conflicts.ResolveAsync(conflict.Id, session.StaffId, body.Outcome!, note, null, cancel);
+            var kept = conflict.Kind == ZoneConflicts.Kind
+                ? await db.States.AsNoTracking().Where(s => s.ArrivalId == conflict.ArrivalId).Select(s => s.CurrentZone).FirstOrDefaultAsync(cancel) : null;
+            await conflicts.ResolveAsync(conflict.Id, session.StaffId, body.Outcome!, note, kept is null ? null : new { keptZone = kept }, cancel);
             await outbox.EnqueueAsync(new OutboxEvent(site, "ConflictResolved", "arrival", conflict.ArrivalId.ToString(), new { arrivalId = conflict.ArrivalId, kind = conflict.Kind }), cancel);
         }
 

@@ -17,39 +17,51 @@ internal static class ZoneConflicts
     /// the arrival lock, before the triage is applied.
     /// </summary>
     /// <param name="apart">The triage was written without a connection, or on no known patient.</param>
-    /// <param name="knownAt">Until when the device that wrote the triage had data from the server; never later than the triage.</param>
-    /// <returns>True: keep the more urgent of the board's zone and this triage's.</returns>
-    public static async Task<bool> HoldAsync(TriageDbContext db, SyncConflicts conflicts, TriageRecord triage, bool apart, DateTimeOffset knownAt, CancellationToken cancel)
+    /// <param name="knownAt">Until when the device that wrote the triage had data from the server; null when its nurse could not see this patient at all.</param>
+    /// <returns>Hold: keep the more urgent of the board's zone and this triage's. Open: a conflict waits for a person.</returns>
+    public static async Task<(bool Hold, bool Open)> HoldAsync(TriageDbContext db, SyncConflicts conflicts, TriageRecord triage, bool apart, DateTimeOffset? knownAt, CancellationToken cancel)
     {
         var state = await db.States.FirstOrDefaultAsync(s => s.ArrivalId == triage.ArrivalId, cancel);
         if (state is not { LatestTriageId: { } latestId, CurrentZone: { } boardZone, CurrentZoneAt: { } boardAt })
         {
-            return false;
+            return default;
         }
 
         var open = await conflicts.OpenZoneAsync(triage.SiteId, triage.ArrivalId, cancel);
         var latest = await db.Triages.AsNoTracking().FirstAsync(t => t.Id == latestId, cancel);
-        var unseen = apart && latest.ReceivedAt > knownAt && (triage.DeviceId is null || latest.DeviceId != triage.DeviceId);
-        if (unseen && open is null && WouldLower(triage, boardZone, boardAt))
-        {
-            await conflicts.RecordAsync(triage.SiteId, triage.ArrivalId, Kind, latest.Id.ToString(), triage.Id.ToString(),
-                new { heldZone = MoreUrgent(boardZone, ZoneLowering.BoardZone(triage)) }, cancel);
-            return true;
-        }
-
+        var unseen = apart && (knownAt is null || latest.ReceivedAt > knownAt) && (triage.DeviceId is null || latest.DeviceId != triage.DeviceId);
         if (open is null)
         {
-            return false;
+            // A person looked at the patient after this triage was written: it can raise the zone, not lower it.
+            var lookedSince = apart && triage.ClinicalAt < await conflicts.LastLookAsync(triage.SiteId, triage.ArrivalId, cancel);
+            var raises = ServerEvaluation.Rank(ZoneLowering.BoardZone(triage)) > ServerEvaluation.Rank(boardZone);
+            if (!unseen || !WouldLower(triage, boardZone, boardAt) || (lookedSince && !raises))
+            {
+                return (lookedSince, false);
+            }
+
+            await conflicts.RecordAsync(triage.SiteId, triage.ArrivalId, Kind, latest.Id.ToString(), triage.Id.ToString(),
+                new { heldZone = MoreUrgent(boardZone, ZoneLowering.BoardZone(triage)) }, cancel);
+            return (true, true);
         }
 
         // Written before the conflict was known, so it cannot be the look at the patient that the conflict asks for.
         if (unseen || triage.ClinicalAt < open.CreatedAt)
         {
-            return true;
+            return (true, true);
         }
 
         await conflicts.ResolveAsync(open.Id, triage.TriagedBy, "retriaged", null, new { retriageId = triage.Id }, cancel);
-        return false;
+        return default;
+    }
+
+    /// <summary>The patient died or left the ED: nobody can look any more, so an open conflict ends with the visit.</summary>
+    public static async Task EndVisitAsync(SyncConflicts conflicts, Guid siteId, Guid arrivalId, Guid staffId, CancellationToken cancel)
+    {
+        if (await conflicts.OpenZoneAsync(siteId, arrivalId, cancel) is { } open)
+        {
+            await conflicts.ResolveAsync(open.Id, staffId, "visit_ended", null, null, cancel);
+        }
     }
 
     public static string MoreUrgent(string first, string second) => ServerEvaluation.Rank(first) >= ServerEvaluation.Rank(second) ? first : second;

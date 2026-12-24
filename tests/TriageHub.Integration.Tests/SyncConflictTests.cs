@@ -57,6 +57,76 @@ public sealed class SyncConflictTests(SessionEnvironment env) : IClassFixture<Se
         Assert.Equal("1", await env.ScalarAsync($"select count(*) from audit.audit_log where action = 'sync_conflict.resolved' and entity_id = '{id}' and after->>'outcome' = 'kept_urgent'"));
     }
 
+    [Fact]
+    public async Task A_short_gap_counts_when_the_tablet_says_it_was_out_of_contact()
+    {
+        var (desk, near, away) = (await StaffAsync("DEO", "desk"), await StaffAsync("Nurse"), await StaffAsync("Nurse"));
+        var (arrival, _) = await RegisterAsync(desk);
+        var lost = env.Clock.Now.AddSeconds(-30);
+        await RedAsync(near, arrival, 0);
+        env.Clock.Now = env.Clock.Now.AddSeconds(30);
+
+        await GreenAsync(away, arrival, 0, dataAsOf: lost);
+
+        Assert.Equal("red", await ZoneAsync(arrival));
+        Assert.Contains("zone_conflict", await AlertAsync(near, arrival));
+    }
+
+    [Fact]
+    public async Task After_a_nurse_has_looked_an_older_green_cannot_lower_the_zone_and_a_new_one_can()
+    {
+        var (desk, near, away) = (await StaffAsync("DEO", "desk"), await StaffAsync("Nurse"), await StaffAsync("Nurse"));
+        var (arrival, _) = await RegisterAsync(desk);
+        await GreenAsync(near, arrival, 0);
+        await RedAsync(away, arrival, 6);
+        env.Clock.Now = env.Clock.Now.AddMinutes(4);
+        await ResolveAsync(near, Text(await OpenAsync(near, arrival), "id"), new { outcome = "kept_urgent" });
+
+        // From the tablet of the first Green, written after it and before the look.
+        await GreenAsync(near, arrival, 3);
+        Assert.Equal("red", await ZoneAsync(arrival));
+        Assert.Equal("0", await env.ScalarAsync($"select count(*) from platform.sync_conflict where arrival_id = '{arrival}' and status = 'open'"));
+
+        env.Clock.Now = env.Clock.Now.AddSeconds(10);
+        await GreenAsync(near, arrival, 0);
+        Assert.Equal("green", await ZoneAsync(arrival));
+    }
+
+    [Fact]
+    public async Task A_red_on_a_wrong_slip_can_be_linked_to_a_patient_someone_triaged_green_meanwhile()
+    {
+        var (desk, near, away) = (await StaffAsync("DEO", "desk"), await StaffAsync("Nurse"), await StaffAsync("Nurse"));
+        var (arrival, _) = await RegisterAsync(desk);
+        await PostAsync(away, $"/api/v1/arrivals/{Guid.CreateVersion7()}/triages",
+            Triage(env.Clock.Now.AddMinutes(-1), "red", "red", Inputs(i => i["heartRate"] = 130), stubToken: "Q7-88"));
+        await GreenAsync(near, arrival, 0);
+
+        var list = await ListAsync(near);
+        Assert.Equal("green", Text(list.GetProperty("waiting").EnumerateArray().Single(a => a.GetProperty("arrivalId").GetGuid() == arrival), "zone"));
+        var id = Text(list.GetProperty("items").EnumerateArray().Single(i => Text(i, "token") == "Q7-88"), "id");
+        Assert.Equal(HttpStatusCode.NoContent, (await ResolveAsync(near, id, new { outcome = "linked", arrivalId = arrival })).StatusCode);
+
+        Assert.Equal("red", await ZoneAsync(arrival));
+        Assert.Contains("zone_conflict", await AlertAsync(near, arrival));
+        Assert.Equal("1", await env.ScalarAsync($"select count(*) from platform.outbox where type = 'TriageAlert' and payload->>'arrivalId' = '{arrival}' and payload->'reasons' ? 'zone_conflict'"));
+    }
+
+    [Fact]
+    public async Task The_list_names_the_zone_on_the_board_now_and_the_visit_takes_its_conflict_with_it()
+    {
+        var (desk, near, away, doctor) = (await StaffAsync("DEO", "desk"), await StaffAsync("Nurse"), await StaffAsync("Nurse"), await StaffAsync("Doctor", "workstation"));
+        var (arrival, _) = await RegisterAsync(desk);
+        await GreenAsync(near, arrival, 0);
+        await TriageAsync(away, arrival, 6, "yellow", null);
+        Assert.Equal("yellow", Text(await OpenAsync(near, arrival), "heldZone"));
+        await RedAsync(await StaffAsync("Nurse"), arrival, 5);
+        var item = await OpenAsync(near, arrival);
+        Assert.Equal(("red", "red"), (Text(item, "heldZone"), Text(item.GetProperty("third"), "zone")));
+
+        await PostAsync(doctor, $"/api/v1/arrivals/{arrival}/disposition", new { kind = "absconded" });
+        Assert.Equal("visit_ended", await env.ScalarAsync($"select outcome from platform.sync_conflict where arrival_id = '{arrival}' and kind = 'zone_conflict'"));
+    }
+
     [Theory]
     [InlineData("knew the red")]
     [InlineData("same tablet")]
@@ -155,7 +225,7 @@ public sealed class SyncConflictTests(SessionEnvironment env) : IClassFixture<Se
 
     private async Task<JsonElement> TriageAsync(Browser nurse, Guid arrival, int minutesAgo, string zone, DateTimeOffset? dataAsOf)
     {
-        var body = JsonSerializer.SerializeToNode(Triage(env.Clock.Now.AddMinutes(-minutesAgo), zone, zone, Inputs(i => i["heartRate"] = zone == "red" ? 130 : 80)))!;
+        var body = JsonSerializer.SerializeToNode(Triage(env.Clock.Now.AddMinutes(-minutesAgo), zone, zone, Inputs(i => i["heartRate"] = zone switch { "red" => 130, "yellow" => 115, _ => 80 })))!;
         body["dataAsOf"] = dataAsOf;
         var response = await PostAsync(nurse, $"/api/v1/arrivals/{arrival}/triages", body);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);

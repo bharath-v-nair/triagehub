@@ -87,13 +87,14 @@ internal sealed class StubMerge(TriageDbContext db, IRuleVersions versions, Sync
             DeviceId = stub.DeviceId,
             Signature = stub.Signature,
         };
+        var (hold, open) = (false, false);
         if (!finished)
         {
             var minutes = (stub.ServerRuleVersionId is { } versionId ? await versions.FindAsync(versionId, cancellationToken) : null)?.RetriageMinutes
                 ?? new Dictionary<string, int>();
             // Written apart, however fast it arrived: nobody could see it on this patient (ADR 0037).
-            var hold = await ZoneConflicts.HoldAsync(db, conflicts, merged, true, stub.ClinicalAt, cancellationToken);
-            if (hold)
+            (hold, open) = await ZoneConflicts.HoldAsync(db, conflicts, merged, true, null, cancellationToken);
+            if (open)
             {
                 merged.ValidationFlags = [.. merged.ValidationFlags, ZoneConflicts.Kind];
             }
@@ -105,7 +106,13 @@ internal sealed class StubMerge(TriageDbContext db, IRuleVersions versions, Sync
         await db.SaveChangesAsync(cancellationToken);
         await conflicts.ResolveAsync(conflictId, staffId, "linked", null, new { mergedInto = arrival.Id, mergedTriageId = merged.Id }, cancellationToken);
         await outbox.EnqueueAsync(new OutboxEvent(arrival.SiteId, "StubMerged", "arrival", arrival.Id.ToString(),
-            new { arrivalId = arrival.Id, stubArrivalId = stub.ArrivalId, triageId = merged.Id, zone = ZoneLowering.BoardZone(merged) }), cancellationToken);
+            new { arrivalId = arrival.Id, stubArrivalId = stub.ArrivalId, triageId = merged.Id, zone = hold ? (await db.States.FirstAsync(s => s.ArrivalId == arrival.Id, cancellationToken)).CurrentZone : ZoneLowering.BoardZone(merged) }), cancellationToken);
+        if (open)
+        {
+            await outbox.EnqueueAsync(new OutboxEvent(arrival.SiteId, "TriageAlert", "arrival", arrival.Id.ToString(),
+                new { arrivalId = arrival.Id, triageId = merged.Id, reasons = new[] { ZoneConflicts.Kind }, confirmedZone = merged.ConfirmedZone, serverZone = merged.ServerZone }), cancellationToken);
+        }
+
         await DisplayEndpoints.EnqueueAsync(outbox, db, arrival, cancellationToken);
     }
 }

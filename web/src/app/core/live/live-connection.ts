@@ -1,4 +1,5 @@
-import { signal } from '@angular/core';
+import { HttpResponse, type HttpInterceptorFn } from '@angular/common/http';
+import { inject, signal } from '@angular/core';
 import {
   DefaultHttpClient,
   HubConnectionBuilder,
@@ -6,6 +7,7 @@ import {
   NullLogger,
   type HubConnection,
 } from '@microsoft/signalr';
+import { tap } from 'rxjs';
 import { API_BASE } from '../api/api';
 import { XsrfHttpClient } from './xsrf-http-client';
 
@@ -57,14 +59,19 @@ export class LiveConnection {
     }
   }
 
+  /** The board's data arrived by a plain request, for example while the hub is down. */
+  contact(at = Date.now()): void {
+    this.lastDataAt.set(Math.max(at, this.lastDataAt() ?? 0));
+  }
+
   /**
-   * Until when this device knew what the server knew (ADR 0037): null while it is in contact, the last contact after that, and
-   * the start of time when there never was one, so a triage by someone else is not taken as seen.
+   * Until when this device knew what the server knew (ADR 0037): null only while the hub is connected. WiFi without a server
+   * behind it still looks "online", so everything else gives the last contact, or the start of time when there was none.
    */
   dataAsOf(): string | null {
-    return this.state() === 'offline' || !this.online()
-      ? new Date(this.lastDataAt() ?? 0).toISOString()
-      : null;
+    return this.state() === 'live' && this.online()
+      ? null
+      : new Date(this.lastDataAt() ?? 0).toISOString();
   }
 
   /** A screen's handler for hub pushes ("change", "displayChanged", "wallChanged"); returns the unsubscribe. */
@@ -77,3 +84,17 @@ export class LiveConnection {
     await this.#hub?.stop();
   }
 }
+
+/** Answers that carry the zones of other people's triages: only these prove that this device knows them. */
+const BOARD_DATA = new RegExp(`^${API_BASE}/(board|changes)\\b`);
+
+export const contactInterceptor: HttpInterceptorFn = (req, next) => {
+  if (req.method !== 'GET' || !BOARD_DATA.test(req.url)) return next(req);
+  const [live, asked] = [inject(LiveConnection), Date.now()];
+  return next(req).pipe(
+    tap((e) => {
+      // What reached the server after the question may not be in the answer.
+      if (e instanceof HttpResponse) live.contact(asked);
+    }),
+  );
+};
