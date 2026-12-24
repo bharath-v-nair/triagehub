@@ -53,7 +53,7 @@ export class TrainingScreen {
   readonly #commands = inject(PracticeCommands);
   readonly #injector = inject(Injector);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  readonly #form = viewChild(TriageForm);
+  private readonly form = viewChild(TriageForm);
 
   protected readonly requests = CHECK_REQUESTS;
   protected readonly triager = hasAnyRole(this.#session.session(), ['Nurse', 'Doctor']);
@@ -130,7 +130,7 @@ export class TrainingScreen {
 
   protected start(c: PracticeCase): void {
     // A half-filled form is never wiped without a question.
-    if (this.#form()?.mayLeave() === false) return;
+    if (this.form()?.mayLeave() === false) return;
     this.result.set(null);
     this.#commands.caseId.set(c.id);
     // A copy, so "Try again" on the same patient also starts from an empty form.
