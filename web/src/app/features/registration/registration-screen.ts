@@ -394,6 +394,15 @@ export class RegistrationScreen {
     if (q.length >= 3) void this.#search(q);
   }
 
+  /** Asked before another screen replaces this one: the half-filled form lives only here. */
+  mayLeave(): boolean {
+    return (
+      !this.form() ||
+      !this.dirty() ||
+      confirm('This registration is not saved. Leave it and lose what you typed?')
+    );
+  }
+
   #noSignsOpen(): boolean {
     return this.noSignsDialog()?.nativeElement.open === true;
   }

@@ -1,0 +1,247 @@
+/* S14 in direction D: the table of counts is the map, the records beside it are the work. No zone colours: a data fault is
+   not a patient's state. */
+:host {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 24px 24px;
+}
+p,
+h2,
+ul {
+  margin: 0;
+}
+ul {
+  padding: 0;
+  list-style: none;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.views {
+  display: flex;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.views button {
+  min-height: var(--density-control);
+  padding: 0 16px;
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 600;
+}
+.views button + button {
+  border-left: 1px solid var(--input);
+}
+.views button[aria-pressed='true'] {
+  background: var(--foreground);
+  color: var(--card);
+}
+.views button:focus-visible,
+.cell:focus-visible,
+.scroll:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
+}
+.count {
+  margin-left: 8px;
+  font-weight: 400;
+}
+.done {
+  flex: 1;
+  font-weight: 600;
+}
+.cols {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+.cols.open {
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+}
+@media (max-width: 1180px) {
+  .cols.open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.panel-head .input {
+  width: auto;
+  padding: 0 8px;
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 2px 4px;
+  text-align: left;
+  font-weight: 400;
+}
+th:first-child {
+  padding-left: 16px;
+}
+thead th {
+  padding-block: 8px;
+  color: var(--muted-foreground);
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+.matrix tr[data-check] {
+  border-top: 1px solid var(--border);
+}
+.matrix tr[data-check] th {
+  height: 37px;
+  white-space: nowrap;
+}
+.visits > * {
+  padding-block: 4px 8px;
+}
+.kind th {
+  padding-top: 16px;
+  padding-bottom: 4px;
+  font-weight: 600;
+}
+.n {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+td.n:not(:has(button)),
+th.n {
+  padding-right: 12px;
+}
+.cell {
+  width: 100%;
+  min-width: 48px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--foreground) var(--heat, 0%), var(--card));
+  color: var(--foreground);
+  text-align: right;
+}
+.cell:hover {
+  border-color: var(--input);
+}
+.cell[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.cell.all {
+  font-weight: 600;
+}
+.none {
+  color: var(--muted-foreground);
+}
+.list > li {
+  padding: 12px 16px;
+}
+.list > li + li {
+  border-top: 1px solid var(--border);
+}
+.records {
+  position: sticky;
+  top: 0;
+}
+.records .loading {
+  padding: 12px 16px;
+}
+#qs-records:focus {
+  outline: none;
+}
+.records .list {
+  max-height: 65vh;
+  overflow: auto;
+}
+.record,
+.query {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+}
+.what {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.id {
+  font-family: var(--font-mono);
+  color: var(--muted-foreground);
+  font-size: var(--density-small);
+}
+.ask {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  max-width: 640px;
+}
+.ask label {
+  font-weight: 600;
+}
+.ask textarea {
+  padding: 8px 12px;
+  resize: vertical;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+.query {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1.4fr) minmax(0, 1fr) 13rem;
+}
+.query > :last-child:not(.change) {
+  justify-self: end;
+}
+.status .hint {
+  font-weight: 400;
+}
+.status {
+  display: grid;
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+[data-status='closed'] .status {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.change {
+  display: grid;
+}
+.empty {
+  color: var(--muted-foreground);
+}
+@media (max-width: 1000px) {
+  .query {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .query > :last-child:not(.change) {
+    justify-self: start;
+  }
+}
+@media (max-width: 1180px) {
+  .records {
+    position: static;
+  }
+}

@@ -170,13 +170,14 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
       (r) => r.label,
     );
   it.each([
-    [['DEO'], ['Register']],
+    [['DEO'], ['Register', 'Data queries']],
     [['Nurse'], ['Triage', 'Board']],
     [['Doctor'], ['Triage', 'Board', 'Pilot data']],
     [['Admin'], ['Live ops', 'Overview', 'Setup', 'Pilot data']],
-    [['HospitalManager'], ['Live ops']],
+    [['HospitalManager'], ['Live ops', 'Data queries']],
     [['Coordinator'], ['Overview', 'Trial control']],
-    [['Analyst'], ['Overview']],
+    [['Analyst'], ['Overview', 'Data checks']],
+    [['Biostatistician'], ['Overview', 'Trial control', 'Data checks']],
     [[], []],
   ])('%j sees %j', (roles, labels) =>
     // Every admin here is the central one; the admin of one site has no Setup (ADR 0036).
