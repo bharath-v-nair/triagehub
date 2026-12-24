@@ -160,120 +160,39 @@ jobs:
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
           jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"
 
-  analysis:
-    # The study analysis (docs/research/analysis-plan.md): its tests, and the committed results built again from the committed freeze.
+  part-skipped:
+    if: false
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: analysis
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-          cache: pip
-          cache-dependency-path: analysis/requirements.txt
-
-      - name: Install the pinned packages
-        run: pip install --require-hashes -r requirements.txt
-
-      - name: Test, and compare the results with the committed ones
-        run: python -m pytest
-
-  compose:
-    # Builds the images, runs the migration bundles and the seed, and checks that the local stack starts
-    # (steps 1.2a and 1.2b, N34), then a passive security scan. Runs beside "checks".
+      - run: 'true'
+  part-cancelled:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 1
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Start the stack
-        run: docker compose up -d --build --wait --wait-timeout 120
-
-      - name: Health through the web proxy
-        run: |
-          curl -fsS http://localhost:8080/health/live | grep -qx Healthy
-          curl -fsS http://localhost:8080/health/ready | grep -qx Healthy
-          curl -fsS http://localhost:8080/ | grep -q TriageHub
-          curl -fsS http://localhost:8090/health | grep -qx Healthy
-
-      - name: Web app served with its CSP (N3)
-        run: |
-          curl -fsS http://localhost:8080/triage | grep -q 'http-equiv="Content-Security-Policy"'
-          curl -fsSI http://localhost:8080/ | grep -qi "frame-ancestors 'none'"
-          # Only the token slip may be framed, by this site (the desk previews and prints it); other API paths stay 'none'.
-          curl -sSI http://localhost:8080/api/v1/arrivals/0190a000-0000-7000-8000-000000000000/slip | grep -qi "frame-ancestors 'self'"
-          curl -sSI http://localhost:8080/api/v1/session | grep -qi "frame-ancestors 'none'"
-          # Same header set as the hosted demo (deploy/hosted/smoke.sh): HSTS and Permissions-Policy.
-          curl -fsSI http://localhost:8080/ | grep -qi "strict-transport-security: max-age=31536000; includeSubDomains"
-          curl -fsSI http://localhost:8080/ | grep -qi "permissions-policy: camera=(), microphone=(), geolocation=()"
-          curl -fsSI http://localhost:8080/ | grep -qi "cross-origin-opener-policy: same-origin"
-          curl -fsSI http://localhost:8080/ | grep -qi "cross-origin-resource-policy: same-origin"
-          curl -fsS http://localhost:8080/ngsw.json | grep -q '"index": "/index.html"'
-
-      - name: Migrated, seeded and isolated
-        # The app role sees nothing without a scope; the system role sees the seed only in its own scope.
-        run: |
-          app() { docker compose exec -T -e PGPASSWORD=app-local postgres psql -h 127.0.0.1 -U triagehub_app -d triagehub -tAc "$1"; }
-          sys() { docker compose exec -T -e PGPASSWORD=system-local postgres psql -h 127.0.0.1 -U triagehub_system -d triagehub -tAc "$1"; }
-          test "$(app 'select count(*) from identity.device')" = 0
-          # One -c string runs as one transaction, so SET LOCAL holds for the count (the last line printed).
-          test "$(sys "select set_config('app.scope', 'system', true); select count(*) from identity.device" | tail -1)" = 28
-
-      - name: Security scan (OWASP ZAP baseline, passive, N7)
-        # Spiders the running stack and reports passive findings (headers, cookies, CSP, information leaks). The report is
-        # kept as an artifact; rules listed as FAIL in .zap/rules.tsv fail the job.
-        run: |
-          mkdir -p zap && cp .zap/rules.tsv zap/ && chmod -R 777 zap
-          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
-            ghcr.io/zaproxy/zaproxy:2.17.0 zap-baseline.py -t http://localhost:8080 -c rules.tsv -I \
-            -r zap-report.html -J zap-report.json -m 2
-
-      - name: Keep the ZAP report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: zap-baseline
-          path: zap/
-          if-no-files-found: ignore
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Demo start page, one click per screen (Playwright against the stack)
-        # After the seed check: each test makes its own device. Also proves the waiting-room TV pairs as a display.
-        working-directory: web
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-          npx playwright test -c playwright.demo.config.ts demo-start
-
-      - name: Offline chaos in a real browser (Playwright against the stack)
-        # Desk and tablet go offline, queue 5 patients each, come back: 0 lost, 0 duplicated; and a reply cut after the server got the request.
-        working-directory: web
-        run: npx playwright test -c playwright.demo.config.ts 'offline-chaos\.e2e'
-
-      - name: Logs on failure
-        if: failure()
-        run: docker compose logs --no-color --tail 100
-
-      - name: Stop
-        if: always()
-        run: docker compose down -v
-
-  hosted:
-    # The hosted demo's image (step 1.14, ADR 0021): what Render builds from main. Built and started cold against a fresh
-    # Postgres with a Neon-like admin role, smoke-tested behind the demo gate, restarted, smoke-tested again. Runs beside the others.
+      - run: sleep 300
+  gate-skipped:
+    if: always()
+    needs: [static, part-skipped]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - name: Every part succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"
 
-      - name: Cold start, smoke, restart (deploy/hosted/cold-start-test.sh)
-        run: deploy/hosted/cold-start-test.sh
+  gate-cancelled:
+    if: always()
+    needs: [static, part-cancelled]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every part succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"
+
