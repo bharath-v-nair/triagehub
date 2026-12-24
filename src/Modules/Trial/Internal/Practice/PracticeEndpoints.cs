@@ -53,7 +53,14 @@ internal static class PracticeEndpoints
         {
             cases = !triager ? [] : PracticeCases.All.Select(c => new
             {
-                c.Id, c.Token, c.Age, c.AgeUnit, c.Sex, c.Story, c.Found, passed = passed.Contains(c.Id),
+                c.Id,
+                c.Token,
+                c.Age,
+                c.AgeUnit,
+                c.Sex,
+                c.Story,
+                c.Found,
+                passed = passed.Contains(c.Id),
             }),
             lastCheck = check,
             canCheck = EdDevices.Contains(session.DeviceKind),
