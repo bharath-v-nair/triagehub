@@ -97,8 +97,13 @@ internal static class TimelineEndpoints
         api.MapGet("/timeline/{arrivalId:guid}", OneAsync);
     }
 
+    // A central session reads every hospital, so a role that the person has at one hospital gives nothing there.
+    private static bool IsAdmin(RequestSession session) => session.IsCentral ? session.IsCentralAdmin : session.InRole("Admin");
+
+    private static bool IsDoctor(RequestSession session) => !session.IsCentral && session.InRole("Doctor");
+
     private static IResult? Refusal(RequestSession session) =>
-        session.InRole("Admin") || (!session.IsCentral && session.InRole("Doctor")) || (session.IsCentral && session.InRole("ClinicalArchitect"))
+        IsAdmin(session) || IsDoctor(session) || (session.IsCentral && session.InRole("ClinicalArchitect"))
             ? null : Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "The timeline is for the hospital's doctors, the system admin and the clinical architect");
 
     /// <summary>A token starts again each day at each site, so all three name one visit. A site role's own site is the only one it finds.</summary>
@@ -158,8 +163,8 @@ internal static class TimelineEndpoints
         var changes = await ChangesAsync(transaction, arrivalId, events, cancel);
 
         // The architect asks what happened, not who did it (ADR 0041); an admin's work is not the patient's health.
-        var clinical = session.InRole("Doctor") || session.InRole("ClinicalArchitect");
-        var names = session.InRole("Doctor") || session.InRole("Admin")
+        var clinical = IsDoctor(session) || session.InRole("ClinicalArchitect");
+        var names = IsDoctor(session) || IsAdmin(session)
             ? await staff.DisplayNamesAsync(siteId, [.. events.Select(e => e.StaffId).Concat(events.SelectMany(e => People.Select(f => Person(e, f)))).Concat(changes.Select(c => c.StaffId)).OfType<Guid>().Distinct()], cancel)
             : new Dictionary<Guid, string>();
         await audit.WriteAsync([new AuditEntry("timeline.view", "registration.arrival", arrivalId.ToString(), siteId, null, null)], cancel);

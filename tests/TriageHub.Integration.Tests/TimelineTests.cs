@@ -88,6 +88,25 @@ public sealed class TimelineTests(SessionEnvironment env) : IClassFixture<Sessio
     }
 
     [Fact]
+    public async Task A_site_role_beside_a_central_one_does_not_open_every_hospital()
+    {
+        var (arrival, token, _) = await VisitAsync();
+        var day = await env.ScalarAsync($"select token_day::text from registration.arrival where id = '{arrival}'");
+
+        // An admin of one hospital who is also a coordinator of the study: central, but not a central admin.
+        var coordinator = await env.BothAsync("Coordinator", "Admin");
+        Assert.Equal(HttpStatusCode.Forbidden, (await coordinator.GetAsync($"/api/v1/timeline/{arrival}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await coordinator.GetAsync($"/api/v1/timeline?day={day}&token={token}&site=S01")).StatusCode);
+
+        // The architect's own view stays the architect's: no name comes with a second role in one hospital.
+        foreach (var second in new[] { "Admin", "Doctor" })
+        {
+            var triage = (await OneAsync(await env.BothAsync("ClinicalArchitect", second), arrival)).GetProperty("events").EnumerateArray().First(e => Text(e, "kind") == "triaged");
+            Assert.Null(Text(triage, "person"));
+        }
+    }
+
+    [Fact]
     public async Task Free_text_about_the_patient_stays_in_the_hospital()
     {
         var (arrival, _, doctor) = await VisitAsync();
