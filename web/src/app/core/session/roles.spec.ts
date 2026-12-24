@@ -171,7 +171,7 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
     [['DEO'], ['Register']],
     [['Nurse'], ['Triage', 'Board']],
     [['Doctor'], ['Triage', 'Board', 'Pilot data']],
-    [['Admin'], ['Live ops', 'Overview', 'Pilot data']],
+    [['Admin'], ['Live ops', 'Overview', 'Setup', 'Pilot data']],
     [['HospitalManager'], ['Live ops']],
     [['Coordinator'], ['Overview', 'Trial control']],
     [['Analyst'], ['Overview']],

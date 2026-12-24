@@ -215,10 +215,117 @@ paths:
               schema: { $ref: '#/components/schemas/EnrolledDevice' }
         '202': { description: Waiting for the admin to bind the code }
         '404': { description: 'Unknown, expired, wrong secret or already collected' }
+  /admin/setup:
+    get:
+      tags: [Setup]
+      summary: 'Every staff member and device, for the setup screen (S18, ADR 0036); central admin only'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Setup' }
+          description: Staff and devices, revoked devices included
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/staff:
+    post:
+      tags: [Setup]
+      summary: 'Add a person; the answer carries the password, which is shown once'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewStaff' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewStaffCredentials' }
+          description: Added
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /admin/staff/{id}/roles:
+    put:
+      tags: [Setup]
+      summary: 'Replace the roles of a person; their open shifts end'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffRoles' }
+      responses:
+        '204':
+          description: Changed
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /admin/staff/{id}/password:
+    post:
+      tags: [Setup]
+      summary: 'Make a new password, shown once; the old one stops working and open shifts end'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { type: object, required: [password], properties: { password: { type: string } } }
+          description: The new password
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/staff/{id}/active:
+    put:
+      tags: [Setup]
+      summary: 'Block or unblock a person; a block ends their open shifts at once'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffActive' }
+      responses:
+        '204':
+          description: Done
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /admin/sites:
+    get:
+      tags: [Setup]
+      summary: 'The hospitals with their name and district; central admin only'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SetupSite' } }
+          description: By code
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/sites/{id}:
+    put:
+      tags: [Setup]
+      summary: 'Change the name and district of a hospital; the code and the trial plan stay'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteEdit' }
+      responses:
+        '204':
+          description: Changed
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /admin/enrolment-codes:
     post:
       tags: [Session]
-      summary: Admin makes a one-time device enrolment code for a site
+      summary: Admin makes a one-time device enrolment code for their site (any site for a central admin)
       requestBody:
         required: true
         content:
@@ -313,7 +420,7 @@ paths:
   /admin/staff/{id}/totp:
     post:
       tags: [Session]
-      summary: Admin enrols (or replaces) the TOTP secret of a central-role user
+      summary: Central admin makes (or replaces) the TOTP secret of a central-role user
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -2084,6 +2191,79 @@ components:
         draftId: { type: string, format: uuid }
         revision: { type: integer, description: The draft revision the signer read; another one answers 409 }
         note: { type: string, maxLength: 300, nullable: true, description: Needed for a return }
+    SiteRoleName: { type: string, enum: [DEO, Nurse, Doctor, HospitalManager, PI, Coordinator, ClinicalArchitect, Biostatistician, Analyst, FieldCoordinator, Admin] }
+    StaffRoles:
+      type: object
+      required: [roles]
+      properties:
+        roles: { type: array, minItems: 1, items: { $ref: '#/components/schemas/SiteRoleName' } }
+        siteId: { type: string, format: uuid, nullable: true, description: The hospital of hospital roles; null for central roles }
+    NewStaff:
+      type: object
+      required: [userName, displayName, roles]
+      properties:
+        userName: { type: string, minLength: 3, maxLength: 40, description: 'Small letters, digits, dots and dashes' }
+        displayName: { type: string, minLength: 2, maxLength: 80 }
+        roles: { type: array, minItems: 1, items: { $ref: '#/components/schemas/SiteRoleName' } }
+        siteId: { type: string, format: uuid, nullable: true }
+    NewStaffCredentials:
+      type: object
+      required: [id, password]
+      properties:
+        id: { type: string, format: uuid }
+        password: { type: string }
+    StaffActive:
+      type: object
+      required: [active]
+      properties:
+        active: { type: boolean }
+    SetupStaff:
+      type: object
+      required: [id, userName, displayName, isActive, hasPassword, hasTotp, roles, siteId, lastShiftAt, self]
+      properties:
+        id: { type: string, format: uuid }
+        userName: { type: string }
+        displayName: { type: string }
+        isActive: { type: boolean }
+        hasPassword: { type: boolean }
+        hasTotp: { type: boolean, description: Has an authenticator key; a central role cannot sign in without one }
+        roles: { type: array, items: { $ref: '#/components/schemas/SiteRoleName' } }
+        siteId: { type: string, format: uuid, nullable: true }
+        lastShiftAt: { type: string, format: date-time, nullable: true }
+        self: { type: boolean }
+    SetupDevice:
+      type: object
+      required: [id, siteId, kind, label, enrolledAt, lastSeenAt, revokedAt, careAreas]
+      properties:
+        id: { type: string, format: uuid }
+        siteId: { type: string, format: uuid }
+        kind: { type: string, enum: [tablet, desk, workstation, display, laptop, wall_board] }
+        label: { type: string }
+        enrolledAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time, nullable: true }
+        revokedAt: { type: string, format: date-time, nullable: true }
+        careAreas: { type: array, nullable: true, items: { type: string } }
+    Setup:
+      type: object
+      required: [staff, devices]
+      properties:
+        staff: { type: array, items: { $ref: '#/components/schemas/SetupStaff' } }
+        devices: { type: array, items: { $ref: '#/components/schemas/SetupDevice' } }
+    SetupSite:
+      type: object
+      required: [id, code, name, district, isLead]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        district: { type: string, nullable: true }
+        isLead: { type: boolean }
+    SiteEdit:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 80 }
+        district: { type: string, maxLength: 80, nullable: true }
     TrialControl:
       type: object
       required: [today, canChange, sites, changes]

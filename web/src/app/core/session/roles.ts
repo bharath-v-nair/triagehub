@@ -96,6 +96,8 @@ export const ROUTE_ROLES = {
   trial: ['PI', 'Coordinator', 'FieldCoordinator', 'Biostatistician'],
   // The rules workbench (ADR 0035): the architect writes, a second architect or the PI signs off.
   rules: ['ClinicalArchitect', 'PI'],
+  // Users, devices and sites (ADR 0036): the API asks for the central admin.
+  setup: ['Admin'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
   data: ['Doctor', 'Admin'],
 } as const satisfies Record<string, readonly string[]>;
@@ -161,7 +163,15 @@ export const RAIL: readonly {
   path: keyof typeof ROUTE_ROLES;
   label: string;
   icon:
-    'register' | 'activity' | 'stethoscope' | 'gauge' | 'chart' | 'database' | 'columns' | 'rules';
+    | 'register'
+    | 'activity'
+    | 'stethoscope'
+    | 'gauge'
+    | 'chart'
+    | 'database'
+    | 'columns'
+    | 'rules'
+    | 'users';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
@@ -170,6 +180,7 @@ export const RAIL: readonly {
   { path: 'overview', label: 'Overview', icon: 'chart' },
   { path: 'trial', label: 'Trial control', icon: 'columns' },
   { path: 'rules', label: 'Rules', icon: 'rules' },
+  { path: 'setup', label: 'Setup', icon: 'users' },
   { path: 'data', label: 'Pilot data', icon: 'database' },
 ];
 

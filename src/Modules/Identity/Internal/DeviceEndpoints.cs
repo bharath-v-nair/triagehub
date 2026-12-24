@@ -115,8 +115,13 @@ internal static class DeviceEndpoints
     }
 
     private static async Task<IResult> NewCodeAsync(
-        NewCodeRequest body, RequestActor actor, SystemWork work, SessionRules rules, TimeProvider time, IIdGenerator ids, CancellationToken cancel)
+        NewCodeRequest body, RequestSession session, RequestActor actor, SystemWork work, SessionRules rules, TimeProvider time, IIdGenerator ids, CancellationToken cancel)
     {
+        if (!session.IsCentralAdmin && body.SiteId != session.SiteId)
+        {
+            return OtherSite();
+        }
+
         if (body.Kind is null || !DeviceKinds.All.Contains(body.Kind) || body.SiteId == Guid.Empty)
         {
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "A site and a device kind are required");
@@ -201,8 +206,13 @@ internal static class DeviceEndpoints
     }
 
     private static async Task<IResult> BindPairingAsync(
-        BindPairingRequest body, RequestActor actor, SystemWork work, TimeProvider time, CancellationToken cancel)
+        BindPairingRequest body, RequestSession session, RequestActor actor, SystemWork work, TimeProvider time, CancellationToken cancel)
     {
+        if (!session.IsCentralAdmin && body.SiteId != session.SiteId)
+        {
+            return OtherSite();
+        }
+
         if (string.IsNullOrWhiteSpace(body.Code) || body.SiteId == Guid.Empty)
         {
             return Problems.Result(StatusCodes.Status400BadRequest, "code_invalid", "Code not accepted");
@@ -266,6 +276,8 @@ internal static class DeviceEndpoints
             : TypedResults.NotFound();
     }
 
+    private static IResult OtherSite() => Problems.Result(StatusCodes.Status403Forbidden, "other_site", "An admin of one site sets up devices of that site only");
+
     internal sealed record EnrolledDevice(Guid DeviceId, Guid SiteId, string Kind, string Label, string Credential);
 
     /// <summary>Marks a matching unused, unexpired, site-bound enrolment as used and makes its device; null when none matches.</summary>
@@ -319,8 +331,14 @@ internal static class DeviceEndpoints
         return TypedResults.Json(new { deviceId = device.DeviceId, siteId = device.SiteId, kind = device.Kind, label = device.Label }, statusCode: status);
     }
 
-    private static async Task<IResult> EnrolTotpAsync(Guid id, RequestActor actor, SystemWork work, TimeProvider time, CancellationToken cancel)
+    private static async Task<IResult> EnrolTotpAsync(Guid id, RequestSession session, RequestActor actor, SystemWork work, TimeProvider time, CancellationToken cancel)
     {
+        // The key opens a central account, so an admin of one site cannot make one.
+        if (!session.IsCentralAdmin)
+        {
+            return Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Only the central admin makes authenticator keys");
+        }
+
         var now = time.GetUtcNow();
         var result = await work.RunAsync(async (sp, t) =>
         {

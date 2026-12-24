@@ -1,0 +1,445 @@
+<div class="page">
+  <div class="bar">
+    <div class="tabs" role="group" aria-label="What to set up">
+      @for (t of tabs; track t.id) {
+        <button type="button" class="tab" [attr.aria-pressed]="tab() === t.id" (click)="show(t.id)">
+          {{ t.label }}
+        </button>
+      }
+    </div>
+    @if (tab() !== 'hospitals' && data()) {
+      <label class="find">
+        <span class="sr-only">Find by name</span>
+        <input
+          class="input"
+          type="search"
+          placeholder="Find by name"
+          [value]="query()"
+          (input)="query.set(value($event))"
+        />
+      </label>
+      <label>
+        <span class="sr-only">Hospital</span>
+        <select class="input" (change)="place.set(value($event))">
+          <option value="" [selected]="!place()">Everywhere</option>
+          @if (tab() === 'people') {
+            <option value="central" [selected]="place() === 'central'">Study team</option>
+          }
+          @for (s of sites(); track s.id) {
+            <option [value]="s.id" [selected]="s.id === place()">{{ s.code }}</option>
+          }
+        </select>
+      </label>
+      <button type="button" class="btn btn-primary add" data-open="new" (click)="add()">
+        {{ tab() === 'people' ? 'Add a person' : 'Add a device' }}
+      </button>
+    }
+  </div>
+
+  @if (error(); as text) {
+    <div class="alert" data-tone="warning" role="alert">
+      <svg thIcon="alert"></svg>
+      <p>{{ text }}{{ data() ? ' What you see below may be old.' : '' }}</p>
+    </div>
+    @if (!data()) {
+      <button type="button" class="btn btn-outline retry" (click)="load()">Try again</button>
+    }
+  }
+  <div id="su-message" class="said" tabindex="-1" role="status">
+    @if (message(); as m) {
+      <div class="alert" [attr.data-tone]="m.tone">
+        <svg [thIcon]="m.tone === 'info' ? 'info' : 'alert'"></svg>
+        <p>{{ m.text }}</p>
+      </div>
+    }
+  </div>
+
+  @if (secret(); as s) {
+    <section id="su-secret" class="panel secret" tabindex="-1" aria-labelledby="su-secret-title">
+      <div>
+        <h3 id="su-secret-title">{{ s.title }}</h3>
+        <p class="value" data-secret>{{ s.value }}</p>
+        <p>{{ s.hint }}</p>
+        <p class="hint">TriageHub shows this once and does not keep it.</p>
+      </div>
+      <button type="button" class="btn btn-primary" (click)="closeSecret()">
+        I have it, close
+      </button>
+    </section>
+  }
+
+  @if (open() === 'new') {
+    <form class="panel form" aria-labelledby="su-form-title" (submit)="save($event)">
+      <h3 id="su-form-title" tabindex="-1">
+        {{ tab() === 'people' ? 'Add a person' : 'Add a device' }}
+      </h3>
+      @if (tab() === 'people') {
+        <label class="field">
+          <span>Name</span>
+          <input class="input" maxlength="80" [value]="name()" (input)="name.set(value($event))" />
+        </label>
+        <label class="field">
+          <span>User name</span>
+          <input
+            class="input"
+            maxlength="40"
+            autocapitalize="none"
+            autocomplete="off"
+            spellcheck="false"
+            [value]="userName()"
+            (input)="userName.set(value($event))"
+          />
+        </label>
+      } @else {
+        <label class="field">
+          <span>Kind</span>
+          <select class="input" (change)="kind.set($any(value($event)))">
+            @for (k of kinds; track k[0]) {
+              <option [value]="k[0]" [selected]="k[0] === kind()">{{ k[1] }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          <span>Name on lists</span>
+          <input class="input" maxlength="60" [value]="name()" (input)="name.set(value($event))" />
+        </label>
+      }
+      <ng-container [ngTemplateOutlet]="access" />
+      @if (tab() === 'devices' && isScreen(kind())) {
+        <label class="field">
+          <span>Code on the screen</span>
+          <input
+            class="input num"
+            inputmode="numeric"
+            maxlength="6"
+            [value]="code()"
+            (input)="code.set(value($event))"
+          />
+        </label>
+      }
+      <ng-container [ngTemplateOutlet]="send" />
+    </form>
+  }
+
+  @if (data(); as d) {
+    @switch (tab()) {
+      @case ('people') {
+        <section class="panel" aria-label="People">
+          <div class="scroll" tabindex="0" role="region" aria-label="List of people">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Hospital</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Last shift</th>
+                  <th scope="col">Can sign in</th>
+                  <th scope="col"><span class="sr-only">Change</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of people(); track p.id) {
+                  <tr [attr.data-row]="p.userName">
+                    <th scope="row">
+                      {{ p.displayName }}<span class="sub">{{ p.userName }}</span>
+                    </th>
+                    <td>{{ siteCode(p.siteId) }}</td>
+                    <td>
+                      @for (r of p.roles; track r) {
+                        <span class="role">{{ roleName(r) }}</span>
+                      } @empty {
+                        –
+                      }
+                    </td>
+                    <td class="num">
+                      {{ p.lastShiftAt ? (p.lastShiftAt | date: 'd MMM y' : '+0530') : 'Never' }}
+                    </td>
+                    <td>
+                      @if (trouble(p); as t) {
+                        <strong class="stop"><svg thIcon="alert"></svg>{{ t }}</strong>
+                      } @else {
+                        Yes
+                      }
+                    </td>
+                    <td>
+                      @if (p.self) {
+                        <span class="hint">You</span>
+                      } @else {
+                        <button
+                          type="button"
+                          class="btn quiet"
+                          [attr.data-open]="p.id"
+                          [attr.aria-label]="'Change ' + p.displayName"
+                          (click)="edit(p)"
+                        >
+                          Change
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                  @if (open() === p.id) {
+                    <tr class="edit">
+                      <td colspan="6">
+                        <form class="form" aria-labelledby="su-form-title" (submit)="save($event)">
+                          <h3 id="su-form-title" tabindex="-1">Access of {{ p.displayName }}</h3>
+                          <ng-container [ngTemplateOutlet]="access" />
+                          <ng-container [ngTemplateOutlet]="send" />
+                        </form>
+                        <div class="more">
+                          <button
+                            type="button"
+                            class="btn btn-outline"
+                            [attr.aria-disabled]="busy() || null"
+                            (click)="act('password', p)"
+                          >
+                            {{
+                              sure() === 'password' ? 'Yes, replace the password' : 'New password'
+                            }}
+                          </button>
+                          @if (!p.siteId) {
+                            <button
+                              type="button"
+                              class="btn btn-outline"
+                              [attr.aria-disabled]="busy() || null"
+                              (click)="act('key', p)"
+                            >
+                              {{
+                                sure() === 'key' ? 'Yes, replace the key' : 'New authenticator key'
+                              }}
+                            </button>
+                          }
+                          <button
+                            type="button"
+                            class="btn btn-outline"
+                            [attr.aria-disabled]="busy() || null"
+                            (click)="act('block', p)"
+                          >
+                            @if (sure() === 'block') {
+                              {{ p.isActive ? 'Yes, block and sign out' : 'Yes, unblock' }}
+                            } @else {
+                              {{ p.isActive ? 'Block' : 'Unblock' }}
+                            }
+                          </button>
+                          @if (sure()) {
+                            <span class="hint" role="status"
+                              >Press again to confirm. Open shifts of this person end.</span
+                            >
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                } @empty {
+                  <tr>
+                    <td colspan="6">Nobody matches.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+      @case ('devices') {
+        <section class="panel" aria-label="Devices">
+          <div class="scroll" tabindex="0" role="region" aria-label="List of devices">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Device</th>
+                  <th scope="col">Hospital</th>
+                  <th scope="col">Kind</th>
+                  <th scope="col">Last seen</th>
+                  <th scope="col">State</th>
+                  <th scope="col"><span class="sr-only">Change</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (v of devices(); track v.id) {
+                  <tr [attr.data-row]="v.label" [class.off]="v.revokedAt">
+                    <th scope="row">{{ v.label }}</th>
+                    <td>{{ siteCode(v.siteId) }}</td>
+                    <td>{{ kindName[v.kind] }}</td>
+                    <td class="num">
+                      {{
+                        v.lastSeenAt ? (v.lastSeenAt | date: 'd MMM y, HH:mm' : '+0530') : 'Never'
+                      }}
+                    </td>
+                    <td>
+                      {{
+                        v.revokedAt
+                          ? 'Revoked ' + (v.revokedAt | date: 'd MMM y' : '+0530')
+                          : 'Working'
+                      }}
+                    </td>
+                    <td>
+                      @if (!v.revokedAt) {
+                        @if (open() === v.id) {
+                          <span class="pair">
+                            <button
+                              type="button"
+                              class="btn btn-outline"
+                              [attr.aria-disabled]="busy() || null"
+                              (click)="revoke(v)"
+                            >
+                              Yes, revoke it now
+                            </button>
+                            <button type="button" class="btn quiet" (click)="close()">Keep</button>
+                          </span>
+                        } @else {
+                          <button
+                            type="button"
+                            class="btn quiet"
+                            [attr.data-open]="v.id"
+                            [attr.aria-label]="'Revoke ' + v.label + ' at ' + siteCode(v.siteId)"
+                            (click)="revoke(v)"
+                          >
+                            Revoke
+                          </button>
+                        }
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="6">No device matches.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+      @case ('hospitals') {
+        <section class="panel" aria-label="Hospitals">
+          <p class="hint note">
+            The seven codes and the trial plan are fixed. Switch dates change in Trial control.
+          </p>
+          <div class="scroll" tabindex="0" role="region" aria-label="List of hospitals">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Code</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">District</th>
+                  <th scope="col">People</th>
+                  <th scope="col">Working devices</th>
+                  <th scope="col"><span class="sr-only">Change</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of sites(); track s.id) {
+                  <tr [attr.data-row]="s.code">
+                    <th scope="row">{{ s.code }}</th>
+                    <td>{{ s.name }}</td>
+                    <td>{{ s.district ?? '–' }}</td>
+                    <td class="num">{{ peopleAt(s.id) }}</td>
+                    <td class="num">{{ devicesAt(s.id) }}</td>
+                    <td>
+                      <button
+                        type="button"
+                        class="btn quiet"
+                        [attr.data-open]="s.id"
+                        [attr.aria-label]="'Change ' + s.code"
+                        (click)="edit(s)"
+                      >
+                        Change
+                      </button>
+                    </td>
+                  </tr>
+                  @if (open() === s.id) {
+                    <tr class="edit">
+                      <td colspan="6">
+                        <form class="form" aria-labelledby="su-form-title" (submit)="save($event)">
+                          <h3 id="su-form-title" tabindex="-1">Change {{ s.code }}</h3>
+                          <label class="field">
+                            <span>Name</span>
+                            <input
+                              class="input"
+                              maxlength="80"
+                              [value]="name()"
+                              (input)="name.set(value($event))"
+                            />
+                          </label>
+                          <label class="field">
+                            <span>District (optional)</span>
+                            <input
+                              class="input"
+                              maxlength="80"
+                              [value]="district()"
+                              (input)="district.set(value($event))"
+                            />
+                          </label>
+                          <ng-container [ngTemplateOutlet]="send" />
+                        </form>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    }
+  } @else if (!error()) {
+    <p role="status">Loading the setup…</p>
+  }
+</div>
+
+<ng-template #access>
+  <label class="field">
+    <span>Hospital</span>
+    <select class="input" (change)="setWhere(value($event))">
+      <option value="" [selected]="!where()">Choose…</option>
+      @if (tab() === 'people') {
+        <option value="central" [selected]="where() === 'central'">
+          All hospitals (study team)
+        </option>
+      }
+      @for (s of sites(); track s.id) {
+        <option [value]="s.id" [selected]="s.id === where()">{{ s.code }} · {{ s.name }}</option>
+      }
+    </select>
+  </label>
+  @if (tab() === 'people' && where()) {
+    <fieldset class="wide">
+      <legend>Role</legend>
+      <div class="picks">
+        @for (r of where() === 'central' ? centralRoles : hospitalRoles; track r.role) {
+          <label class="pick">
+            <input type="checkbox" [checked]="roles().includes(r.role)" (change)="toggle(r.role)" />
+            {{ r.label }}
+          </label>
+        }
+      </div>
+    </fieldset>
+  }
+</ng-template>
+
+<ng-template #send>
+  <div class="send wide">
+    <span id="su-missing" class="hint">{{
+      missing() ??
+        (tab() === 'people' && open() !== 'new'
+          ? 'Saving ends the open shifts of this person.'
+          : '')
+    }}</span>
+    <button type="button" class="btn btn-outline" (click)="close()">Cancel</button>
+    <button
+      type="submit"
+      class="btn btn-primary"
+      aria-describedby="su-missing"
+      [attr.aria-disabled]="missing() || busy() ? 'true' : null"
+    >
+      {{
+        open() !== 'new'
+          ? 'Save'
+          : tab() === 'people'
+            ? 'Add and show the password'
+            : isScreen(kind())
+              ? 'Pair the screen'
+              : 'Show the code'
+      }}
+    </button>
+  </div>
+</ng-template>
