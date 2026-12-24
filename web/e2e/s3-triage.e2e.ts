@@ -374,6 +374,49 @@ test.describe('S3 triage', () => {
     ).toHaveAttribute('aria-checked', 'true');
   });
 
+  test('a half-filled form is never wiped by opening another patient', async ({ page }) => {
+    const api = await fakeApiFor(page, 'Nurse');
+    api.board = [deskItem('061'), deskItem('062')];
+    await signIn(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const row = (token: string) => page.getByTestId('retriage-row').filter({ hasText: token });
+    const pulse = page.getByLabel('Pulse (/min)', { exact: true });
+    const question = page.getByText('Readings for token 061 are not saved.');
+    const stay = page.getByRole('button', { name: 'Stay' });
+
+    // Nothing typed, nothing to lose: the next patient opens at once.
+    await row('062').click();
+    await row('061').click();
+    await expect(page.locator('#tf-title')).toContainText('061');
+    await pulse.fill('84');
+
+    await row('062').click();
+    await expect(question).toBeVisible();
+    await expect(stay).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(question).toBeHidden();
+    await expect(page.locator('#tf-title')).toBeFocused();
+    await expect(pulse).toHaveValue('84');
+
+    // By token too, and the token stays in its field.
+    await openToken(page, '062');
+    await expect(question).toBeVisible();
+    await expect(page.getByLabel('Slip token')).toHaveValue('062');
+    await stay.click();
+
+    // The patient who is open already: nothing changes, nothing is asked.
+    await row('061').click();
+    await expect(question).toBeHidden();
+    await expect(pulse).toHaveValue('84');
+
+    await row('062').click();
+    await page.getByRole('button', { name: 'Leave without saving' }).click();
+    await expect(row('061')).toBeFocused();
+    await row('062').click();
+    await expect(page.locator('#tf-title')).toContainText('062');
+    await expect(pulse).toHaveValue('');
+  });
+
   test('a double tap on "Yes" saves one triage', async ({ page }) => {
     const api = await fakeApiFor(page, 'Nurse');
     await signIn(page);

@@ -44,7 +44,7 @@
     <div class="alert leave" data-tone="warning" role="alert">
       <svg thIcon="alert"></svg>
       <p class="alert-title">Readings for token {{ p.token }} are not saved.</p>
-      <button type="button" class="btn btn-outline" (click)="leaving.set(false)">Stay</button>
+      <button id="tf-stay" type="button" class="btn btn-outline" (click)="stay()">Stay</button>
       <button type="button" class="btn btn-outline" (click)="closed.emit()">
         Leave without saving
       </button>

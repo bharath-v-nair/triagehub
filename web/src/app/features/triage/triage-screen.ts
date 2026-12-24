@@ -9,6 +9,7 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { liveQuery } from 'dexie';
 import { firstValueFrom } from 'rxjs';
@@ -67,6 +68,7 @@ export class TriageScreen {
   protected readonly ruleVersion = signal<Record<string, unknown> | null>(null);
   protected readonly ruleState = signal<RuleState>('loading');
   protected readonly patient = signal<TriagePatient | null>(null);
+  protected readonly form = viewChild(TriageForm);
   protected readonly token = signal('');
   protected readonly savedFor = signal<{
     token: string;
@@ -201,13 +203,14 @@ export class TriageScreen {
     const token = this.token().trim().toUpperCase();
     if (!token) return;
     const row = this.rows().find((r) => r.token.toUpperCase() === token);
+    let opened: boolean;
     if (row) {
-      this.openRow(row);
+      opened = this.openRow(row);
     } else {
       const arrival = (await this.#db.arrivals.toArray()).find(
         (a) => String(a['token'] ?? '').toUpperCase() === token,
       );
-      this.#open({
+      opened = this.#open({
         arrivalId: arrival?.arrivalId ?? uuidv7(),
         token,
         stub: !arrival,
@@ -215,13 +218,13 @@ export class TriageScreen {
         name: typeof arrival?.['patientLabel'] === 'string' ? arrival['patientLabel'] : '',
       });
     }
-    this.token.set('');
+    if (opened) this.token.set('');
   }
 
-  protected openRow(r: NurseRow): void {
+  protected openRow(r: NurseRow): boolean {
     const known = this.#latestLocal(r.arrivalId)?.identity;
     const sex = (['male', 'female', 'other', 'unknown'] as const).find((s) => s === r.sex);
-    this.#open({
+    return this.#open({
       arrivalId: r.arrivalId,
       token: r.token,
       stub: r.stub,
@@ -242,9 +245,14 @@ export class TriageScreen {
       .sort((a, b) => b.performedAt.localeCompare(a.performedAt))[0];
   }
 
-  #open(p: TriagePatient): void {
+  /** False when the form on screen holds readings that are not saved: it stays, and asks. */
+  #open(p: TriagePatient): boolean {
+    const now = this.patient();
+    const same = now?.arrivalId === p.arrivalId || (now?.stub && p.stub && now.token === p.token);
+    if (this.form()?.mayLeave(!same) === false) return !!same;
     this.savedFor.set(null);
     this.patient.set(p);
+    return true;
   }
 
   /** Back from the form (portrait): the list again, with focus on the patient's row, so the place is not lost. */

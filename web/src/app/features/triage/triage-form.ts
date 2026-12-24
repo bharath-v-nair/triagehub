@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -221,6 +223,7 @@ export class TriageForm {
   readonly #session = inject(SessionService);
   readonly #live = inject(LiveConnection);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
+  readonly #injector = inject(Injector);
   readonly patient = input.required<TriagePatient>();
   readonly ruleVersion = input<Record<string, unknown> | null>(null);
   /** The site's default temperature unit (ADR 0019 §9), pre-selected on every new entry. */
@@ -419,14 +422,36 @@ export class TriageForm {
   }
 
   protected back(): void {
-    if (this.dirty() && !this.leaving()) this.leaving.set(true);
+    if (this.dirty() && !this.leaving()) this.#ask();
     else this.closed.emit();
   }
 
-  /** For the screen, before it opens another patient here: true when nothing would be lost, else the form asks. */
-  mayLeave(): boolean {
-    this.leaving.set(this.dirty());
+  /** For the screen, before it opens another patient here: true when nothing would be lost, else the form asks (or just stays, without `ask`). */
+  mayLeave(ask = true): boolean {
+    if (this.dirty() && ask) this.#ask();
+    else this.leaving.set(false);
     return !this.dirty();
+  }
+
+  protected stay(): void {
+    this.leaving.set(false);
+    this.#focus('#tf-title');
+  }
+
+  /** The question gets the focus on its safe answer, so Enter keeps the readings. */
+  #ask(): void {
+    this.leaving.set(true);
+    this.#focus('#tf-stay');
+  }
+
+  #focus(selector: string): void {
+    afterNextRender(
+      () =>
+        this.#host.nativeElement
+          .querySelector<HTMLElement>(selector)
+          ?.focus({ preventScroll: selector === '#tf-title' }),
+      { injector: this.#injector },
+    );
   }
 
   protected value(e: Event): string {
