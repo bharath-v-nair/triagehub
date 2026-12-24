@@ -21,8 +21,9 @@ A triage nurse measures with both hands and types afterwards. Saying "pulse nine
    - the words stand in the transcript;
    - the digits are the digits of those words. Code reads digits, English number words the way staff say them ("one twenty", "nine eight") and Malayalam number words;
    - a reader in code finds by itself which number stands beside which sign. When it reads a sign, the model must agree with it. A sign that code does not know by name can pass, marked for the nurse, only if no other sign has claimed that number;
-   - "pulse 98, no, 89": the last one counts. The same sign said twice without such a word is refused;
-   - doubt is refused: "was", "yesterday", "around", "or", "above", "not";
+   - "pulse 98, no, 89": the last one counts. The same sign said twice without such a word is refused, and so is a correction without a clear new number;
+   - **only known, harmless words may stand beside a value** ("is", "patient", "on room air"). Any other word in the same clause refuses it, so "pulse nearly 98", "BP left arm 150/90" and "sugar patient on metformin 500" give nothing. Doubt that comes after a comma ("pulse 120, that was yesterday") and a second number refuse it too;
+   - a sentence that names another person ("mother's BP") gives no value;
    - range and unit: a pulse with "percent" or a sugar in mmol is refused. A temperature is °F or °C by its range, and a unit that was said must agree. Nothing is converted without the nurse seeing it (ADR 0019 §9);
    - a blood pressure is two numbers, the upper above the lower, or nothing;
    - AVPU only from fixed phrases ("alert", "responds to pain"). "Drowsy" is a judgement, so the nurse chooses;
@@ -30,6 +31,8 @@ A triage nurse measures with both hands and types afterwards. Saying "pulse nine
 5. **A refused or missing value stays empty, with the reason.** It never becomes a normal value or a zero.
 6. **The nurse confirms each value**, one by one, beside the words it came from. Only then does it go into the form. The form's own checks and its Save step are unchanged, and the rules engine alone gives the zone.
 7. **AI off, slow or over budget: the nurse types.** The form never waits for voice entry.
+
+The first version listed the dangerous words ("was", "around", "or"). A review got more than 60 wrong values past it, for example "pulse 120 last night". Such a list is never complete. So the rule was turned round: the code lists the words that are allowed. ADR 0044 learned the same for the lines of the shift handover.
 
 ## Considered options
 | Option | Why not |

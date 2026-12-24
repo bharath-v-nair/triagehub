@@ -59,9 +59,9 @@ internal static class VitalsCheck
     private static (CheckedVital Vital, int At) One(string transcript, VitalsRead read, HeardVital heard)
     {
         (CheckedVital, int) Refuse(string problem) => (new CheckedVital(heard.Sign, null, null, null, null, problem), -1);
-        if (read.TalksToProgram)
+        if (read.Problem is { } all)
         {
-            return Refuse(VitalProblems.TalksToProgram);
+            return Refuse(all);
         }
 
         var words = heard.Heard.Trim();
@@ -82,6 +82,12 @@ internal static class VitalsCheck
             }
 
             return false;
+        }
+
+        // "BP 120/80, no, diastolic 90": the whole and a part of it were both said. Which one is right?
+        if (heard.Sign is "systolicBp" or "diastolicBp" && read.Signs.ContainsKey(VitalWords.BloodPressure) && (read.Signs.ContainsKey("systolicBp") || read.Signs.ContainsKey("diastolicBp")))
+        {
+            return Refuse(VitalProblems.SaidTwice);
         }
 
         var part = heard.Sign is "systolicBp" or "diastolicBp" && read.Signs.ContainsKey(VitalWords.BloodPressure) ? VitalWords.BloodPressure : heard.Sign;

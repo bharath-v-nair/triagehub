@@ -36,7 +36,7 @@ internal static partial class SpokenNumbers
 
     public static List<Spoken> Read(string transcript)
     {
-        var tokens = Token().Matches(transcript).Select(m => new Spoken(m.Index, m.Index + m.Length, Same(m.Value))).ToList();
+        var tokens = Token().Matches(transcript).Select(m => new Spoken(m.Index, m.Index + m.Length, Same(m.Value))).Where(t => t.Text.Length > 0).ToList();
         var result = new List<Spoken>();
         for (var i = 0; i < tokens.Count;)
         {
@@ -64,8 +64,8 @@ internal static partial class SpokenNumbers
     }
 
     /// <summary>Lower case, one form for each letter, no invisible joiners.</summary>
-    public static string Same(string text) => text.Normalize(NormalizationForm.FormC).ToLowerInvariant()
-        .Replace("ന്\u200d", "ൻ", StringComparison.Ordinal).Replace("ര്\u200d", "ർ", StringComparison.Ordinal)
+    public static string Same(string text) => char.IsSurrogate(text[0]) ? text : text.Normalize(NormalizationForm.FormC).ToLowerInvariant()
+        .Replace('\u2019', '\'').Replace("ന്\u200d", "ൻ", StringComparison.Ordinal).Replace("ര്\u200d", "ർ", StringComparison.Ordinal)
         .Replace("ല്\u200d", "ൽ", StringComparison.Ordinal).Replace("ള്\u200d", "ൾ", StringComparison.Ordinal)
         .Replace("ണ്\u200d", "ൺ", StringComparison.Ordinal).Replace("\u200d", "", StringComparison.Ordinal).Replace("\u200c", "", StringComparison.Ordinal);
 
@@ -208,6 +208,6 @@ internal static partial class SpokenNumbers
             : [stem + "യ" + signs[at] + next[1..], stem[..^1] + signs[at] + next[1..], stem + next];
     }
 
-    [GeneratedRegex(@"\d+(?:\.\d+)?|\p{L}[\p{L}\p{M}\d\u200c\u200d']*|\S")]
+    [GeneratedRegex(@"\d+(?:\.\d+)?|\p{L}[\p{L}\p{M}\d\u200c\u200d'\u2019]*|[\uD800-\uDBFF][\uDC00-\uDFFF]|\S")]
     private static partial Regex Token();
 }
