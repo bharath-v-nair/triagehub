@@ -92,7 +92,9 @@ public sealed class HandoverMcpTests(SessionEnvironment env) : IClassFixture<Ses
         var doctor = await SignedInAsync(api, "Doctor", SessionEnvironment.Site1);
         Assert.Equal(HttpStatusCode.Created, (await TriageTests.PostAsync(doctor, $"/api/v1/arrivals/{arrival}/assessments", new
         {
-            performedAt = env.Clock.Now, kind = "medical", provisionalDiagnosis = "Pneumonia",
+            performedAt = env.Clock.Now,
+            kind = "medical",
+            provisionalDiagnosis = "Pneumonia",
             findings = new { rs = new { text = $"{name} has crepitations,\nson Rajeshkumar and Sarojini informed on 98470 55555, token 888, QX-77, platelets 888. Call 9847012345" } },
         })).StatusCode);
         var token = await TokenAsync(nurse, All);
