@@ -27,6 +27,9 @@ const SEX: Record<Sex, string> = {
       aria-labelledby="cp-title"
       aria-describedby="cp-desc"
     >
+      @if (practice()) {
+        <p class="cp-practice">Practice: this is not a real patient.</p>
+      }
       <h2 id="cp-title">Confirm patient before saving</h2>
       <p id="cp-desc" class="hint">
         Ask the patient's name and age, and match the token on their slip or wristband.
@@ -57,6 +60,9 @@ const SEX: Record<Sex, string> = {
       @if (triagedBy()) {
         <p class="cp-by">{{ triagedBy() }}</p>
       }
+      @if (error(); as why) {
+        <p class="field-error" role="alert">{{ why }}</p>
+      }
       <div class="cp-actions">
         <button
           type="button"
@@ -72,7 +78,7 @@ const SEX: Record<Sex, string> = {
           [disabled]="busy()"
           (click)="yes.emit()"
         >
-          Yes, save triage · {{ word(zone()) }}
+          {{ practice() ? 'Yes, check my answer' : 'Yes, save triage' }} · {{ word(zone()) }}
         </button>
       </div>
     </div>
@@ -93,6 +99,10 @@ export class TriageConfirm {
   /** "Triaged by Dr Anil K" / "Triaged by Nurse Asha R". */
   readonly triagedBy = input('');
   readonly busy = input(false);
+  /** Why the save did not work. Shown here: the form behind this step is dimmed and inert. */
+  readonly error = input<string | null>(null);
+  /** Training mode (ADR 0043): this step covers the screen's practice band, so it says it itself. */
+  readonly practice = input(false);
   readonly yes = output<void>();
   readonly no = output<void>();
   protected readonly word = zoneWord;

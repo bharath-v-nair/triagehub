@@ -225,6 +225,8 @@ export class TriageForm {
   readonly ruleVersion = input<Record<string, unknown> | null>(null);
   /** The site's default temperature unit (ADR 0019 §9), pre-selected on every new entry. */
   readonly unit = input<TempUnit>('F');
+  /** Training mode (ADR 0043): the confirm step says that the patient is not real. */
+  readonly practice = input(false);
   readonly saved = output<TriageSaved>();
   /** "Back to list" (portrait, one pane at a time): the screen shows the list again; nothing is saved. */
   readonly closed = output<void>();
@@ -419,6 +421,12 @@ export class TriageForm {
   protected back(): void {
     if (this.dirty() && !this.leaving()) this.leaving.set(true);
     else this.closed.emit();
+  }
+
+  /** For the screen, before it opens another patient here: true when nothing would be lost, else the form asks. */
+  mayLeave(): boolean {
+    this.leaving.set(this.dirty());
+    return !this.dirty();
   }
 
   protected value(e: Event): string {
