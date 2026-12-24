@@ -16,7 +16,7 @@
 }
 
 @if (work(); as w) {
-  <div class="head">
+  <div class="head work">
     <h2 id="ps-work" tabindex="-1">
       @switch (w.kind) {
         @case ('new') {
@@ -33,13 +33,17 @@
     @if (w.kind === 'second') {
       <p class="hint">Key what the paper says. You do not see the first entry.</p>
     } @else if (w.kind === 'settle') {
-      <p class="hint">Take the paper. Only the fields that differ can change.</p>
+      <p class="hint">
+        Take the paper. Answer each field that differs. If both entries are wrong, type below what
+        the paper says.
+      </p>
     }
   </div>
   <th-paper-form
     [start]="start()"
-    [period]="list()?.period ?? null"
-    [open]="readings()?.fields ?? null"
+    [period]="w.kind === 'new' ? (list()?.period ?? null) : null"
+    [open]="readings()?.open ?? null"
+    [base]="readings()?.second?.values ?? null"
     [busy]="busy()"
     [action]="
       w.kind === 'new' ? 'Save, next form' : w.kind === 'second' ? 'Save second entry' : 'Settle'
@@ -56,9 +60,9 @@
           maxlength="20"
           autocapitalize="characters"
           [value]="formNo()"
-          (input)="formNo.set(value($event))"
+          (input)="formNo.set(value($event)); problem.set(null)"
         />
-        <span class="hint">Written on the paper. It leads back to the form.</span>
+        <span class="hint">Written on the paper.</span>
       </label>
     }
     @if (readings(); as r) {
@@ -72,39 +76,69 @@
               <th scope="col">Field</th>
               <th scope="col">First entry, {{ r.first.enteredBy }}</th>
               <th scope="col">Second entry, {{ r.second.enteredBy }}</th>
+              <th scope="col">Neither</th>
             </tr>
           </thead>
           <tbody>
-            @for (field of r.fields; track field) {
+            @for (field of r.asked; track field) {
               <tr>
                 <th scope="row">{{ fieldLabel(field) }}</th>
                 @for (entry of [r.first, r.second]; track entry.kind) {
                   <td>
-                    <span>{{ reading(field, entry.values) }}</span>
+                    @let chosen = used(field, entry.values);
+                    <span>{{ reading(field, entry.values, other(entry, r).values) }}</span>
                     <button
                       type="button"
                       class="btn btn-outline"
-                      [attr.aria-pressed]="used(field, entry.values)"
-                      [attr.aria-label]="'Use this: ' + entry.kind + ' entry, ' + fieldLabel(field)"
+                      [class.chosen]="chosen"
+                      [attr.aria-label]="
+                        (chosen ? 'Chosen: ' : 'Use this: ') +
+                        entry.kind +
+                        ' entry, ' +
+                        fieldLabel(field)
+                      "
                       (click)="use(field, entry.values)"
                     >
-                      Use this
+                      @if (chosen) {
+                        <svg thIcon="check"></svg> Chosen
+                      } @else {
+                        Use this
+                      }
                     </button>
                   </td>
                 }
+                <td>
+                  @if (canBeBlank(field, r.first.values, r.second.values)) {
+                    <button
+                      type="button"
+                      class="btn btn-outline"
+                      [class.chosen]="used(field, empty)"
+                      [attr.aria-label]="'Blank on the paper: ' + fieldLabel(field)"
+                      (click)="use(field, empty)"
+                    >
+                      @if (used(field, empty)) {
+                        <svg thIcon="check"></svg>
+                      }
+                      Blank on the paper
+                    </button>
+                  }
+                </td>
               </tr>
             }
           </tbody>
         </table>
         <label class="number why">
           <b>Why did they differ?</b>
-          <select id="pf-reason" class="input" (change)="reason.set($any(value($event)))">
+          <select
+            id="pf-reason"
+            class="input"
+            (change)="reason.set($any(value($event))); problem.set(null)"
+          >
             <option value="">Choose…</option>
             @for (o of reasons; track o[0]) {
               <option [value]="o[0]" [selected]="reason() === o[0]">{{ o[1] }}</option>
             }
           </select>
-          <span class="hint">If both are wrong, type below what the paper says.</span>
         </label>
       </section>
     }
@@ -114,7 +148,6 @@
     <div>
       @if (l.period; as p) {
         <h2>Forms of {{ dayText(p.from) }} to {{ dayText(p.to) }}</h2>
-        <p>This hospital worked on paper in this time. Key in each form as it is written.</p>
       } @else {
         <h2>No paper period</h2>
         <p>This hospital has no paper period in the study plan, so there is nothing to key in.</p>
@@ -166,7 +199,6 @@
               <th scope="col">Form</th>
               <th scope="col">Date on the form</th>
               <th scope="col">Zone on the form</th>
-              <th scope="col">Zone by the rules</th>
               <th scope="col">First entry</th>
               <th scope="col">State</th>
             </tr>
@@ -176,7 +208,7 @@
               <tr>
                 <th scope="row" class="num">{{ f.formNo }}</th>
                 @if (f.status === 'waiting') {
-                  <td colspan="3" class="hint">Hidden until the second entry</td>
+                  <td colspan="2" class="hint">Hidden until the second entry</td>
                 } @else {
                   <td class="num">
                     {{ dayText(f.day!) }}
@@ -185,13 +217,15 @@
                     }
                   </td>
                   <td>
-                    @if (f.zone) {
+                    @if (f.status === 'differs') {
+                      <!-- The person who settles reads the paper, not a zone from one of the two entries. -->
+                      <span class="hint">Shown when settled</span>
+                    } @else if (f.zone) {
                       <th-zone-chip [zone]="f.zone" />
                     } @else {
                       Blank
                     }
                   </td>
-                  <td>{{ f.ruleZone ? zoneWord(f.ruleZone) : '–' }}</td>
                 }
                 <td>
                   {{ f.enteredBy }}<br /><span class="hint num">{{ dayTime(f.enteredAt) }}</span>
@@ -228,12 +262,19 @@
           </tbody>
         </table>
       </div>
+      @if (more()) {
+        <p class="more hint">
+          The newest {{ l.forms.length }} are shown. Find an older form by its number.
+        </p>
+      }
     } @else {
       <p class="empty">
-        {{ shown() || search().trim() ? 'No form like this.' : 'No form keyed in yet.' }}
+        {{ none() }}
       </p>
     }
   </section>
-} @else if (!problem()) {
+} @else if (problem()) {
+  <div><button type="button" class="btn btn-outline" (click)="again()">Try again</button></div>
+} @else {
   <p class="hint">Loading…</p>
 }

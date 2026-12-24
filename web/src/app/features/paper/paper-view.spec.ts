@@ -2,13 +2,18 @@ import { label } from '../../core/labels';
 import { ITEMS } from './form-items';
 import {
   type PaperValues,
+  type Draft,
   blank,
+  daysFor,
   findItems,
   problemOf,
   reading,
+  settled,
   take,
+  timeOf,
   toDraft,
   toValues,
+  written,
 } from './paper-view';
 
 const paper: PaperValues = {
@@ -58,14 +63,78 @@ describe('the paper form', () => {
   });
 
   it('stops only for a missing date and for letters in a number', () => {
-    expect(problemOf(blank())).toContain('date');
-    expect(problemOf({ ...blank('2026-08-03'), text: { spo2: '9o' } })).toContain('number');
+    const day = '2026-08-03';
+    expect(problemOf(blank())?.field).toBe('day');
+    const wrong = (change: Partial<Draft>) => problemOf({ ...blank(day), ...change });
+    expect(wrong({ text: { spo2: '9o' } })).toMatchObject({ field: 'spo2' });
+    expect(wrong({ text: { grbsMgDl: '110.5' } })?.text).toContain('whole number');
+    expect(wrong({ age: '1,1' })?.field).toBe('ageMonths');
+    expect(wrong({ age: '1,5' })).toBeNull();
+    expect(toValues({ ...blank(day), age: '1,5' }).ageMonths).toBe(18);
+    expect(wrong({ clocks: { examinedAt: { time: '25:10', plus: 0 } } })?.field).toBe('examinedAt');
+    const period = { from: '2026-07-01', to: '2026-08-02' };
+    expect(problemOf(blank(day), period)?.text).toBe(
+      'Date: the paper period is 1 Jul 2026 to 2 Aug 2026.',
+    );
     expect(
       problemOf({ ...blank('2026-08-03'), text: { spo2: '9', temperatureC: '37,2' } }),
     ).toBeNull();
     expect(toValues({ ...blank('2026-08-03'), text: { temperatureC: '37,2' } }).temperatureC).toBe(
       37.2,
     );
+  });
+
+  it('takes a temperature in the unit of the paper and never guesses it', () => {
+    const at = (text: string, fahrenheit: boolean) => ({
+      ...blank('2026-08-03'),
+      text: { temperatureC: text },
+      fahrenheit,
+    });
+    expect(problemOf(at('98.6', false))?.text).toContain('Check the unit');
+    expect(problemOf(at('37', true))?.text).toContain('Check the unit');
+    expect(toValues(at('98.6', true)).temperatureC).toBe(37);
+    expect(toValues(at('101', true)).temperatureC).toBe(38.33);
+  });
+
+  it('reads a time typed in a hurry, on the 24-hour clock only', () => {
+    expect(['1405', '14:05', '14.05', '905'].map(timeOf)).toEqual([
+      '14:05',
+      '14:05',
+      '14:05',
+      '09:05',
+    ]);
+    expect(['24:00', '1260', '2 pm', '14'].map(timeOf)).toEqual([null, null, null, null]);
+  });
+
+  it('keeps the moment of a time that did not differ, when the date is corrected', () => {
+    // First entry: 3 Aug, seen at 00:30 the next day. Second: 4 Aug, 00:30 the same day. Only the date differs.
+    const second = { day: '2026-08-04', examinedAt: '2026-08-03T19:00:00Z', spo2: 98 };
+    const draft = take(toDraft(second), 'day', { day: '2026-08-03' });
+    expect(settled(second, draft, ['day'])).toEqual({ ...second, day: '2026-08-03' });
+  });
+
+  it('settles an open field as answered, also as blank, before the date is there', () => {
+    const second = { day: '2026-08-04', examinedAt: '2026-08-03T19:00:00Z', spo2: 98 };
+    const draft = { ...toDraft(second), day: '', text: {} };
+    expect(() => toValues(draft)).not.toThrow();
+    expect(settled(second, { ...draft, day: '2026-08-04' }, ['day', 'spo2'])).toEqual({
+      ...second,
+      spo2: null,
+    });
+    expect(written(draft, 'spo2')).toBe('');
+    expect(written(draft, 'examinedAt')).toBe('00:30 0');
+  });
+
+  it('shows of two lists of boxes only what differs', () => {
+    const [a, b] = [{ day: '2026-08-03', ticked: ['headache'] }, paper];
+    expect(reading('ticked', a, b)).toBe('Nothing more. Same in both: 1.');
+    expect(reading('ticked', b, a)).toBe('Only here: Fever. Same in both: 1.');
+  });
+
+  it('offers the days that the server accepts, and the one that is there', () => {
+    expect(daysFor('arrivedAt', 0)).toEqual([0]);
+    expect(daysFor('examinedAt', -1)).toEqual([-1, 0, 1]);
+    expect(daysFor('dispositionAt', 0)).toHaveLength(31);
   });
 
   it('finds a box by any of its words, the first word first', () => {

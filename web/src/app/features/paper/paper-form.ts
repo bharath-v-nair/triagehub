@@ -12,7 +12,8 @@ import {
 } from '@angular/core';
 import { label } from '../../core/labels';
 import { Icon } from '../../ui/icon';
-import { ZoneChip } from '../../ui/zone-chip';
+import { ZoneChip, zoneWord } from '../../ui/zone-chip';
+import { keepFocus } from '../research/focus';
 import { BANDS, ITEMS } from './form-items';
 import {
   CHOICES,
@@ -22,11 +23,22 @@ import {
   NUMBERS,
   type PaperValues,
   blank,
+  daysFor,
   findItems,
   plusText,
   problemOf,
+  settled,
+  toDraft,
   toValues,
 } from './paper-view';
+
+const SHOWN = 6;
+/** Where each box stands on the paper, for boxes with nearly the same words. */
+const PLACE = new Map(
+  BANDS.flatMap((b) =>
+    b.groups.flatMap((g) => g.items.map((i) => [i, `${zoneWord(b.zone)}, ${g.title}`] as const)),
+  ),
+);
 
 /**
  * The G.O. form, in the order of the paper, for a person who types with one eye on the pile: every field by keyboard, and a
@@ -42,10 +54,14 @@ import {
 export class PaperForm {
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
+  readonly #focus = keepFocus();
+
   readonly start = input<Draft>(blank());
   readonly period = input<{ from: string; to: string } | null>(null);
   /** The fields that may change; null opens them all. */
   readonly open = input<readonly string[] | null>(null);
+  /** While settling: the second entry, which the closed fields show and keep. */
+  readonly base = input<PaperValues | null>(null);
   readonly busy = input(false);
   readonly action = input('Save form');
   readonly saved = output<PaperValues>();
@@ -55,13 +71,20 @@ export class PaperForm {
   protected readonly numbers = NUMBERS;
   protected readonly label = label;
   protected readonly plusText = plusText;
-  protected readonly days = [0, 1, 2, 3];
+  protected readonly daysFor = daysFor;
 
   readonly draft = linkedSignal(() => this.start());
-  protected readonly typed = signal('');
+  protected readonly typed = linkedSignal(() => (this.start(), ''));
   protected readonly told = signal('');
   protected readonly problem = signal<string | null>(null);
-  protected readonly found = computed(() => findItems(ITEMS, this.typed()).slice(0, 6));
+  readonly #found = computed(() => findItems(ITEMS, this.typed()));
+  protected readonly found = computed(() => this.#found().slice(0, SHOWN));
+  protected readonly more = computed(() => this.#found().length - this.found().length);
+  /** The box that Enter ticks: the best one first, another one by the arrow keys. */
+  protected readonly at = linkedSignal(() => (this.typed(), 0));
+  protected readonly place = PLACE;
+  protected readonly ticked = computed(() => ITEMS.filter((i) => this.draft().ticked.has(i)));
+  protected readonly leaving = linkedSignal(() => (this.start(), false));
 
   protected locked(field: string): boolean {
     const open = this.open();
@@ -77,7 +100,13 @@ export class PaperForm {
   }
 
   protected clockOf(field: Field): Clock {
-    return this.draft().clocks[field] ?? { time: '', plus: 0 };
+    const [base, draft] = [this.base(), this.draft()];
+    // A closed time is one moment: it is shown against the date as it is answered now.
+    const clocks =
+      base && this.locked(field)
+        ? toDraft({ ...base, day: draft.day || base.day }).clocks
+        : draft.clocks;
+    return clocks[field] ?? { time: '', plus: 0 };
   }
 
   protected value(e: Event): string {
@@ -107,26 +136,68 @@ export class PaperForm {
     this.told.set(`${label(item)}: ${on ? 'ticked' : 'not ticked'}`);
   }
 
-  /** Enter in the search ticks the first box found, and the next one can be typed at once. It never sends the form. */
+  protected move(e: Event, by: number): void {
+    e.preventDefault();
+    const to = this.at() + by;
+    if (to < 0 || to >= this.found().length) return;
+    this.at.set(to);
+    this.told.set(label(this.found()[to]));
+  }
+
+  /** Enter goes to the next field, as Tab does: a form is stored for good, so it is sent only by its button or Ctrl+Enter. */
+  protected key(e: KeyboardEvent): void {
+    if (e.key !== 'Enter' || e.defaultPrevented) return;
+    if (e.ctrlKey || e.metaKey) return this.submit(e);
+    const from = e.target as HTMLElement;
+    if (!from.matches('input, select')) return;
+    e.preventDefault();
+    const fields = [
+      ...this.#host.querySelectorAll<HTMLElement>(
+        'input:not(:disabled, [tabindex="-1"]), select:not(:disabled), button:not(:disabled)',
+      ),
+    ];
+    fields[fields.indexOf(from) + 1]?.focus();
+  }
+
+  protected stay(): void {
+    this.leaving.set(false);
+    this.#focus.to('#pf-save');
+  }
+
+  protected cancel(): void {
+    if (this.draft() === this.start() && !this.typed()) this.cancelled.emit();
+    else this.leaving.set(true);
+  }
+
+  /** Enter in the search ticks the box found, and the next one can be typed at once. */
   protected tickFound(e: Event): void {
     e.preventDefault();
-    const first = this.found()[0];
+    const first = this.found()[this.at()];
     if (!first) return;
-    this.toggle(first);
+    if (this.draft().ticked.has(first)) this.told.set(`${label(first)}: already ticked`);
+    else this.toggle(first);
     this.typed.set('');
+    // At once, not with the next paint: a fast typist's next letter must not join the old word.
+    (e.target as HTMLInputElement).value = '';
   }
 
   protected submit(e: Event): void {
     e.preventDefault();
     if (this.busy()) return;
-    const problem = problemOf(this.draft());
-    this.problem.set(problem);
-    if (problem) {
-      this.#host
-        .querySelector<HTMLElement>(this.draft().day ? '.numbers input' : '#pf-day')
-        ?.focus();
+    const left = this.typed().trim();
+    const problem = problemOf(this.draft(), this.period());
+    this.problem.set(
+      problem?.text ??
+        (left
+          ? `Find a box still has “${left}”. Press Enter there to tick it, or clear it.`
+          : null),
+    );
+    if (problem || left) {
+      const at = problem ? `[data-field="${problem.field}"]` : '#pf-find';
+      this.#host.querySelector<HTMLElement>(at)?.focus();
       return;
     }
-    this.saved.emit(toValues(this.draft()));
+    const [base, open] = [this.base(), this.open()];
+    this.saved.emit(base && open ? settled(base, this.draft(), open) : toValues(this.draft()));
   }
 }

@@ -23,7 +23,7 @@ p {
   padding-top: 16px;
   border-top: 1px solid var(--border);
 }
-.field > span:first-child {
+.field > :is(span, label):first-child {
   display: block;
   margin-bottom: 4px;
   font-weight: 600;
@@ -74,7 +74,7 @@ p {
   margin: -16px -16px 0;
   padding: 16px;
   border-bottom: 1px solid var(--border);
-  border-radius: inherit;
+  border-radius: var(--radius) var(--radius) 0 0;
   background: var(--card);
 }
 .find {
@@ -86,15 +86,44 @@ p {
   width: 100%;
 }
 #pf-found {
+  display: grid;
+}
+#pf-found p {
+  padding: 2px 8px;
+}
+#pf-found small {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+#pf-found .first {
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 700;
+}
+#pf-found .first small {
+  color: inherit;
+}
+.chosen {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 16px;
-  min-height: 1.5rem;
+  gap: 0 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
 }
-.first {
-  font-weight: 700;
-  color: var(--foreground);
-  text-decoration: underline;
+.chosen li {
+  display: flex;
+  align-items: center;
+}
+/* While differences are settled, only the open fields look like fields. */
+.input:disabled {
+  border-color: transparent;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  opacity: 1;
 }
 .count {
   font-weight: 600;
@@ -136,7 +165,7 @@ legend {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 12px 0 24px;
+  padding: 8px 0 24px;
   border-top: 1px solid var(--border);
   background: var(--background);
 }
@@ -155,4 +184,7 @@ legend {
   .band {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+.foot .kbd {
+  font-size: 0.875rem;
 }

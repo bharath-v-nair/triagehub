@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { type Page, expect, test } from '@playwright/test';
+import { ITEMS } from '../src/app/features/paper/form-items';
 import { FakeApi, FakeHub, sessionFor, signIn } from './fake-api';
 import { smallText } from './text-size';
 
@@ -116,26 +119,36 @@ test('a form with the same content is saved only when a person says it is anothe
   page,
 }) => {
   const api = await open(page);
-  api.answers.set('POST /paper/forms', () => ({
+  const same = () => ({
     status: 409,
     body: {
       code: 'same_content',
       title: 'Form MCH-101 says exactly the same. Check that this is another patient.',
       status: 409,
     },
-  }));
+  });
+  api.answers.set('POST /paper/forms', same);
   await page.getByRole('button', { name: 'Key in a form' }).click();
   await page.getByLabel(/^Form number/).fill('5');
   await page.getByLabel('Date', { exact: true }).fill('2026-08-03');
   await page.getByRole('button', { name: 'Save, next form' }).click();
   await expect(page.getByRole('alert')).toContainText('says exactly the same');
-  api.answers.set('POST /paper/forms', () => ({
-    status: 201,
-    body: { id: id(9), status: 'entered' },
-  }));
-  await page.getByRole('button', { name: 'It is another patient: save' }).click();
+  const saved = () => ({ status: 201, body: { id: id(9), status: 'entered' } });
+  // A change after the warning is checked again: the old values can no longer be sent.
+  const other = page.getByRole('button', { name: 'It is another patient: save' });
+  await page.getByLabel(/^SpO₂/).fill('89');
+  await expect(other).toHaveCount(0);
+  api.answers.set('POST /paper/forms', same);
+  await page.getByRole('button', { name: 'Save, next form' }).click();
+  await expect(other).toBeVisible();
+  api.answers.set('POST /paper/forms', saved);
+  await other.click();
   await expect(page.getByText('Form 5 saved.')).toBeVisible();
-  expect(api.sent('POST', '/paper/forms').at(-1)!.body).toMatchObject({ otherPatient: true });
+  expect(api.sent('POST', '/paper/forms').at(-1)!.body).toEqual({
+    formNo: '5',
+    otherPatient: true,
+    values: { day: '2026-08-03', spo2: 89 },
+  });
 });
 
 test('a waiting form shows nothing of the first entry, and only another person gets the button', async ({
@@ -154,6 +167,10 @@ test('a waiting form shows nothing of the first entry, and only another person g
   await page.getByLabel('Date', { exact: true }).fill('2026-08-03');
   await page.getByRole('button', { name: 'Save second entry' }).click();
   await expect(page.getByText('Form MCH-101: the entries differ.')).toBeVisible();
+  expect(api.sent('POST', `/paper/forms/${id(1)}/second`)[0].body).toEqual({
+    values: { day: '2026-08-03' },
+  });
+  expect(api.sent('GET', `/paper/forms/${id(1)}`)).toHaveLength(0);
 });
 
 test('a difference is settled field by field with a reason, and the rest stays closed', async ({
@@ -168,7 +185,8 @@ test('a difference is settled field by field with a reason, and the rest stays c
   await expect(page.getByLabel(/^RR/)).toBeDisabled();
   await page.getByRole('button', { name: 'Use this: first entry, SpO₂' }).click();
   await expect(page.getByLabel(/^SpO₂/)).toHaveValue('98');
-  await page.getByRole('button', { name: 'Use this: second entry, Ticked boxes' }).click();
+  await page.getByRole('button', { name: 'Blank on the paper: Ticked boxes' }).click();
+  await expect(page.getByRole('button', { name: 'Chosen: first entry, SpO₂' })).toBeVisible();
   await page.getByRole('button', { name: 'Settle', exact: true }).click();
   await expect(page.getByText('Choose why the entries differ.')).toBeVisible();
   await page.getByLabel(/^Why did they differ/).selectOption('misread');
@@ -176,8 +194,46 @@ test('a difference is settled field by field with a reason, and the rest stays c
   await expect(page.getByText('Form MCH-103 settled.')).toBeVisible();
   expect(api.sent('POST', `/paper/forms/${id(3)}/settle`)[0].body).toMatchObject({
     reason: 'misread',
-    values: { spo2: 98, zone: 'yellow' },
+    values: { ...values, spo2: 98, ticked: null },
   });
+});
+
+test('Enter goes to the next field and never sends a half-filled form', async ({ page }) => {
+  const api = await open(page);
+  await page.getByRole('button', { name: 'Key in a form' }).click();
+  await page.getByLabel(/^Form number/).fill('7');
+  await page.getByLabel('Date', { exact: true }).fill('2026-08-03');
+  await page.getByLabel(/^RR/).fill('18');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel(/^SpO₂/)).toBeFocused();
+  // Nearly the same words: the arrow key takes the second one, and Enter never unticks.
+  const find = page.getByLabel('Find a box');
+  await find.fill('5 stairs');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await find.fill('headache');
+  await page.keyboard.press('Enter');
+  await find.fill('headache');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('list', { name: 'Ticked so far' }).getByRole('listitem')).toHaveCount(
+    2,
+  );
+  expect(api.sent('POST', '/paper/forms')).toHaveLength(0);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText('Leave this form? Nothing of it is saved.')).toBeVisible();
+  await page.getByRole('button', { name: 'Stay' }).click();
+  await page.keyboard.press('Control+Enter');
+  await expect.poll(() => api.sent('POST', '/paper/forms').length).toBe(1);
+});
+
+test('the boxes on the screen are the boxes that the server accepts', () => {
+  const server = readFileSync(
+    resolve(__dirname, '../../src/Modules/Paper/Internal/FormItems.cs'),
+    'utf8',
+  );
+  expect([...ITEMS].sort()).toEqual(
+    [...server.matchAll(/^\s*"([a-z0-9_]+)"/gm)].map((m) => m[1]).sort(),
+  );
 });
 
 test('a hospital with no paper period has nothing to key in', async ({ page }) => {
@@ -234,6 +290,7 @@ test('screenshots for review', async ({ page }) => {
   await page.getByLabel('Find a box').fill('fever');
   await shot('form');
   await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Leave' }).click();
   await openSettle(page, api);
   await shot('settle');
 });

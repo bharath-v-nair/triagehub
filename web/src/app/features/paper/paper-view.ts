@@ -19,6 +19,8 @@ export interface Draft {
   ageUnit: 'years' | 'months';
   nameBlank: boolean;
   text: Partial<Record<Field, string>>;
+  /** The paper gives the temperature in °F. It is stored in °C. */
+  fahrenheit: boolean;
   clocks: Partial<Record<Field, Clock>>;
   ticked: ReadonlySet<string>;
 }
@@ -30,7 +32,7 @@ export const NUMBERS: readonly { field: Field; label: string; unit: string }[] =
   { field: 'systolicBp', label: 'SBP', unit: 'mmHg' },
   { field: 'diastolicBp', label: 'DBP', unit: 'mmHg' },
   { field: 'gcs', label: 'GCS', unit: '' },
-  { field: 'singleBreathCount', label: 'SBC', unit: '' },
+  { field: 'singleBreathCount', label: 'SBC', unit: 'breath count' },
   { field: 'temperatureC', label: 'Temp', unit: '°C' },
   { field: 'grbsMgDl', label: 'GRBS', unit: 'mg/dL' },
 ];
@@ -74,6 +76,20 @@ export const CHOICES: Readonly<Partial<Record<Field, readonly (readonly [string,
 
 const CLOCKS = ['arrivedAt', 'examinedAt', 'firstDoctorAt', 'dispositionAt'] as const;
 
+/** How many days after the date of the form each time may lie, as the server accepts it (ADR 0045). */
+const LATEST: Readonly<Partial<Record<Field, number>>> = {
+  arrivedAt: 0,
+  examinedAt: 1,
+  firstDoctorAt: 7,
+  dispositionAt: 30,
+};
+
+/** The days to choose from for a time, with the one it has now. */
+export function daysFor(field: Field, now: number): number[] {
+  const days = Array.from({ length: (LATEST[field] ?? 0) + 1 }, (_, i) => i);
+  return days.includes(now) ? days : [...days, now].sort((a, b) => a - b);
+}
+
 export const FIELD_LABELS: Readonly<Record<Field, string>> = {
   day: 'Date',
   arrivedAt: 'Arrival time',
@@ -100,8 +116,8 @@ export const FIELD_LABELS: Readonly<Record<Field, string>> = {
 };
 
 export const STATUS: Readonly<Record<PaperStatus, string>> = {
-  waiting: 'Second entry',
-  differs: 'Differences',
+  waiting: 'To enter again',
+  differs: 'To settle',
   entered: 'Entered once',
   matched: 'Entered twice, same',
   settled: 'Settled',
@@ -121,6 +137,7 @@ export const blank = (day = ''): Draft => ({
   ageUnit: 'years',
   nameBlank: false,
   text: {},
+  fahrenheit: false,
   clocks: {},
   ticked: new Set(),
 });
@@ -131,19 +148,37 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const addDays = (day: string, days: number): string =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
+/** 1045, 10:45 or 10.45 as 10:45, on the 24-hour clock; null when it is no time. */
+export function timeOf(typed: string): string | null {
+  const [, h, m] = /^(\d{1,2})[:.]?(\d{2})$/.exec(typed.trim()) ?? [];
+  return h && +h < 24 && +m < 60 ? `${h.padStart(2, '0')}:${m}` : null;
+}
+
+const monthsOf = (draft: Draft): number | null =>
+  draft.age.trim()
+    ? Number(draft.age.trim().replace(',', '.')) * (draft.ageUnit === 'years' ? 12 : 1)
+    : null;
+
 /** What is sent: a blank is left out, never sent as zero. */
 export function toValues(draft: Draft): PaperValues {
   const values: Record<string, unknown> = { day: draft.day };
   for (const [field, typed] of Object.entries(draft.text)) {
     const text = typed?.trim();
-    if (text) values[field] = field in CHOICES ? text : Number(text.replace(',', '.'));
+    if (!text) continue;
+    const number = Number(text.replace(',', '.'));
+    if (field in CHOICES) values[field] = text;
+    else if (field === 'temperatureC' && draft.fahrenheit)
+      values[field] = Math.round(((number - 32) * 500) / 9) / 100;
+    else values[field] = number;
   }
-  if (draft.age.trim())
-    values['ageMonths'] = Number(draft.age) * (draft.ageUnit === 'years' ? 12 : 1);
+  const months = monthsOf(draft);
+  if (months !== null) values['ageMonths'] = Math.round(months);
   if (draft.nameBlank) values['nameBlank'] = true;
   for (const field of CLOCKS) {
     const clock = draft.clocks[field];
-    if (clock?.time) values[field] = `${addDays(draft.day, clock.plus)}T${clock.time}:00+05:30`;
+    const time = timeOf(clock?.time ?? '');
+    if (clock && time && draft.day)
+      values[field] = `${addDays(draft.day, clock.plus)}T${time}:00+05:30`;
   }
   if (draft.ticked.size) values['ticked'] = [...draft.ticked].sort();
   return values as PaperValues;
@@ -177,13 +212,78 @@ export function toDraft(values: PaperValues): Draft {
   };
 }
 
-/** What stops the form from being sent, in words; null when nothing does. A strange value on the paper is no reason to stop. */
-export function problemOf(draft: Draft): string | null {
-  if (!draft.day) return 'Type the date of the form.';
-  const numbers = [draft.age, ...NUMBERS.map((n) => draft.text[n.field] ?? '')];
-  return numbers.some((n) => n.trim() && !/^\d{1,3}([.,]\d{1,2})?$/.test(n.trim()))
-    ? 'A number has a letter or too many digits.'
-    : null;
+/**
+ * What a settled form sends: the fields that differed as answered now, and every other field exactly as both people read it.
+ * A time that did not differ keeps its moment, also when the date of the form is corrected.
+ */
+export function settled(base: PaperValues, draft: Draft, open: readonly string[]): PaperValues {
+  const typed = toValues(draft) as Record<string, unknown>;
+  return {
+    ...base,
+    ...Object.fromEntries(open.map((f) => [f, typed[f] ?? null])),
+  } as PaperValues;
+}
+
+/** One field of the draft as a text that can be compared; empty when nothing is written. */
+export function written(draft: Draft, field: string): string {
+  switch (field) {
+    case 'day':
+      return draft.day;
+    case 'ageMonths':
+      return draft.age.trim() && `${draft.age.trim()} ${draft.ageUnit}`;
+    case 'nameBlank':
+      return draft.nameBlank ? 'yes' : '';
+    case 'ticked':
+      return [...draft.ticked].sort().join();
+    default: {
+      const clock = draft.clocks[field as Field];
+      if (clock?.time.trim()) return `${timeOf(clock.time) ?? clock.time} ${clock.plus}`;
+      const text = (draft.text[field as Field] ?? '').trim();
+      return text && field === 'temperatureC' && draft.fahrenheit ? `${text} F` : text;
+    }
+  }
+}
+
+/** What stops the form from being sent, and where; null when nothing does. A strange value on the paper is no reason to stop. */
+export function problemOf(
+  draft: Draft,
+  period: { from: string; to: string } | null = null,
+): { field: Field; text: string } | null {
+  if (!draft.day) return { field: 'day', text: 'Type the date of the form.' };
+  if (period && (draft.day < period.from || draft.day > period.to))
+    return {
+      field: 'day',
+      text: `Date: the paper period is ${dayText(period.from)} to ${dayText(period.to)}.`,
+    };
+  const age = draft.age.trim();
+  const months = monthsOf(draft);
+  if (
+    months !== null &&
+    (!/^\d{1,4}([.,]\d{1,2})?$/.test(age) || Math.abs(months - Math.round(months)) > 1e-6)
+  )
+    return { field: 'ageMonths', text: 'Age: type whole years, or choose months.' };
+  for (const { field, label: name } of NUMBERS) {
+    const text = (draft.text[field] ?? '').trim();
+    if (!text) continue;
+    if (field === 'temperatureC') {
+      if (!/^\d{1,3}([.,]\d{1,2})?$/.test(text))
+        return { field, text: `${name}: type a number like 38.5.` };
+      // 98.6 as °C, or 37 as °F: the unit is on the paper, so the person chooses it. Nothing is guessed.
+      const value = Number(text.replace(',', '.'));
+      if (draft.fahrenheit ? value < 60 : value > 60)
+        return {
+          field,
+          text: `${name}: ${text} is not a temperature in ${draft.fahrenheit ? '°F' : '°C'}. Check the unit.`,
+        };
+    } else if (!/^\d{1,3}$/.test(text))
+      return { field, text: `${name}: type a whole number of up to 3 digits.` };
+  }
+  for (const field of CLOCKS) {
+    const time = draft.clocks[field]?.time.trim();
+    if (time && !timeOf(time))
+      return { field, text: `${FIELD_LABELS[field]}: type the time as 14:05 (24 hours).` };
+  }
+  return null;
 }
 
 const DAY = new Intl.DateTimeFormat('en-GB', {
@@ -192,10 +292,16 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
   timeZone: 'UTC',
 });
-export const dayText = (day: string): string => DAY.format(new Date(`${day}T00:00:00Z`));
+export const dayText = (day: string): string =>
+  day ? DAY.format(new Date(`${day}T00:00:00Z`)) : 'Blank';
 
-/** One reading of a field, for a person who compares two. */
-export function reading(field: string, values: PaperValues): string {
+/** One reading of a field, for a person who compares two. Of the boxes, only those that the `other` entry does not have. */
+export function reading(field: string, values: PaperValues, other?: PaperValues): string {
+  if (field === 'ticked' && other) {
+    const only = (values.ticked ?? []).filter((t) => !other.ticked?.includes(t));
+    const same = (values.ticked ?? []).length - only.length;
+    return `${only.length ? `Only here: ${only.map((v) => label(v)).join(', ')}` : 'Nothing more'}. Same in both: ${same}.`;
+  }
   const value = values[field as Field];
   if (value === null || value === undefined) return field === 'nameBlank' ? 'No' : 'Blank';
   if (field === 'day') return dayText(String(value));
@@ -254,6 +360,7 @@ export function take(draft: Draft, field: string, from: PaperValues): Draft {
       return {
         ...draft,
         text: { ...draft.text, [f]: other.text[f] },
+        fahrenheit: f !== 'temperatureC' && draft.fahrenheit,
         clocks: { ...draft.clocks, [f]: other.clocks[f] },
       };
     }
