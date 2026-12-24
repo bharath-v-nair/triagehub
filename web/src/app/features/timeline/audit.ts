@@ -10,7 +10,7 @@ export const KINDS: Readonly<Record<AuditKind, string>> = {
   opened: 'Opened a record',
   searched: 'Searched',
   signed_in: 'Signed in or out',
-  refused: 'Sign-in refused',
+  refused: 'Sign-in or PIN refused',
   setup: 'Setup, rules, study data',
 };
 
@@ -52,6 +52,23 @@ const SAID: Readonly<Record<string, string>> = {
   'rules.draft_edit': 'Draft rules changed',
   'rules.draft_undo': 'Change of the draft rules undone',
   'rules.draft_expect': 'Expected result of the draft rules changed',
+  'research.query.raise': 'Data query asked',
+  'research.query.answer': 'Data query answered',
+  'staff.created': 'Member of staff added',
+  'staff.roles_changed': 'Roles of a member of staff changed',
+  'staff.password_reset': 'Password reset',
+  'staff.blocked': 'Member of staff blocked',
+  'staff.unblocked': 'Member of staff unblocked',
+  'staff.totp_enrolled': 'Sign-in code app set up',
+  'trial.change_decided': 'Change of a switch date decided',
+  'report.opened': 'Report opened',
+  'report.forwarded': 'Report sent on',
+  'safety.reported': 'Safety incident reported',
+  'safety.comment': 'Note on a safety case',
+  'safety.reviewing': 'Review of a safety case started',
+  'safety.closed': 'Safety case closed',
+  'safety.reopened': 'Safety case opened again',
+  'paper.same_content': 'Paper form with equal content stopped',
   'research.refresh': 'Study data refreshed',
   'research.freeze.create': 'Data freeze made',
   'research.freeze.download': 'Data freeze downloaded',
@@ -62,7 +79,31 @@ export const what = (r: AuditRow): string => SAID[r.action] ?? changeText(r);
 export const roleName = (role: string | null): string =>
   ROLES.find(([code]) => code === role)?.[1] ?? role ?? '';
 
+export interface Filters {
+  from: string;
+  to: string;
+  site: string;
+  kind: string;
+  role: string;
+}
+
 export const MAX_DAYS = 31;
+
+const DAY = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+export const dayText = (day: string): string => DAY.format(new Date(day));
+
+/** The search in words, so that a list never stands under filters that it does not belong to. */
+export function asked(f: Filters, person: string): string {
+  return [
+    f.from === f.to ? dayText(f.from) : `${dayText(f.from)} to ${dayText(f.to)}`,
+    f.kind && KINDS[f.kind as AuditKind],
+    person && `name with “${person}”`,
+    f.role && roleName(f.role),
+    f.site.toUpperCase(),
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
 
 /** What is wrong with the days, in words; null when nothing is. */
 export function daysProblem(from: string, to: string): string | null {

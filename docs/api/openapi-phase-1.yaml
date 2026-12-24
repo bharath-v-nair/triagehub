@@ -1925,6 +1925,8 @@ paths:
         - { name: kind, in: query, required: false, schema: { $ref: '#/components/schemas/AuditKind' } }
         - { name: role, in: query, required: false, description: The role that the person acted in, schema: { type: string } }
         - { name: person, in: query, required: false, description: 'Part of a name of staff, at least two letters; admin only', schema: { type: string } }
+        - { name: before, in: query, required: false, description: 'For older rows: the time of the last row shown, with beforeId', schema: { type: string, format: date-time } }
+        - { name: beforeId, in: query, required: false, description: The id of the last row shown, schema: { type: string, format: uuid } }
       responses:
         '200':
           content:
@@ -3264,10 +3266,12 @@ components:
           type: array
           items:
             type: object
-            required: [at, site, role, person, action, entity, fields, intact, visit]
+            required: [id, at, site, device, role, person, action, entity, fields, intact, visit]
             properties:
+              id: { type: string, format: uuid }
               at: { type: string, format: date-time }
               site: { type: [string, 'null'], description: The hospital's code }
+              device: { type: [string, 'null'], description: The name of the device }
               role: { type: [string, 'null'] }
               person: { type: [string, 'null'] }
               action: { type: string }

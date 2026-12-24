@@ -57,6 +57,12 @@ const RECORDS: Readonly<Record<string, string>> = {
   'identity.setup': 'Setup',
   'trial.site': 'Hospital',
   'trial.control': 'Trial control',
+  'trial.schedule_change': 'Change of a switch date',
+  'trial.readiness': 'Readiness',
+  'paper.form': 'Paper form',
+  'paper.entry': 'Entry of a paper form',
+  'reporting.report': 'Report',
+  'research.data_query': 'Data query',
   'trial.overview': 'Overview',
   'trial.triager_lowering': 'Lowered zones by triager',
   'rules.draft': 'Draft rules',
@@ -77,7 +83,6 @@ const ACTIONS: Readonly<Record<string, string>> = {
   'patient.identity_unlinked': 'link to a patient undone',
   'sync_conflict.resolved': 'settled',
   'patient.uhid_linked': 'UHID added',
-  'safety.reported': 'reported',
 };
 
 /** Field names that do not read as words. */

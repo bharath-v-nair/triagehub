@@ -22,13 +22,18 @@ internal static class AuditSearchEndpoints
     /// <summary>The kinds of action to choose from. Every action in the code belongs to exactly one (tested).</summary>
     internal static readonly IReadOnlyDictionary<string, string> Kinds = new Dictionary<string, string>
     {
-        ["changed"] = @"^(insert|update|delete|patient\.(identity_linked|identity_unlinked|uhid_linked)|sync_conflict\.resolved|safety\.reported)$",
-        ["opened"] = @"^(record|timeline)\.view$",
+        ["changed"] = @"^(insert|update|delete|paper\.same_content|report\.forwarded|safety\.(comment|reviewing|closed|reopened)|patient\.(identity_linked|identity_unlinked|uhid_linked)|sync_conflict\.resolved|safety\.reported)$",
+        ["opened"] = @"^((record|timeline)\.view|report\.opened)$",
         ["searched"] = @"^(patient\.(search|exact_lookup)|timeline\.search|audit\.search)$",
         ["signed_in"] = @"^session\.(sign_in|sign_out|lock|resume|pin_confirmed)$",
         ["refused"] = @"^session\.(sign_in_failed|pin_failed)$",
-        ["setup"] = @"^(device|site|rules|research)\.",
+        ["setup"] = @"^(device|staff|site|trial|rules|research)\.",
     };
+
+    private static readonly HashSet<string> Roles =
+    [
+        "DEO", "Nurse", "Doctor", "HospitalManager", "Admin", "ClinicalArchitect", "PI", "Coordinator", "FieldCoordinator", "Biostatistician", "Analyst",
+    ];
 
     // Only people of the hospitals that the reader may see: the roles are isolated by site.
     private const string PeopleByName = """
@@ -39,6 +44,8 @@ internal static class AuditSearchEndpoints
 
     private const string Names = "select s.id, s.display_name from identity.staff s where s.id = any($1) and exists (select 1 from identity.staff_role r where r.staff_id = s.id)";
 
+    private const string Devices = "select d.id, d.label from identity.device d where d.id = any($1)";
+
     // The visit that a record belongs to, so that a row leads to its timeline.
     private const string Visits = """
         select asked.id, a.id, a.token, a.token_day
@@ -46,19 +53,21 @@ internal static class AuditSearchEndpoints
           join registration.arrival a on a.id = coalesce(
                  (select x.arrival_id from triage.triage x where x.id = asked.id), (select x.arrival_id from triage.doctor_contact x where x.id = asked.id),
                  (select x.arrival_id from triage.doctor_assessment x where x.id = asked.id), (select x.arrival_id from triage.treatment_entry x where x.id = asked.id),
-                 (select x.arrival_id from triage.mlc_event x where x.id = asked.id), (select x.arrival_id from triage.patient_call x where x.id = asked.id), asked.id)
+                 (select x.arrival_id from triage.mlc_event x where x.id = asked.id), (select x.arrival_id from triage.patient_call x where x.id = asked.id),
+                 (select x.arrival_id from platform.sync_conflict x where x.id = asked.id), (select x.arrival_id from integration.ehealth_visit_summary x where x.id = asked.id), asked.id)
         """;
 
-    private sealed record Row(DateTimeOffset At, Guid? SiteId, Guid? StaffId, string? Role, string Action, string Entity, Guid? RecordId, string[] Fields, bool Intact);
+    private sealed record Row(Guid Id, DateTimeOffset At, Guid? DeviceId, Guid? SiteId, Guid? StaffId, string? Role, string Action, string Entity, Guid? RecordId, string[] Fields, bool Intact);
 
     private sealed record Visit(Guid ArrivalId, string Token, DateOnly Day);
 
     public static void Map(IEndpointRouteBuilder api) => api.MapGet("/audit/search", SearchAsync);
 
-    private static async Task<IResult> SearchAsync(DateOnly? from, DateOnly? to, string? site, string? kind, string? role, string? person,
+    private static async Task<IResult> SearchAsync(DateOnly? from, DateOnly? to, string? site, string? kind, string? role, string? person, DateTimeOffset? before, Guid? beforeId,
         RequestSession session, RequestTransaction transaction, AuditWriter audit, CancellationToken cancel)
     {
-        var admin = session.InRole("Admin");
+        // The admin role counts where it was given: a hospital's admin with a central role of another kind is not an admin of all.
+        var admin = session.IsCentral ? session.IsCentralAdmin : session.InRole("Admin");
         if (!admin && !(session.IsCentral && session.InRole("ClinicalArchitect")))
         {
             return Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "The audit search is for the system admin and the clinical architect");
@@ -71,7 +80,7 @@ internal static class AuditSearchEndpoints
         }
 
         if (from is not { } first || to is not { } last || last < first || last.DayNumber - first.DayNumber >= MaxDays
-            || (Trimmed(kind) is { } asked && !Kinds.ContainsKey(asked)) || person is { Length: < 2 })
+            || (Trimmed(kind) is { } asked && !Kinds.ContainsKey(asked)) || first.Year < 2000 || last.Year > 2100 || (role is not null && !Roles.Contains(role)) || person is { Length: < 2 } || before is null != beforeId is null)
         {
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_search", $"Give a first and a last day, at most {MaxDays} days, and at least two letters of a name");
         }
@@ -87,6 +96,8 @@ internal static class AuditSearchEndpoints
             }
         }
 
+        // Said to the database too, so that it uses the hospital's own index.
+        siteId ??= session.IsCentral ? null : session.SiteId;
         var people = person is null ? null : await PeopleAsync(transaction, person, cancel);
 
         // The filters are in the log, the typed name is not: a person may type a patient's name by mistake (ADR 0011).
@@ -97,6 +108,7 @@ internal static class AuditSearchEndpoints
             ["site"] = site,
             ["kind"] = Trimmed(kind),
             ["role"] = role,
+            ["older"] = before is not null,
             ["people"] = people is null ? null : new JsonArray([.. people.Take(MaxPeople).Select(p => (JsonNode)p.ToString())]),
         })], cancel);
 
@@ -110,9 +122,10 @@ internal static class AuditSearchEndpoints
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_search", "Too many people have this in their name. Type more of it");
         }
 
-        var rows = await RowsAsync(transaction, first, last, siteId, people, role, Trimmed(kind) is { } k ? Kinds[k] : null, cancel);
+        var rows = await RowsAsync(transaction, first, last, siteId, people, role, Trimmed(kind) is { } k ? Kinds[k] : null, before, beforeId, cancel);
         var shown = rows.Take(MaxRows).ToList();
         var names = admin ? await NamesAsync(transaction, [.. shown.Select(r => r.StaffId).OfType<Guid>().Distinct()], cancel) : [];
+        var devices = await PairsAsync(transaction.CreateCommand(Devices, shown.Select(r => r.DeviceId).OfType<Guid>().Distinct().ToArray()), cancel);
         var visits = await VisitsAsync(transaction, [.. shown.Select(r => r.RecordId).OfType<Guid>().Distinct()], cancel);
 
         return TypedResults.Ok(new
@@ -120,10 +133,12 @@ internal static class AuditSearchEndpoints
             more = rows.Count > MaxRows,
             rows = shown.Select(r => new
             {
+                id = r.Id,
                 at = r.At,
                 site = r.SiteId is { } s ? codes.GetValueOrDefault(s) : null,
                 role = r.Role,
                 person = r.StaffId is { } id ? names.GetValueOrDefault(id) : null,
+                device = r.DeviceId is { } d ? devices.GetValueOrDefault(d) : null,
                 action = r.Action,
                 entity = r.Entity,
                 fields = r.Fields,
@@ -135,17 +150,17 @@ internal static class AuditSearchEndpoints
 
     private static string? Trimmed(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-    private static async Task<List<Row>> RowsAsync(RequestTransaction transaction, DateOnly first, DateOnly last, Guid? siteId, List<Guid>? people, string? role, string? pattern, CancellationToken cancel)
+    private static async Task<List<Row>> RowsAsync(RequestTransaction transaction, DateOnly first, DateOnly last, Guid? siteId, List<Guid>? people, string? role, string? pattern, DateTimeOffset? before, Guid? beforeId, CancellationToken cancel)
     {
         List<Row> rows = [];
         await using var command = transaction.CreateCommand(
-            "select at, site_id, actor_id, role, action, entity, record_id, fields, intact from audit.search_rows($1, $2, $3::uuid, $4::uuid[], $5::text, $6::text, $7)",
-            StartOf(first), StartOf(last.AddDays(1)), siteId, people?.ToArray(), role, pattern, MaxRows + 1);
+            "select id, at, device_id, site_id, actor_id, role, action, entity, record_id, fields, intact from audit.search_rows($1, $2, $3::uuid, $4::uuid[], $5::text, $6::text, $7::timestamptz, $8::uuid, $9)",
+            StartOf(first), StartOf(last.AddDays(1)), siteId, people?.ToArray(), role, pattern, before?.ToUniversalTime(), beforeId, MaxRows + 1);
         await using var reader = await command.ExecuteReaderAsync(cancel);
         while (await reader.ReadAsync(cancel))
         {
-            rows.Add(new(reader.GetFieldValue<DateTimeOffset>(0), Id(1), Id(2), reader.IsDBNull(3) ? null : reader.GetString(3), reader.GetString(4), reader.GetString(5), Id(6),
-                reader.IsDBNull(7) ? [] : reader.GetFieldValue<string[]>(7), reader.GetBoolean(8)));
+            rows.Add(new(reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1), Id(2), Id(3), Id(4), reader.IsDBNull(5) ? null : reader.GetString(5), reader.GetString(6),
+                reader.GetString(7), Id(8), reader.IsDBNull(9) ? [] : reader.GetFieldValue<string[]>(9), reader.GetBoolean(10)));
         }
 
         return rows;

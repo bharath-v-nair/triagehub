@@ -1,9 +1,4 @@
-@if (log()) {
-  <nav class="views" aria-label="Timeline and audit log">
-    <a routerLink="/timeline" aria-current="page">One visit</a>
-    <a routerLink="/timeline/log">Audit log</a>
-  </nav>
-}
+<th-record-views />
 <form class="bar" (submit)="$event.preventDefault(); find(s.value, d.value, t.value)">
   <label [hidden]="!central()">
     <span>Hospital code</span>

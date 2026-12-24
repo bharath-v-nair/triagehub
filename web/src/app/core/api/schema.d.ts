@@ -4282,6 +4282,10 @@ export interface paths {
                     role?: string;
                     /** @description Part of a name of staff, at least two letters; admin only */
                     person?: string;
+                    /** @description For older rows: the time of the last row shown, with beforeId */
+                    before?: string;
+                    /** @description The id of the last row shown */
+                    beforeId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -6123,10 +6127,14 @@ export interface components {
             /** @description There are more than the 200 rows given */
             more: boolean;
             rows: {
+                /** Format: uuid */
+                id: string;
                 /** Format: date-time */
                 at: string;
                 /** @description The hospital's code */
                 site: string | null;
+                /** @description The name of the device */
+                device: string | null;
                 role: string | null;
                 person: string | null;
                 action: string;

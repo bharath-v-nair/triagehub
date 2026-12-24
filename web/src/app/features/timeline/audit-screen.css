@@ -8,23 +8,6 @@
 p {
   margin: 0;
 }
-.views {
-  flex: none;
-  display: flex;
-  gap: 24px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--border);
-}
-.views a {
-  padding: 12px 0 9px;
-  border-bottom: 3px solid transparent;
-  color: var(--foreground);
-  font-weight: 600;
-  text-decoration: none;
-}
-.views a[aria-current] {
-  border-bottom-color: var(--primary);
-}
 .bar {
   flex: none;
   display: flex;
@@ -93,14 +76,35 @@ th {
   font-size: var(--density-small);
   font-weight: 600;
 }
+tbody th {
+  position: static;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+}
 th,
 td {
   padding: 8px 16px;
   text-align: left;
   vertical-align: top;
 }
+tbody th,
 td {
   border-bottom: 1px solid var(--border);
+}
+.who {
+  width: 22%;
+}
+td {
+  overflow-wrap: anywhere;
+}
+td .hint {
+  max-width: 70ch;
+}
+.older {
+  margin: 12px 16px;
 }
 .num {
   white-space: nowrap;
@@ -114,13 +118,13 @@ td .hint {
   font-size: var(--density-small);
   color: var(--muted-foreground);
 }
-a {
+td a {
   color: var(--primary);
   font-weight: 600;
 }
-.broken td {
+.broken > * {
   background: var(--alert-warning-tint);
 }
-.broken td:first-child {
+.broken > :first-child {
   box-shadow: inset 6px 0 0 var(--alert-warning-fill);
 }

@@ -1,8 +1,6 @@
-<nav class="views" aria-label="Timeline and audit log">
-  <a routerLink="/timeline">One visit</a>
-  <a routerLink="/timeline/log" aria-current="page">Audit log</a>
-</nav>
+<th-record-views />
 <form
+  #bar
   class="bar"
   (submit)="
     $event.preventDefault();
@@ -14,43 +12,51 @@
 >
   <label>
     <span>First day</span>
-    <input #f class="input" type="date" [max]="today" [value]="filters().from" />
+    <input #f name="from" class="input" type="date" [max]="today" [value]="filters().from" />
   </label>
   <label>
     <span>Last day</span>
-    <input #t class="input" type="date" [max]="today" [value]="filters().to" />
+    <input #t name="to" class="input" type="date" [max]="today" [value]="filters().to" />
+  </label>
+  <label>
+    <span>What was done</span>
+    <select #k name="kind" class="input">
+      <option value="">Anything</option>
+      @for (o of kinds; track o[0]) {
+        <option [value]="o[0]" [selected]="filters().kind === o[0]">{{ o[1] }}</option>
+      }
+    </select>
   </label>
   <label [hidden]="!byPerson()">
     <span>Person</span>
     <input
       #p
+      name="person"
       class="input person"
       autocomplete="off"
       placeholder="Part of the name"
       [value]="person()"
     />
   </label>
-  <label [hidden]="!central()">
-    <span>Hospital code</span>
-    <input #s class="input code" autocomplete="off" placeholder="All" [value]="filters().site" />
-  </label>
   <label>
     <span>Role</span>
-    <select #r class="input">
+    <select #r name="role" class="input">
       <option value="">All</option>
       @for (o of roles; track o[0]) {
         <option [value]="o[0]" [selected]="filters().role === o[0]">{{ o[1] }}</option>
       }
     </select>
   </label>
-  <label>
-    <span>What was done</span>
-    <select #k class="input">
-      <option value="">Anything</option>
-      @for (o of kinds; track o[0]) {
-        <option [value]="o[0]" [selected]="filters().kind === o[0]">{{ o[1] }}</option>
-      }
-    </select>
+  <label [hidden]="!central()">
+    <span>Hospital code</span>
+    <input
+      #s
+      name="site"
+      class="input code"
+      autocomplete="off"
+      placeholder="All"
+      [value]="filters().site"
+    />
   </label>
   <button type="submit" class="btn btn-primary">Search</button>
 </form>
@@ -65,21 +71,26 @@
   <div class="alert" data-tone="warning" role="alert">
     <svg thIcon="alert"></svg>
     <p>
-      {{ broken() === 1 ? '1 row' : broken() + ' rows' }} may have been altered after writing. Do
-      not rely on {{ broken() === 1 ? 'it' : 'them' }}. Tell the system admin.
+      {{ broken() === 1 ? '1 row' : broken() + ' rows' }} may have been altered after
+      {{
+        broken() === 1
+          ? 'it was written. Do not rely on it.'
+          : 'they were written. Do not rely on them.'
+      }}
+      {{ byPerson() ? 'Follow section 7 of the runbook.' : 'Tell the system admin.' }}
     </p>
   </div>
 }
-<p class="count" role="status">{{ loading() ? 'Searching…' : count() }}</p>
+<p class="count" role="status">{{ loading() && !found() ? 'Searching…' : count() }}</p>
 
 @if (found(); as x) {
   @if (x.rows.length) {
     <div class="scroll" tabindex="0" role="region" aria-label="Rows of the audit log">
-      <table>
+      <table aria-label="Audit log">
         <thead>
           <tr>
             <th scope="col">Time</th>
-            <th scope="col">{{ byPerson() ? 'Who' : 'Role' }}</th>
+            <th scope="col" class="who">{{ byPerson() ? 'Who' : 'Role' }}</th>
             <th scope="col">What</th>
             <th scope="col">Visit</th>
             @if (central()) {
@@ -90,21 +101,28 @@
         <tbody>
           @for (row of x.rows; track $index) {
             <tr [class.broken]="!row.intact">
-              <td class="num">
+              <th scope="row" class="num">
                 <time [attr.datetime]="row.at">{{ at(row.at) }}</time>
-              </td>
+              </th>
               <td>
                 @if (row.person) {
                   <b>{{ row.person }}</b>
+                } @else if (byPerson() && row.role) {
+                  <b>Name not found</b>
                 }
-                <span [class.hint]="row.person">{{
-                  roleName(row.role) || (row.person ? '' : 'No one signed in')
-                }}</span>
+                @if (row.role) {
+                  <span [class.hint]="byPerson()">{{ roleName(row.role) }}</span>
+                } @else {
+                  {{ row.action === 'session.sign_in_failed' ? 'No one signed in' : 'The system' }}
+                }
               </td>
               <td>
                 {{ what(row) }}
                 @if (row.fields.length) {
                   <span class="hint">{{ fieldText(row) }}</span>
+                }
+                @if (row.device && REFUSED.has(row.action)) {
+                  <span class="hint">on {{ row.device }}</span>
                 }
                 @if (!row.intact) {
                   <b>This row fails its integrity check.</b>
@@ -113,10 +131,10 @@
               <td>
                 @if (row.visit; as v) {
                   <a routerLink="/timeline" [queryParams]="{ arrival: v.arrivalId }"
-                    >Token {{ v.token }}, {{ v.day }}</a
+                    >Token {{ v.token }}, {{ dayText(v.day) }}</a
                   >
                 } @else {
-                  <span class="hint">–</span>
+                  –
                 }
               </td>
               @if (central()) {
@@ -126,9 +144,19 @@
           }
         </tbody>
       </table>
+      @if (x.more) {
+        <button
+          type="button"
+          class="btn older"
+          [attr.aria-disabled]="loading() || null"
+          (click)="older()"
+        >
+          Show older rows
+        </button>
+      }
     </div>
   }
-} @else if (!loading() && !problem()) {
+} @else if (!loading() && !problem() && !nobody()) {
   <p class="empty">
     Choose the days and search. Each search is written to the log too. The log says who, when and
     what, never what was written.

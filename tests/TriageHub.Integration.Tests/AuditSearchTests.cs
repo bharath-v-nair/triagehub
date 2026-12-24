@@ -18,6 +18,7 @@ public sealed partial class AuditSearchTests(SessionEnvironment env) : IClassFix
         Assert.All(rows, r => Assert.Equal((name, "DEO", "S01", true), (Text(r, "person"), Text(r, "role"), Text(r, "site"), r.GetProperty("intact").GetBoolean())));
         var added = Assert.Single(rows, r => Text(r, "action") == "insert" && Text(r, "entity") == "registration.arrival");
         Assert.Equal(arrival, added.GetProperty("visit").GetProperty("arrivalId").GetGuid());
+        Assert.Equal("Test laptop", Text(added, "device"));
         Assert.Contains(rows, r => Text(r, "action") == "session.sign_in" && r.GetProperty("visit").ValueKind == JsonValueKind.Null);
 
         // Nothing that was written, and no patient: only names of fields.
@@ -30,6 +31,12 @@ public sealed partial class AuditSearchTests(SessionEnvironment env) : IClassFix
         Assert.DoesNotContain(name, logged, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("\"people\": [\"", logged, StringComparison.Ordinal);
         Assert.Contains(await RowsAsync(admin, "&kind=searched"), r => Text(r, "action") == "audit.search");
+        foreach (var kind in new[] { "changed", "searched", "signed_in" })
+        {
+            var some = await RowsAsync(admin, $"&kind={kind}");
+            Assert.NotEmpty(some);
+            Assert.All(some, r => Assert.Matches(AuditSearchEndpoints.Kinds[kind], Text(r, "action")!));
+        }
     }
 
     [Fact]
@@ -82,6 +89,9 @@ public sealed partial class AuditSearchTests(SessionEnvironment env) : IClassFix
     [InlineData("from=2026-11-01&to=2026-11-01&kind=everything")]
     [InlineData("from=2026-11-01&to=2026-11-01&site=S99")]
     [InlineData("from=2026-11-01&to=2026-11-01&person=a")]
+    [InlineData("from=2026-11-01&to=2026-11-01&role=Somebody")]
+    [InlineData("from=9999-12-31&to=9999-12-31")]
+    [InlineData("from=0001-01-01&to=0001-01-01")]
     public async Task A_search_without_limits_is_refused(string query) =>
         Assert.Equal(HttpStatusCode.BadRequest, (await (await env.CentralAsync("Admin")).GetAsync($"/api/v1/audit/search?{query}")).StatusCode);
 
@@ -93,7 +103,7 @@ public sealed partial class AuditSearchTests(SessionEnvironment env) : IClassFix
             select gen_random_uuid(), t, 'Nurse', '{SessionEnvironment.Site1}', 'update', 'test.edge'
               from unnest(array['2027-01-09T23:59:59+05:30', '2027-01-10T00:00:00+05:30', '2027-01-10T23:59:59+05:30', '2027-01-11T00:00:00+05:30']::timestamptz[]) t;
             insert into audit.audit_log (id, at, role, site_id, action, entity)
-            select gen_random_uuid(), '2027-01-20T10:00:00+05:30'::timestamptz + n * interval '1 second', 'Nurse', '{SessionEnvironment.Site1}', 'update', 'test.many' from generate_series(1, 201) n;
+            select gen_random_uuid(), '2027-01-20T10:00:00+05:30'::timestamptz + n * interval '0 seconds', 'Nurse', '{SessionEnvironment.Site1}', 'update', 'test.many' from generate_series(1, 201) n;
             """);
         var admin = await env.CentralAsync("Admin");
         var day = await RowsAsync(admin, "", "2027-01-10", "2027-01-10");
@@ -102,6 +112,14 @@ public sealed partial class AuditSearchTests(SessionEnvironment env) : IClassFix
         var body = await Browser.JsonAsync(await admin.GetAsync(Path("", "2027-01-20", "2027-01-20")));
         Assert.True(body.GetProperty("more").GetBoolean());
         Assert.Equal(AuditSearchEndpoints.MaxRows, body.GetProperty("rows").GetArrayLength());
+
+        // The next page is the one row that is left, also when the times are equal.
+        var last = body.GetProperty("rows").EnumerateArray().Last();
+        var next = $"&before={Uri.EscapeDataString(Text(last, "at")!)}&beforeId={Text(last, "id")}";
+        var older = await Browser.JsonAsync(await admin.GetAsync(Path(next, "2027-01-20", "2027-01-20")));
+        Assert.False(older.GetProperty("more").GetBoolean());
+        Assert.DoesNotContain(Text(Assert.Single(older.GetProperty("rows").EnumerateArray()), "id"), body.GetProperty("rows").EnumerateArray().Select(r => Text(r, "id")));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(Path($"&beforeId={Text(last, "id")}"))).StatusCode);
 
         await Sql.ExecuteAsync(env.Database.Superuser, """
             set session_replication_role = replica;
@@ -122,7 +140,7 @@ public sealed partial class AuditSearchTests(SessionEnvironment env) : IClassFix
             await using var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
             await using var command = new NpgsqlCommand($"""
                 select set_config('app.scope', '{scope}', true), set_config('app.site_id', '{site}', true);
-                select count(*) from audit.search_rows('2020-01-01', '2030-01-01', '{SessionEnvironment.Site2}', null, null, null, 10)
+                select count(*) from audit.search_rows('2020-01-01', '2030-01-01', '{SessionEnvironment.Site2}', null, null, null, null, null, 10)
                 """, connection, transaction);
             await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
             await reader.NextResultAsync(TestContext.Current.CancellationToken);
@@ -138,7 +156,24 @@ public sealed partial class AuditSearchTests(SessionEnvironment env) : IClassFix
     }
 
     [Fact]
-    public void Every_action_in_the_code_belongs_to_one_kind()
+    public async Task An_update_names_its_fields_and_nothing_of_their_values()
+    {
+        await Sql.ExecuteAsync(env.Database.Superuser, $$"""
+            insert into audit.audit_log (id, at, role, site_id, action, entity, before, after)
+            values (gen_random_uuid(), '2027-02-10T10:00:00+05:30', 'Nurse', '{{SessionEnvironment.Site1}}', 'update', 'test.fields', '{"zone": "old-value"}', '{"zone": "new-value", "note": "typed text"}')
+            """);
+        var response = await (await env.CentralAsync("Admin")).GetAsync(Path("", "2027-02-10", "2027-02-10"));
+        var raw = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("\"fields\":[\"note\",\"zone\"]", raw, StringComparison.Ordinal);
+        Assert.DoesNotMatch("old-value|new-value|typed text", raw);
+    }
+
+    /// <summary>
+    /// An action without a kind is never found by a filter, and one without words shows as code. The names are read from the source.
+    /// Where the source builds a name, the possible names stand here; a new place that builds one fails the test.
+    /// </summary>
+    [Fact]
+    public void Every_action_in_the_code_belongs_to_one_kind_and_has_words()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(System.IO.Path.Combine(root!.FullName, "TriageHub.slnx")))
@@ -146,14 +181,23 @@ public sealed partial class AuditSearchTests(SessionEnvironment env) : IClassFix
             root = root.Parent;
         }
 
-        var actions = Directory.EnumerateFiles(System.IO.Path.Combine(root.FullName, "src"), "*.cs", SearchOption.AllDirectories)
-            .SelectMany(f => Entry().Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value)).Concat(["insert", "update", "delete"]).Distinct().ToList();
-        Assert.True(actions.Count > 25);
-        Assert.All(actions, a => Assert.Single(AuditSearchEndpoints.Kinds, k => Regex.IsMatch(a, k.Value)));
+        var sources = Directory.EnumerateFiles(System.IO.Path.Combine(root.FullName, "src"), "*.cs", SearchOption.AllDirectories).ToDictionary(f => System.IO.Path.GetFileName(f) + f, File.ReadAllText);
+        Assert.Equal(["AuditInterceptor.cs", "AuditWriter.cs", "ControlEndpoints.cs", "ReportEndpoints.cs", "SafetyEndpoints.cs", "SetupEndpoints.cs"],
+            sources.Where(f => Built().IsMatch(f.Value)).Select(f => f.Key[..(f.Key.IndexOf(".cs", StringComparison.Ordinal) + 3)]).Order(StringComparer.Ordinal));
+        var named = sources.Values.SelectMany(t => Entry().Matches(t).Select(m => m.Groups[1].Value))
+            .Concat(["staff.blocked", "report.opened", "report.forwarded", "safety.comment", "safety.reviewing", "safety.closed", "safety.reopened"]).Distinct().ToList();
+        Assert.All(new[] { "staff.password_reset", "staff.unblocked", "trial.change_decided", "research.query.answer" }, a => Assert.Contains(a, named));
+        Assert.All(named.Concat(["insert", "update", "delete"]), a => Assert.Single(AuditSearchEndpoints.Kinds, k => Regex.IsMatch(a, k.Value)));
+
+        var words = string.Concat(new[] { "audit.ts", "timeline.ts" }.Select(f => File.ReadAllText(System.IO.Path.Combine(root.FullName, "web/src/app/features/timeline", f))));
+        Assert.All(named.Where(a => a != "record.view"), a => Assert.Contains($"'{a}':", words, StringComparison.Ordinal));
     }
 
-    [GeneratedRegex("new AuditEntry\\(\"([a-z_.]+)\"")]
+    [GeneratedRegex("(?:AuditEntry|ChangeAsync|AuditAsync|Entry|new)\\((?:[a-zA-Z_.]+(?:<AuditWriter>\\(\\))?, |active \\? |scope\\.ServiceProvider, )*\"([a-z_]+\\.[a-z_.]+)\"(?:, | : )")]
     private static partial Regex Entry();
+
+    [GeneratedRegex("AuditEntry\\((?!\")")]
+    private static partial Regex Built();
 
     /// <summary>A person at the desk with a name of their own, and the visit that they registered.</summary>
     private async Task<(Browser Desk, string Name, Guid Arrival)> RegistrarAsync(Guid site)

@@ -1,15 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../../core/api/api';
 import { failureText } from '../../core/api/failure';
 import { dispositionLabel } from '../board/labels';
-import { ROUTE_ROLES } from '../../core/session/roles';
 import { SessionService } from '../../core/session/session.service';
 import { Icon } from '../../ui/icon';
 import { ZoneChip } from '../../ui/zone-chip';
 import { dayTime } from '../research/research-view';
+import { RecordViews } from './record-views';
 import {
   by,
   changeText,
@@ -34,7 +34,7 @@ const TIME = new Intl.DateTimeFormat('en-GB', {
 @Component({
   selector: 'th-timeline-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, RouterLink, ZoneChip],
+  imports: [Icon, RecordViews, ZoneChip],
   templateUrl: './timeline-screen.html',
   styleUrl: './timeline-screen.css',
 })
@@ -54,10 +54,6 @@ export class TimelineScreen {
   protected readonly title = title;
   protected readonly time = (iso: string) => TIME.format(new Date(iso));
 
-  /** The audit search beside this page is not for doctors (ADR 0046). */
-  protected readonly log = computed(() =>
-    ROUTE_ROLES.auditLog.some((r) => this.#session.session()?.roles?.includes(r)),
-  );
   /** A role of one hospital has no choice of hospital. */
   protected readonly central = computed(() => !!this.#session.session()?.central);
   protected readonly search = signal({ site: '', day: '', token: '' });

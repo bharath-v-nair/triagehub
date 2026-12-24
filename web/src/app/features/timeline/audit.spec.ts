@@ -1,6 +1,8 @@
 import { type AuditRow, daysProblem, roleName, what } from './audit';
 
 const row = (action: string, entity: string): AuditRow => ({
+  id: '1',
+  device: null,
   at: '2026-12-08T09:00:00+05:30',
   site: 'S01',
   role: 'Nurse',

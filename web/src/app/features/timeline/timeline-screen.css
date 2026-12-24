@@ -16,23 +16,6 @@ dd {
   padding: 0;
   list-style: none;
 }
-.views {
-  flex: none;
-  display: flex;
-  gap: 24px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--border);
-}
-.views a {
-  padding: 12px 0 9px;
-  border-bottom: 3px solid transparent;
-  color: var(--foreground);
-  font-weight: 600;
-  text-decoration: none;
-}
-.views a[aria-current] {
-  border-bottom-color: var(--primary);
-}
 .bar {
   flex: none;
   display: flex;
