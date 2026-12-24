@@ -27,9 +27,9 @@ docker exec th-hosted-test-db psql -q -U postgres -d demo -c "alter schema publi
 docker exec th-hosted-test-db psql -q -U postgres -d template1 -c "create extension if not exists vector" -c "alter schema public owner to pg_database_owner"
 docker exec th-hosted-test-db psql -q -U postgres -d demo -c "create extension if not exists vector"
 
-# Extra docker arguments (more settings) go in "$@".
+# Extra docker arguments (more settings) go in "$@". The memory limit is the free server's, without swap.
 run() {
-  docker run -d --name th-hosted-test-app --network "$net" -p 127.0.0.1:10080:10000 \
+  docker run -d --name th-hosted-test-app --memory 512m --memory-swap 512m --network "$net" -p 127.0.0.1:10080:10000 \
     -e DB_SSL_MODE=Disable -e RENDER_GIT_COMMIT=ci-test \
     -e DATABASE_URL="postgresql://admin:test-only@th-hosted-test-db:5432/demo?sslmode=disable" \
     -e DEMO_GATE_PASSWORD=gate-test-only -e TRIAGEHUB_OWNER_PASSWORD=owner-test-only -e TRIAGEHUB_APP_PASSWORD=app-test-only -e TRIAGEHUB_SYSTEM_PASSWORD=system-test-only "$@" \
@@ -91,6 +91,8 @@ logs="$(docker logs th-hosted-test-app 2>&1)"
 grep -q "^Pilot data loaded" <<<"$logs" || { echo "FAIL: pilot data not loaded" >&2; tail -n 20 <<<"$logs" >&2; exit 1; }
 grep -q "^Study data loaded" <<<"$logs" || { echo "FAIL: study data not loaded" >&2; tail -n 20 <<<"$logs" >&2; exit 1; }
 if ! deploy/hosted/smoke.sh http://localhost:10080; then docker logs --tail 80 th-hosted-test-app; exit 1; fi
+kills="$(docker exec th-hosted-test-app awk '$1 == "oom_kill" { print $2 }' /sys/fs/cgroup/memory.events)"
+[[ "$kills" == "0" ]] || { echo "FAIL: $kills processes stopped by the 512 MB memory limit" >&2; exit 1; }
 rows="$(study_rows)"
 expect_pilot_data "true ran"
 pilot_rows() { docker exec th-hosted-test-db psql -qtA -U postgres -d demo_pilot -c "select count(*) from registration.arrival"; }

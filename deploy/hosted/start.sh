@@ -125,13 +125,14 @@ services+=($!)
 # The pilot's rows (ADR 0030), once, into a database of their own: their trial weeks clash with the study's at the same site.
 # The file was generated with the image and is streamed in, so it takes almost no memory here. In the background, one
 # transaction, three tries; until it is in, the Pilot data screen says "try again in a minute".
+pilot_owner_cs="$(cs triagehub_owner "$TRIAGEHUB_OWNER_PASSWORD" 2 "${db}_pilot")"
 load_pilot() {
   local pilot_url="${admin_url/\/$db\?//${db}_pilot?}" login=(PGHOST="$host" PGPORT="$port" PGDATABASE="${db}_pilot" PGUSER=triagehub_system
     PGPASSWORD="$TRIAGEHUB_SYSTEM_PASSWORD" PGSSLMODE="$pgssl" PGSSLROOTCERT="$pgroot")
   [[ "$(echo "select count(*) from pg_database where datname = :'p'" | psql "$admin_url" -qtA -v p="${db}_pilot")" == "1" ]] \
     || echo "create database :\"p\"" | psql "$admin_url" -q -v ON_ERROR_STOP=1 -v p="${db}_pilot" || return 1
   psql "$pilot_url" -q -v db="${db}_pilot" -f hosted/roles.sql || return 1
-  migrate "$(cs triagehub_owner "$TRIAGEHUB_OWNER_PASSWORD" 2 "${db}_pilot")" > /dev/null || return 1
+  migrate "$pilot_owner_cs" > /dev/null || return 1
   env "${login[@]}" psql -q -v ON_ERROR_STOP=1 -f seed/dev-seed.sql -f seed/scrub.sql > /dev/null || return 1
   gunzip -c seed/pilot-b.sql.gz | env "${login[@]}" PGOPTIONS='-c statement_timeout=0' psql -q -1 -v ON_ERROR_STOP=1 > /dev/null
 }
@@ -148,7 +149,10 @@ if [[ -n "$analyst_cs" ]]; then
     # A new name (pilot-data-2) loads the file again after its views or rows change; rows that are there already are kept.
     if [[ "$(noted pilot-data-1)" == "0" && "$(noted 'pilot-data-1-try-%')" -lt 3 ]]; then
       note "pilot-data-1-try-$(($(noted 'pilot-data-1-try-%') + 1))"
-      if load_pilot && note pilot-data-1; then echo "Pilot data loaded"; else echo "Pilot data not loaded" >&2; fi
+      if load_pilot && note pilot-data-1 && note "pilot-schema-$commit"; then echo "Pilot data loaded"; else echo "Pilot data not loaded" >&2; fi
+    elif [[ "$(noted pilot-data-1)" == "1" && "$(noted "pilot-schema-$commit")" == "0" ]]; then
+      # A new version: its queries need its views in the pilot's database too.
+      if migrate "$pilot_owner_cs" > /dev/null && note "pilot-schema-$commit"; then echo "Pilot data migrated"; else echo "Pilot data not migrated" >&2; fi
     fi
     sleep "${STUDY_DATA_DELAY:-120}"
     seen="$(echo "select count(*) from public.hosted_deploy where commit_sha like 'study-data-1%'" | psql "$admin_url" -qtA)"
