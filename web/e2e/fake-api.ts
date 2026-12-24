@@ -16,6 +16,8 @@ export interface FakeSession {
   deviceKind: string;
   idleHideSeconds: number;
   shiftExpiresAt: string;
+  /** Holds a central role; the role Admin also exists for one site. */
+  central?: boolean;
   /** The site's default temperature unit (ADR 0019 §9). */
   temperatureUnit: 'F' | 'C';
 }

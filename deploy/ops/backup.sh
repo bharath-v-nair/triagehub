@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Backs up one TriageHub database: a pg_dump in custom format plus a manifest (row counts, schema versions, RLS state)
+# Backs up one TriageHub database: a pg_dump in custom format plus a manifest (row counts, schema versions, RLS state, audit chain heads)
 # that restore.sh checks the restored copy against. docs/runbook.md says when to run it and how to use the result.
 #   DATABASE_URL   postgresql://user:password@host[:port]/db?sslmode=...  of an ADMIN role (Neon's default role, or the
 #                  superuser of a local test server). Not the app roles: forced row-level security would hide rows from them.
@@ -22,6 +22,9 @@ base="$dir/triagehub-$(date -u +%Y%m%dT%H%M%SZ)-$version"
 
 # Write to temporary names first: a half-written or unreadable dump must never look like a good backup.
 trap 'rm -f "$base.dump.partial" "$base.manifest.partial"' EXIT
+# Taken before the dump, so the dump holds at least these links also while the chain grows.
+chain="$(has_audit_chain)"
+heads="$(audit_heads)"
 pg_dump --format=custom --no-password --file "$base.dump.partial"
 # Prove the file is readable before it gets its final name.
 pg_restore --list "$base.dump.partial" > /dev/null
@@ -31,6 +34,8 @@ pg_restore --list "$base.dump.partial" > /dev/null
   table_counts | sed 's/^/rows\t/'
   migration_versions | sed 's/^/migration\t/'
   rls_state | sed 's/^/rls\t/'
+  [[ "$chain" != "t" ]] || printf 'audit-chain\t%s\n' "$(grep -c . <<< "$heads" || true)"
+  [[ -z "$heads" ]] || sed 's/^/audit\t/' <<< "$heads"
 } > "$base.manifest.partial"
 mv "$base.manifest.partial" "$base.manifest"
 mv "$base.dump.partial" "$base.dump"

@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,8 +9,10 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { type Observable, firstValueFrom } from 'rxjs';
 import { API_BASE, type Schemas } from '../../core/api/api';
+import { UNREACHABLE, failureText } from '../../core/api/failure';
 import { Icon } from '../../ui/icon';
 import { cellText, columnTitle, numericColumns, reportRows, resultNotes } from './data-view';
 
@@ -21,18 +23,8 @@ type Report = Schemas['DataReport'];
 const MAX_CHARS = 300;
 const WEEKS = Array.from({ length: 13 }, (_, i) => i + 1);
 
-const UNREACHABLE = 'The server did not answer. Check the connection and try again.';
 const NOT_RUN = 'Not run yet.';
 const SIGNED_OUT = 'Sign in again to use the pilot data.';
-
-/** A refused request carries the server's own sentence; a lost session or no answer at all gets ours. */
-function failureText(err: unknown): string {
-  const { status, error } = err instanceof HttpErrorResponse ? err : { status: 0, error: null };
-  if (status === 401 || error?.code === 'csrf') return SIGNED_OUT;
-  return status >= 400 && status < 500 && typeof error?.title === 'string'
-    ? error.title
-    : UNREACHABLE;
-}
 
 /** After an approval, never "not run": a run with no answer may still have reached the database. */
 function runWord(reply: Run | null): string {
@@ -62,6 +54,9 @@ export class DataScreen {
   protected readonly weeks = WEEKS;
   protected readonly cellText = cellText;
   protected readonly columnTitle = columnTitle;
+
+  /** The server's sentence when it cannot read the pilot data at all; the forms are then not drawn. */
+  protected readonly notAvailable = signal<string | null>(null);
 
   protected readonly question = signal('');
   /** The question the draft on show answers: the box may already hold the next one. */
@@ -100,6 +95,17 @@ export class DataScreen {
   protected readonly report = signal<Schemas['PilotWeekReport'] | null>(null);
   protected readonly reportMessage = signal<string | null>(null);
   protected readonly measures = computed(() => (this.report() ? reportRows(this.report()!) : []));
+
+  constructor() {
+    // No answer leaves the forms up: each request then says for itself what went wrong.
+    this.#http
+      .get<Schemas['DataStatus']>(`${API_BASE}/ai/data/status`)
+      .pipe(takeUntilDestroyed())
+      .subscribe({
+        next: (s) => this.notAvailable.set(s.available ? null : s.message),
+        error: () => undefined,
+      });
+  }
 
   protected value(e: Event): string {
     return (e.target as HTMLTextAreaElement | HTMLSelectElement).value;
@@ -153,7 +159,7 @@ export class DataScreen {
       this.report.set(reply.report);
       if (!reply.report) this.reportMessage.set(reply.message ?? UNREACHABLE);
     } catch (err) {
-      this.reportMessage.set(failureText(err));
+      this.reportMessage.set(failureText(err, SIGNED_OUT));
     } finally {
       this.reportBusy.set(false);
     }
@@ -179,7 +185,7 @@ export class DataScreen {
     try {
       return await firstValueFrom(request);
     } catch (err) {
-      this.#say(failureText(err), false);
+      this.#say(failureText(err, SIGNED_OUT), false);
       return null;
     } finally {
       this.busy.set(null);

@@ -22,10 +22,13 @@ COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/ src/
 # The protocol assistant embeds the G.O. 998 transcription (ADR 0031).
 COPY docs/sources/go-998-triage-format.md docs/sources/
+# The Research module embeds the study results.
+COPY analysis/results/ analysis/results/
 COPY rules/vendor/json-logic.js rules/vendor/
 COPY rules/src/evaluator.js rules/src/
 COPY rules/v1/rule-set.json rules/v1/
 COPY rules/v2/rule-set.json rules/v2/
+COPY rules/golden/v2-cases.json rules/golden/
 ARG TARGETARCH
 # ReadyToRun: the free instance has 0.1 CPU, so the less the JIT does at start-up the sooner a woken service answers.
 # Framework-dependent migration bundles: the runtime is already in the final image (the compose bundles are self-contained).
@@ -45,6 +48,8 @@ RUN set -e; \
     bundle Modules/Triage TriageDbContext 27-triage; \
     bundle Modules/Integration IntegrationDbContext 28-integration; \
     bundle Modules/Ai AiDbContext 29-ai; \
+    bundle Modules/Research ResearchDbContext 29-research; \
+    bundle Modules/Reporting ReportingDbContext 29-reporting; \
     bundle Modules/Audit AuditDbContext 30-audit
 COPY tools/EhealthStandIn/ tools/EhealthStandIn/
 COPY tools/Synthetic/ tools/Synthetic/

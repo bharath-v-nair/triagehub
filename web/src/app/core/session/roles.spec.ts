@@ -25,7 +25,7 @@ describe('role routing', () => {
     [['DEO'], '/registration'],
     [['Doctor'], '/board'],
     [['PI'], '/overview'],
-    [['HospitalManager'], '/ops'],
+    [['HospitalManager'], '/hospital'],
     [['Admin'], '/ops'],
   ])('%j lands on %s', (roles, path) => {
     expect(homeFor(staff(roles))).toBe(path);
@@ -165,17 +165,30 @@ describe('"Triaged by" (ADR 0022)', () => {
 });
 
 describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
-  const rail = (roles: string[]) =>
-    RAIL.filter((r) => hasAnyRole(staff(roles), ROUTE_ROLES[r.path])).map((r) => r.label);
+  const rail = (roles: string[], central = false) =>
+    RAIL.filter((r) => hasAnyRole({ ...staff(roles), central }, ROUTE_ROLES[r.path])).map(
+      (r) => r.label,
+    );
   it.each([
-    [['DEO'], ['Register']],
-    [['Nurse'], ['Triage', 'Board']],
-    [['Doctor'], ['Triage', 'Board', 'Pilot data']],
-    [['Admin'], ['Live ops', 'Overview', 'Pilot data']],
-    [['HospitalManager'], ['Live ops']],
-    [['Coordinator'], ['Overview']],
+    [['DEO'], ['Register', 'Sync', 'Data queries']],
+    [['Nurse'], ['Triage', 'Board', 'Sync']],
+    [['Doctor'], ['Triage', 'Board', 'Sync', 'Pilot data']],
+    [['Admin'], ['Live ops', 'Overview', 'Setup', 'Pilot data']],
+    [['HospitalManager'], ['Hospital', 'Live ops', 'Reports', 'Data queries']],
+    [['Coordinator'], ['Overview', 'Trial control', 'Reports']],
+    [['Analyst'], ['Overview', 'Data checks', 'Data freezes', 'Study results']],
+    [
+      ['Biostatistician'],
+      ['Overview', 'Trial control', 'Data checks', 'Data freezes', 'Study results'],
+    ],
+    [['PI'], ['Overview', 'Trial control', 'Reports', 'Safety', 'Rules', 'Study results']],
     [[], []],
-  ])('%j sees %j', (roles, labels) => expect(rail(roles)).toEqual(labels));
+  ])('%j sees %j', (roles, labels) =>
+    // Every admin here is the central one; the admin of one site has no Setup (ADR 0036).
+    expect(rail(roles, roles.includes('Admin'))).toEqual(labels),
+  );
+  it('the admin of one site has no Setup', () =>
+    expect(rail(['Admin'])).toEqual(['Live ops', 'Overview', 'Pilot data']));
 });
 
 describe('device line', () => {

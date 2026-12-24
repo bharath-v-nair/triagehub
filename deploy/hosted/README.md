@@ -37,7 +37,7 @@ Never paste a password or connection string into a chat: it goes only into the p
 7. Click **Deploy Blueprint**. The first build takes ~15–20 minutes (it builds the app and the API).
 8. When the service shows **Live**, click it; its address is at the top, e.g. `https://triagehub-demo.onrender.com`
    (Render adds letters if the name is taken). Send that address to the build session, not the password.
-9. Open the address + `/api/v1/try`: the demo sign-in page (banner "Demo · synthetic patients", six buttons). There is no password:
+9. Open the address + `/api/v1/try`: the demo sign-in page (banner "Demo · synthetic patients", seven buttons). There is no password:
    every patient is made up. (To shut the site behind one shared password again, add the variable `DEMO_GATE_PASSWORD` under **Environment**; user name `demo`.)
 10. Check the free hours: workspace menu (top left) → **Billing** → the **Free instance hours** line. If his other free
    service (AIPhysioTracker) is kept awake by its own pinger, both share the 750 hours: pause that pinger until December.
@@ -51,6 +51,12 @@ Never paste a password or connection string into a chat: it goes only into the p
    (Wider hours run Neon's free compute out before the month ends: see the table above.)
 6. Turn on **Notify me when it fails** (email). Click **Create**.
 7. On a demo morning it starts pinging at 08:00, so the service is warm by 10:00. For an earlier demo, open the address yourself an hour before.
+
+### 4. A new setting on a service that already runs
+A variable added to `render.yaml` may not reach a service that already runs. Before the merge, add it by hand: `triagehub-demo` →
+**Environment** → **Add Environment Variable** (**Generate** for a password) → **Save**. An optional feature's setting must also be
+safe to miss: `start.sh` logs `Feature off: …`, the feature's screen says it is not available, and everything else starts.
+Today that is `TRIAGEHUB_ANALYST_PASSWORD` (Pilot data). Only the settings triage needs stop the start.
 
 ## Cold-start smoke (after a forced sleep)
 

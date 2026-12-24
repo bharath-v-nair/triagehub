@@ -103,7 +103,7 @@ export class BoardFeed {
         });
       else if (c.type === 'TriageRecorded' && next.get(id)?.triageId !== data.triageId)
         next.delete(id);
-      else if (c.type === 'DispositionRecorded') next.delete(id);
+      else if (c.type === 'DispositionRecorded' || c.type === 'ConflictResolved') next.delete(id);
       else if (c.type === 'StubMerged' && data.stubArrivalId) next.delete(data.stubArrivalId);
     }
     this.alerts.set(next);

@@ -7,11 +7,14 @@ COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/ src/
 # The protocol assistant embeds the G.O. 998 transcription (ADR 0031).
 COPY docs/sources/go-998-triage-format.md docs/sources/
+# The Research module embeds the study results.
+COPY analysis/results/ analysis/results/
 # The startup project builds the Rules module, which embeds files from rules/.
 COPY rules/vendor/json-logic.js rules/vendor/
 COPY rules/src/evaluator.js rules/src/
 COPY rules/v1/rule-set.json rules/v1/
 COPY rules/v2/rule-set.json rules/v2/
+COPY rules/golden/v2-cases.json rules/golden/
 RUN dotnet tool restore && dotnet restore src/TriageHub.Api/TriageHub.Api.csproj
 # The bundles are self-contained, so they must match the runtime image's architecture: BuildKit sets TARGETARCH
 # (amd64 on CI, arm64 on Apple silicon; the legacy builder leaves it empty, so fall back to uname). An x64 bundle on an arm64 image dies under emulation (exit 133).
@@ -30,6 +33,8 @@ RUN set -e; \
     bundle Modules/Triage TriageDbContext 27-triage; \
     bundle Modules/Integration IntegrationDbContext 28-integration; \
     bundle Modules/Ai AiDbContext 29-ai; \
+    bundle Modules/Research ResearchDbContext 29-research; \
+    bundle Modules/Reporting ReportingDbContext 29-reporting; \
     bundle Modules/Audit AuditDbContext 30-audit
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0

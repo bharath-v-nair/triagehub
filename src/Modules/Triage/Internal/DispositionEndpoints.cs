@@ -105,6 +105,11 @@ internal static class DispositionEndpoints
             (state.CurrentZone, state.CurrentZoneAt, state.NextRetriageDueAt) = ("black", at, null);
         }
 
+        if (IsDeath(body.Kind) || body.Kind == "absconded")
+        {
+            await ZoneConflicts.EndVisitAsync(conflicts, author.SiteId, arrivalId, author.StaffId, cancel);
+        }
+
         (state.Status, state.Stage) = ("decided", "decided");
         // Absconded: the patient has already gone, so the decision is also the exit (ADR 0025 §4).
         if (body.Kind == "absconded")
@@ -126,7 +131,7 @@ internal static class DispositionEndpoints
     /// </summary>
     private static async Task<IResult> LeftEdAsync(
         Guid arrivalId, RecordLeftEdRequest body, HttpContext http, TriageDbContext db, RequestTransaction transaction, ICommandAuthor authors,
-        IArrivals arrivals, TimeProvider time, Outbox outbox, CancellationToken cancel)
+        IArrivals arrivals, SyncConflicts conflicts, TimeProvider time, Outbox outbox, CancellationToken cancel)
     {
         if (authors.Resolve(http) is not { } author || !author.InRole(FloorStaff))
         {
@@ -159,6 +164,7 @@ internal static class DispositionEndpoints
 
         var state = await TriageEndpoints.StateAsync(db, arrival, cancel);
         Leave(db, state, author, at, now, flags);
+        await ZoneConflicts.EndVisitAsync(conflicts, author.SiteId, arrivalId, author.StaffId, cancel);
         await db.SaveChangesAsync(cancel);
         await arrivals.BumpVersionAsync(arrivalId, cancel);
         await outbox.EnqueueAsync(new OutboxEvent(author.SiteId, "LeftEd", "arrival", arrivalId.ToString(), new { arrivalId }), cancel);

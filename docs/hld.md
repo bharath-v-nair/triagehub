@@ -84,7 +84,7 @@ flowchart TB
 | Audit | audit log, hash chain, search | 1 (writes), 2 (search UI) |
 | Integration | eHealth adapter (fake), FHIR export | 1 (fake lookup; fake FHIR-shaped visit summary to eHealth, ADR 0017), 2 (FHIR export) |
 | Research Data | reporting copy, freezes, exports, data dictionary, data queries | 2 |
-| Reporting | daily/weekly/monthly DHS/DME PDFs | 2 |
+| Reporting | hospital dashboard, daily/weekly/monthly reports, safety review, patient timeline (ADR 0039) | 2 |
 | AI | providers, guardrails, evaluations | 4 |
 
 ## 3. Key flows (sequence detail in `docs/lld/phase-1.md`)

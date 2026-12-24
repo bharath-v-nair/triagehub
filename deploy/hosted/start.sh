@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Starts the hosted demo (deploy/hosted/Dockerfile, ADR 0021). Needs:
 #   DATABASE_URL                 the Neon connection string of the database's admin role (pasted in the Render dashboard)
-#   TRIAGEHUB_{OWNER,APP,SYSTEM,ANALYST}_PASSWORD   the four role passwords (render.yaml has Render generate them)
+#   TRIAGEHUB_{OWNER,APP,SYSTEM}_PASSWORD   the core role passwords (render.yaml has Render generate them)
+# Optional features: a missing setting turns the feature off with a log line, and the rest starts. A new setting is optional
+# unless triage cannot run without it: render.yaml does not add variables to a service that already runs.
+#   TRIAGEHUB_ANALYST_PASSWORD   pilot data: the data assistant and its weekly report
 #   DEMO_GATE_PASSWORD           optional: a shared password for the whole site (user name "demo"); unset = open demo
 # Optional: DB_SSL_MODE (VerifyFull; Disable for a local test database), PORT (Render sets it), RENDER_GIT_COMMIT and
 # RENDER_EXTERNAL_URL (Render sets them).
@@ -10,7 +13,12 @@
 set -euo pipefail
 
 : "${DATABASE_URL:?DATABASE_URL is not set: paste the Neon connection string in the Render dashboard}"
-: "${TRIAGEHUB_OWNER_PASSWORD:?}" "${TRIAGEHUB_APP_PASSWORD:?}" "${TRIAGEHUB_SYSTEM_PASSWORD:?}" "${TRIAGEHUB_ANALYST_PASSWORD:?}"
+: "${TRIAGEHUB_OWNER_PASSWORD:?}" "${TRIAGEHUB_APP_PASSWORD:?}" "${TRIAGEHUB_SYSTEM_PASSWORD:?}"
+# Empty means missing, also for roles.sql, which reads the environment.
+if [[ -z "${TRIAGEHUB_ANALYST_PASSWORD:-}" ]]; then
+  unset TRIAGEHUB_ANALYST_PASSWORD
+  echo "Feature off: pilot data. TRIAGEHUB_ANALYST_PASSWORD is not set; everything else starts"
+fi
 cd /opt/triagehub
 
 # postgresql://user:password@host[:port]/database?options
@@ -36,7 +44,8 @@ cs() { echo "Host=$host;Port=$port;Database=$db;Username=$1;Password=$2;SSL Mode
 owner_cs="$(cs triagehub_owner "$TRIAGEHUB_OWNER_PASSWORD" 2)"
 app_cs="$(cs triagehub_app "$TRIAGEHUB_APP_PASSWORD" 10)"
 system_cs="$(cs triagehub_system "$TRIAGEHUB_SYSTEM_PASSWORD" 5)"
-analyst_cs="$(cs triagehub_analyst "$TRIAGEHUB_ANALYST_PASSWORD" 2)"
+analyst_cs=""
+[[ -n "${TRIAGEHUB_ANALYST_PASSWORD:-}" ]] && analyst_cs="$(cs triagehub_analyst "$TRIAGEHUB_ANALYST_PASSWORD" 2)"
 
 echo "Database: roles"
 # roles.sql reads the passwords from the environment (\getenv), so they never appear on a command line.
@@ -70,9 +79,11 @@ fi
 public_url="${RENDER_EXTERNAL_URL:-http://localhost:${PORT}}"
 
 # Request logging off (Warning): request lines carry URLs, and search URLs carry what was typed (no identifiers in logs).
+services=()
 quiet='Logging__LogLevel__Microsoft.AspNetCore=Warning'
 
 env ASPNETCORE_URLS=http://127.0.0.1:5100 DOTNET_GCHeapHardLimit=0x3000000 "$quiet" dotnet ehealth/TriageHub.EhealthStandIn.dll &
+services+=($!)
 
 # Production, with Demo:Enabled: the one-tap page (/api/v1/try) and the lock screen's demo PIN. The dev routes stay off
 # (Development only). nginx's password gate is optional: set DEMO_GATE_PASSWORD to turn it back on.
@@ -94,9 +105,33 @@ env ASPNETCORE_URLS=http://127.0.0.1:5000 \
   DOTNET_GCHeapHardLimit=0xC000000 \
   "$quiet" \
   dotnet api/TriageHub.Api.dll &
+services+=($!)
 
 # The live ED: all seven sites, real time; nice, so a visitor's request comes first on 0.1 CPU.
 nice -n 10 env DOTNET_GCHeapHardLimit=0x6000000 dotnet synthetic/TriageHub.Synthetic.dll live --connection "$system_cs" &
+services+=($!)
+
+# The study data for the analyst (ADR 0033), once per database, in the background and after the rest: the site never waits for
+# it. A load cut off by a restart starts again (arrivals that are there already are skipped), three times at most: a load that
+# is too big for the server must not stop it again and again. One fixed time, so that every try writes the same rows and none
+# of them is newer than the live feed's.
+if [[ -n "$analyst_cs" ]]; then
+  (
+    note() { echo "insert into public.hosted_deploy (commit_sha) values (:'m') on conflict do nothing" | psql "$admin_url" -q -v ON_ERROR_STOP=1 -v m="$1"; }
+    sleep "${STUDY_DATA_DELAY:-120}"
+    seen="$(echo "select count(*) from public.hosted_deploy where commit_sha like 'study-data-1%'" | psql "$admin_url" -qtA)"
+    done_study="$(echo "select count(*) from public.hosted_deploy where commit_sha = 'study-data-1'" | psql "$admin_url" -qtA)"
+    if [[ "$done_study" == "0" && "$seen" -lt 3 ]]; then
+      note "study-data-1-try-$((seen + 1))"
+      if nice -n 15 env DOTNET_GCHeapHardLimit=0x4000000 dotnet synthetic/TriageHub.Synthetic.dll load --profile study \
+        --now 2026-12-22T00:00:00+05:30 --connection "$system_cs;Command Timeout=300" && note study-data-1; then
+        echo "Study data loaded; the analyst's copy takes it at the next refresh"
+      else
+        echo "Study data not loaded; try $((seen + 1)) of 3" >&2
+      fi
+    fi
+  ) &
+fi
 
 gate=off
 if [[ -n "${DEMO_GATE_PASSWORD:-}" ]]; then
@@ -107,9 +142,11 @@ else
 fi
 sed -e "s/__PORT__/${PORT}/" -e "s/__GATE__/${gate}/" hosted/nginx.conf > /tmp/nginx.conf
 nginx -c /tmp/nginx.conf -g 'daemon off;' &
+services+=($!)
 
 trap 'kill $(jobs -p) 2>/dev/null' TERM INT
-wait -n || true
+# Only these four: the study data load above ends by itself.
+wait -n "${services[@]}" || true
 echo "A process stopped; stopping the container so Render restarts it" >&2
 kill $(jobs -p) 2>/dev/null || true
 exit 1

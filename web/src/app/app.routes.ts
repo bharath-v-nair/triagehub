@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import type { Routes } from '@angular/router';
+import type { RouterStateSnapshot, Routes } from '@angular/router';
 import { displayGuard, roleGuard } from './core/session/role.guard';
 import { ROUTE_ROLES, homeFor } from './core/session/roles';
 import { SessionService } from './core/session/session.service';
@@ -19,6 +19,11 @@ export const routes: Routes = [
     path: 'registration',
     title: 'Registration',
     canMatch: [roleGuard(ROUTE_ROLES.registration)],
+    canDeactivate: [
+      (screen: RegistrationScreen, _: unknown, __: unknown, next: RouterStateSnapshot) =>
+        // A lock or a sign-out never waits for an answer.
+        next.url.startsWith('/signin') || screen.mayLeave(),
+    ],
     component: RegistrationScreen,
   },
   {
@@ -55,6 +60,13 @@ export const routes: Routes = [
       import('./features/wall-board/wall-board-screen').then((m) => m.WallBoardScreen),
   },
   {
+    path: 'hospital',
+    title: 'Hospital today',
+    canMatch: [roleGuard(ROUTE_ROLES.hospital)],
+    loadComponent: () =>
+      import('./features/hospital/hospital-screen').then((m) => m.HospitalScreen),
+  },
+  {
     path: 'ops',
     title: 'Live ops',
     canMatch: [roleGuard(ROUTE_ROLES.ops)],
@@ -68,11 +80,73 @@ export const routes: Routes = [
       import('./features/overview/overview-screen').then((m) => m.OverviewScreen),
   },
   {
+    path: 'trial',
+    title: 'Trial control',
+    canMatch: [roleGuard(ROUTE_ROLES.trial)],
+    loadComponent: () =>
+      import('./features/trial-control/control-screen').then((m) => m.ControlScreen),
+  },
+  {
+    path: 'rules',
+    title: 'Rules workbench',
+    canMatch: [roleGuard(ROUTE_ROLES.rules)],
+    loadComponent: () => import('./features/rules/workbench-screen').then((m) => m.WorkbenchScreen),
+  },
+  {
+    path: 'sync',
+    title: 'Sync',
+    canMatch: [roleGuard(ROUTE_ROLES.sync)],
+    loadComponent: () => import('./features/sync/sync-screen').then((m) => m.SyncScreen),
+  },
+  {
+    path: 'reports',
+    title: 'Reports',
+    canMatch: [roleGuard(ROUTE_ROLES.reports)],
+    loadComponent: () => import('./features/reports/reports-screen').then((m) => m.ReportsScreen),
+  },
+  {
+    path: 'safety',
+    title: 'Safety review',
+    canMatch: [roleGuard(ROUTE_ROLES.safety)],
+    loadComponent: () => import('./features/safety/safety-screen').then((m) => m.SafetyScreen),
+  },
+  {
+    path: 'setup',
+    title: 'People, devices, hospitals',
+    canMatch: [roleGuard(ROUTE_ROLES.setup)],
+    loadComponent: () => import('./features/setup/setup-screen').then((m) => m.SetupScreen),
+  },
+  {
     // The data assistant (ADR 0032): a question becomes SQL that a person reads and approves before it runs.
     path: 'data',
     title: 'Ask the pilot data',
     canMatch: [roleGuard(ROUTE_ROLES.data)],
     loadComponent: () => import('./features/data-assistant/data-screen').then((m) => m.DataScreen),
+  },
+  {
+    path: 'quality',
+    title: 'Data checks',
+    canMatch: [roleGuard(ROUTE_ROLES.quality)],
+    loadComponent: () => import('./features/research/quality-screen').then((m) => m.QualityScreen),
+  },
+  {
+    path: 'freezes',
+    title: 'Data freezes',
+    canMatch: [roleGuard(ROUTE_ROLES.freezes)],
+    loadComponent: () => import('./features/research/freezes-screen').then((m) => m.FreezesScreen),
+  },
+  {
+    path: 'results',
+    title: 'Study results',
+    canMatch: [roleGuard(ROUTE_ROLES.results)],
+    loadComponent: () => import('./features/research/results-screen').then((m) => m.ResultsScreen),
+  },
+  {
+    path: 'queries',
+    title: 'Data queries',
+    canMatch: [roleGuard(ROUTE_ROLES.queries)],
+    loadComponent: () =>
+      import('./features/research/site-queries-screen').then((m) => m.SiteQueriesScreen),
   },
   {
     // The UI kit specimen (docs/design/DESIGN.md): no patient data, so no sign-in; full screen like a kiosk.

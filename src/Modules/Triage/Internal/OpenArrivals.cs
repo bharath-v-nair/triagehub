@@ -6,9 +6,10 @@ namespace TriageHub.Modules.Triage.Internal;
 
 /// <summary>
 /// The board's open arrivals (ADR 0018). An arrival has no <c>arrival_state</c> row until its first triage, <c>/seen</c> or
-/// disposition, so "open" is every registered arrival of the site without a closed state: one read of
-/// <c>registration.arrival</c>'s id, site and brought-dead flag, in the direction Triage already depends on. Fail safe: an
-/// arrival is left out only when its state says <c>closed</c>.
+/// disposition, so "open" is every registered arrival of the site without a closed state: the open states, and the arrivals
+/// in <c>arrival_without_state</c>, which triggers keep. Both are found by index, so a read costs what is open, not what the
+/// hospital ever registered. Fail safe: an arrival is left out only when its state says <c>closed</c>.
+/// Longest waiting first, then by id, so two reads of the same data never swap two patients.
 /// </summary>
 internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArrivals
 {
@@ -20,12 +21,18 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
                    s.next_retriage_due_at, s.current_zone_at, s.latest_triage_id,
                    t.id, t.inputs::text, t.validation_flags, t.confirmed_zone, t.server_zone, t.mismatch_flag,
                    s.first_doctor_at, s.responsible_doctor_id, t.triaged_by, t.triaged_by_role, d.kind, d.at,
-                   coalesce(s.unanswered_calls, 0), s.last_called_at, d.doctor_id, coalesce(s.mlc_status, 'none')
-              from registration.arrival a
+                   coalesce(s.unanswered_calls, 0), s.last_called_at, d.doctor_id, coalesce(s.mlc_status, 'none'),
+                   exists (select 1 from platform.sync_conflict c where c.arrival_id = a.id and c.site_id = a.site_id and c.kind = 'zone_conflict' and c.status = 'open'),
+                   array_remove(array[t.suggested_zone, t.server_zone], null)
+              from (select arrival_id from triage.arrival_state where site_id = $1 and status <> 'closed'
+                    union
+                    select arrival_id from triage.arrival_without_state where site_id = $1) o
+              join registration.arrival a on a.id = o.arrival_id
               left join triage.arrival_state s on s.arrival_id = a.id
               left join triage.triage t on t.id = s.latest_triage_id
               left join triage.disposition d on d.arrival_id = a.id
-             where a.site_id = $1 and (s.status is null or s.status <> 'closed')
+             where a.site_id = $1
+             order by a.arrived_at, a.id
             """, siteId);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var open = new List<OpenArrival>();
@@ -44,7 +51,9 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
                 complaint = MainComplaint(reader.GetString(8));
                 var confirmed = reader.GetString(10);
                 var server = reader.IsDBNull(11) ? null : reader.GetString(11);
-                var reasons = TriageEndpoints.AlertReasons(reader.GetBoolean(12), server, confirmed, reader.GetFieldValue<string[]>(9));
+                var reasons = TriageEndpoints.AlertReasons(reader.GetBoolean(12), server, confirmed,
+                    // A zone conflict alerts while it is open, whichever of its triages is the latest (ADR 0037).
+                    [.. reader.GetFieldValue<string[]>(9).Where(f => f != ZoneConflicts.Kind), .. reader.GetBoolean(23) ? [ZoneConflicts.Kind] : Array.Empty<string>()]);
                 alert = reasons.Length == 0 ? null : new TriageAlertRef(reader.GetGuid(7), reasons, confirmed, server);
             }
 
@@ -52,7 +61,7 @@ internal sealed class OpenArrivals(RequestTransaction transaction) : IOpenArriva
                 nextDue, timer, complaint, alert, Time(13), reader.IsDBNull(14) ? null : reader.GetGuid(14), dueAt,
                 reader.IsDBNull(15) ? null : reader.GetGuid(15), reader.IsDBNull(16) ? null : reader.GetString(16), decision,
                 reader.GetInt32(19), Time(20), LwbsEndpoints.PresumedLeft(reader.GetInt32(19)) && reader.IsDBNull(13),
-                reader.GetString(22)));
+                reader.GetString(22), reader.GetFieldValue<string[]>(24)));
         }
 
         return open;

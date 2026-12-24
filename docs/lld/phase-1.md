@@ -191,7 +191,7 @@ After a disposition commits, an outbox event makes Integration build a FHIR-shap
 | RetriageDueChecker | 30 s | emit due/overdue events |
 | EhealthSummarySender | on outbox event + retry with backoff | send visit summaries through the fake adapter (§4.9) |
 | DeviceHeartbeat | on each request (the web app also calls `GET /session` every 60 s and when its outbox empties) | update `device.last_seen_at` (throttled to 1/min) and the device's report: `X-Sync-Backlog` (unsent commands), `X-Sync-Oldest-Age` (seconds; stored as server time), `X-Storage-Persisted`; written before the session check, so an idled-out tablet still reports. The ops view (S7, step 1.11) alerts when a device's oldest unsent command is 10 min old (N33, ADR 0015 B6); a backlog with no readable age counts from its first report |
-| AuditHasher | Phase 3 | background chainer per site (Phase 1 keeps a per-row SHA-256 only) |
+| AuditChainService | every 30 s; check at 02:30 IST | links new audit rows into one chain per site and checks the chains nightly (ADR 0038) |
 | ReportingCopy | nightly 03:00 IST (Phase 2) | refresh de-identified copy |
 
 ## 6. Configuration (environment variables only)

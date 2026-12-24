@@ -9,6 +9,7 @@ With `docker compose up` running (Postgres on `127.0.0.1:5432`), from the reposi
 
 ```bash
 dotnet run --project tools/Synthetic -- load --profile demo
+dotnet run --project tools/Synthetic -- load --profile study   # rows for the research data screens: the whole trial, 1 in 20 arrivals
 ```
 
 This loads the last 8 hours at all 7 sites, ending now: arrivals, triages, doctor-seen state and dispositions, together
@@ -68,7 +69,7 @@ container runs it (`deploy/hosted/`, ADR 0021); it stops when the container slee
   (brought dead, died in ED).
 - **Fail-safe paths:** a missing vital, an unexpected airway value or an impossible SpO2. None of them ever produces Green.
 - **Planted errors**, each listed in the manifest: `temperature_missing`, `impossible_vital`, `late_entry` (synced
-  2–6 h late, offline), `phone_skip_reason_missing`, `override_reason_missing`. Planted overrides only ever raise urgency.
+  2–6 h late, offline), `phone_skip_reason_missing`, `override_reason_missing`. The last one is a Yellow lowered to Green with no reason (raising needs none, ADR 0023); Red is never lowered.
 - **Lowered zones (ADR 0023):** a nurse sometimes lowers a Yellow suggestion to Green with a reason code
   (`remeasured_normal`, `normal_for_patient`, …; a note with `clinical_judgement` and `other`), so the overview's lowering
   rate is not zero. Never a Red suggestion (only a doctor may lower Red) and never on a fail-safe path.
@@ -77,6 +78,16 @@ container runs it (`deploy/hosted/`, ADR 0021); it stops when the container slee
   completeness and re-triage on time are higher, after the switch. These effects are invented and labelled as such.
 - **Identifiers that are obviously synthetic:** names such as `K. Anu (syn)`, phones `+91 0xxxx xxxxx` (no Indian mobile
   number starts with 0), UHIDs `SYN` plus 16 hex digits (unique, from the patient id), and addresses on "Synthetic Lane".
+
+## Many trials, to check the study analysis
+
+```bash
+dotnet run -c Release --project tools/Synthetic -- trials [--count 200] [--seed 1] [--app-minutes 24] [--out dir]
+```
+
+Writes one small CSV for each seed: hospital, period, group, arrival and triage time of every counted visit of a whole trial
+(the `study` profile). `--app-minutes` changes the planted TriageHub median; 24, the control median, means no effect.
+Used by `analysis/` ([method check](../../docs/research/method-check.md)).
 
 ## Simulated pilot B
 

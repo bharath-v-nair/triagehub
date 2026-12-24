@@ -12,6 +12,10 @@ profiles:
   # The last few hours at every site, ending now: gives the local screens a live-looking board.
   # history: also the stepped-wedge schedule and a daily rollup for each closed trial day (S8 overview).
   demo: { hours: 8, scale: 1.0, history: true }
+  # A small sample (1 in 20) of every arrival from the trial's first day to yesterday, at all seven sites, each stay finished:
+  # the rows the research data work needs (weeks, periods, planted errors). About 50 arrivals a day. Loaded beside demo; the
+  # S8 rollups stay those of the full sites.
+  study: { startDate: 2026-07-01, scale: 0.05, history: true }
   # The static read-only tour before sign-in (review S22): one site, a few hours.
   snapshot: { hours: 4, scale: 1.0, sites: 1 }
 
@@ -85,7 +89,9 @@ plantedErrors:
   impossible_vital: 0.005
   late_entry: 0.01
   phone_skip_reason_missing: 0.005
-  override_reason_missing: 0.005
+  duplicate_registration: 0.005 # study profile only
+  # Only a Yellow suggestion can carry this one (about a third of arrivals), so about 0.5% of arrivals have it.
+  override_reason_missing: 0.015
 
 dispositionMix:
   label: example

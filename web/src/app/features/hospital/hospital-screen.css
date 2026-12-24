@@ -1,0 +1,353 @@
+/* S9 hospital dashboard in direction D (ADR 0019): zone colours only on the zone chips, urgency in the violet alert family,
+   figures in tabular numbers, charts in the neutral and petrol chart colours. */
+:host {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 12px 16px 20px;
+}
+:host:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
+}
+h2,
+h3,
+p,
+dl,
+dd,
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.hint,
+small {
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+
+.head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--primary);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+.head h2 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.glyph svg {
+  width: 20px;
+  height: 20px;
+}
+.head[data-tone='warning'] {
+  border-left-color: var(--alert-warning-fill);
+  background: var(--alert-warning-tint);
+}
+.head[data-tone='warning'] .glyph {
+  background: var(--alert-warning-fill);
+  color: var(--alert-warning-ink);
+}
+.head[data-tone='critical'] {
+  border-left-color: var(--alert-critical-fill);
+  background: var(--alert-critical-tint);
+}
+.head[data-tone='critical'] .glyph {
+  background: var(--alert-critical-fill);
+  color: var(--alert-critical-ink);
+}
+.updated {
+  display: grid;
+  justify-items: end;
+  font-size: var(--density-small);
+}
+.stale {
+  font-weight: 600;
+  color: var(--alert-warning-fg);
+}
+
+.card {
+  min-width: 0;
+  padding: 14px 18px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+.card > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  margin-bottom: 10px;
+}
+h3 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.big {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.zones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+.zones li {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 4px;
+  padding: 2px 16px;
+  border-left: 1px solid var(--border);
+}
+.zones li:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.over {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.over svg {
+  width: 16px;
+  height: 16px;
+}
+.over {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--alert-warning-fg);
+}
+.over[data-red='true'] {
+  padding: 2px 10px;
+  border-radius: var(--radius-md);
+  background: var(--alert-critical-fill);
+  color: var(--alert-critical-ink);
+}
+.line {
+  display: block;
+  white-space: nowrap;
+}
+.also {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.also dl > div,
+.also:is(dl) > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.also dt {
+  color: var(--muted-foreground);
+}
+.also svg {
+  display: inline-block;
+  margin-right: 4px;
+  width: 16px;
+  height: 16px;
+  vertical-align: -2px;
+}
+.also .late :is(dt, dd) {
+  font-weight: 700;
+  color: var(--alert-warning-fg);
+}
+.apart .also {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.apart {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.apart p {
+  font-weight: 600;
+}
+.also dd {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.sum .hint {
+  margin-left: 8px;
+}
+.hours {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.hours rect {
+  fill: var(--chart-live);
+}
+.hours .running,
+.swatch.running {
+  fill: var(--card);
+  stroke: var(--chart-live);
+  stroke-width: 2;
+}
+.hours .grid {
+  stroke: var(--chart-grid);
+}
+/* The dashed line stays readable where it crosses a bar. */
+.hours .halo {
+  fill: none;
+  stroke: var(--card);
+  stroke-width: 6;
+}
+.hours .axis {
+  stroke: var(--chart-axis);
+}
+.hours .typical {
+  fill: none;
+  stroke: var(--foreground);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.hours text {
+  font-size: 14px;
+  fill: var(--chart-text);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+.swatch {
+  width: 18px;
+  height: 10px;
+}
+.swatch.today {
+  border-radius: 2px;
+  background: var(--chart-live);
+}
+.swatch.running {
+  margin-left: 8px;
+  border: 2px solid var(--chart-live);
+  border-radius: 2px;
+}
+.swatch.usual {
+  height: 0;
+  margin-left: 8px;
+  border-top: 2px dashed var(--foreground);
+}
+
+.track {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--muted);
+}
+.track i {
+  display: block;
+  height: 100%;
+  background: var(--chart-live);
+}
+.bars {
+  display: grid;
+  gap: 8px;
+}
+.bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+}
+.measure {
+  margin-top: 10px;
+}
+.lwbs {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+thead th {
+  padding: 0 10px 8px;
+  font-size: var(--density-small);
+  font-weight: 600;
+  color: var(--muted-foreground);
+  text-align: left;
+}
+tbody :is(th, td) {
+  padding: 9px 10px;
+  border-top: 1px solid var(--border);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+table .r {
+  text-align: right;
+}
+.met {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) 3.2em auto;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .updated {
+    grid-column: 1 / -1;
+    justify-items: start;
+  }
+}

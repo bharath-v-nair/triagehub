@@ -1,0 +1,288 @@
+<div class="bar">
+  <div class="views" role="group" aria-label="View">
+    <button type="button" [attr.aria-pressed]="view() === 'checks'" (click)="view.set('checks')">
+      Checks
+    </button>
+    <button type="button" [attr.aria-pressed]="view() === 'queries'" (click)="view.set('queries')">
+      Queries
+      @if (toReview(); as n) {
+        <span class="count num">{{ n }} to review</span>
+      }
+    </button>
+  </div>
+  <p class="done" role="status">{{ done() }}</p>
+  @if (quality(); as q) {
+    <p class="hint" data-as-of>
+      {{ q.refreshedAt ? 'Data as of ' + dayTime(q.refreshedAt) : 'No study data yet' }}
+    </p>
+  }
+  <button
+    type="button"
+    class="btn btn-outline"
+    [attr.aria-disabled]="refreshing() || null"
+    (click)="refresh()"
+  >
+    <svg thIcon="sync"></svg>{{ refreshing() ? 'Refreshing…' : 'Refresh' }}
+  </button>
+</div>
+
+@if (problem(); as text) {
+  <div class="alert" data-tone="warning" role="alert">
+    <svg thIcon="alert"></svg>
+    <p>{{ text }}</p>
+  </div>
+}
+
+@if (view() === 'checks') {
+  @if (matrix(); as m) {
+    <div class="cols" [class.open]="selected()">
+      <section class="panel" aria-labelledby="qs-checks">
+        <div class="panel-head">
+          <h2 id="qs-checks" class="panel-title">Records to check</h2>
+          <select class="input" aria-label="Weeks" (change)="setWeek(value($event))">
+            <option value="">All weeks</option>
+            @for (w of weeks(); track w) {
+              <option [value]="w" [selected]="w === week()">{{ weekLabel(w) }}</option>
+            }
+          </select>
+        </div>
+        <div class="scroll" tabindex="0" role="region" aria-labelledby="qs-checks">
+          <table class="matrix">
+            <thead>
+              <tr>
+                <th scope="col">Check</th>
+                @for (s of m.sites; track s.siteId) {
+                  <th scope="col" class="n">{{ s.code }}</th>
+                }
+                <th scope="col" class="n">All</th>
+              </tr>
+              <tr class="visits">
+                <th scope="row">Visits</th>
+                @for (v of m.visits; track $index) {
+                  <td class="n">{{ count(v) }}</td>
+                }
+                <td class="n">{{ count(m.totalVisits) }}</td>
+              </tr>
+            </thead>
+            @for (g of m.groups; track g.kind) {
+              <tbody>
+                <tr class="kind">
+                  <th scope="rowgroup" [attr.colspan]="m.sites.length + 2">{{ g.label }}</th>
+                </tr>
+                @for (r of g.rows; track r.check) {
+                  <tr [attr.data-check]="r.check">
+                    <th scope="row">{{ r.label }}</th>
+                    @for (c of r.cells; track $index) {
+                      <td class="n">
+                        @if (c) {
+                          <button
+                            type="button"
+                            class="cell"
+                            [style.--heat]="heat(c, m.visits[$index])"
+                            [attr.aria-pressed]="isSelected(r.check, m.sites[$index].siteId)"
+                            [attr.aria-label]="
+                              c + ' records, ' + r.label + ', ' + m.sites[$index].code
+                            "
+                            (click)="select(r.check, m.sites[$index].siteId)"
+                          >
+                            {{ c }}
+                          </button>
+                        } @else {
+                          <span class="none">0</span>
+                        }
+                      </td>
+                    }
+                    <td class="n">
+                      @if (r.total) {
+                        <button
+                          type="button"
+                          class="cell all"
+                          [attr.aria-pressed]="isSelected(r.check, null)"
+                          [attr.aria-label]="r.total + ' records, ' + r.label + ', all sites'"
+                          (click)="select(r.check, null)"
+                        >
+                          {{ r.total }}
+                        </button>
+                      } @else {
+                        <span class="none">0</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            }
+          </table>
+        </div>
+      </section>
+
+      @if (selected(); as s) {
+        <section class="panel records" data-records aria-labelledby="qs-records">
+          <div class="panel-head">
+            <h2 id="qs-records" class="panel-title" tabindex="-1">
+              {{ checkLabel(s.check) }} · {{ s.siteId ? site(s.siteId) : 'all sites' }}
+            </h2>
+            @if (findings(); as f) {
+              <span class="hint num">{{ f.total }} {{ f.total === 1 ? 'record' : 'records' }}</span>
+            }
+          </div>
+          @if (findings(); as f) {
+            <ul class="list">
+              @for (r of f.findings; track r.researchId) {
+                <li>
+                  <div class="record">
+                    <span class="num id">{{ shortId(r.researchId) }}</span>
+                    <span class="what">
+                      <b>{{ doubtful(s.check, field(), r.value) }}</b>
+                      <span class="hint"
+                        >{{ s.siteId ? 'Arrived' : site(r.siteId) + ' · arrived' }}
+                        {{ dayTime(r.arrivedAt) }}</span
+                      >
+                    </span>
+                    @if (unfinished().has(r.researchId + '|' + s.check)) {
+                      <span class="hint">Asked</span>
+                    } @else if (asking() !== r.researchId) {
+                      <button
+                        type="button"
+                        class="btn btn-outline"
+                        [attr.data-ask]="r.researchId"
+                        [attr.aria-label]="'Ask the site about record ' + shortId(r.researchId)"
+                        (click)="write(r.researchId, suggest())"
+                      >
+                        Ask the site
+                      </button>
+                    }
+                  </div>
+                  @if (asking() === r.researchId) {
+                    <form class="ask" (submit)="ask($event, r.researchId)">
+                      <label for="qs-question">Question to the site</label>
+                      <textarea
+                        id="qs-question"
+                        class="input"
+                        rows="3"
+                        maxlength="300"
+                        [value]="question()"
+                        (input)="question.set(value($event))"
+                      ></textarea>
+                      <div class="actions">
+                        <button type="button" class="btn btn-outline" (click)="cancel()">
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          class="btn btn-primary"
+                          [disabled]="busy() || !question().trim()"
+                        >
+                          Send question
+                        </button>
+                      </div>
+                    </form>
+                  }
+                </li>
+              } @empty {
+                <li class="empty">Nothing left to check here.</li>
+              }
+            </ul>
+            @if (pages() > 1) {
+              <div class="pager">
+                <button
+                  type="button"
+                  class="btn btn-outline"
+                  [disabled]="f.page === 1"
+                  (click)="page(-1)"
+                >
+                  Newer
+                </button>
+                <span class="num">{{ f.page }} / {{ pages() }}</span>
+                <button
+                  type="button"
+                  class="btn btn-outline"
+                  [disabled]="f.page === pages()"
+                  (click)="page(1)"
+                >
+                  Older
+                </button>
+              </div>
+            }
+          } @else if (!problem()) {
+            <p class="hint loading">Loading…</p>
+          }
+        </section>
+      }
+    </div>
+  } @else if (!problem()) {
+    <p class="hint">Loading…</p>
+  }
+} @else {
+  <section class="panel" aria-label="Queries">
+    <ul class="list queries">
+      @for (q of queries(); track q.id) {
+        <li [attr.data-status]="q.status" [attr.data-query]="q.id">
+          <div class="query">
+            <span class="status">
+              {{ STATUS[q.status] }}
+              <span class="hint">{{ when(q) }}</span>
+            </span>
+            <span class="what">
+              <b>{{ checkLabel(q.check) }} · {{ site(q.siteId) }}</b>
+              <span class="id">Record {{ shortId(q.researchId) }}</span>
+              <span class="hint">{{ q.question }}</span>
+            </span>
+            <span class="change">
+              <span>{{ doubtful(q.check, q.field, q.oldValue) }}</span>
+              @if (q.answer) {
+                <span aria-label="answer"
+                  >→ <b>{{ answerText(q) }}</b></span
+                >
+              }
+            </span>
+            @if (q.status === 'answered' && asking() !== q.id) {
+              <span class="actions">
+                <button
+                  type="button"
+                  class="btn btn-outline"
+                  [attr.data-ask]="q.id"
+                  (click)="write(q.id, q.question)"
+                >
+                  Send back
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  [disabled]="busy()"
+                  (click)="accept(q.id)"
+                >
+                  Accept
+                </button>
+              </span>
+            }
+          </div>
+          @if (asking() === q.id) {
+            <form class="ask" (submit)="sendBack($event, q.id)">
+              <label for="qs-return">New question to the site</label>
+              <textarea
+                id="qs-return"
+                class="input"
+                rows="3"
+                maxlength="300"
+                [value]="question()"
+                (input)="question.set(value($event))"
+              ></textarea>
+              <div class="actions">
+                <button type="button" class="btn btn-outline" (click)="cancel()">Cancel</button>
+                <button
+                  type="submit"
+                  class="btn btn-primary"
+                  [disabled]="busy() || !question().trim()"
+                >
+                  Send back
+                </button>
+              </div>
+            </form>
+          }
+        </li>
+      } @empty {
+        <li class="empty">No questions sent yet.</li>
+      }
+    </ul>
+  </section>
+}

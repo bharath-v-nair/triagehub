@@ -131,7 +131,7 @@ internal static class LwbsEndpoints
     /// <summary>A nurse or doctor confirms the patient left, after a hall check: allowed after 3 counted calls or 24 h open (ADR 0026 §5).</summary>
     private static async Task<IResult> ConfirmAsync(
         Guid arrivalId, RecordLwbsRequest body, HttpContext http, TriageDbContext db, RequestTransaction transaction, ICommandAuthor authors,
-        IArrivals arrivals, TimeProvider time, Outbox outbox, CancellationToken cancel)
+        IArrivals arrivals, SyncConflicts conflicts, TimeProvider time, Outbox outbox, CancellationToken cancel)
     {
         if (authors.Resolve(http) is not { } author || !author.InRole(FloorStaff))
         {
@@ -167,6 +167,7 @@ internal static class LwbsEndpoints
         }
 
         DispositionEndpoints.Leave(db, state, author, at, now, flags, "lwbs");
+        await ZoneConflicts.EndVisitAsync(conflicts, author.SiteId, arrivalId, author.StaffId, cancel);
         await db.SaveChangesAsync(cancel);
         await arrivals.BumpVersionAsync(arrivalId, cancel);
         await outbox.EnqueueAsync(new OutboxEvent(author.SiteId, "LeftEd", "arrival", arrivalId.ToString(), new { arrivalId }), cancel);

@@ -12,10 +12,10 @@ No codes, passwords or PIN to choose. In the browser's address bar type the page
 
 1. **Step 1: use this browser as…** click **Registration desk**, **Tablet / phone** or **Laptop**. Once per browser; again
    after `docker compose down -v`.
-2. **Step 2: sign in as…** click **DEO**, **Nurse**, **Doctor**, **Manager**, **Admin (live ops)** or **Coordinator (trial overview)**. The app opens, signed in.
+2. **Step 2: sign in as…** click **DEO**, **Nurse**, **Doctor**, **Manager**, **Admin (live ops)**, **Coordinator (trial overview)**, **Data analyst** or **Biostatistician**. The app opens, signed in.
 3. When the screen locks, the PIN is **`4821`** for everyone signed in this way.
 
-To change person, open the page again and click another Step 2 button. **Admin** and **Coordinator** are central roles with
+To change person, open the page again and click another Step 2 button. **Admin**, **Coordinator**, **Data analyst** and **Biostatistician** are central roles with
 no authenticator code here (Development only): pick **Laptop** in step 1; when the screen locks it asks for the password
 `dev-only-pass`, not the PIN. The Coordinator opens on the seven-site overview (S8).
 
@@ -33,6 +33,8 @@ Every account below has the password **`dev-only-pass`**.
 | `s01.manager` | Hospital manager | choose a 4-digit PIN |
 | `central.admin` | Admin (central) | 6-digit code from an authenticator app |
 | `central.coordinator` | Coordinator (central) | 6-digit code from an authenticator app |
+| `central.analyst` | Data analyst (central) | 6-digit code from an authenticator app |
+| `central.biostatistician` | Biostatistician (central) | 6-digit code from an authenticator app |
 
 Authenticator for the central roles: in Google Authenticator tap **+** → **Enter a setup key**, account name
 `TriageHub dev`, key **`DEVONLYTOTPKEY23`**, type **Time based** → **Add**.

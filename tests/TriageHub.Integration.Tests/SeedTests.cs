@@ -40,7 +40,7 @@ public class SeedTests(PostgresFixture postgres)
     {
         // Seeded staff are named by role and site only (data-model.md, synthetic data rules).
         var named = await Sql.ScalarAsync<long>(postgres.SystemConnectionString,
-            "select count(*) from identity.staff where display_name !~ '^(DEO|Nurse|Doctor|Manager|Coordinator|Admin) (S0[1-7]|central)$'", System);
+            "select count(*) from identity.staff where display_name !~ '^(DEO|Nurse|Doctor|Manager|Coordinator|Admin|Analyst|Biostatistician|PI|Architect) (S0[1-7]|central)$'", System);
 
         Assert.Equal(0L, named);
     }
@@ -51,6 +51,7 @@ public class SeedTests(PostgresFixture postgres)
             union all select (st.id, st.user_name, st.display_name, st.is_active)::text from identity.staff st
             union all select (r.id, r.staff_id, r.role, r.site_id)::text from identity.staff_role r
             union all select (d.id, d.site_id, d.kind, d.label)::text from identity.device d
+            union all select c::text from trial.schedule_change c
         ) as rows
         """, System);
 }

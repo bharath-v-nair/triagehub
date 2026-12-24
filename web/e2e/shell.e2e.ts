@@ -90,11 +90,14 @@ test.describe('app shell', () => {
     await expect(chip).toHaveAccessibleName('Live updates: connected');
   });
 
-  test('a role with one screen gets no rail; Lock sits in the top bar', async ({ page }) => {
-    await new FakeApi(sessionFor('DEO')).attach(page);
+  test('a central role gets the rail of its own screens; Lock sits in the top bar', async ({
+    page,
+  }) => {
+    await new FakeApi(sessionFor('ClinicalArchitect')).attach(page);
     await signIn(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'Registration' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Screens' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+    const rail = page.getByRole('navigation', { name: 'Screens' });
+    await expect(rail.getByRole('link')).toHaveText(['Overview', 'Safety', 'Rules']);
     await expect(
       page.getByRole('banner').getByRole('button', { name: 'Lock / Switch user' }),
     ).toBeVisible();
@@ -106,7 +109,7 @@ test.describe('app shell', () => {
     await new FakeApi(sessionFor('Nurse')).attach(page);
     await signIn(page);
     const rail = page.getByRole('navigation', { name: 'Screens' });
-    await expect(rail.getByRole('link')).toHaveText(['Triage', 'Board']);
+    await expect(rail.getByRole('link')).toHaveText(['Triage', 'Board', 'Sync']);
     await expect(rail.getByRole('link', { name: 'Triage' })).toHaveAttribute(
       'aria-current',
       'page',

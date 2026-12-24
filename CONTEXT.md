@@ -192,12 +192,28 @@ A complaint or finding (e.g. ongoing seizure, active bleeding) that raises the z
 One participating hospital's ED. Seven sites; S01 is the lead site.
 _Avoid_: Hospital (when meaning the trial unit), centre, tenant
 
+**Audit chain**:
+The hash links over a site's audit rows, in order. They show when a row was changed or removed (ADR 0038).
+_Avoid_: Blockchain
+
+**Zone conflict**:
+Two triages of one patient, written apart, where the later rule would leave the less urgent zone. The board keeps the more urgent one until a person has seen the patient (ADR 0037).
+_Avoid_: Merge conflict
+
+**Rule draft**:
+A rule version being written in the rules workbench. No device suggests from it. It becomes a rule version only with every golden case green and the sign-off of a second person.
+_Avoid_: Unpublished version
+
+**Golden case**:
+One made-up patient with the suggestion and the fired rules that are expected for it. All of them must pass before a rule version is published.
+_Avoid_: Test patient, sample
+
 **Site mode**:
 Whether a site is currently in the control period (paper triage, keyed in later) or the TriageHub period (live use).
 _Avoid_: Arm, phase
 
 **Switch date**:
-The locked date a site moves from control to TriageHub, set by the stepped-wedge schedule.
+The day a site moves from control to TriageHub. Three dates that are never mixed: the **locked plan** (set by the stepped-wedge schedule, never edited), the **plan now** (after approved moves) and the **actual switch** (the day it happened, recorded by one person and approved by a second).
 
 **Stepped-wedge schedule**:
 The plan that moves sites from control to TriageHub one group at a time on fixed switch dates.

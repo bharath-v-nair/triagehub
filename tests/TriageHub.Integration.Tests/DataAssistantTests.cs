@@ -25,7 +25,7 @@ public sealed class DataAssistantTests(PilotBDatabase pilot) : IClassFixture<Pil
 
     private static string Sql_(string sql) => JsonSerializer.Serialize(new { kind = "sql", sql, explanation = "Week 12 patients by zone." });
 
-    private ApiFactory Api(IChatClient model, bool on = true, string? analyst = null) => new(
+    private ApiFactory Api(IChatClient model, bool on = true, string? analyst = null, LogCapture? logs = null) => new(
         pilot.Database.App, pilot.Database.System,
         settings: new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["Ai:FeaturesOnByDefault"] = on ? "true" : "false" },
         services: s =>
@@ -33,7 +33,7 @@ public sealed class DataAssistantTests(PilotBDatabase pilot) : IClassFixture<Pil
             s.RemoveAllKeyed<IChatClient>(AiGateway.ClientKey);
             s.AddKeyedSingleton(AiGateway.ClientKey, model);
         },
-        analystConnectionString: analyst ?? pilot.Database.Analyst);
+        logs: logs, analystConnectionString: analyst ?? pilot.Database.Analyst);
 
     private static async Task<T> WithAsync<T>(ApiFactory api, Func<DataAssistant, Task<T>> work)
     {
@@ -148,13 +148,37 @@ public sealed class DataAssistantTests(PilotBDatabase pilot) : IClassFixture<Pil
     }
 
     [Fact]
-    public async Task With_no_analyst_connection_a_run_is_unavailable_and_logged()
+    public async Task With_no_analyst_connection_the_feature_is_off_says_so_and_asks_no_model()
     {
-        await using var api = Api(new Model(Sql_(ByZone)), analyst: "");
+        var logs = new LogCapture();
+        var model = new Model(Sql_(ByZone));
+        await using var good = Api(new Model(Sql_(ByZone)));
+        await using var api = Api(model, analyst: "", logs: logs);
         var caller = NewCaller();
-        var draft = await WithAsync(api, a => a.AskAsync(caller, "Zones?", Cancel));
-        Assert.Equal(DataOutcomes.Unavailable, (await WithAsync(api, a => a.RunAsync(caller, draft.DraftId, Cancel)))!.Outcome);
-        Assert.Equal(1, await LogAsync(caller, "step = 'run' and outcome = 'unavailable'"));
+        var draft = await WithAsync(good, a => a.AskAsync(caller, "Zones?", Cancel)); // drafted before the setting went missing
+
+        Assert.Equal(new DataStatus(true, null), await WithAsync(good, a => Task.FromResult(a.Status)));
+        Assert.Equal(new DataStatus(false, DataMessages.NotAvailable), await WithAsync(api, a => Task.FromResult(a.Status)));
+        var asked = await WithAsync(api, a => a.AskAsync(caller, "Zones?", Cancel));
+        Assert.Equal((DataOutcomes.Unavailable, DataMessages.NotAvailable), (asked.Outcome, asked.Message));
+        Assert.Empty(model.Sent);
+        var run = await WithAsync(api, a => a.RunAsync(caller, draft.DraftId, Cancel));
+        Assert.Equal((DataOutcomes.Unavailable, DataMessages.NotAvailable), (run!.Outcome, run.Message));
+        var report = await WithAsync(api, a => a.ReportAsync(caller, 12, Cancel));
+        Assert.Equal((DataOutcomes.Unavailable, DataMessages.NotAvailable), (report.Outcome, report.Message));
+        Assert.Equal(3, await LogAsync(caller, "outcome = 'unavailable'"));
+        Assert.Single(logs.Lines, l => l.Contains("Feature off: Pilot data", StringComparison.Ordinal) && l.Contains("ConnectionStrings__Analyst", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Live_ai_without_a_key_starts_with_ai_off_and_a_log_line()
+    {
+        var logs = new LogCapture();
+        await using var api = new ApiFactory(pilot.Database.App, pilot.Database.System,
+            settings: new Dictionary<string, string> { ["Ai:Mode"] = "Live", ["Ai:ApiKey"] = "" }, logs: logs, analystConnectionString: pilot.Database.Analyst);
+        var asked = await WithAsync(api, a => a.AskAsync(NewCaller(), "Zones?", Cancel));
+        Assert.Equal((DataOutcomes.Off, DataMessages.NoModel), (asked.Outcome, asked.Message));
+        Assert.Single(logs.Lines, l => l.Contains("Feature off:", StringComparison.Ordinal) && l.Contains("Ai__ApiKey", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -209,6 +233,7 @@ public sealed class DataAssistantApiTests(SessionEnvironment env) : IClassFixtur
         var staff = await env.NewStaffAsync(role, SessionEnvironment.Site1);
         Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync(SessionEnvironment.UserName(staff))).StatusCode);
 
+        Assert.Equal(expected, (await browser.GetAsync("/api/v1/ai/data/status")).StatusCode);
         Assert.Equal(expected, (await browser.PostAsync("/api/v1/ai/data/ask", new { question = "Arrivals in week 3?" })).StatusCode);
         Assert.Equal(expected, (await browser.GetAsync("/api/v1/ai/data/report?week=12")).StatusCode);
         var run = await browser.PostAsync("/api/v1/ai/data/run", new { draftId = Guid.CreateVersion7(), sql = "select 1" });

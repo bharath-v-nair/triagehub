@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using TriageHub.BuildingBlocks.Auditing;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.Modules.Rules.Contracts;
 
@@ -48,6 +49,8 @@ internal sealed class RulesDbContext(DbContextOptions<RulesDbContext> options, R
 
     public DbSet<SiteRuleRollout> Rollouts => Set<SiteRuleRollout>();
 
+    public DbSet<RuleDraft> Drafts => Set<RuleDraft>();
+
     public async Task<RuleVersionInfo?> FindAsync(Guid ruleVersionId, CancellationToken cancellationToken) =>
         Info(await Versions.AsNoTracking().FirstOrDefaultAsync(v => v.Id == ruleVersionId && v.Status != "draft", cancellationToken));
 
@@ -75,6 +78,23 @@ internal sealed class RulesDbContext(DbContextOptions<RulesDbContext> options, R
             rollout.HasKey(r => new { r.SiteId, r.RuleVersionId });
             rollout.HasOne<RuleVersion>().WithMany().HasForeignKey(r => r.RuleVersionId).OnDelete(DeleteBehavior.Restrict);
             rollout.HasIndex(r => new { r.SiteId, r.EffectiveFrom });
+        });
+        modelBuilder.Entity<RuleDraft>(draft =>
+        {
+            draft.ToTable("draft", t =>
+            {
+                t.HasCheckConstraint("ck_draft_status", "status in ('editing', 'submitted', 'published', 'discarded')");
+                t.HasCheckConstraint("ck_draft_signed", "(status = 'published') = (signed_at is not null) and (signed_at is null) = (signed_by is null) and signed_by is distinct from author_id");
+            });
+            draft.Property(d => d.Id).ValueGeneratedNever();
+            foreach (var json in new[] { nameof(RuleDraft.Definition), nameof(RuleDraft.Reasons), nameof(RuleDraft.Expected) })
+            {
+                // The audit row of an edit names the rule and its numbers; the whole rule set and free text stay out.
+                draft.Property<string>(json).HasColumnType("jsonb").IsIdentifying();
+            }
+
+            draft.Property(d => d.ReturnNote).IsIdentifying();
+            draft.HasOne<RuleVersion>().WithMany().HasForeignKey(d => d.BasedOn).OnDelete(DeleteBehavior.Restrict);
         });
         base.OnModelCreating(modelBuilder);
     }

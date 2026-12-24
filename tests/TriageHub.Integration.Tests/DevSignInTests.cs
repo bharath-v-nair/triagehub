@@ -152,7 +152,7 @@ public sealed class DevSignInTests(PostgresFixture postgres)
             Assert.Contains($"data-kind=\"{kind}\"", html);
         }
 
-        foreach (var role in new[] { "DEO", "Nurse", "Doctor", "HospitalManager", "Admin", "Coordinator" })
+        foreach (var role in new[] { "DEO", "Nurse", "Doctor", "HospitalManager", "Admin", "Coordinator", "Analyst", "Biostatistician" })
         {
             Assert.Contains($"data-role=\"{role}\"", html);
         }
@@ -241,7 +241,7 @@ public sealed class DevSignInTests(PostgresFixture postgres)
         await browser.PostAsync("/api/v1/dev/device", new { kind = "tablet" });
 
         Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/device", new { kind = "workstation" })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/session", new { role = "Analyst" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/v1/dev/session", new { role = "FieldCoordinator" })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsync("/api/v1/dev/session", new { role = "Nurse" })).StatusCode);
     }
 
@@ -256,7 +256,7 @@ public sealed class DevSignInTests(PostgresFixture postgres)
         foreach (var (screen, device, role) in new[]
         {
             ("desk", "desk", "DEO"), ("nurse", "tablet", "Nurse"), ("doctor", "laptop", "Doctor"),
-            ("wall", "wall_board", ""), ("waiting-room", "display", ""), ("overview", "laptop", "Coordinator"),
+            ("wall", "wall_board", ""), ("waiting-room", "display", ""), ("overview", "laptop", "Coordinator"), ("study-data", "laptop", "Analyst"),
         })
         {
             Assert.Matches($"data-screen=\"{screen}\"[^>]*data-device=\"{device}\"[^>]*data-role=\"{role}\"", html);

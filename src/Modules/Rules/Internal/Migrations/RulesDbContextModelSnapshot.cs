@@ -23,6 +23,93 @@ namespace TriageHub.Modules.Rules.Internal.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("TriageHub.Modules.Rules.Internal.RuleDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("author_name");
+
+                    b.Property<Guid>("BasedOn")
+                        .HasColumnType("uuid")
+                        .HasColumnName("based_on");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("definition")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<string>("Expected")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("expected")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<int?>("GoldenCases")
+                        .HasColumnType("integer")
+                        .HasColumnName("golden_cases");
+
+                    b.Property<string>("Reasons")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("reasons")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<string>("ReturnNote")
+                        .HasColumnType("text")
+                        .HasColumnName("return_note")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset?>("SignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signed_at");
+
+                    b.Property<Guid?>("SignedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("signed_by");
+
+                    b.Property<string>("SignedByName")
+                        .HasColumnType("text")
+                        .HasColumnName("signed_by_name");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<int>("VersionNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_no");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BasedOn");
+
+                    b.ToTable("draft", "rules", t =>
+                        {
+                            t.HasCheckConstraint("ck_draft_signed", "(status = 'published') = (signed_at is not null) and (signed_at is null) = (signed_by is null) and signed_by is distinct from author_id");
+
+                            t.HasCheckConstraint("ck_draft_status", "status in ('editing', 'submitted', 'published', 'discarded')");
+                        });
+                });
+
             modelBuilder.Entity("TriageHub.Modules.Rules.Internal.RuleVersion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -89,6 +176,15 @@ namespace TriageHub.Modules.Rules.Internal.Migrations
                     b.HasIndex("SiteId", "EffectiveFrom");
 
                     b.ToTable("site_rule_rollout", "rules");
+                });
+
+            modelBuilder.Entity("TriageHub.Modules.Rules.Internal.RuleDraft", b =>
+                {
+                    b.HasOne("TriageHub.Modules.Rules.Internal.RuleVersion", null)
+                        .WithMany()
+                        .HasForeignKey("BasedOn")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TriageHub.Modules.Rules.Internal.SiteRuleRollout", b =>

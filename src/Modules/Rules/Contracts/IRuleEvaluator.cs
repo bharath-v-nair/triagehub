@@ -9,6 +9,10 @@ public interface IRuleEvaluator
     /// <exception cref="RuleVersionInvalidException">The rule version fails the publish lint.</exception>
     RuleEvaluation Evaluate(string ruleVersionJson, string inputsJson);
 
+    /// <summary>One result per input, in order: many inputs against one version, which is linted once.</summary>
+    /// <exception cref="RuleVersionInvalidException">The rule version fails the publish lint.</exception>
+    IReadOnlyList<RuleEvaluation> EvaluateAll(string ruleVersionJson, IEnumerable<string> inputsJson);
+
     /// <summary>Publish checks: restricted operators, null guards, no truthiness tests. Empty when the rule version passes.</summary>
     IReadOnlyList<string> Lint(string ruleVersionJson);
 }

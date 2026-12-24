@@ -432,6 +432,379 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sync-conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conflicts of the site: the open ones and those decided in the last 7 days (S19, ADR 0037) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Open ones first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SyncConflictList"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sync-conflicts/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A person ends a conflict, once. No outcome lowers a zone or changes a disposition */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ResolveConflict"];
+                };
+            };
+            responses: {
+                /** @description Decided */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every staff member and device, for the setup screen (S18, ADR 0036); central admin only */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Staff and devices, revoked devices included */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Setup"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a person; the answer carries the password, which is shown once */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewStaff"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewStaffCredentials"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the roles of a person; their open shifts end */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StaffRoles"];
+                };
+            };
+            responses: {
+                /** @description Changed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff/{id}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a new password, shown once; the old one stops working and open shifts end */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The new password */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            password: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                /** @description Your own account (code: not_yourself) */
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Block or unblock a person; a block ends their open shifts at once */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StaffActive"];
+                };
+            };
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The hospitals with their name and district; central admin only */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description By code */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetupSite"][];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/sites/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the name and district of a hospital; the code and the trial plan stay */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SiteEdit"];
+                };
+            };
+            responses: {
+                /** @description Changed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/enrolment-codes": {
         parameters: {
             query?: never;
@@ -441,7 +814,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Admin makes a one-time device enrolment code for a site */
+        /** Admin makes a one-time device enrolment code for their site (any site for a central admin) */
         post: {
             parameters: {
                 query?: never;
@@ -673,7 +1046,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Admin enrols (or replaces) the TOTP secret of a central-role user */
+        /** Central admin makes (or replaces) the TOTP secret of a central-role user */
         post: {
             parameters: {
                 query?: never;
@@ -699,6 +1072,8 @@ export interface paths {
                 };
                 400: components["responses"]["Problem"];
                 403: components["responses"]["Problem"];
+                /** @description Your own account (code: not_yourself) */
+                409: components["responses"]["Problem"];
             };
         };
         delete?: never;
@@ -2513,6 +2888,15 @@ export interface paths {
                                     oldestPendingSeconds?: number | null;
                                     deadLetters: number;
                                 };
+                                auditLog: {
+                                    /**
+                                     * @description The nightly check of the hash chain (ADR 0038); unknown: no check in the last 26 hours
+                                     * @enum {string}
+                                     */
+                                    status: "ok" | "broken" | "unknown";
+                                    /** Format: date-time */
+                                    checkedAt: string | null;
+                                };
                             };
                             /** @description Over the last full minute */
                             requestsPerSecond: number;
@@ -2620,6 +3004,236 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hospital/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The hospital's ED now and today (S9)
+         * @description For the hospital manager, own hospital only. Counts and minutes, no patients. A wait is measured from arrival against the more urgent of the zone given and the zone of the rules. `figures` is by the zone of the first triage, over everyone who arrived today.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Counts now, today's figures, and arrivals by hour against a typical day */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HospitalToday"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reports inbox (S16)
+         * @description The last revision of each period, newest first. A hospital manager gets the own hospital's reports; the coordinator and the PI get all, and the funder's. `more` says that older ones were left out.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: components["schemas"]["ReportKind"];
+                    /** @description How many of the newest to leave out */
+                    skip?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description At most 200 reports */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportList"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{reportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One stored report (S16)
+         * @description The stored content is checked against its SHA-256 first. When they differ the answer is 409 report_changed, without the content.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    reportId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report, its revisions, and who opened or forwarded it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Report"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{reportId}/opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a report as opened by this person
+         * @description Counts once per person, so it needs no idempotency key.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    reportId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Marked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{reportId}/forwarded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that this person has forwarded a report
+         * @description TriageHub sends nothing itself. Counts once per person and recipient, so it needs no idempotency key.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    reportId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        recipient: components["schemas"]["ReportRecipient"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2980,6 +3594,767 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rules/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rule versions and the open draft (S12, ADR 0035) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RuleVersionList"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One version or the open draft: its rules with their limits, and the golden cases it must pass */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The version */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RuleVersionDetail"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a draft from the newest published version; one draft is open at a time */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The draft */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RuleDraftId"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        /** Discard the open draft */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Discarded */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/draft/rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the limits, the zone or the label of one rule, with a reason
+         * @description A comparison, an age band and every other part of the condition stay as they are.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ruleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RuleEdit"];
+                };
+            };
+            responses: {
+                /** @description Changed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        /** Put one rule back to how the version before has it */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ruleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Undone */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/draft/cases/{caseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Accept what the draft gives for one golden case as its expected result, with a reason
+         * @description The server computes the result; the body carries only the reason.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CaseAcceptance"];
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/draft/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock the draft and ask for a sign-off */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Submitted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/draft/sign-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A second person publishes the submitted draft, or returns it with a note
+         * @description Publishing needs every golden case green on the server. It changes no site: a rollout is a separate step (ADR 0007).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RuleSignOff"];
+                };
+            };
+            responses: {
+                /** @description Published (a return answers 204) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/safety/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Safety cases by week and hospital (S13, ADR 0041)
+         * @description Clinical architect or PI. The last 12 weeks, this week included. Arrivals are the arrivals with a record, so a rate is cases for each 100 of them. Without a kind, every kind except long delays.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: components["schemas"]["SafetyKind"];
+                    /** @description Only for the counts that are not closed */
+                    site?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every hospital, and the cases of each kind that are not closed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SafetyTrend"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/safety/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The safety cases (S13)
+         * @description Newest first. Without a kind, every kind except long delays. Without a status, every case that is not closed. `more` says that there are older ones; ask for them with `after`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: components["schemas"]["SafetyKind"];
+                    /** @description The hospital's code */
+                    site?: string;
+                    status?: components["schemas"]["SafetyStatus"];
+                    /** @description The last case of the page before */
+                    after?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description At most 200 cases */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SafetyCases"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /**
+         * Report an incident
+         * @description The page makes the id, so a repeat changes nothing and needs no idempotency key.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        siteCode: string;
+                        /** @description The number in the hazard log */
+                        hazard: string;
+                        /**
+                         * Format: date
+                         * @description In the last year (IST)
+                         */
+                        day: string;
+                        /** @description What happened. No names */
+                        text: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/safety/cases/{caseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One safety case with its notes (S13)
+         * @description Audited.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The case, and its notes from the oldest */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SafetyCaseDetail"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/safety/cases/{caseId}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Comment on, take up, close or open a case again
+         * @description `after` names the last note this person saw. When there is a newer one the answer is 409 case_changed, so a repeat changes nothing and needs no idempotency key. A step that does not fit the status gives 409 wrong_status.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WriteSafetyNote"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trial/control": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * S11 trial control: locked plan, plan now and actual switch per site, and every schedule change (ADR 0034)
+         * @description PI, coordinator, field coordinator or biostatistician. Audited.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every site, S01 first, and every change, newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TrialControl"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trial/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to move a planned switch date, or record the actual switch (ADR 0034)
+         * @description PI or coordinator. Nothing changes until a second person approves. No Idempotency-Key: a site has at most one pending change of each kind (409 already_pending).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        siteId: string;
+                        kind: components["schemas"]["ScheduleChangeKind"];
+                        /**
+                         * Format: date
+                         * @description plan: after today. actual: today or earlier (IST)
+                         */
+                        date: string;
+                        reason: components["schemas"]["ScheduleChangeReason"];
+                        /** @description Required when the reason is other */
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Waiting for a second person */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScheduleChangeState"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trial/changes/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject another person's change, or withdraw your own (ADR 0034) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        decision: "approve" | "reject" | "withdraw";
+                    };
+                };
+            };
+            responses: {
+                /** @description Decided */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScheduleChangeState"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/data/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether this server can read the pilot data (ADR 0032)
+         * @description Read when the screen opens. `available` is false when the server has no analyst connection: the screen then shows `message`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state to show */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataStatus"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/data/ask": {
         parameters: {
             query?: never;
@@ -3124,10 +4499,1024 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/research/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reporting copy: when it was refreshed and how many rows each site has (ADR 0033)
+         * @description Data analyst or biostatistician (central roles). No other role.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state of the copy; refreshedAt is null before the first refresh */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportingCopy"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/copy/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rebuild the reporting copy now (ADR 0033)
+         * @description Data analyst or biostatistician. The old copy stays readable until the new one is complete. Also runs every night at 02:00 IST.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state after the refresh */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportingCopy"];
+                    };
+                };
+                /** @description Still running after 15 seconds; read the state until refreshing is false */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportingCopy"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                /** @description Open demo only: refreshed less than 10 minutes ago */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data quality: how many records each check finds, by site and week (ADR 0033)
+         * @description Data analyst or biostatistician. Error counts are exact; they count data faults, not patients' characteristics.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The check catalogue, the records checked and the findings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataQuality"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/quality/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The records one check finds, newest first (ADR 0033)
+         * @description Data analyst or biostatistician. Pseudonymous ids only. Each read is audited.
+         */
+        get: {
+            parameters: {
+                query: {
+                    check: string;
+                    siteId?: string;
+                    /** @description Monday of the week */
+                    week?: string;
+                    page?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of up to 100 records */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QualityFindings"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data queries of all sites, answered ones first (ADR 0033)
+         * @description Data analyst or biostatistician. At most 500, in the order answered, open, closed, each newest first. Each read is audited.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The queries */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataQueryList"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /**
+         * Ask a site about one record that a check finds (ADR 0033)
+         * @description Data analyst or biostatistician. The server takes the doubtful value from the copy. 409 when an unfinished query asks the same.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RaiseDataQuery"];
+                };
+            };
+            responses: {
+                /** @description The query is open */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/queries/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the answer; it is applied to the reporting copy, never to the clinical record (ADR 0033)
+         * @description Data analyst or biostatistician. 409 when the query is not answered, or a refresh of the copy is running.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/queries/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an answer back to the site with a new question (ADR 0033)
+         * @description Data analyst or biostatistician.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReturnDataQuery"];
+                };
+            };
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/site-queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The unfinished data queries of the own site, with the visit each asks about (ADR 0033)
+         * @description Data entry operator or hospital manager. At most 500, open ones first. Each read is audited.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The queries */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteDataQueryList"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/site-queries/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a data query with a code or a checked value (ADR 0033)
+         * @description Data entry operator or hospital manager. No free text. `value` only with `corrected`. The clinical record does not change.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnswerDataQuery"];
+                };
+            };
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/freezes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data freezes, newest first, with their files (ADR 0033)
+         * @description Data analyst or biostatistician.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The freezes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FreezeList"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /**
+         * Lock the study data up to a day as a set of files (ADR 0033)
+         * @description Data analyst or biostatistician. The day must be over when the copy was refreshed. A freeze never changes; a mistake is fixed by a new freeze with `replaces`. 409 `copy_refreshing` while a refresh of the copy is running, 409 `label_used` when a freeze has this label, 409 `demo_limit` on the open demo, which keeps five freezes under fixed names.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewFreeze"];
+                };
+            };
+            responses: {
+                /** @description The freeze is locked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                        };
+                    };
+                };
+                /** @description Still running after 20 s; the list shows the freeze when it is locked */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/freezes/{id}/files/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download one file of a freeze (ADR 0033)
+         * @description Data analyst or biostatistician. The file is checked against its SHA-256 first, and the download is logged. 500 `file_changed` when it does not match.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file as frozen */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": string;
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                /** @description Open demo only: 60 files were given out in the last hour */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                500: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who downloaded which file, newest first (ADR 0033)
+         * @description Data analyst or biostatistician. The last 500.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The download log */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DownloadLog"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The study results (S21), as the analysis made them
+         * @description Principal investigator, data analyst or biostatistician. The two result files of `analysis/`, unchanged, on demo data; `method` has more fields than this schema lists. `freeze` is the freeze of this system with the same visits (by SHA-256), or null.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The results and the check of the method */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudyResults"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/results/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the study report (S21)
+         * @description The same roles as the results. One HTML page that prints as A4, made by `analysis/` from the same result files, on demo data.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report, as an attachment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/html": string;
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        StudyResults: {
+            results: {
+                label: string;
+                /** @description Version of the analysis plan */
+                plan: string;
+                freeze: {
+                    number: number;
+                    label: string;
+                    /** Format: date */
+                    lastDay: string;
+                    /** Format: date-time */
+                    createdAt: string;
+                    visits: number;
+                    visitsSha256: string;
+                };
+                flow: {
+                    code: string;
+                    title: string;
+                    total: number;
+                    control: number;
+                    triagehub: number;
+                }[];
+                main: {
+                    /** @description Door-to-triage time, TriageHub divided by control */
+                    ratio: number;
+                    low: number;
+                    high: number;
+                    p: number;
+                    df: number;
+                    visits: number;
+                    controlMinutes: number;
+                    triagehubMinutes: number;
+                    siteSd: number;
+                    cellSd: number;
+                    residualSd: number;
+                };
+                cells: {
+                    site: string;
+                    period: number;
+                    /** @enum {string} */
+                    mode: "control" | "triagehub";
+                    visits: number;
+                    medianMinutes: number;
+                }[];
+                secondary: components["schemas"]["SecondaryOutcome"][];
+                sensitivity: components["schemas"]["SensitivityCheck"][];
+                subgroups: {
+                    group: string;
+                    level: string;
+                    /** @description Null for 1 to 4 people */
+                    control: number | null;
+                    triagehub: number | null;
+                    ratio: number;
+                    low: number;
+                    high: number;
+                    p: number;
+                    df: number;
+                }[];
+                characteristics: {
+                    group: string;
+                    level: string;
+                    control: number | null;
+                    triagehub: number | null;
+                }[];
+                endings: {
+                    level: string;
+                    control: number | null;
+                    triagehub: number | null;
+                }[];
+                quality: {
+                    faults: {
+                        title: string;
+                        control: components["schemas"]["FaultCount"];
+                        triagehub: components["schemas"]["FaultCount"];
+                    }[];
+                    queries: number;
+                    openQueries: number;
+                };
+            };
+            /** @description The score of the method on generated trials with a known answer */
+            method: {
+                plan: string;
+                effect: components["schemas"]["MethodScore"];
+                noEffect: components["schemas"]["MethodScore"];
+                fresh: components["schemas"]["MethodScore"];
+                harder: {
+                    /** @description How much of a month's change stays the next month */
+                    carry: number;
+                    coverage: components["schemas"]["ShareOfTrials"];
+                }[];
+            };
+            freeze: {
+                /** Format: uuid */
+                id: string;
+                number: number;
+                label: string;
+            } | null;
+        };
+        /** @description Either the counts, with a difference when there are enough events, or `notAvailable` */
+        SecondaryOutcome: {
+            code: string;
+            title: string;
+            notAvailable?: string;
+            control?: components["schemas"]["EventShare"];
+            triagehub?: components["schemas"]["EventShare"];
+            allSuspectedDuplicates?: boolean;
+            /** @description Percentage points */
+            difference?: number | null;
+            low?: number | null;
+            high?: number | null;
+            p?: number | null;
+        };
+        SensitivityCheck: {
+            code: string;
+            title: string;
+            visits: number;
+            ratio: number;
+            low: number | null;
+            high: number | null;
+            p: number;
+            df?: number;
+            orders?: number;
+        };
+        EventShare: {
+            /** @description Null for 1 to 4 people */
+            events: number | null;
+            base: number;
+            percent: number | null;
+        };
+        FaultCount: {
+            faults: number;
+            base: number;
+        };
+        MethodScore: {
+            trials: number;
+            plantedRatio: number;
+            meanRatio: number;
+            /** @description On the log scale */
+            bias: number;
+            biasError: number;
+            coverage: components["schemas"]["ShareOfTrials"];
+            significant: components["schemas"]["ShareOfTrials"];
+            s1: {
+                meanRatio: number;
+                bias: number;
+                biasError: number;
+                coverage: components["schemas"]["ShareOfTrials"];
+            };
+        };
+        ShareOfTrials: {
+            percent: number;
+            low: number;
+            high: number;
+        };
+        FreezeList: {
+            freezes: components["schemas"]["Freeze"][];
+        };
+        Freeze: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            label: string;
+            /**
+             * Format: date
+             * @description The last day of arrivals in the freeze
+             */
+            cutoff: string;
+            visits: number;
+            /** @description Data queries not closed when the freeze was made */
+            openQueries: number;
+            /** @description Number of the freeze this one replaces */
+            replaces: number | null;
+            /** Format: date-time */
+            createdAt: string;
+            files: {
+                name: string;
+                rows: number | null;
+                bytes: number;
+                sha256: string;
+            }[];
+        };
+        NewFreeze: {
+            label: string;
+            /** Format: date */
+            cutoff: string;
+            /** Format: uuid */
+            replaces?: string | null;
+        };
+        DownloadLog: {
+            downloads: {
+                /** Format: date-time */
+                at: string;
+                freeze: number;
+                file: string;
+                person: string;
+            }[];
+        };
+        DataQuery: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            siteId: string;
+            /** Format: uuid */
+            researchId: string;
+            check: string;
+            field: string;
+            oldValue: string | null;
+            question: string;
+            /** @enum {string} */
+            status: "open" | "answered" | "closed";
+            /** Format: date-time */
+            raisedAt: string;
+            /** @enum {string|null} */
+            answer: "corrected" | "confirmed" | "not_available" | "duplicate" | null;
+            newValue: string | null;
+            /** Format: date-time */
+            answeredAt: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+        };
+        DataQueryList: {
+            queries: components["schemas"]["DataQuery"][];
+        };
+        SiteDataQueryList: {
+            queries: {
+                query: components["schemas"]["DataQuery"];
+                token: string | null;
+                /** Format: date-time */
+                arrivedAt: string | null;
+                /**
+                 * Format: date-time
+                 * @description The saved triage time when the question is about it
+                 */
+                triagedAt: string | null;
+            }[];
+        };
+        RaiseDataQuery: {
+            /** Format: uuid */
+            researchId: string;
+            check: string;
+            question: string;
+        };
+        ReturnDataQuery: {
+            question: string;
+        };
+        AnswerDataQuery: {
+            /** @enum {string} */
+            answer: "corrected" | "confirmed" | "not_available" | "duplicate";
+            /** @description The right value; only with `corrected` */
+            value?: string | null;
+        };
+        DataQuality: {
+            /** Format: date-time */
+            refreshedAt: string | null;
+            sites: {
+                /** Format: uuid */
+                siteId: string;
+                code: string;
+            }[];
+            checks: {
+                code: string;
+                /** @enum {string} */
+                kind: "missing" | "impossible" | "late" | "duplicate";
+                field: string;
+            }[];
+            totals: {
+                /** Format: uuid */
+                siteId: string;
+                /** Format: date */
+                weekStart: string;
+                visits: number;
+                triaged: number;
+            }[];
+            counts: {
+                check: string;
+                /** Format: uuid */
+                siteId: string;
+                /** Format: date */
+                weekStart: string;
+                count: number;
+            }[];
+        };
+        QualityFindings: {
+            total: number;
+            page: number;
+            findings: {
+                /** Format: uuid */
+                researchId: string;
+                /** Format: uuid */
+                siteId: string;
+                /** Format: date-time */
+                arrivedAt: string;
+                /** @description The doubtful value as text; null when it is missing */
+                value: string | null;
+            }[];
+        };
+        ReportingCopy: {
+            /** Format: date-time */
+            refreshedAt: string | null;
+            /** @enum {string|null} */
+            reason: "nightly" | "manual" | null;
+            rows: number;
+            /** @description A refresh asked for by a person is still running */
+            refreshing: boolean;
+            sites: {
+                /** Format: uuid */
+                siteId: string;
+                rows: number;
+                /** Format: date */
+                firstDay: string;
+                /** Format: date */
+                lastDay: string;
+            }[];
+        };
         DataDraft: {
             /** Format: uuid */
             draftId: string;
@@ -3153,6 +5542,339 @@ export interface components {
             hiddenCells: number;
             /** @description Groups of fewer than 5 patients left out */
             hiddenRows: number;
+            message: string | null;
+        };
+        /** @enum {string} */
+        ScheduleChangeKind: "plan" | "actual";
+        /** @enum {string} */
+        ScheduleChangeReason: "as_planned" | "site_not_ready" | "training_incomplete" | "staff_shortage" | "technical_problem" | "approval_delay" | "date_correction" | "other";
+        ScheduleChangeState: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "withdrawn";
+        };
+        RuleVersionList: {
+            canWrite: boolean;
+            versions: {
+                /** Format: uuid */
+                id: string;
+                versionNo: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "retired";
+                /** Format: date-time */
+                publishedAt: string | null;
+                /** @description Sites that suggest from this version now */
+                sitesInEffect: number;
+                /** @description Null for a version delivered with the software */
+                author: string | null;
+                signedBy: string | null;
+                /** @description Cases the server ran green at the sign-off */
+                goldenCases: number | null;
+            }[];
+            draft: {
+                /** @description Goes up with each change of the draft */
+                revision: number;
+                /** Format: uuid */
+                id: string;
+                versionNo: number;
+                /** Format: uuid */
+                basedOn: string;
+                /** @enum {string} */
+                status: "editing" | "submitted";
+                author: string;
+                /** Format: date-time */
+                createdAt: string;
+                returnNote: string | null;
+                /** @description The signed-in person wrote it */
+                mine: boolean;
+            } | null;
+        };
+        RuleVersionDetail: {
+            /** Format: uuid */
+            id: string;
+            versionNo: number;
+            /** @description The rule set as the evaluator reads it */
+            definition: {
+                [key: string]: unknown;
+            };
+            rules: components["schemas"]["WorkbenchRule"][];
+            /** @description Empty for version 1, which lacks inputs the cases answer */
+            cases: components["schemas"]["GoldenCase"][];
+        };
+        WorkbenchRule: {
+            id: string;
+            label: string;
+            section: string;
+            source: string;
+            /** @enum {string} */
+            effect: "zone" | "screen" | "alert";
+            /** @enum {string|null} */
+            zone: "red" | "yellow" | "green" | null;
+            gapFill: boolean;
+            appliesTo: string;
+            /** @description Why this version changed it */
+            reason: string | null;
+            limits: {
+                index: number;
+                input: string;
+                operator: string;
+                value: number;
+            }[];
+        };
+        GoldenCase: {
+            id: string;
+            title: string;
+            inputs: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            suggestion: "red" | "yellow" | "green" | "incomplete";
+            firedRules: string[];
+            screenItems: string[] | null;
+            alerts: string[] | null;
+            /** @description Why a version changed the expected result */
+            reason: string | null;
+        };
+        RuleDraftId: {
+            /** Format: uuid */
+            id: string;
+        };
+        RuleEdit: {
+            limits?: {
+                index: number;
+                value: number;
+            }[];
+            /** @enum {string} */
+            zone?: "red" | "yellow" | "green";
+            label?: string;
+            reason: string;
+        };
+        CaseAcceptance: {
+            /** @description The draft revision whose result was read; another one answers 409 */
+            revision: number;
+            reason: string;
+        };
+        RuleSignOff: {
+            /** @enum {string} */
+            decision: "publish" | "return";
+            /** Format: uuid */
+            draftId: string;
+            /** @description The draft revision the signer read; another one answers 409 */
+            revision: number;
+            /** @description Needed for a return */
+            note?: string | null;
+        };
+        /** @enum {string} */
+        SiteRoleName: "DEO" | "Nurse" | "Doctor" | "HospitalManager" | "PI" | "Coordinator" | "ClinicalArchitect" | "Biostatistician" | "Analyst" | "FieldCoordinator" | "Admin";
+        StaffRoles: {
+            roles: components["schemas"]["SiteRoleName"][];
+            /**
+             * Format: uuid
+             * @description The hospital of hospital roles; null for central roles
+             */
+            siteId?: string | null;
+        };
+        NewStaff: {
+            /** @description Small letters, digits, dots and dashes */
+            userName: string;
+            displayName: string;
+            roles: components["schemas"]["SiteRoleName"][];
+            /** Format: uuid */
+            siteId?: string | null;
+        };
+        NewStaffCredentials: {
+            /** Format: uuid */
+            id: string;
+            password: string;
+        };
+        StaffActive: {
+            active: boolean;
+        };
+        SetupStaff: {
+            /** Format: uuid */
+            id: string;
+            userName: string;
+            displayName: string;
+            isActive: boolean;
+            hasPassword: boolean;
+            /** @description Has an authenticator key; a central role cannot sign in without one */
+            hasTotp: boolean;
+            roles: components["schemas"]["SiteRoleName"][];
+            /** Format: uuid */
+            siteId: string | null;
+            /** Format: date-time */
+            lastShiftAt: string | null;
+            self: boolean;
+        };
+        SetupDevice: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            siteId: string;
+            /** @enum {string} */
+            kind: "tablet" | "desk" | "workstation" | "display" | "laptop" | "wall_board";
+            label: string;
+            /** Format: date-time */
+            enrolledAt: string;
+            /** Format: date-time */
+            lastSeenAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            careAreas: string[] | null;
+        };
+        Setup: {
+            staff: components["schemas"]["SetupStaff"][];
+            devices: components["schemas"]["SetupDevice"][];
+        };
+        SetupSite: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            district: string | null;
+            isLead: boolean;
+        };
+        SiteEdit: {
+            name: string;
+            district?: string | null;
+        };
+        ConflictSide: {
+            /** @enum {string|null} */
+            zone: "red" | "yellow" | "green" | "black" | null;
+            disposition: string | null;
+            /**
+             * Format: date-time
+             * @description When it was done
+             */
+            at: string;
+            /**
+             * Format: date-time
+             * @description When the server got it
+             */
+            receivedAt: string | null;
+            by: string | null;
+        } | null;
+        /** @enum {string} */
+        ConflictOutcome: "kept_urgent" | "first_stands" | "second_right" | "linked" | "no_patient";
+        SyncConflictItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "zone_conflict" | "second_disposition" | "stub_merge" | "uhid_clash";
+            /**
+             * Format: uuid
+             * @description Null for a triage that has no patient yet
+             */
+            arrivalId: string | null;
+            token: string | null;
+            patient: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * @description zone_conflict: the zone on the board while open, then the zone that was kept
+             * @enum {string|null}
+             */
+            heldZone: "red" | "yellow" | "green" | "black" | null;
+            first: components["schemas"]["ConflictSide"];
+            second: components["schemas"]["ConflictSide"];
+            third: components["schemas"]["ConflictSide"];
+            /** @description What the signed-in person may decide */
+            choices: components["schemas"]["ConflictOutcome"][];
+            /** @description A choice, retriaged or visit_ended; null while open, and for older ones the system ended */
+            outcome: string | null;
+            note: string | null;
+            /** Format: date-time */
+            resolvedAt: string | null;
+            /** @description Null when the system ended it */
+            resolvedBy: string | null;
+        };
+        SyncConflictList: {
+            items: components["schemas"]["SyncConflictItem"][];
+            /** @description While a triage without a patient is open: the patients it can belong to, untriaged ones first */
+            waiting: {
+                /** Format: uuid */
+                arrivalId: string;
+                token: string;
+                patient: string;
+                ageYears: number;
+                sex: string;
+                /** Format: date-time */
+                arrivedAt: string;
+                /**
+                 * @description Null while nobody has triaged this patient
+                 * @enum {string|null}
+                 */
+                zone: "red" | "yellow" | "green" | "black" | null;
+            }[];
+        };
+        ResolveConflict: {
+            outcome: components["schemas"]["ConflictOutcome"];
+            /**
+             * Format: uuid
+             * @description Needed for linked
+             */
+            arrivalId?: string | null;
+            /** @description Needed for second_right and no_patient */
+            note?: string | null;
+        };
+        TrialControl: {
+            /** Format: date */
+            today: string;
+            canChange: boolean;
+            sites: components["schemas"]["SiteSwitch"][];
+            changes: components["schemas"]["ScheduleChange"][];
+        };
+        SiteSwitch: {
+            /** Format: uuid */
+            siteId: string;
+            code: string;
+            name: string;
+            /**
+             * Format: date
+             * @description The date the study started with; never edited
+             */
+            lockedPlan: string | null;
+            /**
+             * Format: date
+             * @description The locked plan after approved moves
+             */
+            planNow: string | null;
+            /** Format: date */
+            switchedOn: string | null;
+            /**
+             * @description due: the planned day has come and no switch is recorded
+             * @enum {string}
+             */
+            state: "control" | "transition" | "due" | "triagehub" | "unplanned";
+            /** @description Days after (+) or before (-) the locked plan */
+            daysFromPlan: number | null;
+        };
+        ScheduleChange: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            siteId: string;
+            kind: components["schemas"]["ScheduleChangeKind"];
+            /** Format: date */
+            fromDate: string | null;
+            /** Format: date */
+            toDate: string;
+            reason: components["schemas"]["ScheduleChangeReason"];
+            note: string | null;
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "withdrawn";
+            decidedBy: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            /** @description The signed-in person asked for it */
+            mine: boolean;
+        };
+        DataStatus: {
+            available: boolean;
             message: string | null;
         };
         DataReport: {
@@ -3217,6 +5939,313 @@ export interface components {
                 endsOn: string;
             }[];
             sites: components["schemas"]["SiteOverview"][];
+        };
+        /** @description Waits against the target. `waiting` is neither met nor missed yet; leaving before the wait ended counts as `over`. */
+        WaitFigure: {
+            within: number;
+            over: number;
+            waiting: number;
+            /** @description Of the waits that ended; null when there is none */
+            medianMinutes: number | null;
+        };
+        SiteFigures: {
+            arrivals: number;
+            triaged: number;
+            broughtDead: number;
+            /** @description Left without being seen, and absconded with no doctor contact */
+            lwbs: number;
+            triage: components["schemas"]["WaitFigure"];
+            zones: {
+                /** @enum {string} */
+                zone: "red" | "yellow" | "green";
+                arrivals: number;
+                targetMinutes: number;
+                doctor: components["schemas"]["WaitFigure"];
+            }[];
+            /** @description Count per disposition kind */
+            dispositions: {
+                [key: string]: number;
+            };
+        };
+        /** @enum {string} */
+        SafetyKind: "red_lowered" | "no_reason" | "under_triage" | "long_delay" | "incident";
+        /** @enum {string} */
+        SafetyStatus: "open" | "reviewing" | "closed";
+        /** @enum {string} */
+        SafetyFinding: "care_correct" | "process" | "training" | "rule" | "system" | "record_wrong";
+        SafetyCase: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["SafetyKind"];
+            /** @enum {string} */
+            sign: "red_lowered" | "no_reason" | "rules_disagree" | "then_died" | "green_then_icu" | "green_then_red" | "late_doctor" | "left_unseen" | "zone_conflict" | "reported";
+            siteCode: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /**
+             * Format: date-time
+             * @description The facts are from the records at this moment
+             */
+            foundAt: string;
+            /** @description Codes and minutes only; which ones depends on the sign */
+            facts: {
+                token?: string;
+                /**
+                 * Format: date
+                 * @description The day of the token
+                 */
+                day?: string;
+                /** @description The zone the person gave */
+                given?: string;
+                /** @description The zone the rules said */
+                rules?: string;
+                /** @description The zone the rules on the device said, when the server said another */
+                device?: string;
+                /** @description The role that triaged */
+                role?: string;
+                /** @description The lowering reason (ADR 0023) */
+                reason?: string | null;
+                /**
+                 * @description What the lowering lacks: any reason, the note its reason needs, or only the code (an older record with free text)
+                 * @enum {string|null}
+                 */
+                missing?: "reason" | "note" | "code" | null;
+                outcome?: string;
+                minutes?: number;
+                target?: number;
+                seen?: boolean;
+                /** @description The zone the board kept in a conflict */
+                held?: string;
+                hazard?: string;
+            };
+            status: components["schemas"]["SafetyStatus"];
+            notes: number;
+        };
+        SafetyCases: {
+            more: boolean;
+            cases: components["schemas"]["SafetyCase"][];
+        };
+        SafetyCaseDetail: {
+            case: components["schemas"]["SafetyCase"];
+            notes: {
+                id: number;
+                /** @enum {string} */
+                kind: "comment" | "reviewing" | "closed" | "reopened";
+                finding: (string & components["schemas"]["SafetyFinding"]) | null;
+                text: string | null;
+                person: string;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
+        WriteSafetyNote: {
+            /** @enum {string} */
+            kind: "comment" | "reviewing" | "closed" | "reopened";
+            /** @description Only when closing, and then required */
+            finding?: components["schemas"]["SafetyFinding"];
+            /** @description Required unless the kind is reviewing. No names */
+            text?: string;
+            /** @description The last note this person saw */
+            after: number | null;
+        };
+        SafetyTrend: {
+            notClosed: {
+                red_lowered: number;
+                no_reason: number;
+                under_triage: number;
+                long_delay: number;
+                incident: number;
+            };
+            /** @description Mondays, the oldest first */
+            weeks: string[];
+            sites: {
+                code: string;
+                arrivals: number[];
+                cases: number[];
+            }[];
+        };
+        /** @enum {string} */
+        ReportKind: "daily" | "weekly" | "monthly" | "funder";
+        /**
+         * @description Directorate of Health Services, Directorate of Medical Education, the hospital itself, or the study funder
+         * @enum {string}
+         */
+        ReportRecipient: "dhs" | "dme" | "institution" | "funder";
+        ReportList: {
+            more: boolean;
+            reports: {
+                /** Format: uuid */
+                id: string;
+                kind: components["schemas"]["ReportKind"];
+                /** @description Null for the funder report */
+                siteCode: string | null;
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                revision: number;
+                /** Format: date-time */
+                createdAt: string;
+                /**
+                 * @description Opened by this person; forwarded by anyone
+                 * @enum {string}
+                 */
+                status: "new" | "opened" | "forwarded";
+                /** @description The last earlier revision that someone forwarded */
+                forwardedRevision: number | null;
+            }[];
+        };
+        Report: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["ReportKind"];
+            siteCode: string | null;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            sha256: string;
+            /** @description FunderReport when the kind is funder, else SiteReport */
+            content: components["schemas"]["SiteReport"] | components["schemas"]["FunderReport"];
+            revisions: {
+                /** Format: uuid */
+                id: string;
+                revision: number;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+            events: {
+                /** @enum {string} */
+                kind: "opened" | "forwarded";
+                /** @enum {string|null} */
+                recipient: "dhs" | "dme" | "institution" | "funder" | null;
+                person: string;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
+        SiteReport: {
+            layout: number;
+            siteCode: string;
+            siteName: string;
+            /** @description All arrivals of the period; `figures.arrivals` is how many of them have a record to count from */
+            arrivals: number;
+            days: {
+                /** Format: date */
+                day: string;
+                arrivals: number;
+            }[];
+            figures: components["schemas"]["SiteFigures"];
+            /** @description As known at 06:00 after the period; null in a daily report */
+            stayedOver24h: number | null;
+            /** @description Null unless every day of the period has the count */
+            retriage: {
+                due: number;
+                onTime: number;
+            } | null;
+            triageTargetMinutes: number;
+        };
+        FunderReport: {
+            layout: number;
+            arrivals: number;
+            arrivalsToDate: number;
+            days: number;
+            sites: {
+                siteCode: string;
+                siteName: string;
+                /**
+                 * Format: date
+                 * @description The plan the study started with
+                 */
+                plannedSwitch: string | null;
+                /**
+                 * Format: date
+                 * @description The plan after approved moves
+                 */
+                planNow: string | null;
+                /**
+                 * Format: date
+                 * @description The recorded switch day
+                 */
+                switched: string | null;
+                arrivals: number;
+                arrivalsToDate: number;
+                triaged: number;
+                /** @description Records with every required item; null when not known for every day */
+                complete: number | null;
+                daysWithArrivals: number;
+            }[];
+        };
+        HospitalToday: {
+            /** Format: date-time */
+            asOf: string;
+            /**
+             * Format: date
+             * @description The IST day
+             */
+            today: string;
+            siteCode: string;
+            siteName: string;
+            targets: {
+                triageMinutes: number;
+                red: number;
+                yellow: number;
+                green: number;
+                /** @description True until the trial protocol sets the targets */
+                provisional: boolean;
+            };
+            now: {
+                /** @description Patients in the ED, without the three groups counted apart below */
+                open: number;
+                zones: {
+                    /**
+                     * @description none = not triaged yet
+                     * @enum {string}
+                     */
+                    zone: "none" | "red" | "yellow" | "green";
+                    here: number;
+                    /** @description Waiting for a doctor; for `none`, waiting for triage */
+                    waiting: number;
+                    /** @description Against the target of the most urgent zone, given or by the rules */
+                    overTarget: number;
+                    longestWaitMinutes: number | null;
+                    targetMinutes: number;
+                }[];
+                /** @description Waits past the Red target, in whichever zone the patient is */
+                red: {
+                    over: number;
+                    /** @description Of these, Red by the rules but not by the zone given */
+                    overByRulesOnly: number;
+                    longestWaitMinutes: number | null;
+                };
+                retriageOverdue: number;
+                /** @description Admitted, still in the ED */
+                waitingForBed: number;
+                longestBedWaitMinutes: number | null;
+                awaitingDeathConfirmation: number;
+                /** @description A death is recorded; still in the ED (ADR 0027) */
+                deceased: number;
+                /** @description No decision after 24 h, never a Red; probably left (ADR 0024) */
+                openOver24h: number;
+            };
+            figures: components["schemas"]["SiteFigures"];
+            arrivals: {
+                soFar: number;
+                /** @description Null when there is too little history */
+                typicalSoFar: number | null;
+                typicalPerDay: number | null;
+                /** @description Closed days behind the level */
+                typicalDays: number | null;
+                hours: {
+                    hour: number;
+                    /** @description Null for an hour that has not come */
+                    count: number | null;
+                    typical: number | null;
+                }[];
+            };
         };
         SiteOverview: {
             /** Format: uuid */
@@ -3332,6 +6361,8 @@ export interface components {
             shiftExpiresAt?: string;
             /** @description True only in a DEMO_MODE deployment (show the demo banner) */
             demo?: boolean;
+            /** @description The person holds a central role; the role Admin also exists for one site */
+            central?: boolean;
             /** @description The device's care areas; the list filter resets to them at every sign-in (ADR 0020 §2); [all] when none is set */
             careAreas?: components["schemas"]["CareAreas"];
             /**
@@ -3658,6 +6689,11 @@ export interface components {
             draftAuthorId?: string | null;
             /** @description Token-linked stub (ADR 0015 B4): the slip token when the path id is the tablet's own stub id */
             stubToken?: string | null;
+            /**
+             * Format: date-time
+             * @description Until when the device had data from the server (device clock); a triage by someone else that came later was unknown to this one (ADR 0037). Missing = until the triage itself
+             */
+            dataAsOf?: string | null;
             /** @description Optional short note on a re-triage (ADR 0020 §5), up to 280 characters; plain text that drives no rule. Longer is kept whole and flagged remark_too_long (never rejected for content) */
             remark?: string | null;
         };
@@ -4026,9 +7062,9 @@ export interface components {
             /** Format: uuid */
             entityId: string;
             /** @enum {string} */
-            type: "ArrivalRegistered" | "TriageRecorded" | "TriageAlert" | "StubMerged" | "ArrivalSeen" | "DispositionRecorded" | "LeftEd" | "PatientCalled" | "ArrivalPatientLinked" | "RetriageDue";
+            type: "ArrivalRegistered" | "TriageRecorded" | "TriageAlert" | "StubMerged" | "ArrivalSeen" | "DispositionRecorded" | "LeftEd" | "PatientCalled" | "ArrivalPatientLinked" | "RetriageDue" | "ConflictResolved";
             /** @description null for a type this client does not know; reload that arrival */
-            data?: (components["schemas"]["ArrivalRegisteredChange"] | components["schemas"]["TriageRecordedChange"] | components["schemas"]["TriageAlertChange"] | components["schemas"]["StubMergedChange"] | components["schemas"]["ArrivalSeenChange"] | components["schemas"]["DispositionRecordedChange"] | components["schemas"]["LeftEdChange"] | components["schemas"]["PatientCalledChange"] | components["schemas"]["ArrivalPatientLinkedChange"] | components["schemas"]["RetriageDueChange"]) | null;
+            data?: (components["schemas"]["ArrivalRegisteredChange"] | components["schemas"]["TriageRecordedChange"] | components["schemas"]["TriageAlertChange"] | components["schemas"]["StubMergedChange"] | components["schemas"]["ArrivalSeenChange"] | components["schemas"]["DispositionRecordedChange"] | components["schemas"]["LeftEdChange"] | components["schemas"]["PatientCalledChange"] | components["schemas"]["ArrivalPatientLinkedChange"] | components["schemas"]["RetriageDueChange"] | components["schemas"]["ConflictResolvedChange"]) | null;
         };
         ArrivalRegisteredChange: {
             /** Format: uuid */
@@ -4078,6 +7114,11 @@ export interface components {
             arrivalId?: string;
             kind?: string;
             zone?: string | null;
+        };
+        ConflictResolvedChange: {
+            /** Format: uuid */
+            arrivalId?: string;
+            kind?: string;
         };
         LeftEdChange: {
             /** Format: uuid */

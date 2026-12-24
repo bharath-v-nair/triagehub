@@ -163,13 +163,14 @@ namespace TriageHub.Modules.Ai.Internal.Migrations
 
         // A database made before the analyst role existed (an old local volume: the init script runs on first start only)
         // migrates without the analyst's grants, so the data assistant cannot read anything there: it fails closed. To fix such
-        // a database: create the role, migrate the Ai module down to the migration before this one, then up again.
+        // a database: create the role, migrate Research down (its table is in this schema), then the Ai module down to the
+        // migration before this one, then Ai up and Research up.
         // (Locally it is simpler to reset the volume: docker compose down -v.)
         private static string IfAnalystExists(IEnumerable<string> statements) => $"""
             do $do$
             begin
               if not exists (select from pg_roles where rolname = '{AnalystRole}') then
-                raise warning 'Role {AnalystRole} is missing: the data assistant gets no access. Create the role, then migrate the Ai module down past DataAssistantViews and up again (or reset a local volume).';
+                raise warning 'Role {AnalystRole} is missing: the data assistant gets no access. Create the role, then migrate the Research module down, the Ai module down past DataAssistantViews, and both up again, Ai first (or reset a local volume).';
                 return;
               end if;
             {string.Concat(statements.Select(s => $"  execute '{s.Replace("'", "''", StringComparison.Ordinal)}';\n"))}end

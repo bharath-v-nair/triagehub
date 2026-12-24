@@ -28,6 +28,11 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
     /// <summary>The window a profile covers: whole IST days ending on its end date, or the last hours before <paramref name="now"/>.</summary>
     public static (DateTimeOffset From, DateTimeOffset To) Window(Profile profile, DateTimeOffset now)
     {
+        if (profile.StartDate is { } start)
+        {
+            return (new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue), Ist), new DateTimeOffset(now.ToOffset(Ist).Date, Ist));
+        }
+
         if (profile.Days is { } days)
         {
             var end = new DateTimeOffset(profile.EndDate!.Value.AddDays(1).ToDateTime(TimeOnly.MinValue), Ist);
@@ -46,6 +51,8 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
         var cutOff = asOf ?? to;
         var sites = parameters.Sites.Take(profile.Sites ?? int.MaxValue).ToArray();
         var weights = parameters.Numbers("hourWeights");
+        // The study data is loaded beside the live demo data: its own streams, or the two would share patients' UHIDs and arrival ids.
+        var stream = profile.StartDate is null ? "" : "study:";
         for (var n = 1; n <= sites.Length; n++)
         {
             var tokens = new Dictionary<DateOnly, int>();
@@ -54,7 +61,7 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
                 var (start, end) = (hour < from ? from : hour, hour.AddHours(1) > to ? to : hour.AddHours(1));
                 var sunday = hour.DayOfWeek == DayOfWeek.Sunday ? parameters.Number("sundayFactor") : 1;
                 var expected = sites[n - 1].PerDay * profile.Scale * sunday * weights[hour.Hour] / weights.Sum() * (end - start).TotalHours;
-                var rng = Rng.For(seed, FormattableString.Invariant($"S{n:00}:{start:yyyy-MM-ddTHH:mm}"));
+                var rng = Rng.For(seed, FormattableString.Invariant($"{stream}S{n:00}:{start:yyyy-MM-ddTHH:mm}"));
                 var times = Enumerable.Range(0, rng.Poisson(expected))
                     .Select(_ => start.AddSeconds(Math.Floor(rng.NextDouble() * (end - start).TotalSeconds)))
                     .Order()
@@ -63,10 +70,45 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
                 {
                     var day = DateOnly.FromDateTime(arrivedAt.DateTime);
                     tokens[day] = tokens.GetValueOrDefault(day) + 1;
-                    yield return Arrival(n, tokens[day], day, arrivedAt, cutOff, rng);
+                    var arrival = Arrival(n, tokens[day], day, arrivedAt, cutOff, rng);
+                    yield return arrival;
+                    if (profile.StartDate is not null && Duplicate(arrival) is { } duplicate)
+                    {
+                        tokens[day]++;
+                        yield return duplicate;
+                    }
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The same person registered again by mistake a few minutes later: never triaged, closed later as left. Planted in the
+    /// study profile only (a live board would show an extra waiting patient), from its own stream so no other draw moves.
+    /// </summary>
+    private SyntheticArrival? Duplicate(SyntheticArrival first)
+    {
+        var rng = Rng.For(seed, $"duplicate:{first.Id}");
+        if (!rng.Chance(parameters.Number("plantedErrors", "duplicate_registration")) || first.BroughtDead)
+        {
+            return null;
+        }
+
+        var at = first.ArrivedAt.AddMinutes(rng.Between(2, 20));
+        var id = rng.NewId(at);
+        Manifest.Add(new("duplicate_registration", id, null, "same person registered again within 30 minutes"));
+        return first with
+        {
+            Id = id,
+            NewPatient = false,
+            TokenNo = first.TokenNo + 1,
+            ArrivedAt = at,
+            Flags = [],
+            Triage = null,
+            FirstDoctorAt = null,
+            PhoneSkipReason = first.PhoneSkipReason ?? (first.Patient.Phone is null ? "not_known" : null),
+            Disposition = new("absconded", at.AddMinutes(rng.Between(30, 120)), Doctors.For(first.SiteNo, at, id)),
+        };
     }
 
     private SyntheticArrival Arrival(int site, int token, DateOnly day, DateTimeOffset arrivedAt, DateTimeOffset asOf, Rng rng)
@@ -219,12 +261,14 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
             (confirmed, reason) = (confirmed == "green" ? "yellow" : "red", "Clinical concern: up-triaged by the nurse");
         }
 
-        if (planted == "override_reason_missing" && confirmed != "red")
+        // Raising needs no reason (ADR 0023), so the error is a Yellow lowered to Green with none. The API keeps such a triage
+        // as "other" with no note, flagged. Never Red, and never on a fail-safe path.
+        var unexplained = planted == "override_reason_missing" && path == InputPath.Normal && suggested == "yellow";
+        if (unexplained)
         {
-            // Over-triage only: a planted override never makes a patient less urgent.
-            (confirmed, reason) = (confirmed == "green" ? "yellow" : "red", null);
+            (confirmed, reason) = ("green", null);
             flags.Add("override_reason_missing");
-            Manifest.Add(new(planted, arrivalId, id, $"confirmed {confirmed} over suggested {suggested} with no reason"));
+            Manifest.Add(new(planted!, arrivalId, id, "yellow lowered to green with no reason"));
         }
 
         // Lowering draws from its own stream (deterministic per triage). A lowered arrival is Green from here on (doctor wait,
@@ -255,7 +299,7 @@ public sealed class Generator(Parameters parameters, VitalsPool pool, ulong seed
 
         return new(id, performedAt, receivedAt, Ids.Nurse(site), inputs.ToJsonString(), [.. flags], suggested, entry.Result.FiredRules,
             confirmed, reason, entry.Result.Json, late, path)
-        { OverrideReasonCode = lowered?.Code, OverrideNote = lowered?.Note };
+        { OverrideReasonCode = unexplained ? "other" : lowered?.Code, OverrideNote = lowered?.Note };
     }
 
     /// <summary>

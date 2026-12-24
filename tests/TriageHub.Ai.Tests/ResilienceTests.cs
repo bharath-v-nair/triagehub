@@ -98,9 +98,12 @@ public class ResilienceTests
     {
         var slow = new SlowChatClient(TimeSpan.FromSeconds(10));
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
-        cancel.CancelAfter(TimeSpan.FromMilliseconds(50));
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => AskAsync(Resilient(slow, Fast with { AttemptTimeout = TimeSpan.FromSeconds(5) }), cancel.Token));
+        var asking = AskAsync(Resilient(slow, Fast with { AttemptTimeout = TimeSpan.FromSeconds(5) }), cancel.Token);
+        // Cancelled once the call runs: on a busy machine a fixed wait can end before the first call starts.
+        await slow.Started;
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asking);
 
         Assert.Equal(1, slow.Calls);
     }
@@ -166,13 +169,17 @@ public class ResilienceTests
     /// <summary>A model that never answers in time; counts how often it was asked.</summary>
     private sealed class SlowChatClient(TimeSpan delay) : IChatClient
     {
+        private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _calls;
 
         public int Calls => _calls;
 
+        public Task Started => _started.Task;
+
         public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref _calls);
+            _started.TrySetResult();
             await Task.Delay(delay, cancellationToken);
             return new ChatResponse(new ChatMessage(ChatRole.Assistant, Valid));
         }

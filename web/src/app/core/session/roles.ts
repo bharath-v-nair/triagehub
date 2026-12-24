@@ -16,7 +16,8 @@ const HOME: readonly { roles: readonly string[]; path: string }[] = [
     ],
     path: '/overview',
   },
-  { roles: ['Admin', 'HospitalManager'], path: '/ops' },
+  { roles: ['HospitalManager'], path: '/hospital' },
+  { roles: ['Admin'], path: '/ops' },
 ];
 
 const ROLE_LABELS: Record<string, string> = {
@@ -82,6 +83,12 @@ export const ROUTE_ROLES = {
   registration: ['DEO'],
   triage: ['Nurse', 'Doctor'],
   board: ['Nurse', 'Doctor'],
+  // Sync status and conflicts (S19, ADR 0037): everyone whose device keeps work.
+  sync: ['DEO', 'Nurse', 'Doctor'],
+  // The hospital dashboard (S9, ADR 0039): the manager's own hospital.
+  hospital: ['HospitalManager'],
+  // The stored reports (S16, ADR 0040): the own hospital's for the manager, all for the study's coordinator and PI.
+  reports: ['HospitalManager', 'Coordinator', 'PI'],
   ops: ['Admin', 'HospitalManager'],
   overview: [
     'PI',
@@ -92,8 +99,22 @@ export const ROUTE_ROLES = {
     'FieldCoordinator',
     'Admin',
   ],
+  // Trial control (ADR 0034): the coordinator and the PI change it, the others read it.
+  trial: ['PI', 'Coordinator', 'FieldCoordinator', 'Biostatistician'],
+  // The rules workbench (ADR 0035): the architect writes, a second architect or the PI signs off.
+  rules: ['ClinicalArchitect', 'PI'],
+  // The safety review (S13, ADR 0041): cases of all hospitals, without names.
+  safety: ['ClinicalArchitect', 'PI'],
+  // Users, devices and sites (ADR 0036): the API asks for the central admin.
+  setup: ['CentralAdmin'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
   data: ['Doctor', 'Admin'],
+  // Research data (ADR 0033): the analyst's checks and questions, and the site office's answers.
+  quality: ['Analyst', 'Biostatistician'],
+  freezes: ['Analyst', 'Biostatistician'],
+  // Study results (S21): what the analysis of a freeze found.
+  results: ['PI', 'Biostatistician', 'Analyst'],
+  queries: ['DEO', 'HospitalManager'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** Device kinds that are a paired TV (no staff sign-in). */
@@ -108,7 +129,12 @@ export function homeFor(session: Session | null): string {
 }
 
 export function hasAnyRole(session: Session | null, roles: readonly string[]): boolean {
-  return !!session?.staffId && (session.roles ?? []).some((r) => roles.includes(r));
+  if (!session?.staffId) return false;
+  // The role Admin also exists for one site; "CentralAdmin" is the one with no site.
+  const own = session.roles ?? [];
+  return [...own, ...(session.central && own.includes('Admin') ? ['CentralAdmin'] : [])].some((r) =>
+    roles.includes(r),
+  );
 }
 
 /**
@@ -156,14 +182,40 @@ export function rerouteAfterRefresh(
 export const RAIL: readonly {
   path: keyof typeof ROUTE_ROLES;
   label: string;
-  icon: 'register' | 'activity' | 'stethoscope' | 'gauge' | 'chart' | 'database';
+  icon:
+    | 'register'
+    | 'activity'
+    | 'stethoscope'
+    | 'gauge'
+    | 'chart'
+    | 'columns'
+    | 'database'
+    | 'rules'
+    | 'shield'
+    | 'paper'
+    | 'lock'
+    | 'intervals'
+    | 'users'
+    | 'sync'
+    | 'table';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
   { path: 'board', label: 'Board', icon: 'stethoscope' },
+  { path: 'sync', label: 'Sync', icon: 'sync' },
+  { path: 'hospital', label: 'Hospital', icon: 'chart' },
   { path: 'ops', label: 'Live ops', icon: 'gauge' },
   { path: 'overview', label: 'Overview', icon: 'chart' },
+  { path: 'trial', label: 'Trial control', icon: 'columns' },
+  { path: 'reports', label: 'Reports', icon: 'table' },
+  { path: 'safety', label: 'Safety', icon: 'shield' },
+  { path: 'rules', label: 'Rules', icon: 'rules' },
+  { path: 'setup', label: 'Setup', icon: 'users' },
   { path: 'data', label: 'Pilot data', icon: 'database' },
+  { path: 'quality', label: 'Data checks', icon: 'shield' },
+  { path: 'freezes', label: 'Data freezes', icon: 'lock' },
+  { path: 'results', label: 'Study results', icon: 'intervals' },
+  { path: 'queries', label: 'Data queries', icon: 'paper' },
 ];
 
 const AREA: Record<string, string> = {

@@ -4,7 +4,8 @@
 #                  The three TriageHub roles must already exist on that server (deploy/db/init/10-roles.sh, or
 #                  deploy/hosted/roles.sql on Neon): a dump holds a database's contents, not the server's roles.
 # Checks, each a hard failure: the target was empty; every table has the row count the manifest recorded; every module is
-# at the migration version the manifest recorded; every table with a policy still has row-level security forced.
+# at the migration version the manifest recorded; every table with a policy still has row-level security forced;
+# the audit log matches its chain, and the chain holds the heads the manifest recorded (ADR 0038).
 # Prints per-table counts and the seconds taken; never the URL.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,6 +39,11 @@ check "migration version per module" "$(want migration)" "$(migration_versions |
 check "row-level security (tables with a policy, of them forced)" "$(want rls)" "$(rls_state)"
 rls="$(rls_state)"
 [[ "${rls%%$'\t'*}" -gt 0 ]] || { echo "FAIL  no table has a policy: RLS is missing" >&2; fail=1; }
+chain="$(has_audit_chain)"
+if [[ "$chain" == "t" ]]; then
+  check_audit || fail=1
+  check_heads "$manifest" || fail=1
+fi
 table_counts | awk -F'\t' '$2 > 0' | sed 's/^/rows  /' | head -n 40
 echo "restore_seconds=$elapsed"
 exit "$fail"

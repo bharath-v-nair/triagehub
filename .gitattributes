@@ -1,2 +1,5 @@
 # The rule files are hashed and must be byte-identical on every machine (ADR 0015 B1).
 rules/** text eol=lf
+
+# A data freeze is checked against its SHA-256, so its bytes never change (ADR 0033).
+analysis/freeze/** -text

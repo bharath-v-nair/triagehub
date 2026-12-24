@@ -47,9 +47,15 @@ Chrome profile.
    the odd patient is ever overdue for re-triage. It prints `Live feed: backfilled … now live at all sites`. Ctrl+C stops
    it; starting it again carries on without writing anything twice. To start from a clean department, run
    `docker compose down -v`, then steps 3 and 4 again.
-5. (Older one-off load, kept for tests: `load --profile demo` writes the same last 8 hours once, but nobody re-triages those
+5. The study data for the data analyst (the whole trial in a 1 in 20 sample, with planted errors): once per database. It may run
+   again: arrivals that are there already are skipped. Then press **Refresh** in Data checks.
+
+   ```bash
+   dotnet run --project tools/Synthetic -- load --profile study
+   ```
+6. (Older one-off load, kept for tests: `load --profile demo` writes the same last 8 hours once, but nobody re-triages those
    patients afterwards, so after about half an hour more of them show "Re-triage … late". Use `live` for a demo.)
-6. Open all six windows:
+7. Open all six windows:
    ```bash
    deploy/demo/open-ed.sh --all
    ```
