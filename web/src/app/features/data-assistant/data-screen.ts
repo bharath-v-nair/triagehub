@@ -23,12 +23,11 @@ type Report = Schemas['DataReport'];
 const MAX_CHARS = 300;
 const WEEKS = Array.from({ length: 13 }, (_, i) => i + 1);
 
-/** Questions the hosted demo has recorded answers for (docs/evals/data-assistant.md); the last one is refused. */
+/** Questions the hosted demo has recorded answers for (docs/evals/data-assistant.md). */
 const EXAMPLES = [
   'How many Red patients came by ambulance at night in week 12?',
   'Give the median triage time for each week from 5 to 13, one row per week.',
   'What share of the patients who came at night in week 12 were triaged in the app?',
-  'Should the patient with chest pain in bed 4 be Red?',
 ];
 
 const NOT_RUN = 'Not run yet.';
