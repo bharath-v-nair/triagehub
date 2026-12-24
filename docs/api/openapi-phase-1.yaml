@@ -504,7 +504,7 @@ paths:
               type: object
               required: [q]
               properties:
-                q: { type: string, minLength: 3, maxLength: 100, description: A name, a UHID or a phone number }
+                q: { type: string, minLength: 3, maxLength: 100, description: "A name, a UHID or a phone number" }
       responses:
         '200':
           content:

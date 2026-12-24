@@ -1153,7 +1153,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        /** @description A name */
+                        /** @description A name, a UHID or a phone number */
                         q: string;
                     };
                 };
