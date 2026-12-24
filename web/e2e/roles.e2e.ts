@@ -51,7 +51,7 @@ test.describe('Roles decide permissions (ADR 0022)', () => {
 
     // A doctor still lands on the board, with Triage one tap away.
     await expect(page).toHaveURL(/\/board$/);
-    await expect(rail(page).getByRole('link')).toHaveText(['Triage', 'Board', 'Pilot data']);
+    await expect(rail(page).getByRole('link')).toHaveText(['Triage', 'Board', 'Sync', 'Pilot data']);
     await rail(page).getByRole('link', { name: 'Triage' }).click();
     await expect(page).toHaveURL(/\/triage$/);
 
@@ -119,7 +119,7 @@ test.describe('Roles decide permissions (ADR 0022)', () => {
     });
 
     await expect(page).toHaveURL(/\/triage$/);
-    await expect(rail(page).getByRole('link')).toHaveText(['Triage', 'Board']);
+    await expect(rail(page).getByRole('link')).toHaveText(['Triage', 'Board', 'Sync']);
     await rail(page).getByRole('link', { name: 'Board' }).click();
     await expect(page).toHaveURL(/\/board$/);
     await expect(page.getByText('No screen for your role')).toHaveCount(0);
