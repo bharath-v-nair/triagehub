@@ -39,16 +39,26 @@ public class SmallCellsTests
     [InlineData("share", 0.125, false)] // 5 of 40
     [InlineData("percent", 7.5, true)]
     [InlineData("percent", 12.5, false)]
+    [InlineData("rate", 7.5, true)] // a percentage under another name
+    [InlineData("percent", 0.5, false)] // 20 of 40, written as a share
+    [InlineData("share", 1.0, false)] // all 40
+    [InlineData("night_coverage", 1.0, false)]
+    [InlineData("percent", 100.0, false)]
     [InlineData("median", 4.6, false)] // minutes, not a share
+    [InlineData("average", 4.0, false)]
     [InlineData("red", 3.0, true)] // count(*) * 1.0
     [InlineData("red", -3.0, true)]
     public void Hides_a_small_count_written_as_a_share_or_through_arithmetic(string column, double value, bool hidden)
     {
-        foreach (var cell in column == "red" ? new object[] { (decimal)value + 0.0m } : [(decimal)value, value])
+        foreach (var cell in column == "red" ? new object[] { (decimal)value + 0.0m } : [(decimal)value + 0.0m, value])
         {
             Assert.Equal(hidden, SmallCells.Suppress(["patients", column], [[40L, cell]], true).Rows[0][1] is SmallCells.Hidden);
         }
     }
+
+    [Fact]
+    public void A_count_is_a_count_whatever_its_column_is_called() =>
+        Assert.Equal(SmallCells.Hidden, SmallCells.Suppress(["patients", "share"], [[1000L, 3L]], true).Rows[0][1]);
 
     [Fact]
     public void Leaves_views_without_patients_alone()

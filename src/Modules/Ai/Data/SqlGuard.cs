@@ -69,6 +69,12 @@ internal static class SqlGuard
 
     private static readonly HashSet<string> Casts = new(StringComparer.Ordinal) { "numeric", "date", "interval", "timestamp", "timestamptz", "time" };
 
+    // Words after which a column is used as a value; after any other word it would be a new name for something else.
+    private static readonly HashSet<string> BeforeValue = new(StringComparer.Ordinal)
+    {
+        "select", "by", "distinct", "when", "then", "else", "and", "or", "not", "where", "having", "between", "case", "on",
+    };
+
     // Clauses that end a FROM list in the same query.
     private static readonly HashSet<string> EndFrom = new(StringComparer.Ordinal)
     {
@@ -177,7 +183,14 @@ internal static class SqlGuard
         }
 
         var views = new SortedSet<string>(StringComparer.Ordinal);
-        if (Relations(tokens, Ctes(tokens), views, out var severalItems, out var countsVisits) is { } relation)
+        var ctes = Ctes(tokens);
+        if (ctes.FirstOrDefault(AllowedViews.Contains) is { } hidden)
+        {
+            return Block("forbidden_name", hidden, text); // PostgreSQL would read this one, not the view
+        }
+
+        var shape = new Shape();
+        if (Relations(tokens, ctes, views, shape) is { } relation)
         {
             return Block("forbidden_relation", relation, text);
         }
@@ -205,12 +218,12 @@ internal static class SqlGuard
                 return Block("patients_count_required", "count(*) as patients", text);
             }
 
-            if (severalItems)
+            if (shape.SeveralItems)
             {
                 return Block("visit_join", "one view per query when it reads visits", text);
             }
 
-            if (!countsVisits && !weeklyReport)
+            if (!shape.CountsVisits && !weeklyReport)
             {
                 return Block("patients_source", "patients are counted from visit; a subquery after in or exists reads the other views", text);
             }
@@ -220,15 +233,15 @@ internal static class SqlGuard
                 return Block("one_patients_value", value, text);
             }
 
-            // A subquery used as a value can be one patient's row, and the outer count says nothing about it. Allowed: a
-            // subquery in FROM, IN or EXISTS, and a CTE.
-            for (var i = 1; i < tokens.Count; i++)
+            // A subquery used as a value can be one patient's row, and the outer count says nothing about it.
+            if (shape.ScalarSubquery)
             {
-                if (tokens[i].Word && tokens[i].Text is "select" or "with" && tokens[i - 1].Is("(")
-                    && !(i > 1 && tokens[i - 2] is { Word: true, Text: "from" or "in" or "exists" or "as" }))
-                {
-                    return Block("scalar_subquery", "a subquery as a value", text);
-                }
+                return Block("scalar_subquery", "a subquery as a value", text);
+            }
+
+            if (shape.NamesColumns)
+            {
+                return Block("column_names", "names for the columns of a source", text);
             }
         }
 
@@ -255,10 +268,8 @@ internal static class SqlGuard
                 return t.Text;
             }
 
-            // The name stays the view's own column: nothing else may be called triage_minutes ("… as triage_minutes", "… triage_minutes").
-            if (t.Word && t.Text == Minutes && i > 0
-                && (tokens[i - 1].Text == "as" || tokens[i - 1].Is(")") || char.IsAsciiDigit(tokens[i - 1].Text[0]) || tokens[i - 1].Text.StartsWith('\'')
-                    || tokens[i - 1].Word && !IsSyntax(tokens[i - 1].Text) || tokens[i - 1].Text is "end" or "null" or "true" or "false"))
+            // The name stays the view's own column: it is only used, never given ("… as triage_minutes", "…::numeric triage_minutes").
+            if (t.Word && t.Text == Minutes && !(tokens[i - 1].Word ? BeforeValue.Contains(tokens[i - 1].Text) : "(,.+-*/%<>=".Contains(tokens[i - 1].Text, StringComparison.Ordinal)))
             {
                 return Minutes;
             }
@@ -338,10 +349,8 @@ internal static class SqlGuard
         return names;
     }
 
-    private static string? Relations(List<Token> tokens, HashSet<string> ctes, SortedSet<string> views, out bool severalItems, out bool countsVisits)
+    private static string? Relations(List<Token> tokens, HashSet<string> ctes, SortedSet<string> views, Shape shape)
     {
-        severalItems = false;
-        countsVisits = true; // visits (or a CTE) in every FROM, and only the other views after in or exists
         var frames = new Stack<Frame>();
         frames.Push(new Frame(true, false));
         for (var i = 0; i < tokens.Count; i++)
@@ -356,7 +365,11 @@ internal static class SqlGuard
                     return "(";
                 }
 
-                frames.Push(new Frame(query, frame.Condition || query && i > 0 && tokens[i - 1] is { Word: true, Text: "in" or "exists" }));
+                // A subquery stands after "from" (a real one: not "extract(… from (" or "is distinct from ("), "in" or "exists", or is a CTE.
+                var condition = i > 0 && tokens[i - 1] is { Word: true, Text: "in" or "exists" };
+                shape.ScalarSubquery |= query && !condition && frame.State != FromState.Expect && !(i > 0 && tokens[i - 1] is { Word: true, Text: "as" });
+                shape.NamesColumns |= frame.State == FromState.List; // "from (…) as v(a, b)", whatever word the alias is
+                frames.Push(new Frame(query, frame.Condition || query && condition));
                 continue;
             }
 
@@ -400,7 +413,7 @@ internal static class SqlGuard
                     return qualified ? $"{t.Text}.{name}" : name;
                 }
 
-                countsVisits &= frame.Condition == (AllowedViews.Contains(name) && name != PatientView);
+                shape.CountsVisits &= frame.Condition == (AllowedViews.Contains(name) && name != PatientView);
                 frame.State = FromState.List;
                 i = next - 1;
                 continue;
@@ -413,7 +426,7 @@ internal static class SqlGuard
             else if (t.Word && t.Text == "join" || t.Is(",") && frame.State == FromState.List)
             {
                 frame.State = FromState.Expect;
-                severalItems = true;
+                shape.SeveralItems = true;
             }
             else if (t.Word && EndFrom.Contains(t.Text))
             {
@@ -589,6 +602,19 @@ internal static class SqlGuard
         None,
         Expect,
         List,
+    }
+
+    /// <summary>What the FROM walk saw; it matters only when the query reads visits.</summary>
+    private sealed class Shape
+    {
+        public bool SeveralItems { get; set; }
+
+        /// <summary>Visits (or a CTE) in every FROM, and only the other views after "in" or "exists".</summary>
+        public bool CountsVisits { get; set; } = true;
+
+        public bool ScalarSubquery { get; set; }
+
+        public bool NamesColumns { get; set; }
     }
 
     private sealed class Frame(bool query, bool condition)
