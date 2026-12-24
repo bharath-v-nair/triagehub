@@ -1575,7 +1575,7 @@ paths:
     get:
       tags: [Research]
       summary: 'Data queries of all sites, answered ones first (ADR 0033)'
-      description: Data analyst or biostatistician. At most 500: answered, then open, then closed, each newest first. Each read is audited.
+      description: Data analyst or biostatistician. At most 500, in the order answered, open, closed, each newest first. Each read is audited.
       responses:
         '200':
           content:
