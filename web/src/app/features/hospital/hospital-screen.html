@@ -9,9 +9,12 @@
       <p>{{ h.detail }}</p>
     </div>
     <p class="updated">
-      <b>{{ d.siteCode }}</b>
+      <b>{{ d.siteName }}</b>
       <span role="status" class="stale">{{
-        stale() ? 'Could not refresh · showing ' + updated() : ''
+        !stale()
+          ? ''
+          : (state() === 'error' ? 'Could not refresh · showing ' : 'Refreshing · showing ') +
+            updated()
       }}</span>
       @if (!stale()) {
         <span>Updated {{ updated() }} · every minute</span>
@@ -31,25 +34,30 @@
           <p class="big num">{{ z.here }}</p>
           <p>
             @if (z.waiting) {
-              {{ z.waiting }} waiting for {{ z.zone === 'none' ? 'triage' : 'a doctor' }}, longest
-              {{ duration(z.longestWaitMinutes ?? 0) }}
+              {{ z.waiting }} waiting for {{ z.zone === 'none' ? 'triage' : 'a doctor' }}
+              <span class="line">longest {{ duration(z.longestWaitMinutes ?? 0) }}</span>
             } @else {
               Nobody waiting for {{ z.zone === 'none' ? 'triage' : 'a doctor' }}
             }
           </p>
-          <p class="over">
-            @if (z.overTarget) {
+          @if (z.overTarget) {
+            <p class="over" [attr.data-red]="z.zone === 'red'">
               <svg thIcon="alert" aria-hidden="true"></svg>{{ z.overTarget }} over target
-            } @else {
-              <span class="hint">Target {{ z.targetMinutes }} min</span>
-            }
-          </p>
+            </p>
+          }
+          <p class="hint">Target {{ z.targetMinutes }} min</p>
         </li>
       }
     </ul>
+    <p class="hint rule">Over target is measured by the rules' zone when that is more urgent.</p>
     <dl class="also">
-      <div>
-        <dt>Re-triage overdue</dt>
+      <div [class.late]="d.now.retriageOverdue">
+        <dt>
+          @if (d.now.retriageOverdue) {
+            <svg thIcon="alert" aria-hidden="true"></svg>
+          }
+          Re-triage overdue
+        </dt>
         <dd class="num">{{ d.now.retriageOverdue }}</dd>
       </div>
       <div>
@@ -61,89 +69,35 @@
           }
         </dd>
       </div>
-      @if (d.now.awaitingDeathConfirmation) {
-        <div>
-          <dt>No signs of life, doctor to confirm</dt>
-          <dd class="num">{{ d.now.awaitingDeathConfirmation }}</dd>
-        </div>
-      }
-      @if (d.now.deceased) {
-        <div>
-          <dt>Died, still in the ED</dt>
-          <dd class="num">{{ d.now.deceased }}</dd>
-        </div>
-      }
-      <div>
-        <dt>Open over 24 h, check if still here</dt>
-        <dd class="num">{{ d.now.openOver24h }}</dd>
-      </div>
     </dl>
+    @if (d.now.awaitingDeathConfirmation + d.now.deceased + d.now.openOver24h) {
+      <dl class="also apart">
+        <p>Not in the {{ d.now.open }}:</p>
+        @if (d.now.awaitingDeathConfirmation) {
+          <div>
+            <dt>No signs of life, doctor to confirm</dt>
+            <dd class="num">{{ d.now.awaitingDeathConfirmation }}</dd>
+          </div>
+        }
+        @if (d.now.deceased) {
+          <div>
+            <dt>Died, still in the ED</dt>
+            <dd class="num">{{ d.now.deceased }}</dd>
+          </div>
+        }
+        @if (d.now.openOver24h) {
+          <div>
+            <dt>Open over 24 h: check if the patient is still here</dt>
+            <dd class="num">{{ d.now.openOver24h }}</dd>
+          </div>
+        }
+      </dl>
+    }
   </section>
-
-  <div class="two">
-    <section class="card" aria-labelledby="ho-hours">
-      <header>
-        <h3 id="ho-hours">Arrivals by hour today</h3>
-        <p class="hint">{{ usual() }}</p>
-      </header>
-      <p class="sum">
-        <span class="big num">{{ d.arrivals.soFar }}</span> so far
-        @if (d.arrivals.typicalSoFar !== null) {
-          <span class="hint">usually {{ d.arrivals.typicalSoFar | number: '1.0-0' }} by now</span>
-        }
-      </p>
-      <svg
-        class="hours"
-        [attr.viewBox]="'0 0 ' + W + ' ' + (H + 22)"
-        role="img"
-        [attr.aria-label]="'Arrivals by hour today: ' + d.arrivals.soFar + ' so far. ' + usual()"
-      >
-        <line x1="0" [attr.y1]="H" [attr.x2]="W" [attr.y2]="H" class="axis" />
-        @for (b of chart().bars; track b.hour) {
-          <rect [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" rx="2" />
-        }
-        @if (chart().typical; as line) {
-          <path [attr.d]="line" class="typical" />
-        }
-        @for (t of [0, 6, 12, 18]; track t) {
-          <text [attr.x]="(t * W) / 24" [attr.y]="H + 17">{{ t }}:00</text>
-        }
-      </svg>
-      <p class="legend">
-        <span class="swatch today"></span>Today
-        @if (chart().typical) {
-          <span class="swatch usual"></span>Typical day, from the last {{ d.arrivals.typicalDays }}
-          closed days
-        }
-      </p>
-    </section>
-
-    <section class="card" aria-labelledby="ho-out">
-      <header>
-        <h3 id="ho-out">Outcomes of today's arrivals</h3>
-      </header>
-      @if (outcomes().length) {
-        <ul class="bars">
-          @for (o of outcomes(); track o.kind) {
-            <li>
-              <span>{{ o.label }}</span
-              ><span class="num">{{ o.count }}</span>
-              <span class="track" aria-hidden="true"><i [style.width.%]="o.pct"></i></span>
-            </li>
-          }
-        </ul>
-      } @else {
-        <p class="hint">No doctor's decision yet today.</p>
-      }
-      <p class="lwbs">
-        <span class="big num">{{ d.figures.lwbs }}</span> left without being seen by a doctor
-      </p>
-    </section>
-  </div>
 
   <section class="card" aria-labelledby="ho-waits">
     <header>
-      <h3 id="ho-waits">Today's waits against the targets</h3>
+      <h3 id="ho-waits">Waits of today's arrivals</h3>
       @if (d.targets.provisional) {
         <p class="hint">Targets are provisional until the trial's protocol sets them</p>
       }
@@ -154,10 +108,10 @@
           <tr>
             <th scope="col">Wait from arrival</th>
             <th scope="col" class="r">Target</th>
-            <th scope="col" class="r">Median</th>
+            <th scope="col" class="r">Median, those seen</th>
             <th scope="col">Within target</th>
-            <th scope="col" class="r">Over</th>
-            <th scope="col" class="r">Still waiting</th>
+            <th scope="col" class="r">Over target, seen or not</th>
+            <th scope="col" class="r">Waiting, still in time</th>
           </tr>
         </thead>
         <tbody>
@@ -192,11 +146,82 @@
         </tbody>
       </table>
     </div>
-    <p class="hint">
-      By the zone of the first triage. When the rules said a more urgent zone, its target counts. A
-      patient who left before being seen counts as over.
+    <p class="hint rule">
+      By the first zone. Over target is measured by the rules' zone when that is more urgent.
+    </p>
+    <p class="lwbs">
+      <b class="num">{{ d.figures.lwbs }}</b> of today's arrivals left without being seen by a
+      doctor
+      <span class="hint">counted as over target; includes those who absconded before a doctor</span>
     </p>
   </section>
+
+  <div class="two">
+    <section class="card" aria-labelledby="ho-hours">
+      <header>
+        <h3 id="ho-hours">Arrivals by hour today</h3>
+      </header>
+      <p class="sum">
+        <span class="big num">{{ d.arrivals.soFar }}</span> so far
+        <span class="hint">{{ usual() }}</span>
+      </p>
+      <svg
+        class="hours"
+        [attr.viewBox]="'-30 -8 ' + (W + 30) + ' ' + (H + 30)"
+        role="img"
+        [attr.aria-label]="'Arrivals by hour today: ' + d.arrivals.soFar + ' so far. ' + usual()"
+      >
+        @for (t of chart().ticks; track t.value) {
+          <line x1="0" [attr.y1]="t.y" [attr.x2]="W" [attr.y2]="t.y" class="grid" />
+          <text x="-6" [attr.y]="t.y + 5" text-anchor="end">{{ t.value }}</text>
+        }
+        <line x1="0" [attr.y1]="H" [attr.x2]="W" [attr.y2]="H" class="axis" />
+        @for (b of chart().bars; track b.hour) {
+          <rect
+            [attr.x]="b.x"
+            [attr.y]="b.y"
+            [attr.width]="b.w"
+            [attr.height]="b.h"
+            rx="2"
+            [class.running]="b.hour === chart().running"
+          />
+        }
+        @if (chart().typical; as line) {
+          <path [attr.d]="line" class="halo" />
+          <path [attr.d]="line" class="typical" />
+        }
+        @for (t of [0, 6, 12, 18]; track t) {
+          <text [attr.x]="(t * W) / 24" [attr.y]="H + 17">{{ t }}:00</text>
+        }
+      </svg>
+      <p class="legend">
+        <span class="swatch today"></span>Today <span class="swatch running"></span
+        >{{ chart().running }}:00 so far
+        @if (chart().typical) {
+          <span class="swatch usual"></span>Typical day, from recent weeks
+        }
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="ho-out">
+      <header>
+        <h3 id="ho-out">Outcomes of today's arrivals</h3>
+        <p class="hint">{{ decided() }} of {{ d.figures.arrivals }} have a decision</p>
+      </header>
+      @if (outcomes().length) {
+        <ul class="bars">
+          @for (o of outcomes(); track o.kind) {
+            <li>
+              <span>{{ o.label }}</span
+              ><span class="num">{{ o.count }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="hint">No doctor's decision yet today.</p>
+      }
+    </section>
+  </div>
 } @else {
   @switch (state()) {
     @case ('loading') {

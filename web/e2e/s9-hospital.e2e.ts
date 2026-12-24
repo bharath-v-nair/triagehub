@@ -24,7 +24,9 @@ test.describe('S9 hospital dashboard', () => {
     await expect(
       page.getByRole('heading', { name: '1 Red patient has waited over 10 min for a doctor' }),
     ).toBeVisible();
-    await expect(page.getByText('Longest wait 16 min · 2 re-triages overdue')).toBeVisible();
+    await expect(
+      page.getByText('Longest wait 16 min · 5 others past their target · 2 re-triages overdue'),
+    ).toBeVisible();
     await expect(page.getByText('19 more than usual by this time').first()).toBeVisible();
     await expect(page.getByText('Discharged')).toBeVisible();
     await expect(page.getByRole('row', { name: /Red.*to a doctor.*66%.*6 of 9/ })).toBeVisible();
@@ -95,6 +97,7 @@ test.describe('S9 hospital dashboard', () => {
     test(`no accessibility findings, small text or sideways scroll, ${colorScheme}`, async ({
       page,
     }) => {
+      await page.clock.setFixedTime(HOSPITAL.asOf);
       await open(page);
       await page.evaluate(
         (dark) => document.documentElement.classList.toggle('dark', dark),
@@ -104,6 +107,10 @@ test.describe('S9 hospital dashboard', () => {
       if (process.env['SHOTS'])
         await page.screenshot({
           path: `${process.env['SHOTS']}/hospital-${page.viewportSize()!.width}-${colorScheme}.png`,
+        });
+      if (process.env['SHOTS'])
+        await page.locator('.two').screenshot({
+          path: `${process.env['SHOTS']}/hospital-${page.viewportSize()!.width}-${colorScheme}-below.png`,
         });
       // The top bar's person button, excused in a11y.e2e.ts: its name says more than the initials on it.
       const axe = new AxeBuilder({ page }).exclude('[data-testid="person"]');
