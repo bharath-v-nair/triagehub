@@ -1,6 +1,6 @@
 {
  "label": "Demonstration on demo data",
- "plan": "1.2",
+ "plan": "1.3",
  "effect": {
   "trials": 200,
   "plantedRatio": 0.458,
