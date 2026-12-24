@@ -1,6 +1,6 @@
 # Statistical analysis plan
 
-Version 1.2, 24 December 2026. Version 1.0 was written before the analysis code and before any result was read; §13 lists what changed since.
+Version 1.3, 24 December 2026. Version 1.0 was written before the analysis code and before any result was read; §13 lists what changed since.
 
 > **Demonstration on demo data.** Every visit is generated (ADR 0008). The effect in the data is invented and planted on purpose, so that the method can be checked against a known answer. No hospital and no funder ran this study or found these results.
 
@@ -128,6 +128,7 @@ Python with pinned versions, `pandas` and `statsmodels`, in `analysis/`. One com
 | 1.0 | 24 Dec 2026 | First version |
 | 1.1 | 24 Dec 2026 | §9: says which tables hide small counts and which are exact. No change to any analysis. Made after the first run of the program |
 | 1.2 | 24 Dec 2026 | §8 S7: states the degrees of freedom. §9: one hidden count also hides a second one. The program now fits the main model from the totals of each hospital-period, because the general routine could stop at a wrong optimum in small subgroups; the model is the same. Made after a review that had seen the first results |
+| 1.3 | 24 Dec 2026 | §10: a second set of 400 trials with the effect (seeds 1001 to 1400) and the score of check S1 on all trials, to explain a small bias seen in the first set. §10 harder data and §11: the simulations are analysed as check S1, because it takes one step where the main model takes a search. No change to any analysis of the freeze. Made after the results were seen |
 
 ## Sources
 1. Gamble C, et al. Guidelines for the content of statistical analysis plans in clinical trials. *JAMA* 2017;318:2337. <https://doi.org/10.1001/jama.2017.18556>

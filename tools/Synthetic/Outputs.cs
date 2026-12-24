@@ -114,7 +114,7 @@ public static class Outputs
     /// <summary>
     /// The profile's arrivals. The study profile keeps only finished stays, so no old arrival stays open on today's board.
     /// </summary>
-    private static IEnumerable<SyntheticArrival> Arrivals(Generator generator, Profile profile, DateTimeOffset now)
+    internal static IEnumerable<SyntheticArrival> Arrivals(Generator generator, Profile profile, DateTimeOffset now)
     {
         if (profile.StartDate is null)
         {

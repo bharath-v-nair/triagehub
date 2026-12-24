@@ -15,9 +15,11 @@ public sealed record Profile(string Name, int? Days, int? Hours, double Scale, D
 public sealed class Parameters
 {
     private readonly YamlMappingNode _root;
+    private readonly string _yaml;
 
     public Parameters(string yaml)
     {
+        _yaml = yaml;
         var stream = new YamlStream();
         stream.Load(new StringReader(yaml));
         _root = (YamlMappingNode)stream.Documents[0].RootNode;
@@ -30,6 +32,14 @@ public sealed class Parameters
 
     public double[] Numbers(params string[] path) =>
         [.. ((YamlSequenceNode)((YamlMappingNode)Node(path))["value"]).Select(n => Parse(n))];
+
+    /// <summary>The same parameters with one number changed, such as a trial with no effect.</summary>
+    public Parameters With(double value, params string[] path)
+    {
+        var changed = new Parameters(_yaml);
+        ((YamlScalarNode)Value(changed.Node(path))).Value = value.ToString(CultureInfo.InvariantCulture);
+        return changed;
+    }
 
     public string Text(params string[] path) => ((YamlScalarNode)Node(path)).Value!;
 
