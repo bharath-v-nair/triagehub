@@ -87,11 +87,12 @@ internal sealed class StubMerge(TriageDbContext db, IRuleVersions versions, Sync
             DeviceId = stub.DeviceId,
             Signature = stub.Signature,
         };
+        var minutes = (stub.ServerRuleVersionId is { } versionId ? await versions.FindAsync(versionId, cancellationToken) : null)?.RetriageMinutes
+            ?? new Dictionary<string, int>();
+        merged.RetriageDueAt = TriageEndpoints.DueAt(merged, stub.ServerZone, minutes);
         var (hold, open) = (false, false);
         if (!finished)
         {
-            var minutes = (stub.ServerRuleVersionId is { } versionId ? await versions.FindAsync(versionId, cancellationToken) : null)?.RetriageMinutes
-                ?? new Dictionary<string, int>();
             // Written apart, however fast it arrived: nobody could see it on this patient (ADR 0037).
             (hold, open) = await ZoneConflicts.HoldAsync(db, conflicts, merged, true, null, cancellationToken);
             if (open)
@@ -99,7 +100,7 @@ internal sealed class StubMerge(TriageDbContext db, IRuleVersions versions, Sync
                 merged.ValidationFlags = [.. merged.ValidationFlags, ZoneConflicts.Kind];
             }
 
-            await TriageEndpoints.ApplyAsync(db, arrival, merged, stub.ServerZone, minutes, cancellationToken, hold);
+            await TriageEndpoints.ApplyAsync(db, arrival, merged, cancellationToken, hold);
         }
 
         db.Triages.Add(merged);

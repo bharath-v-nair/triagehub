@@ -138,6 +138,11 @@ internal static class TriageEndpoints
             Remark = remark,
             Signature = author.Signature,
         };
+        if (arrival is not null)
+        {
+            triage.RetriageDueAt = DueAt(triage, verdict.Zone, verdict.RetriageMinutes);
+        }
+
         var hold = false;
         if (arrival is not null && !finished)
         {
@@ -152,7 +157,7 @@ internal static class TriageEndpoints
                 triage.ValidationFlags = [.. flags];
             }
 
-            await ApplyAsync(db, arrival, triage, verdict.Zone, verdict.RetriageMinutes, cancel, hold);
+            await ApplyAsync(db, arrival, triage, cancel, hold);
         }
 
         db.Triages.Add(triage);
@@ -210,9 +215,7 @@ internal static class TriageEndpoints
 
     /// <summary>The latest triage by clinical time sets the zone and the next due time; an older one arriving late changes nothing.</summary>
     /// <param name="hold">A zone conflict (ADR 0037): the more urgent zone and the earlier due time stay, whichever triage is the latest.</param>
-    internal static async Task ApplyAsync(
-        TriageDbContext db, ArrivalRef arrival, TriageRecord triage, string? serverZone, IReadOnlyDictionary<string, int> minutes, CancellationToken cancel,
-        bool hold = false)
+    internal static async Task ApplyAsync(TriageDbContext db, ArrivalRef arrival, TriageRecord triage, CancellationToken cancel, bool hold = false)
     {
         var state = await StateAsync(db, arrival, cancel);
         var older = state.CurrentZoneAt is { } latest && triage.ClinicalAt < latest;
@@ -223,10 +226,7 @@ internal static class TriageEndpoints
 
         // A Nurse's lowering of Red keeps the board Red (ADR 0023); every other triage sets the confirmed zone.
         var zone = ZoneLowering.BoardZone(triage);
-        // A more urgent server zone never changes the zone, but brings the next re-triage forward; with no server result, the shortest interval (fail safe).
-        var interval = serverZone is null ? minutes.Values.DefaultIfEmpty(15).Min()
-            : minutes.GetValueOrDefault(ServerEvaluation.Rank(serverZone) > ServerEvaluation.Rank(zone) && serverZone != "incomplete" ? serverZone : zone, 15);
-        var due = triage.ClinicalAt.AddMinutes(interval);
+        var due = triage.RetriageDueAt;
         state.NextRetriageDueAt = hold && state.NextRetriageDueAt < due ? state.NextRetriageDueAt : due;
         state.CurrentZone = hold && state.CurrentZone is { } held ? ZoneConflicts.MoreUrgent(held, zone) : zone;
         if (older)
@@ -246,6 +246,18 @@ internal static class TriageEndpoints
         {
             state.Stage = "triaged";
         }
+    }
+
+    /// <summary>
+    /// When the next triage is due after this one. A more urgent server zone never changes the zone, but brings the next re-triage forward;
+    /// with no server result, the shortest interval (fail safe).
+    /// </summary>
+    internal static DateTimeOffset DueAt(TriageRecord triage, string? serverZone, IReadOnlyDictionary<string, int> minutes)
+    {
+        var zone = ZoneLowering.BoardZone(triage);
+        var interval = serverZone is null ? minutes.Values.DefaultIfEmpty(15).Min()
+            : minutes.GetValueOrDefault(ServerEvaluation.Rank(serverZone) > ServerEvaluation.Rank(zone) && serverZone != "incomplete" ? serverZone : zone, 15);
+        return triage.ClinicalAt.AddMinutes(interval);
     }
 
     private static readonly string[] AlertFlags = ["stale_rule_version", "unknown_rule_version", "no_rule_version_in_effect", "server_evaluation_failed", "stub_unmatched", "after_disposition", ZoneLowering.RedLoweredWithoutDoctor, ZoneConflicts.Kind];

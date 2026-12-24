@@ -1,13 +1,13 @@
 {
  "label": "Demonstration on demo data",
- "plan": "1.3",
+ "plan": "1.4",
  "freeze": {
   "number": 1,
   "label": "Final analysis, demo data of the whole planned study",
   "lastDay": "2027-02-25",
   "createdAt": "2027-02-27T04:30:00.0000000+00:00",
   "visits": 13742,
-  "visitsSha256": "a4271a40278d6178a70a9b94fd32a0aee1ca196943e81c9029782a0b458d9a2f"
+  "visitsSha256": "7a8bbb091d31018089f2bfd621aa749939e6894f798c99320777898a4717efdb"
  },
  "flow": [
   {
@@ -534,8 +534,22 @@
   },
   {
    "code": "retriage_on_time",
-   "title": "Re-triage on time",
-   "notAvailable": "The data freeze does not hold the times when a re-triage was due."
+   "title": "Re-triage on time (of re-triages due)",
+   "control": {
+    "events": 16934,
+    "base": 29468,
+    "percent": 57.5
+   },
+   "triagehub": {
+    "events": 38802,
+    "base": 44538,
+    "percent": 87.1
+   },
+   "allSuspectedDuplicates": false,
+   "difference": 29.5,
+   "low": 28.4,
+   "high": 30.7,
+   "p": 0.0
   }
  ],
  "sensitivity": [
@@ -931,6 +945,17 @@
     },
     "triagehub": {
      "faults": 77,
+     "base": 7923
+    }
+   },
+   {
+    "title": "Time of the next triage not stored",
+    "control": {
+     "faults": 0,
+     "base": 5735
+    },
+    "triagehub": {
+     "faults": 0,
      "base": 7923
     }
    }

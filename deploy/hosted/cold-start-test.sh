@@ -87,7 +87,7 @@ study_rows() { docker exec th-hosted-test-db psql -qtA -U postgres -d demo -c "s
 load_study
 for _ in $(seq 1 90); do docker logs th-hosted-test-app 2>&1 | grep "^Study data" > /dev/null && break; sleep 2; done
 logs="$(docker logs th-hosted-test-app 2>&1)"
-grep -q "^Study data loaded" <<<"$logs" || { echo "FAIL: study data not loaded" >&2; tail -n 20 <<<"$logs" >&2; exit 1; }
+grep -q "^Study data loaded" <<<"$logs" || { echo "FAIL: study data not loaded" >&2; grep -a -A 8 -E "^(Unhandled exception|Out of memory|Fatal error|Study data not)" <<<"$logs" >&2; tail -n 20 <<<"$logs" >&2; exit 1; }
 if ! deploy/hosted/smoke.sh http://localhost:10080; then docker logs --tail 80 th-hosted-test-app; exit 1; fi
 rows="$(study_rows)"
 [[ "$rows" -gt 5000 ]] || { echo "FAIL: only $rows study arrivals" >&2; exit 1; }
