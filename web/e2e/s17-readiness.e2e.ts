@@ -82,7 +82,7 @@ async function readiness(page: Page, role: string) {
     .getByRole('link', { name: 'Site readiness' })
     .click();
   await expect(
-    page.getByRole('heading', { name: '1 of 6 hospitals still to switch has everything' }),
+    page.getByRole('heading', { name: '1 of 6 waiting hospitals has all four checks done' }),
   ).toBeVisible();
   return { api, sites };
 }
@@ -120,8 +120,8 @@ test.describe('S17 site readiness', () => {
     });
     await page.getByRole('button', { name: 'Record as ready: S02' }).click();
     await expect(
-      page.getByRole('status').filter({ hasText: 'S02: recorded as ready.' }),
-    ).toBeVisible();
+      card(page, 'S02').getByRole('status').filter({ hasText: 'S02: recorded as ready.' }),
+    ).toBeFocused();
     await expect(card(page, 'S02')).toContainText('Recorded as ready by Test FieldCoordinator');
     expect(api.sent('POST', `/trial/readiness/${sites[1].siteId}`)[0].body).toEqual({
       ready: true,
@@ -170,6 +170,12 @@ test.describe('S17 site readiness', () => {
     await expect(page.getByLabel(/Why is S03 ready anyway/)).toHaveValue(
       'Nurse Two finishes tomorrow',
     );
+    // Nor does opening the form of a third hospital.
+    await page.getByRole('button', { name: 'Record as not ready: S04' }).click();
+    await page.getByRole('button', { name: 'Record as ready: S03' }).click();
+    await expect(page.getByLabel(/Why is S03 ready anyway/)).toHaveValue(
+      'Nurse Two finishes tomorrow',
+    );
     await card(page, 'S03').getByRole('button', { name: 'Cancel' }).click();
     await page.getByRole('button', { name: 'Record as ready: S02' }).click();
     await expect.poll(() => api.sent('POST', post(1)).length).toBe(2);
@@ -183,6 +189,10 @@ test.describe('S17 site readiness', () => {
     const { api, sites } = await readiness(page, 'Coordinator');
     api.answers.set(`POST /trial/readiness/${sites[2].siteId}`, () => ({ status: 204 }));
     await page.getByRole('button', { name: 'Record as not ready: S03' }).click();
+    await expect(page.getByLabel(/What is missing at S03/)).toBeFocused();
+    await card(page, 'S03')
+      .getByRole('button', { name: 'Record as not ready', exact: true })
+      .click();
     await expect
       .poll(() => api.sent('POST', `/trial/readiness/${sites[2].siteId}`).map((r) => r.body))
       .toEqual([{ ready: false, note: null }]);

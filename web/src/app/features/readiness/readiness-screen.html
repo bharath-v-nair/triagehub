@@ -4,8 +4,8 @@
       <div>
         <p class="eyebrow">Before a hospital switches to TriageHub</p>
         <h2 id="rd-title">
-          {{ complete() }} of {{ waiting().length }} hospitals still to switch
-          {{ complete() === 1 ? 'has' : 'have' }} everything
+          {{ complete() }} of {{ waiting().length }} waiting hospitals
+          {{ complete() === 1 ? 'has' : 'have' }} all four checks done
         </h2>
       </div>
       <p class="promise">
@@ -19,15 +19,6 @@
         <p>{{ text }} The list below may be old.</p>
       </div>
     }
-    <div id="rd-message" class="said" tabindex="-1" role="status">
-      @if (message(); as m) {
-        <div class="alert" [attr.data-tone]="m.tone">
-          <svg [thIcon]="m.tone === 'info' ? 'check' : 'alert'"></svg>
-          <p>{{ m.text }}</p>
-        </div>
-      }
-    </div>
-
     <ol class="sites">
       @for (s of sites(); track s.siteId) {
         <li class="panel site" [attr.data-site]="s.code">
@@ -42,6 +33,14 @@
                 Switches on <strong>{{ day(s.planNow) }}</strong>
               } @else {
                 No switch day planned
+              }
+              @if (!s.switchedOn) {
+                ·
+                @if (open(s).length; as n) {
+                  <strong>{{ n }} of 4 checks open</strong>
+                } @else {
+                  all 4 checks done
+                }
               }
             </p>
           </header>
@@ -88,15 +87,16 @@
                 <p class="hint">Nobody has recorded this hospital yet.</p>
               }
             </div>
-            @if (r.canDecide && !s.switchedOn && noting() !== s.siteId) {
+            @if (r.canDecide && !s.switchedOn && noting()?.siteId !== s.siteId) {
               <div class="acts">
                 @if (s.decision?.ready !== false) {
                   <button
                     type="button"
-                    class="btn btn-ghost"
+                    class="btn btn-outline"
+                    [attr.data-not-ready]="s.code"
                     [attr.aria-label]="'Record as not ready: ' + s.code"
                     [attr.aria-disabled]="busy() || null"
-                    (click)="record(s, false, null)"
+                    (click)="ask(s, false)"
                   >
                     Record as not ready
                   </button>
@@ -118,26 +118,48 @@
               </div>
             }
           </footer>
-          @if (noting() === s.siteId) {
-            <form class="note" (submit)="submit($event, s)">
-              <label for="rd-note">
-                Still open: {{ open(s).join(', ') }}. Why is {{ s.code }} ready anyway?
-              </label>
-              <textarea
-                id="rd-note"
-                class="input"
-                rows="2"
-                maxlength="300"
-                [value]="note()"
-                (input)="note.set(value($event))"
-              ></textarea>
-              <div class="acts">
-                <button type="button" class="btn btn-ghost" (click)="cancel(s)">Cancel</button>
-                <button type="submit" class="btn btn-primary" [disabled]="!note().trim() || busy()">
-                  Record as ready
-                </button>
+          @if (message(); as m) {
+            @if (m.siteId === s.siteId) {
+              <div id="rd-message" class="said" tabindex="-1" role="status">
+                <div class="alert" [attr.data-tone]="m.tone">
+                  <svg [thIcon]="m.tone === 'info' ? 'check' : 'alert'"></svg>
+                  <p>{{ m.text }}</p>
+                </div>
               </div>
-            </form>
+            }
+          }
+          @if (noting(); as n) {
+            @if (n.siteId === s.siteId) {
+              <form class="note" (submit)="submit($event, s, n.ready)">
+                <label for="rd-note">
+                  @if (n.ready) {
+                    Still open: {{ open(s).join(', ') }}. Why is {{ s.code }} ready anyway?
+                  } @else {
+                    What is missing at {{ s.code }}? You may leave this empty.
+                  }
+                </label>
+                <textarea
+                  id="rd-note"
+                  class="input"
+                  rows="2"
+                  maxlength="300"
+                  [value]="note(s, n.ready)"
+                  (input)="type(s, n.ready, value($event))"
+                ></textarea>
+                <div class="acts">
+                  <button type="button" class="btn btn-ghost" (click)="cancel(s, n.ready)">
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    class="btn btn-primary"
+                    [disabled]="busy() || (n.ready && !note(s, true).trim())"
+                  >
+                    {{ n.ready ? 'Record as ready' : 'Record as not ready' }}
+                  </button>
+                </div>
+              </form>
+            }
           }
         </li>
       }

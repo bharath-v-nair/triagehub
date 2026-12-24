@@ -46,8 +46,8 @@ ol {
 .promise {
   max-width: 40ch;
 }
-.said:empty {
-  display: none;
+.said {
+  padding: 0 16px 16px;
 }
 .said:focus {
   outline: none;
@@ -77,7 +77,6 @@ ol {
 .facts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: start;
   border-block: 1px solid var(--border);
 }
 details + details {
@@ -126,6 +125,7 @@ details[open] .more {
   color: var(--muted-foreground);
 }
 .sum.todo {
+  font-weight: 600;
   color: var(--foreground);
 }
 .lines {

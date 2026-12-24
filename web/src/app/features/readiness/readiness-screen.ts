@@ -49,16 +49,21 @@ export class ReadinessScreen {
 
   protected readonly data = signal<Readiness | null>(null);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly message = signal<{ text: string; tone: 'info' | 'warning' } | null>(null);
+  protected readonly message = signal<{
+    siteId: string;
+    text: string;
+    tone: 'info' | 'warning';
+  } | null>(null);
   protected readonly busy = signal(false);
   protected readonly sites = computed(() => inOrder(this.data()?.sites ?? []));
   protected readonly waiting = computed(() => this.sites().filter((s) => !s.switchedOn));
   protected readonly complete = computed(
     () => this.waiting().filter((s) => s.facts.every((f) => f.ok)).length,
   );
-  /** The hospital whose "record as ready" form is open, because a fact is open and a note is needed. */
-  protected readonly noting = signal<string | null>(null);
-  protected readonly note = signal('');
+  /** The hospital whose note form is open: "ready" with a fact open needs a note, "not ready" may have one. */
+  protected readonly noting = signal<{ siteId: string; ready: boolean } | null>(null);
+  /** What was typed, per hospital and answer: opening the form of another hospital loses nothing. */
+  readonly #notes = signal<Readonly<Record<string, string>>>({});
 
   constructor() {
     void this.load();
@@ -84,20 +89,33 @@ export class ReadinessScreen {
       void this.record(s, true, null);
       return;
     }
-    this.note.set('');
-    this.noting.set(s.siteId);
+    this.ask(s, true);
+  }
+
+  protected ask(s: SiteReadiness, ready: boolean): void {
+    if (this.busy()) return;
+    this.noting.set({ siteId: s.siteId, ready });
     this.#focus('#rd-note');
   }
 
-  protected cancel(s: SiteReadiness): void {
-    this.noting.set(null);
-    this.#focus(`[data-ready="${s.code}"]`);
+  protected note(s: SiteReadiness, ready: boolean): string {
+    return this.#notes()[`${s.siteId} ${ready}`] ?? '';
   }
 
-  protected submit(e: Event, s: SiteReadiness): void {
+  protected type(s: SiteReadiness, ready: boolean, text: string): void {
+    this.#notes.update((all) => ({ ...all, [`${s.siteId} ${ready}`]: text }));
+  }
+
+  protected cancel(s: SiteReadiness, ready: boolean): void {
+    this.type(s, ready, '');
+    this.noting.set(null);
+    this.#focus(`[data-${ready ? 'ready' : 'not-ready'}="${s.code}"]`);
+  }
+
+  protected submit(e: Event, s: SiteReadiness, ready: boolean): void {
     e.preventDefault();
-    const note = this.note().trim();
-    if (note) void this.record(s, true, note);
+    const note = this.note(s, ready).trim();
+    if (note || !ready) void this.record(s, ready, note || null);
   }
 
   /** The note is an argument, so one typed for another hospital can never end up in this one's permanent record. */
@@ -110,13 +128,15 @@ export class ReadinessScreen {
         this.#http.post(`${API_BASE}/trial/readiness/${s.siteId}`, { ready, note }, BY_PERSON),
       );
       // A note that is being typed for another hospital stays open.
-      if (this.noting() === s.siteId) this.noting.set(null);
+      if (this.noting()?.siteId === s.siteId) this.noting.set(null);
+      this.type(s, ready, '');
       this.message.set({
+        siteId: s.siteId,
         text: `${s.code}: recorded as ${ready ? 'ready' : 'not ready'}.`,
         tone: 'info',
       });
     } catch (e) {
-      this.message.set({ text: failure(e), tone: 'warning' });
+      this.message.set({ siteId: s.siteId, text: failure(e), tone: 'warning' });
     }
     await this.load();
     this.busy.set(false);
