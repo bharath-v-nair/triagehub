@@ -476,13 +476,68 @@ internal sealed class Live : IAsyncDisposable
 
 /// <summary>
 /// N8 measured on the server: a confirmed triage reaches a connected board and display within 2 s, through the real
-/// background dispatcher (1 s poll). Its own database, because that dispatcher holds the lease the other tests' manual one needs.
+/// background dispatcher, woken by the commit, with the poll as the safety net. Its own database, because that dispatcher holds
+/// the lease the other tests' manual one needs.
 /// </summary>
 public sealed class LiveUpdateDelayTests(SessionEnvironment env) : IClassFixture<SessionEnvironment>
 {
+    private CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    /// <summary>The dispatcher of the test before this one is gone, but its lease would still run for up to 30 seconds.</summary>
+    private Task FreeTheLeaseAsync() => Sql.ExecuteAsync(env.Database.Superuser, "delete from platform.dispatcher_lease");
+
+    [Fact]
+    public async Task A_commit_on_one_instance_wakes_the_dispatcher_of_another_without_waiting_for_the_poll()
+    {
+        await FreeTheLeaseAsync();
+        Dictionary<string, string> slowPoll = new() { ["Outbox:Enabled"] = "true", ["Outbox:PollSeconds"] = "20" };
+        await using var leader = env.Create(slowPoll);
+        var watcher = await LiveUpdateTests.StaffAsync(env, "Nurse", SessionEnvironment.Site1, leader);
+        await using var board = await Live.ConnectAsync(leader, watcher);
+        // Until the first instance has dispatched something, either could take the lease.
+        await RegisteredOnBoardAsync(board, await LiveUpdateTests.StaffAsync(env, "DEO", SessionEnvironment.Site1, leader));
+
+        await using var other = env.Create(slowPoll);
+        var desk = await LiveUpdateTests.StaffAsync(env, "DEO", SessionEnvironment.Site1, other);
+        await RegisteredOnBoardAsync(board, desk); // untimed: start-up cost of the second instance
+        for (var round = 0; round < 3; round++)
+        {
+            var clock = Stopwatch.StartNew();
+            await RegisteredOnBoardAsync(board, desk);
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"round {round} took {clock.Elapsed}; the poll is every 20 s");
+        }
+    }
+
+    private async Task RegisteredOnBoardAsync(Live board, Browser desk)
+    {
+        var (arrivalId, _, _) = await LiveUpdateTests.RegisterAsync(desk);
+        await board.WaitAsync("change", m => m.GetProperty("entityId").GetGuid() == arrivalId).WaitAsync(TimeSpan.FromSeconds(40), Cancel);
+    }
+
+    [Fact]
+    public async Task When_the_listening_connection_is_lost_the_poll_still_delivers()
+    {
+        await FreeTheLeaseAsync();
+        await using var api = env.Create(new() { ["Outbox:Enabled"] = "true" });
+        var desk = await LiveUpdateTests.StaffAsync(env, "DEO", SessionEnvironment.Site1, api);
+        await using var board = await Live.ConnectAsync(api, desk);
+        const string Listening = "from pg_stat_activity where datname = current_database() and query ilike 'listen %'";
+        for (var tries = 0; await Sql.ScalarAsync<long>(env.Database.Superuser, $"select count(*) {Listening}") == 0; tries++)
+        {
+            Assert.True(tries < 100, "no connection listens");
+            await Task.Delay(100, Cancel);
+        }
+
+        Assert.True(await Sql.ScalarAsync<bool>(env.Database.Superuser, $"select bool_and(pg_terminate_backend(pid)) {Listening}"));
+        var (arrivalId, _, _) = await LiveUpdateTests.RegisterAsync(desk);
+
+        await board.WaitAsync("change", m => m.GetProperty("entityId").GetGuid() == arrivalId).WaitAsync(LiveUpdateTests.Timeout, Cancel);
+    }
+
     [Fact]
     public async Task A_confirmed_triage_reaches_the_board_and_the_display_within_2_seconds()
     {
+        await FreeTheLeaseAsync();
         await using var api = env.Create(new() { ["Outbox:Enabled"] = "true" });
         var desk = await LiveUpdateTests.StaffAsync(env, "DEO", SessionEnvironment.Site1, api);
         var nurse = await LiveUpdateTests.StaffAsync(env, "Nurse", SessionEnvironment.Site1, api);
