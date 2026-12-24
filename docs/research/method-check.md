@@ -1,6 +1,6 @@
 # Check of the study analysis on generated trials
 
-Measured on 24 December 2026 by the rules of the [analysis plan](analysis-plan.md) §10 and §11, version 1.2. All numbers are in [`analysis/results/method.json`](../../analysis/results/method.json).
+Measured on 24 December 2026 by the rules of the [analysis plan](analysis-plan.md) §10 and §11, version 1.3. All numbers are in [`analysis/results/method.json`](../../analysis/results/method.json).
 
 > **Demonstration on demo data.** Every trial here is generated and its effect is planted. This page says how well the method works. It says nothing about TriageHub in a real hospital.
 
@@ -8,7 +8,7 @@ Measured on 24 December 2026 by the rules of the [analysis plan](analysis-plan.m
 The demo data has a known answer: the typical door-to-triage time is 24 minutes on paper and 11 minutes with TriageHub, a ratio of 11 ÷ 24 = 0.458. A real study never knows its answer. Here the analysis can be scored: run it on many trials and count how often it is right.
 
 ## 2. Result
-The limits were fixed before the runs. Each set is a different group of whole trials of seven hospitals, eight periods and about 13,700 visits.
+The limits were fixed before the runs. Each trial is a whole study of seven hospitals, eight periods and about 13,700 visits. The 200 trials with no effect are the same 200 trials with the effect taken out, not new ones, so the two sets of rows support each other less than two separate sets would.
 
 | Check | Limit | Measured | |
 |---|---|---|---|
@@ -27,7 +27,7 @@ The bias in the first set is inside the limit, but it is more than twice its sta
 | Seeds 1 to 200 | −0.0061 (0.0026) | 95.0% | 0.0011 (0.0027) | 95.0% |
 | Seeds 1001 to 1400 | −0.0091 (0.0017) | 96.8% | −0.0019 (0.0018) | 96.8% |
 
-The number in brackets is the standard error. The bias is real, and it makes the effect look about 1% stronger than it is (a ratio of 0.454 in place of 0.458). It stays inside the limit of 0.01.
+The number in brackets is the standard error. The bias is real, and it makes the effect look about 1% stronger than it is (a ratio of 0.454 in place of 0.458). The estimate is inside the limit of 0.01, but close to it: the 95% interval of the second set is −0.012 to −0.006, so a bias a little over the limit is possible.
 
 **Cause.** The main model treats the hospitals as a random draw, so a part of its answer comes from comparing one hospital with another. That is fair when the order of switching is drawn at random. The demo hospitals always switch in the same order, S01 to S07, and each has a fixed speed of its own. The same small error therefore comes back in every trial and does not average out. This can be calculated without any trial: with the seven planted hospital speeds and the spreads measured on the freeze, the order S01 to S07 gives a bias of −0.0097. Over all 5,040 possible orders it is between −0.028 and 0.028, and exactly 0 on average (`test_the_small_bias_comes_from_the_fixed_order_of_the_hospitals`). Check S1 gives each hospital its own fixed level, so it only compares a hospital with itself, and it does not have this bias.
 
@@ -62,7 +62,7 @@ Power is the chance that the study finds an effect that is really there. Each va
 | 0.14 | 1 in 20 | 12% | 22% | 32% | 63% | 88% | 0.82 |
 | 0.14 | Every visit | 12% | 25% | 34% | 68% | 91% | 0.83 |
 
-- **The design can find a time that is 10% shorter**, if the months of a hospital differ as little as in the demo data. If they differ twice as much, the time must be about 18% shorter.
+- **The design has about 80% power for a time that is 10% shorter**, if the months of a hospital differ as little as in the demo data. If they differ twice as much, the time must be about 17% to 18% shorter.
 - **Twenty times more visits hardly help.** The number of hospitals and periods sets the limit, not the number of visits.
 
 ## 6. Limits
