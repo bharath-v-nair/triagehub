@@ -6,7 +6,7 @@ namespace TriageHub.Integration.Tests;
 
 /// <summary>
 /// The hosted demo loads the study data once, in a process with little memory (<c>deploy/hosted/start.sh</c>): the free host has 512 MB for
-/// everything. This runs the same command with the same heap limit, so a load that has grown too big fails here and not on the host.
+/// everything. This runs the same command with the same heap limit and the memory settings of the image, so a load that has grown too big fails here and not on the host.
 /// </summary>
 public sealed class HostedStudyLoadTests(SessionEnvironment env) : IClassFixture<SessionEnvironment>
 {
@@ -23,6 +23,13 @@ public sealed class HostedStudyLoadTests(SessionEnvironment env) : IClassFixture
             RedirectStandardError = true,
             RedirectStandardOutput = true,
         };
+        var settings = Regex.Matches(await File.ReadAllTextAsync(Repository.Path("deploy", "hosted", "Dockerfile"), cancel), @"(?<name>DOTNET_(gc|GC|Tiered)\w+)=(?<value>\w+)");
+        Assert.NotEmpty(settings);
+        foreach (Match setting in settings)
+        {
+            start.Environment[setting.Groups["name"].Value] = setting.Groups["value"].Value;
+        }
+
         start.Environment["DOTNET_GCHeapHardLimit"] = command.Groups["limit"].Value;
 
         using var load = Process.Start(start)!;
