@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Trial.Contracts;
 
 namespace TriageHub.Modules.Reporting.Internal;
 
@@ -177,7 +178,7 @@ internal sealed class ReportMaker(IServiceScopeFactory scopes, TimeProvider time
 /// Makes the reports each morning after 06:00 IST (<c>Reports:Enabled=false</c> stops it), when the night's last triages have
 /// had time to arrive. It looks every five minutes, so a server that slept catches up when it wakes.
 /// </summary>
-internal sealed class MorningReports(ReportMaker maker, TimeProvider time, ILogger<MorningReports> logger) : BackgroundService
+internal sealed class MorningReports(ReportMaker maker, IDailyTotals totals, TimeProvider time, ILogger<MorningReports> logger) : BackgroundService
 {
     private static readonly TimeSpan Every = TimeSpan.FromMinutes(5);
 
@@ -186,6 +187,23 @@ internal sealed class MorningReports(ReportMaker maker, TimeProvider time, ILogg
 
     /// <summary>Due when the last look was before the latest 06:00 IST, or there was none.</summary>
     public static bool IsDue(DateTimeOffset? last, DateTimeOffset now) => last is not { } at || at < ReportPeriod.StartOf(Today(now)) + ReportPeriod.ReadyAt;
+
+    /// <summary>
+    /// The reports take each day's completeness and re-triage from the daily totals, so these are made first. False while
+    /// another run is at work: the next look tries again. If they fail, the reports are made without them, as "not known".
+    /// </summary>
+    private async Task<bool> TotalsReadyAsync(CancellationToken cancel)
+    {
+        try
+        {
+            return await totals.FillAsync(cancel) is not null;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            logger.LogError("Daily totals before the reports failed: {ExceptionType}", e.GetType().Name);
+            return true;
+        }
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -197,7 +215,7 @@ internal sealed class MorningReports(ReportMaker maker, TimeProvider time, ILogg
                 try
                 {
                     var now = time.GetUtcNow();
-                    if (IsDue(await maker.LastAsync(stoppingToken), now) && await maker.MakeAsync(Today(now), stoppingToken) is { } made)
+                    if (IsDue(await maker.LastAsync(stoppingToken), now) && await TotalsReadyAsync(stoppingToken) && await maker.MakeAsync(Today(now), stoppingToken) is { } made)
                     {
                         logger.LogInformation("Reports looked at: {Made} made or revised", made);
                     }

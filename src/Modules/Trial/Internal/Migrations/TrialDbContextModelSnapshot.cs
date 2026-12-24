@@ -347,6 +347,10 @@ namespace TriageHub.Modules.Trial.Internal.Migrations
                         .HasColumnType("integer[]")
                         .HasColumnName("door_to_triage_minutes");
 
+                    b.Property<bool>("IsCounted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_counted");
+
                     b.Property<bool>("IsSynthetic")
                         .HasColumnType("boolean")
                         .HasColumnName("is_synthetic");
@@ -360,7 +364,6 @@ namespace TriageHub.Modules.Trial.Internal.Migrations
                         .HasColumnName("retriage_on_time");
 
                     b.Property<string>("SiteMode")
-                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("site_mode");
 

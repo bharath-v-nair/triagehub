@@ -30,13 +30,14 @@ internal sealed class SiteDaySummary
 
     public DateOnly Day { get; init; }
 
-    public required string SiteMode { get; init; }
+    /// <summary>The planned mode; null when no period of the plan covers the day.</summary>
+    public string? SiteMode { get; init; }
 
     public int Arrivals { get; init; }
 
     public int Triaged { get; init; }
 
-    /// <summary>Arrivals with every required item recorded.</summary>
+    /// <summary>Arrivals with the five vital signs of the analysis plan at the first triage; a brought-dead patient needs none.</summary>
     public int Complete { get; init; }
 
     public int RetriageDue { get; init; }
@@ -46,6 +47,9 @@ internal sealed class SiteDaySummary
     public required int[] DoorToTriageMinutes { get; init; }
 
     public bool IsSynthetic { get; init; }
+
+    /// <summary>Counted from the visits by the nightly job, which replaces only such rows; false for generated history.</summary>
+    public bool IsCounted { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
 }
