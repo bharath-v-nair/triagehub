@@ -326,9 +326,39 @@ summary:focus-visible {
   .under {
     padding-inline: 8px;
   }
+  /* The words, then the numbers, then the figure at full width. */
+  .ratios,
+  .ratios thead,
+  .ratios tbody {
+    display: block;
+  }
+  .ratios tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ratios th[scope='row'],
+  .ratios thead th:first-child {
+    grid-column: 1 / -1;
+    padding-bottom: 0;
+  }
+  .ratios .axis + .n {
+    text-align: left;
+  }
+  .ratios .n small {
+    display: inline;
+    margin-left: 8px;
+  }
   .ratios .axis {
-    width: 34%;
-    min-width: 96px;
-    padding-inline: 4px;
+    grid-column: 1 / -1;
+    order: 1;
+    width: auto;
+    height: 28px;
+    min-width: 0;
+  }
+  .ratios small {
+    white-space: normal;
+  }
+  .out th {
+    padding-left: 20px;
   }
 }
