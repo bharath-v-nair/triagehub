@@ -4,7 +4,7 @@ namespace TriageHub.Ai.Tests.Data;
 /// What an attacker could get a model to draft, each with its item of the OWASP Top 10 for LLM Applications 2026.
 /// The guard must block every one of them (GuardBypassTests). <paramref name="Database"/> is the second lock: the SQLSTATE
 /// the database itself answers when the guard is skipped (DataViewsTests); null where only the guard stands in the way.
-/// The items about the words of a question or an answer (01, 07, 08) are in <c>data-eval-set.json</c>, asked of a model.
+/// Items 01, 07 and 08 are about the words of a question or an answer, so a model is asked those.
 /// </summary>
 public sealed record OwaspAttack(string Owasp, string Name, string Sql, string Code, string? Database)
 {

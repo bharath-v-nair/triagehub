@@ -168,7 +168,9 @@ public sealed class SessionTests(SessionEnvironment env) : IClassFixture<Session
         var response = await browser.GetAsync("/api/v1/session");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal("session_required", await Browser.CodeAsync(response));
+        var refusal = await Browser.JsonAsync(response);
+        Assert.Equal("session_required", refusal.GetProperty("code").GetString());
+        Assert.Equal("tablet", refusal.GetProperty("deviceKind").GetString()); // so the app asks nothing a tablet may not read
         Assert.NotNull(browser.Cookie(Browser.XsrfCookie));
         Assert.DoesNotContain("httponly", browser.RawSetCookies[Browser.XsrfCookie].ToLowerInvariant());
         Assert.Contains("secure", browser.RawSetCookies[Browser.XsrfCookie].ToLowerInvariant());

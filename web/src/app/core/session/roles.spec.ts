@@ -170,10 +170,10 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
       (r) => r.label,
     );
   it.each([
-    [['DEO'], ['Register', 'Sync', 'Data queries']],
-    [['Nurse'], ['Triage', 'Board', 'Sync']],
-    [['Doctor'], ['Triage', 'Board', 'Sync', 'Pilot data']],
-    [['Admin'], ['Live ops', 'Overview', 'Setup', 'Pilot data']],
+    [['DEO'], ['Register', 'Sync', 'Training', 'Data queries']],
+    [['Nurse'], ['Triage', 'Board', 'Sync', 'Training']],
+    [['Doctor'], ['Triage', 'Board', 'Sync', 'Training', 'Timeline', 'Pilot data']],
+    [['Admin'], ['Live ops', 'Overview', 'Timeline', 'Setup', 'Pilot data']],
     [['HospitalManager'], ['Hospital', 'Live ops', 'Reports', 'Data queries']],
     [['Coordinator'], ['Overview', 'Trial control', 'Reports']],
     [['Analyst'], ['Overview', 'Data checks', 'Data freezes', 'Study results']],
@@ -188,7 +188,7 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
     expect(rail(roles, roles.includes('Admin'))).toEqual(labels),
   );
   it('the admin of one site has no Setup', () =>
-    expect(rail(['Admin'])).toEqual(['Live ops', 'Overview', 'Pilot data']));
+    expect(rail(['Admin'])).toEqual(['Live ops', 'Overview', 'Timeline', 'Pilot data']));
 });
 
 describe('device line', () => {

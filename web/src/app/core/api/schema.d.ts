@@ -4161,6 +4161,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a visit by hospital, day and token (S10, ADR 0042)
+         * @description Doctor (own hospital), system admin or clinical architect. A role of one hospital finds that hospital's visits only.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The hospital's code; required for a role of all hospitals */
+                    site?: string;
+                    /** @description The day of the token */
+                    day: string;
+                    token: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The visit */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            arrivalId: string;
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timeline/{arrivalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                arrivalId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One visit, event by event, and the audit rows of its records (S10)
+         * @description Audited. Never the patient's name. Readings and notes only for a doctor and the clinical architect; names of staff only for a doctor and the admin. The audit rows name the changed fields, not the values.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    arrivalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The visit; its events by clinical time; the changes from the newest */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Timeline"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trial/control": {
         parameters: {
             query?: never;
@@ -4195,6 +4291,155 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training/practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Training mode (S17, ADR 0043): the made-up patients, which of them you passed, and this device's last connection check */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The hospital's own staff. The cases are for nurses and doctors; other roles get an empty list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Practice"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training/practice/{caseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Score a practice triage against the rules in effect; saved apart from every real patient (ADR 0043)
+         * @description Nurse or doctor. No Idempotency-Key: a repeat is one more attempt.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description The rule inputs, as POST /arrivals/{arrivalId}/triages sends them */
+                        inputs: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        confirmedZone: "red" | "yellow" | "green";
+                    };
+                };
+            };
+            responses: {
+                /** @description Scored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PracticeResult"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training/network-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save the connection check this device just ran (ADR 0043)
+         * @description From a desk, tablet or workstation. Passed: no request lost and 95% answered within 500 ms.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        sent: number;
+                        failed: number;
+                        /** @description Null when no request was answered */
+                        p95Ms: number | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NetworkCheck"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -4301,6 +4546,308 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ScheduleChangeState"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/paper/forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paper forms of the control period at this site, newest first, at most 100 (ADR 0045)
+         * @description Data entry operator and hospital manager. The day and the zones of a form that waits for its second entry are null.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: components["schemas"]["PaperFormStatus"];
+                    /** @description The start of a form number */
+                    formNo?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The paper period, the count per status, and the forms */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description The days this hospital worked on paper, by trial control; null when it has none */
+                            period: {
+                                /** Format: date */
+                                from?: string;
+                                /**
+                                 * Format: date
+                                 * @description The day before the switch
+                                 */
+                                to?: string;
+                            } | null;
+                            counts: {
+                                [key: string]: number;
+                            };
+                            forms: {
+                                /** Format: uuid */
+                                id?: string;
+                                formNo?: string;
+                                /**
+                                 * Format: date
+                                 * @description Null while the form waits for its second entry
+                                 */
+                                day?: string | null;
+                                /** @description The day is no longer in the paper period; the study does not count the form */
+                                outsidePeriod?: boolean;
+                                status?: components["schemas"]["PaperFormStatus"];
+                                /** @description As written on the form */
+                                zone?: string | null;
+                                ruleZone?: string | null;
+                                enteredBy?: string;
+                                /** Format: date-time */
+                                enteredAt?: string;
+                                /** @description The caller made the first entry */
+                                mine?: boolean;
+                            }[];
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /**
+         * Key in a paper form: the first entry (ADR 0045)
+         * @description No Idempotency-Key: the form number is unique at the site. 409 already_entered; not_paper_period (trial control decides); same_content (another form says exactly the same: send otherPatient after checking); no_rule_version.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Written on the paper */
+                        formNo: string;
+                        values: components["schemas"]["PaperValues"];
+                        /** @default false */
+                        otherPatient?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Entered, or waiting for a second entry when the server drew it */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id?: string;
+                            status?: components["schemas"]["PaperFormStatus"];
+                            writtenZone?: string | null;
+                            ruleZone?: string | null;
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/paper/forms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One paper form with its entries (ADR 0045)
+         * @description 403 second_entry_waiting while the form waits, so that the second entry is blind.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The form */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id?: string;
+                            formNo?: string;
+                            status?: components["schemas"]["PaperFormStatus"];
+                            canSettle?: boolean;
+                            entries?: {
+                                /** @enum {string} */
+                                kind?: "first" | "second" | "settled";
+                                values?: components["schemas"]["PaperValues"];
+                                ruleZone?: string | null;
+                                /** @description Fields in which the second entry differs from the first */
+                                differs?: string[];
+                                reason?: string | null;
+                                enteredBy?: string;
+                                /** Format: date-time */
+                                enteredAt?: string;
+                            }[];
+                        };
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/paper/forms/{id}/second": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The second entry, by another person who has not seen the first (ADR 0045) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        values: components["schemas"]["PaperValues"];
+                    };
+                };
+            };
+            responses: {
+                /** @description matched, or differs with the names of the fields */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id?: string;
+                            status?: components["schemas"]["PaperFormStatus"];
+                            differs?: string[];
+                        };
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/paper/forms/{id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle the differing fields from the paper, with a reason (ADR 0045)
+         * @description Anyone who may key forms, but not the person who made the first entry. Only the differing fields may change.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        values: components["schemas"]["PaperValues"];
+                        /** @enum {string} */
+                        reason: "typing_error" | "misread" | "unclear_writing" | "left_out";
+                    };
+                };
+            };
+            responses: {
+                /** @description Settled; this entry counts from now on */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id?: string;
+                            status?: components["schemas"]["PaperFormStatus"];
+                        };
                     };
                 };
                 400: components["responses"]["Problem"];
@@ -5967,6 +6514,79 @@ export interface components {
                 [key: string]: number;
             };
         };
+        Timeline: {
+            visit: {
+                siteCode: string;
+                token: string;
+                /** Format: date */
+                day: string;
+                /** Format: date-time */
+                arrivedAt: string;
+                /** @description The zone of the last triage by clinical time */
+                zone: string | null;
+                outcome: string | null;
+                left: string | null;
+            };
+            /** @description This role gets the readings and notes */
+            readings: boolean;
+            events: {
+                /**
+                 * Format: date-time
+                 * @description The clinical time
+                 */
+                at: string;
+                /** Format: date-time */
+                receivedAt: string;
+                /** @enum {string} */
+                kind: "arrived" | "triaged" | "retriaged" | "called" | "still_here" | "doctor_seen" | "assessed" | "treated" | "mlc_raised" | "mlc_confirmed" | "mlc_cleared" | "decided" | "left" | "conflict" | "conflict_resolved";
+                role: string | null;
+                person: string | null;
+                /** @description Which ones depends on the kind */
+                facts: {
+                    mode?: string;
+                    zone?: string;
+                    rules?: string;
+                    server?: string | null;
+                    reason?: string | null;
+                    note?: string | null;
+                    offline?: boolean;
+                    flags?: string[];
+                    inputs?: {
+                        [key: string]: unknown;
+                    };
+                    applied?: boolean;
+                    amended?: boolean;
+                    outcome?: string | null;
+                    how?: string;
+                    conflict?: string;
+                    held?: string | null;
+                    /**
+                     * @description What a lowering lacks
+                     * @enum {string|null}
+                     */
+                    missing?: "reason" | "note" | "code" | null;
+                    /** @description The remark of a re-triage, for the doctors of the hospital only */
+                    remark?: string | null;
+                    /** @description The doctor who saw the patient */
+                    doctor?: string;
+                    givenBy?: string;
+                };
+            }[];
+            /** @description Older changes were left out */
+            more: boolean;
+            changes: {
+                /** Format: date-time */
+                at: string;
+                role: string | null;
+                person: string | null;
+                action: string;
+                entity: string;
+                /** @description The changed fields of an update */
+                fields: string[];
+                /** @description The row still matches its own hash */
+                intact: boolean;
+            }[];
+        };
         /** @enum {string} */
         SafetyKind: "red_lowered" | "no_reason" | "under_triage" | "long_delay" | "incident";
         /** @enum {string} */
@@ -6584,6 +7204,53 @@ export interface components {
              */
             ehealthLink?: string | null;
         };
+        /** @enum {string} */
+        PaperFormStatus: "entered" | "waiting" | "matched" | "differs" | "settled";
+        /** @description What the paper says. A blank field is null or left out, and is not stored. Any other field in a request is not stored. */
+        PaperValues: {
+            /**
+             * Format: date
+             * @description Inside the paper period of the hospital
+             */
+            day: string;
+            /**
+             * Format: date-time
+             * @description From the register; not on the G.O. form
+             */
+            arrivedAt?: string | null;
+            /** Format: date-time */
+            examinedAt?: string | null;
+            ageMonths?: number | null;
+            /** @enum {string|null} */
+            sex?: "male" | "female" | "other" | null;
+            /** @description The form has no name */
+            nameBlank?: boolean | null;
+            /** @enum {string|null} */
+            modeOfArrival?: "walk_in" | "ambulance" | "referral" | "police" | "other" | null;
+            respiratoryRate?: number | null;
+            spo2?: number | null;
+            heartRate?: number | null;
+            systolicBp?: number | null;
+            diastolicBp?: number | null;
+            /** @enum {string|null} */
+            avpu?: "alert" | "voice" | "pain" | "unresponsive" | null;
+            gcs?: number | null;
+            singleBreathCount?: number | null;
+            temperatureC?: number | null;
+            grbsMgDl?: number | null;
+            /** @description Boxes of the G.O. form by id */
+            ticked?: string[] | null;
+            /**
+             * @description As written
+             * @enum {string|null}
+             */
+            zone?: "red" | "yellow" | "green" | null;
+            /** Format: date-time */
+            firstDoctorAt?: string | null;
+            disposition?: components["schemas"]["DispositionKind"];
+            /** Format: date-time */
+            dispositionAt?: string | null;
+        };
         /** @description G.O. 998/2020 Triage Format plus the inputs the rule versions need (ADR 0007, ADR 0017; version 2 from step R1). Missing = unknown. A new triage never copies an earlier triage's values. Each version reads only the inputs it declares and ignores the rest. */
         TriageInputs: {
             /** @description Derived from the patient record (birth date or age estimate, months allowed), not typed on the form; the evaluator also receives the patient's sex from the record (S14) */
@@ -7197,6 +7864,49 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        /** @description A made-up patient. The expected zone is not sent */
+        PracticeCase: {
+            id: string;
+            /** @description P1, P2, …; no real token looks like it */
+            token: string;
+            age: number;
+            /** @enum {string} */
+            ageUnit: "years" | "months";
+            /** @enum {string} */
+            sex: "male" | "female";
+            story: string;
+            found: string[];
+            /** @description You passed it at least once */
+            passed: boolean;
+        };
+        NetworkCheck: {
+            /** Format: date-time */
+            at: string;
+            sent: number;
+            failed: number;
+            p95Ms: number | null;
+            passed: boolean;
+        };
+        Practice: {
+            cases: components["schemas"]["PracticeCase"][];
+            lastCheck: components["schemas"]["NetworkCheck"] | null;
+            /** @description This is a desk, tablet or workstation */
+            canCheck: boolean;
+        };
+        PracticeResult: {
+            /** @description The expected zone, and every reading and finding as given */
+            passed: boolean;
+            /** @enum {string} */
+            chosenZone: "red" | "yellow" | "green";
+            /** @enum {string} */
+            expectedZone: "red" | "yellow" | "green";
+            firedRules: string[];
+            differences: {
+                field: string;
+                given: string | null;
+                entered: string | null;
+            }[];
+        };
         Problem: {
             /** Format: uri */
             type?: string;
@@ -7204,6 +7914,8 @@ export interface components {
             status?: number;
             /** @description Machine-readable reason for sign-in and pipeline refusals, e.g. csrf, device_required, device_revoked, session_required, session_idle, session_expired, pin_blocked, rate_limited */
             code?: string;
+            /** @description On a 401 from a registered device: its kind, so the app asks nothing that kind of device may not read */
+            deviceKind?: string;
             detail?: string;
             traceId?: string;
             errors?: {
