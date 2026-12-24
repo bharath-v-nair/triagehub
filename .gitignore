@@ -27,3 +27,8 @@ coverage/
 playwright-report/
 test-results/
 .playwright-mcp/
+
+# Study analysis
+.venv/
+__pycache__/
+.pytest_cache/
