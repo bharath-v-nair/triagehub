@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from study.method import PLANTED, fit_trial, harder, power, share, simulate
+from study.method import PLANTED, fit_trial, harder, power, share, simulate, summarise
 from study.model import summaries
 
 RESULT = json.loads((Path(__file__).parent.parent / "results" / "method.json").read_text(encoding="utf-8"))
@@ -21,8 +21,16 @@ def test_a_trial_file_is_analysed_as_the_main_analysis_does(tmp_path):
                 rows.append(f"S0{site},{period},{'triagehub' if app else 'control'},2026-07-01T10:00:00+05:30,"
                             f"2026-07-01T{10 + int(minutes) // 60}:{int(minutes) % 60:02}:{int(minutes * 60) % 60:02}+05:30")
     (tmp_path / "trial-1.csv").write_text("\n".join(rows) + "\n")
-    estimate, error = fit_trial(tmp_path / "trial-1.csv")
+    estimate, error, s1_estimate, s1_error = fit_trial(tmp_path / "trial-1.csv")
     assert abs(estimate - math.log(PLANTED)) < 3 * error < 0.2
+    assert abs(s1_estimate - math.log(PLANTED)) < 3 * s1_error < 0.25
+    assert s1_estimate != estimate
+
+
+def test_the_score_gives_the_bias_the_coverage_and_the_significant_share():
+    scored = summarise(np.log([0.5, 0.5, 0.9, 0.5]), np.full(4, 0.1), 0.5)
+    assert (scored["trials"], scored["coverage"]["percent"], scored["significant"]["percent"]) == (4, 75.0, 75.0)
+    assert scored["bias"] == pytest.approx(math.log(0.9 / 0.5) / 4, abs=1e-4)
 
 
 def test_the_fast_simulation_uses_the_estimate_and_the_error_of_check_s1(trial):
@@ -55,6 +63,14 @@ def test_the_committed_method_check_keeps_the_limits_fixed_in_the_plan():
     assert abs(effect["bias"]) <= 0.01
     assert 92 <= effect["coverage"]["percent"] <= 98
     assert 2 <= none["significant"]["percent"] <= 8
+
+
+def test_fresh_seeds_confirm_a_small_bias_that_check_s1_does_not_have():
+    """docs/research/method-check.md explains it: the demo hospitals always switch in the same order."""
+    fresh = RESULT["fresh"]
+    assert fresh["trials"] == 400
+    assert -0.01 <= fresh["bias"] < -2 * fresh["biasError"]
+    assert abs(fresh["s1"]["bias"]) < 2 * fresh["s1"]["biasError"]
 
 
 def test_the_simulated_parts_give_the_committed_numbers():

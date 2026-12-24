@@ -1,6 +1,6 @@
 """§10 and §11: scores the method on many generated trials with a known answer, and gives the power of the design.
 
-python -m study.method <folder with an effect> <folder with no effect> <output folder>
+python -m study.method <folder with an effect> <folder with no effect> <folder with an effect, fresh seeds> <output folder>
 The folders come from: dotnet run -c Release --project tools/Synthetic -- trials (see README.md)
 """
 
@@ -16,7 +16,7 @@ import pandas as pd
 from scipy import stats
 
 from study import LABEL, PLAN_VERSION
-from study.model import mixed
+from study.model import mixed, summaries
 from study.results import number
 
 PLANTED = 11 / 24
@@ -30,22 +30,29 @@ SHARES = {"1 in 20 visits": 1 / 20, "1 in 5 visits": 1 / 5, "Every visit": 1.0}
 RATIOS = (0.98, 0.95, 0.92, 0.90, 0.85, 0.80)
 
 
-def fit_trial(path: Path) -> tuple[float, float]:
+def fit_trial(path: Path) -> tuple[float, float, float, float]:
+    """The estimate and its error by the main model, then the same two by check S1."""
     data = pd.read_csv(path)
     minutes = (pd.to_datetime(data["triaged_at"]) - pd.to_datetime(data["arrived_at"])).dt.total_seconds() / 60
     data = data.assign(period=data["period_index"], app=(data["site_mode"] == "triagehub").astype(int), log_minutes=np.log(minutes.clip(lower=0.5)))
-    effect = mixed(data).effect
-    return effect.estimate, effect.error
+    main, s1 = mixed(data).effect, summaries(data, "log_minutes", weighted=False)
+    return main.estimate, main.error, s1.estimate, s1.error
 
 
 def score(folder: Path, truth: float) -> dict:
-    """Bias, coverage and share of significant results over the trials of a folder."""
+    """How well the main model does over the trials of a folder, and check S1 on the same trials."""
     paths = sorted(folder.glob("trial-*.csv"))
     # Half of the processors: the fits are independent, and the machine stays usable.
     with ProcessPoolExecutor(max_workers=max(1, min(4, (os.cpu_count() or 2) // 2))) as pool:
-        estimate, error = np.array(list(pool.map(fit_trial, paths, chunksize=5))).T
+        estimate, error, s1_estimate, s1_error = np.array(list(pool.map(fit_trial, paths, chunksize=5))).T
+    estimates = [number(math.exp(e), 3) for e in np.sort(estimate)]
+    return summarise(estimate, error, truth) | {"s1": summarise(s1_estimate, s1_error, truth), "estimates": estimates}
+
+
+def summarise(estimate: np.ndarray, error: np.ndarray, truth: float) -> dict:
+    """Bias, coverage and share of significant results."""
     reach = stats.t.ppf(0.975, DF) * error
-    n, target = len(paths), math.log(truth)
+    n, target = len(estimate), math.log(truth)
     held = np.abs(estimate - target) <= reach
     significant = np.abs(estimate) > reach
     return {
@@ -58,7 +65,6 @@ def score(folder: Path, truth: float) -> dict:
         "meanError": number(error.mean(), 4),
         "coverage": share(held),
         "significant": share(significant),
-        "estimates": [number(math.exp(e), 3) for e in np.sort(estimate)],
     }
 
 
@@ -123,11 +129,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="study.method")
     parser.add_argument("effect", type=Path)
     parser.add_argument("none", type=Path)
+    parser.add_argument("fresh", type=Path, help="more trials with the effect, from seeds that no earlier step has used")
     parser.add_argument("out", type=Path)
     args = parser.parse_args()
-    result = {"label": LABEL, "plan": PLAN_VERSION, "effect": score(args.effect, PLANTED), "noEffect": score(args.none, 1.0), "harder": harder(), "power": power()}
+    result = {"label": LABEL, "plan": PLAN_VERSION, "effect": score(args.effect, PLANTED), "noEffect": score(args.none, 1.0), "fresh": score(args.fresh, PLANTED),
+              "harder": harder(), "power": power()}
     (args.out / "method.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8", newline="\n")
-    for name in ("effect", "noEffect"):
+    for name in ("effect", "noEffect", "fresh"):
         print(name, {k: v for k, v in result[name].items() if k != "estimates"})
     print(result["harder"])
     for row in result["power"]["rows"]:
