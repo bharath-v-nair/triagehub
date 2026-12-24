@@ -27,7 +27,7 @@ public sealed class OpenArrivalsTests(SessionEnvironment env) : IClassFixture<Se
             """);
         await SameAsync(browser);
 
-        await Sql.ExecuteAsync(env.Database.Superuser, "insert into triage.arrival_state (arrival_id, site_id, status, stage) select arrival_id, site_id, 'waiting', 'registered' from triage.arrival_without_state limit 1");
+        await Sql.ExecuteAsync(env.Database.Superuser, "insert into triage.arrival_state (arrival_id, site_id, status, stage, mlc_status, is_pregnant, has_drug_allergy) select arrival_id, site_id, 'waiting', 'registered', 'none', false, false from triage.arrival_without_state limit 1");
         await SameAsync(browser);
 
         Assert.Equal("0", await env.ScalarAsync("select count(*) from triage.arrival_without_state w join triage.arrival_state s using (arrival_id)"));
