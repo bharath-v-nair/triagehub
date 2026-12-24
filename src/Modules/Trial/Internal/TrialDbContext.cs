@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Design;
 using TriageHub.BuildingBlocks.Auditing;
 using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.Modules.Trial.Internal.Practice;
+using TriageHub.Modules.Trial.Internal.Readiness;
 
 namespace TriageHub.Modules.Trial.Internal;
 
@@ -23,6 +24,8 @@ internal sealed class TrialDbContext(DbContextOptions<TrialDbContext> options, R
     public DbSet<PracticeAttempt> PracticeAttempts => Set<PracticeAttempt>();
 
     public DbSet<NetworkCheck> NetworkChecks => Set<NetworkCheck>();
+
+    public DbSet<ReadinessDecision> ReadinessDecisions => Set<ReadinessDecision>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -87,6 +90,14 @@ internal sealed class TrialDbContext(DbContextOptions<TrialDbContext> options, R
             check.ToTable("network_check", t => t.HasCheckConstraint("ck_network_check_counts", "sent > 0 and failed between 0 and sent and p95_ms >= 0"));
             check.HasOne<Site>().WithMany().HasForeignKey(c => c.SiteId);
             check.HasIndex(c => new { c.SiteId, c.DeviceId, c.At });
+        });
+        modelBuilder.Entity<ReadinessDecision>(decision =>
+        {
+            decision.ToTable("readiness_decision", t => t.HasCheckConstraint(
+                "ck_readiness_decision_note", "char_length(note) <= 300 and (not ready or cardinality(open_facts) = 0 or note is not null)"));
+            decision.Property(d => d.Note).IsIdentifying(); // free text: the audit row says that it is there, not what it says
+            decision.HasOne<Site>().WithMany().HasForeignKey(d => d.SiteId);
+            decision.HasIndex(d => new { d.SiteId, d.DecidedAt });
         });
         base.OnModelCreating(modelBuilder);
         modelBuilder.Entity<Site>().Property(s => s.OpVolume2023).HasColumnName("op_volume_2023");

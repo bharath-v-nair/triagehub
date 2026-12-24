@@ -149,6 +149,7 @@ public sealed class TrainingModeTests(SessionEnvironment env) : IClassFixture<Se
     [InlineData("DEO", "desk", "/patients/search?q=practice")]
     [InlineData("DEO", "desk", "/pulse")]
     [InlineData("HospitalManager", "desk", "/hospital/today")]
+    [InlineData("HospitalManager", "desk", "/reports")]
     [InlineData("HospitalManager", "desk", "/research/site-queries")]
     [InlineData("Doctor", "workstation", "/ai/data/status")]
     [InlineData("display", "display", "/display")]

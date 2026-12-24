@@ -1,0 +1,203 @@
+/* S17 site readiness in direction D, as trial control: petrol for what is in place, ink for what is open. No zone colours:
+   those mean patients (ADR 0019 §4). The field coordinator reads it on a phone, so the four facts stack. */
+:host {
+  display: block;
+  container: rd / inline-size;
+}
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 24px 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+p,
+ul,
+ol,
+h2,
+h3 {
+  margin: 0;
+}
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px 32px;
+}
+.eyebrow {
+  margin-bottom: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.head h2 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+.promise {
+  max-width: 40ch;
+}
+.said:empty {
+  display: none;
+}
+.said:focus {
+  outline: none;
+}
+.sites {
+  display: grid;
+  gap: 16px;
+}
+.site header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding: 12px 16px;
+}
+.site h3 {
+  font-size: 1.125rem;
+}
+.code {
+  margin-right: 6px;
+  font-family: var(--font-mono);
+}
+.when {
+  font-variant-numeric: tabular-nums;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  border-block: 1px solid var(--border);
+}
+details + details {
+  border-left: 1px solid var(--border);
+}
+summary {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) 1rem;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 60px;
+  padding: 8px 16px;
+  list-style: none;
+  cursor: pointer;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.state {
+  grid-row: span 2;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.state.ok {
+  color: var(--primary);
+}
+.fact {
+  font-weight: 600;
+}
+.more {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted-foreground);
+}
+details[open] .more {
+  transform: rotate(90deg);
+}
+.sum {
+  grid-column: 2;
+  color: var(--muted-foreground);
+}
+.sum.todo {
+  color: var(--foreground);
+}
+.lines {
+  padding: 0 16px 12px 44px;
+}
+.lines li + li {
+  margin-top: 8px;
+}
+.lines span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.lines .detail {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.lines .todo > span:first-child {
+  font-weight: 600;
+}
+.site footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 12px 16px;
+}
+.record {
+  flex: 1 1 320px;
+}
+.changed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--alert-warning-fg);
+  font-weight: 600;
+}
+.changed svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.note {
+  display: grid;
+  gap: 8px;
+  padding: 0 16px 16px;
+}
+.note label {
+  font-weight: 600;
+}
+.note textarea {
+  width: 100%;
+  min-height: 4.5rem;
+}
+.mt {
+  margin-top: 8px;
+}
+@container rd (width < 900px) {
+  .page {
+    padding: 16px 12px 32px;
+  }
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  details + details {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}

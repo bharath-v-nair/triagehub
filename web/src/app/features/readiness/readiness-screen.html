@@ -1,0 +1,158 @@
+@if (data(); as r) {
+  <div class="page">
+    <section class="head" aria-labelledby="rd-title">
+      <div>
+        <p class="eyebrow">Before a hospital switches to TriageHub</p>
+        <h2 id="rd-title">
+          {{ complete() }} of {{ waiting().length }} hospitals still to switch have everything
+        </h2>
+      </div>
+      <p class="promise">
+        The four checks are worked out from the data each time you open this page.
+      </p>
+    </section>
+
+    @if (loadError(); as text) {
+      <div class="alert" data-tone="warning" role="alert">
+        <svg thIcon="alert"></svg>
+        <p>{{ text }} The list below may be old.</p>
+      </div>
+    }
+    <div id="rd-message" class="said" tabindex="-1" role="status">
+      @if (message(); as m) {
+        <div class="alert" [attr.data-tone]="m.tone">
+          <svg [thIcon]="m.tone === 'info' ? 'check' : 'alert'"></svg>
+          <p>{{ m.text }}</p>
+        </div>
+      }
+    </div>
+
+    <ol class="sites">
+      @for (s of sites(); track s.siteId) {
+        <li class="panel site" [attr.data-site]="s.code">
+          <header>
+            <h3>
+              <span class="code">{{ s.code }}</span> {{ s.name }}
+            </h3>
+            <p class="when">
+              @if (s.switchedOn) {
+                Switched on {{ day(s.switchedOn) }}
+              } @else if (s.planNow) {
+                Switches on <strong>{{ day(s.planNow) }}</strong>
+              } @else {
+                No switch day planned
+              }
+            </p>
+          </header>
+          <div class="facts">
+            @for (f of s.facts; track f.kind) {
+              <details [attr.data-fact]="f.kind">
+                <summary>
+                  <svg class="state" [class.ok]="f.ok" [thIcon]="f.ok ? 'check' : 'minus'"></svg>
+                  <span class="fact">{{ names[f.kind].name }}</span>
+                  <span class="sum" [class.todo]="!f.ok">{{ summary(f) }}</span>
+                  <svg class="more" thIcon="chevron"></svg>
+                </summary>
+                @if (f.lines.length) {
+                  <ul class="lines">
+                    @for (l of f.lines; track $index) {
+                      <li [class.todo]="!l.ok">
+                        <span>{{ l.what }}</span>
+                        <span class="detail">{{ l.detail }}</span>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="lines hint">{{ names[f.kind].empty }}.</p>
+                }
+              </details>
+            }
+          </div>
+          <footer>
+            <div class="record">
+              @if (s.decision; as d) {
+                <p>
+                  <strong>{{ d.ready ? 'Recorded as ready' : 'Recorded as not ready' }}</strong> by
+                  {{ d.by }}, {{ d.at | date: 'd MMM, HH:mm' : '+0530' }}
+                </p>
+                @if (d.note) {
+                  <p class="hint">{{ d.note }}</p>
+                }
+                @if (stale(s)) {
+                  <p class="changed">
+                    <svg thIcon="alert"></svg>Something that was in place then is open now.
+                  </p>
+                }
+              } @else {
+                <p class="hint">Nobody has recorded this hospital yet.</p>
+              }
+            </div>
+            @if (r.canDecide && !s.switchedOn && noting() !== s.siteId) {
+              <div class="acts">
+                @if (s.decision?.ready) {
+                  <button
+                    type="button"
+                    class="btn btn-outline"
+                    [attr.aria-label]="'Record ' + s.code + ' as not ready'"
+                    [attr.aria-disabled]="busy() || null"
+                    (click)="record(s, false)"
+                  >
+                    Record as not ready
+                  </button>
+                }
+                @if (!s.decision?.ready || stale(s)) {
+                  <button
+                    type="button"
+                    class="btn"
+                    [class.btn-primary]="!open(s).length"
+                    [class.btn-outline]="open(s).length"
+                    [attr.data-ready]="s.code"
+                    [attr.aria-label]="'Record ' + s.code + ' as ready'"
+                    [attr.aria-disabled]="busy() || null"
+                    (click)="ready(s)"
+                  >
+                    Record as ready
+                  </button>
+                }
+              </div>
+            }
+          </footer>
+          @if (noting() === s.siteId) {
+            <form class="note" (submit)="submit($event, s)">
+              <label for="rd-note">
+                Still open: {{ open(s).join(', ') }}. Why is {{ s.code }} ready anyway?
+              </label>
+              <textarea
+                id="rd-note"
+                class="input"
+                rows="2"
+                maxlength="300"
+                [value]="note()"
+                (input)="note.set(value($event))"
+              ></textarea>
+              <div class="acts">
+                <button type="button" class="btn btn-ghost" (click)="cancel(s)">Cancel</button>
+                <button type="submit" class="btn btn-primary" [disabled]="!note().trim() || busy()">
+                  Record as ready
+                </button>
+              </div>
+            </form>
+          }
+        </li>
+      }
+    </ol>
+  </div>
+} @else if (loadError(); as text) {
+  <div class="page">
+    <div class="alert" data-tone="warning" role="alert">
+      <svg thIcon="alert"></svg>
+      <div>
+        <p class="alert-title">Site readiness did not load</p>
+        <p>{{ text }}</p>
+        <button type="button" class="btn btn-outline mt" (click)="load()">Try again</button>
+      </div>
+    </div>
+  </div>
+} @else {
+  <p class="page hint" role="status">Loading…</p>
+}

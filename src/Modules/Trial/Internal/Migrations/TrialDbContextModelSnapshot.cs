@@ -131,6 +131,54 @@ namespace TriageHub.Modules.Trial.Internal.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TriageHub.Modules.Trial.Internal.Readiness.ReadinessDecision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecidedByName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("decided_by_name");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
+                    b.PrimitiveCollection<string[]>("OpenFacts")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("open_facts");
+
+                    b.Property<bool>("Ready")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ready");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SiteId", "DecidedAt");
+
+                    b.ToTable("readiness_decision", "trial", t =>
+                        {
+                            t.HasCheckConstraint("ck_readiness_decision_note", "char_length(note) <= 300 and (not ready or cardinality(open_facts) = 0 or note is not null)");
+                        });
+                });
+
             modelBuilder.Entity("TriageHub.Modules.Trial.Internal.ScheduleChange", b =>
                 {
                     b.Property<Guid>("Id")
@@ -377,6 +425,15 @@ namespace TriageHub.Modules.Trial.Internal.Migrations
                 });
 
             modelBuilder.Entity("TriageHub.Modules.Trial.Internal.Practice.PracticeAttempt", b =>
+                {
+                    b.HasOne("TriageHub.Modules.Trial.Internal.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TriageHub.Modules.Trial.Internal.Readiness.ReadinessDecision", b =>
                 {
                     b.HasOne("TriageHub.Modules.Trial.Internal.Site", null)
                         .WithMany()

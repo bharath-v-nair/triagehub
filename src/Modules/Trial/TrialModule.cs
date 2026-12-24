@@ -20,6 +20,7 @@ public static class TrialModule
         ControlEndpoints.Map(api);
         SiteEndpoints.Map(api);
         Internal.Practice.PracticeEndpoints.Map(api);
+        Internal.Readiness.ReadinessEndpoints.Map(api);
         return api;
     }
 }

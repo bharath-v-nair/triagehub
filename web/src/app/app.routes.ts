@@ -93,6 +93,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/rules/workbench-screen').then((m) => m.WorkbenchScreen),
   },
   {
+    path: 'readiness',
+    title: 'Site readiness',
+    canMatch: [roleGuard(ROUTE_ROLES.readiness)],
+    loadComponent: () =>
+      import('./features/readiness/readiness-screen').then((m) => m.ReadinessScreen),
+  },
+  {
     path: 'sync',
     title: 'Sync',
     canMatch: [roleGuard(ROUTE_ROLES.sync)],

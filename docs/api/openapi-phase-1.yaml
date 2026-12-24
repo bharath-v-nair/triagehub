@@ -1855,6 +1855,41 @@ paths:
           description: Saved
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /trial/readiness:
+    get:
+      tags: [Trial]
+      summary: 'Is each hospital ready to switch: people, devices, training and network, computed now (S17, ADR 0043)'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Readiness' }
+          description: Every hospital, S01 first. Field coordinator, coordinator and PI
+        '403': { $ref: '#/components/responses/Problem' }
+  /trial/readiness/{siteId}:
+    post:
+      tags: [Trial]
+      summary: 'Record a hospital as ready, or not ready, in your name (ADR 0043)'
+      description: 'Field coordinator or coordinator. The server checks the facts again: "ready" with one open needs a note (409 facts_open). No Idempotency-Key: the newest record counts.'
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ready]
+              properties:
+                ready: { type: boolean }
+                note: { type: string, nullable: true, maxLength: 300 }
+      responses:
+        '204': { description: Recorded }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /trial/changes:
     post:
       tags: [Trial]
@@ -4038,6 +4073,49 @@ components:
               field: { type: string }
               given: { type: string, nullable: true }
               entered: { type: string, nullable: true }
+    ReadinessFact:
+      type: object
+      required: [kind, ok, lines]
+      properties:
+        kind: { type: string, enum: [people, devices, training, network] }
+        ok: { type: boolean, description: Every line is ok, and there is at least one }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [what, ok, detail]
+            properties:
+              what: { type: string }
+              ok: { type: boolean }
+              detail: { type: string }
+    SiteReadiness:
+      type: object
+      required: [siteId, code, name, planNow, switchedOn, facts, decision]
+      properties:
+        siteId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        planNow: { type: string, format: date, nullable: true, description: The planned switch day after approved moves }
+        switchedOn: { type: string, format: date, nullable: true }
+        facts: { type: array, items: { $ref: '#/components/schemas/ReadinessFact' } }
+        decision:
+          nullable: true
+          description: The newest record
+          allOf:
+            - type: object
+              required: [ready, openFacts, note, by, at]
+              properties:
+                ready: { type: boolean }
+                openFacts: { type: array, items: { type: string } }
+                note: { type: string, nullable: true }
+                by: { type: string }
+                at: { type: string, format: date-time }
+    Readiness:
+      type: object
+      required: [canDecide, sites]
+      properties:
+        canDecide: { type: boolean }
+        sites: { type: array, items: { $ref: '#/components/schemas/SiteReadiness' } }
     Problem:
       type: object
       properties:
