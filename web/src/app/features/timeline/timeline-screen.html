@@ -23,7 +23,7 @@
 
 @if (timeline(); as x) {
   <div class="page">
-    <section aria-labelledby="tl-events">
+    <section tabindex="0" aria-labelledby="tl-events">
       <header>
         <h2 id="tl-events">Token {{ x.visit.token }}, {{ x.visit.siteCode }}</h2>
         <p>
@@ -80,7 +80,7 @@
       }
     </section>
 
-    <section aria-labelledby="tl-changes">
+    <section tabindex="0" aria-labelledby="tl-changes">
       <header>
         <h2 id="tl-changes">Who changed or opened it</h2>
         <p>

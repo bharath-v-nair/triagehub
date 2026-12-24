@@ -66,6 +66,10 @@ label[hidden] {
   border-left: 1px solid var(--border);
   background: var(--card);
 }
+.page > section:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
+}
 section > header {
   margin-bottom: 16px;
 }
