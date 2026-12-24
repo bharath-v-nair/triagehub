@@ -333,6 +333,13 @@ _Avoid_: TV board, kiosk
 Fields an AI feature proposes (e.g. heart rate heard in speech). A person accepts, edits or rejects each field; nothing is saved without that. Never a zone; not the same as a **Suggested zone**, which only the rules give.
 _Avoid_: AI result, prediction
 
+**Handover line**:
+A short line the shift handover agent adds for one patient: a sentence of a record with words left out, shown with that record. Never a fact of its own, never an open item.
+_Avoid_: AI summary, AI note
+
+**Agent run**:
+One patient, one conversation with the model, with fixed limits: it reads record groups and ends with handover lines or with none.
+
 **AI fallback**:
 What a feature returns when the model is off, slow, over budget or gives an invalid answer twice: no fields, and "enter the values by hand".
 _Avoid_: default value, best guess

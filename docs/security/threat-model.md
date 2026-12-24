@@ -68,6 +68,7 @@ Likelihood (L) and impact (I) 1–5; risk = L × I before controls. Status: P1 =
 | T21 | Hosted demo | I | Real data uploaded to the public demo | 2×4 | Synthetic-only banner; no import feature in demo mode; generator-only data | config test | P1 |
 | T22 | Demo role switcher | E | Switcher left on in production | 2×5 | Only with `DEMO_MODE=true`; build test fails if reachable in production config | CI test | P1 |
 | T23 | Shift handover (ADR 0044) | T, I, R | An old or changed sheet is approved; the browser sends its own facts; a sheet shows another hospital's patients; an approved sheet is changed later | 3×4 | The server reads the facts again at approval and compares a fingerprint; the browser sends only notes and item ids, checked against the sheet; RLS; tables insert-only with a trigger; each patient shown is audited as an opened record | `HandoverTests` | Done |
+| T24 | Shift handover agent (ADR 0044) | T, I | An instruction hidden in a note steers the agent: it shows a false line, reads another patient, or brings out a name or the prompt | 3×4 | One run for one patient, fixed by the server; three read tools without arguments, none that writes; notes masked and framed as data; code shows a line only when it is a quote made shorter, and checks it again at approval; limits on steps, tokens and time | `LineCheckTests`, `AgentLoopTests`, `HandoverLinesTests`, attack set of `HandoverEvalTests` | Done. Left: a false note that reads like a colleague's can be shown, with its source |
 
 ## 4. ASVS 5.0 Level 2 coverage plan
 | Chapter | Where handled |

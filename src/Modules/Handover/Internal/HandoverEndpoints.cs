@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using TriageHub.BuildingBlocks.Auditing;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Ai.Contracts;
 using TriageHub.Modules.Identity.Contracts;
 using TriageHub.Modules.Registration.Contracts;
 
@@ -25,6 +26,7 @@ internal static class HandoverEndpoints
         handover.MapGet("/draft", DraftAsync);
         handover.MapPost("/approve", ApproveAsync);
         handover.MapGet("/latest", LatestAsync);
+        handover.MapPost("/patients/{arrivalId:guid}/lines", LinesAsync).AllowWithoutIdempotencyKey(); // stores nothing: asking twice asks twice
     }
 
     private static async Task<IResult> DraftAsync(string? areas, HttpContext http, ICommandAuthor authors, RequestSession session, PatientFacts facts,
@@ -44,6 +46,27 @@ internal static class HandoverEndpoints
         // The sheet shows each patient's record, so each one counts as opened.
         await audit.WriteAsync(Views(draft.Patients.Select(p => p.ArrivalId).Concat(draft.Left.Select(l => l.ArrivalId))), cancel);
         return TypedResults.Ok(new { areas = filter, preparedAt = time.GetUtcNow(), draft.Fingerprint, draft.Patients, draft.Left });
+    }
+
+    /// <summary>Lines from this patient's notes (ADR 0044 §2). Every outcome is a 200: without lines the sheet is still complete.</summary>
+    private static async Task<IResult> LinesAsync(Guid arrivalId, HttpContext http, ICommandAuthor authors, PatientFacts facts, HandoverLines lines, IArrivals arrivals,
+        AuditWriter audit, CancellationToken cancel)
+    {
+        if (Author(http, authors) is not { } author)
+        {
+            return Forbidden();
+        }
+
+        if (await facts.ReadOneAsync(author.SiteId, arrivalId, cancel) is not { } patient)
+        {
+            return Problems.Result(StatusCodes.Status404NotFound, "not_found", "No open patient with this id");
+        }
+
+        await audit.WriteAsync(Views([arrivalId]), cancel);
+        // An unknown patient's "name" is words such as "Unknown male": masking those would only spoil the text.
+        var unknown = (await arrivals.ListCardsAsync([arrivalId], cancel)).Single().IsUnknown;
+        var identifiers = new KnownIdentifiers(unknown ? [] : [patient.DisplayName], [], await arrivals.UhidAsync(arrivalId, cancel) is { } uhid ? [uhid] : []);
+        return TypedResults.Ok(await lines.WriteAsync(patient.Facts, identifiers, new AiCaller(author.StaffId, author.SiteId), cancel));
     }
 
     private static async Task<IResult> ApproveAsync(ApproveBody body, HttpContext http, ICommandAuthor authors, PatientFacts facts, HandoverStore store,
@@ -75,7 +98,7 @@ internal static class HandoverEndpoints
             return Invalid($"A note has at most {MaxNote} characters, an item {MaxItem}, and a patient {MaxNewItems} new items");
         }
 
-        if (entries.SelectMany(e => (e.NewItems ?? []).Append(e.Note)).Any(t => t?.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')) == true))
+        if (entries.SelectMany(e => (e.NewItems ?? []).Append(e.Note).Concat((e.Lines ?? []).Select(l => l?.Edited))).Any(t => t?.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')) == true))
         {
             return Invalid("A note or an item has a character that cannot be stored");
         }
@@ -94,6 +117,13 @@ internal static class HandoverEndpoints
             || (body.ClosedLeft ?? []).Except(draft.Left.Select(l => l.Id)).Any() || closed.Distinct().Count() != closed.Count)
         {
             return Invalid("A patient or an item is not on this sheet");
+        }
+
+        // The browser sends a line back, so the server checks it again, against the records as they are now.
+        var shown = draft.Patients.ToDictionary(p => p.ArrivalId, p => p.Facts);
+        if (entries.Any(e => e.Lines?.Count > LineCheck.MaxLines || (e.Lines ?? []).Any(l => l is null || l.Edited?.Trim().Length > MaxItem || LineCheck.Problem(l, shown[e.ArrivalId]) is not null)))
+        {
+            return Invalid("A line does not stand in the records of its patient");
         }
 
         var approver = (await staff.DisplayNamesAsync(author.SiteId, [author.StaffId], cancel)).GetValueOrDefault(author.StaffId, "");

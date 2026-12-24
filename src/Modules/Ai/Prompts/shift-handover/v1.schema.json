@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "shift-handover v1",
-  "description": "One turn of the shift handover agent: tools to read, or the final lines.",
+  "description": "One turn of the shift handover agent: record groups to read, or the final lines.",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -8,7 +8,7 @@ using TriageHub.BuildingBlocks.Platform;
 namespace TriageHub.Modules.Handover.Internal;
 
 /// <summary>What the approver adds for one patient. The facts are the server's own; the browser never sends them.</summary>
-internal sealed record PatientEntry(Guid ArrivalId, string? Note, IReadOnlyList<string>? NewItems, IReadOnlyList<Guid>? ClosedItems);
+internal sealed record PatientEntry(Guid ArrivalId, string? Note, IReadOnlyList<string>? NewItems, IReadOnlyList<Guid>? ClosedItems, IReadOnlyList<Line>? Lines = null);
 
 internal sealed record ApproveBody(string? Areas, string? Fingerprint, DateTimeOffset? PreparedAt, IReadOnlyList<PatientEntry>? Patients, IReadOnlyList<Guid>? ClosedLeft);
 
@@ -46,6 +46,7 @@ internal sealed class HandoverStore(RequestTransaction transaction, AuditWriter 
                 p.ToDo,
                 p.Carried,
                 note = Trimmed(entries.GetValueOrDefault(p.ArrivalId)?.Note),
+                lines = entries.GetValueOrDefault(p.ArrivalId)?.Lines ?? [],
                 newItems = Items(entries.GetValueOrDefault(p.ArrivalId)),
                 closedItems = entries.GetValueOrDefault(p.ArrivalId)?.ClosedItems ?? [],
             }),
@@ -78,6 +79,8 @@ internal sealed class HandoverStore(RequestTransaction transaction, AuditWriter 
             ["areas"] = string.Join(',', areas),
             ["patients"] = draft.Patients.Count,
             ["notes"] = entries.Values.Count(e => Trimmed(e.Note) is not null),
+            ["linesKept"] = entries.Values.Sum(e => e.Lines?.Count(l => Trimmed(l.Edited) is null) ?? 0),
+            ["linesEdited"] = entries.Values.Sum(e => e.Lines?.Count(l => Trimmed(l.Edited) is not null) ?? 0),
             ["itemsAdded"] = added,
             ["itemsClosed"] = closed.Length,
         })], cancel);

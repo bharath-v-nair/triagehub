@@ -4,8 +4,10 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Modules/Ai/TriageHub.Modules.Ai.csproj" />
+    <ProjectReference Include="../../src/Modules/Handover/TriageHub.Modules.Handover.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Handover/handover-eval-set.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Protocol/eval-set.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
