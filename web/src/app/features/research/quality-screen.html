@@ -78,7 +78,7 @@
                           <button
                             type="button"
                             class="cell"
-                            [style.--heat]="heat(c)"
+                            [style.--heat]="heat(c, m.visits[$index])"
                             [attr.aria-pressed]="isSelected(r.check, m.sites[$index].siteId)"
                             [attr.aria-label]="
                               c + ' records, ' + r.label + ', ' + m.sites[$index].code
@@ -118,7 +118,7 @@
       @if (selected(); as s) {
         <section class="panel records" data-records aria-labelledby="qs-records">
           <div class="panel-head">
-            <h2 id="qs-records" class="panel-title">
+            <h2 id="qs-records" class="panel-title" tabindex="-1">
               {{ checkLabel(s.check) }} · {{ s.siteId ? site(s.siteId) : 'all sites' }}
             </h2>
             @if (findings(); as f) {
@@ -144,6 +144,7 @@
                       <button
                         type="button"
                         class="btn btn-outline"
+                        [attr.data-ask]="r.researchId"
                         [attr.aria-label]="'Ask the site about record ' + shortId(r.researchId)"
                         (click)="write(r.researchId, suggest())"
                       >
@@ -163,7 +164,7 @@
                         (input)="question.set(value($event))"
                       ></textarea>
                       <div class="actions">
-                        <button type="button" class="btn btn-outline" (click)="asking.set(null)">
+                        <button type="button" class="btn btn-outline" (click)="cancel()">
                           Cancel
                         </button>
                         <button
@@ -202,6 +203,8 @@
                 </button>
               </div>
             }
+          } @else if (!problem()) {
+            <p class="hint loading">Loading…</p>
           }
         </section>
       }
@@ -215,9 +218,13 @@
       @for (q of queries(); track q.id) {
         <li [attr.data-status]="q.status" [attr.data-query]="q.id">
           <div class="query">
-            <span class="status">{{ STATUS[q.status] }}</span>
+            <span class="status">
+              {{ STATUS[q.status] }}
+              <span class="hint">{{ when(q) }}</span>
+            </span>
             <span class="what">
               <b>{{ checkLabel(q.check) }} · {{ site(q.siteId) }}</b>
+              <span class="id">Record {{ shortId(q.researchId) }}</span>
               <span class="hint">{{ q.question }}</span>
             </span>
             <span class="change">
@@ -230,7 +237,12 @@
             </span>
             @if (q.status === 'answered' && asking() !== q.id) {
               <span class="actions">
-                <button type="button" class="btn btn-outline" (click)="write(q.id, q.question)">
+                <button
+                  type="button"
+                  class="btn btn-outline"
+                  [attr.data-ask]="q.id"
+                  (click)="write(q.id, q.question)"
+                >
                   Send back
                 </button>
                 <button
@@ -242,8 +254,6 @@
                   Accept
                 </button>
               </span>
-            } @else if (q.status !== 'answered') {
-              <span class="hint">{{ dayTime(q.closedAt ?? q.raisedAt) }}</span>
             }
           </div>
           @if (asking() === q.id) {
@@ -258,9 +268,7 @@
                 (input)="question.set(value($event))"
               ></textarea>
               <div class="actions">
-                <button type="button" class="btn btn-outline" (click)="asking.set(null)">
-                  Cancel
-                </button>
+                <button type="button" class="btn btn-outline" (click)="cancel()">Cancel</button>
                 <button
                   type="submit"
                   class="btn btn-primary"

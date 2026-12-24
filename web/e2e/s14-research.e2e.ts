@@ -105,26 +105,85 @@ test('the analyst goes from a number to a question, and to a closed query', asyn
   ).toBeVisible();
 });
 
-test('the desk answers with a checked value, by keyboard', async ({ page }) => {
-  const server = await openResearch(page, 'DEO', query(1));
-  const item = page.locator('[data-query]');
-  await expect(item).toContainText('062');
-  await item.getByRole('button', { name: 'Answer for token 062' }).press('Enter');
-  const send = item.getByRole('button', { name: 'Send answer' });
-  await expect(send).toBeDisabled();
-  await item.getByRole('textbox', { name: 'The right SpO₂ is' }).fill('97');
-  await expect(item.getByRole('radio', { name: 'The right SpO₂ is' })).toBeChecked();
-  await item.getByRole('textbox').press('Enter');
+test('the desk answers with the keyboard only, and the focus is never lost', async ({ page }) => {
+  const server = await openResearch(page, 'DEO', query(1), query(2));
+  const [first, next] = [
+    page.getByRole('button', { name: 'Answer for token 062' }),
+    page.getByRole('button', { name: 'Answer for token 063' }),
+  ];
+  await first.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('radio', { name: 'The right SpO₂ is' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Send answer' })).toBeDisabled();
+
+  // Cancel, the last button, gives the focus back to the button that opened the form.
+  await page.getByRole('button', { name: 'Cancel' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(first).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('radio', { name: 'The right SpO₂ is' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('97');
+  await expect(page.getByRole('radio', { name: 'The right SpO₂ is' })).toBeChecked();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'Answer sent.' })).toBeVisible();
-  await expect(page.getByText('No questions to answer.')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Waiting for the study team' })).toContainText(
     '97 %',
   );
+  // One question is left (the list numbers its tokens again).
+  await expect(next).toBeFocused();
   expect(server.queries[0]).toMatchObject({
     status: 'answered',
     answer: 'corrected',
     newValue: '97',
   });
+});
+
+test('the desk is asked before a half-filled registration is lost', async ({ page }) => {
+  await openResearch(page, 'DEO', query(1));
+  await page.getByRole('link', { name: 'Register' }).click();
+  await page.keyboard.press('F2');
+  const name = page.getByLabel('Name', { exact: true });
+  await name.fill('Synthetic Kiran');
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByRole('link', { name: 'Data queries' }).click();
+  await expect(name).toHaveValue('Synthetic Kiran');
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('link', { name: 'Data queries' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Data queries' })).toBeVisible();
+});
+
+test('a refresh that fails on the server is not called up to date', async ({ page }) => {
+  const server = await openResearch(page, 'Analyst');
+  server.api.answers.set('POST /research/copy/refresh', () => ({
+    status: 200,
+    body: {
+      refreshedAt: '2026-10-24T20:30:00Z',
+      reason: 'manual',
+      rows: 1,
+      refreshing: false,
+      sites: [],
+    },
+  }));
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(page.getByRole('alert')).toContainText('The refresh did not finish');
+  await expect(page.getByText('The study data is up to date.')).toHaveCount(0);
+});
+
+test('a refresh keeps the question that is being written', async ({ page }) => {
+  await openResearch(page, 'Analyst');
+  await page.getByRole('button', { name: '7 records, SpO₂ outside 0–100 %, S03' }).click();
+  await page
+    .getByRole('button', { name: /^Ask the site/ })
+    .first()
+    .click();
+  const text = page.getByLabel('Question to the site');
+  await expect(text).toBeFocused();
+  await text.fill('Is it 97?');
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'up to date' })).toBeVisible();
+  await expect(text).toHaveValue('Is it 97?');
 });
 
 test("a time answer is sent as Indian time; a refusal is shown in the server's words", async ({
@@ -137,6 +196,7 @@ test("a time answer is sent as Indian time; a refusal is shown in the server's w
     question: 'Is the triage time right?',
   });
   const server = await openResearch(page, 'DEO', late);
+  await expect(page.locator('[data-query]')).toContainText('Saved triage time: 18 Oct, 10:20');
   await page.getByRole('button', { name: 'Answer for token 062' }).click();
   await page.getByRole('radio', { name: 'The right triage time is' }).check();
   await page.locator('input[type="datetime-local"]').fill('2026-10-18T10:20');
@@ -169,8 +229,14 @@ test('review screenshots', async ({ page }) => {
     'SCREENSHOTS=1 SHOTS_DIR=<folder>, desk project only',
   );
   const rows = [
-    query(1, { status: 'answered', answer: 'corrected', newValue: '97' }),
+    query(1, {
+      status: 'answered',
+      answer: 'corrected',
+      newValue: '97',
+      answeredAt: '2026-10-21T05:00:00Z',
+    }),
     query(2, {
+      answeredAt: '2026-10-22T05:00:00Z',
       status: 'answered',
       check: 'duplicate_registration',
       field: 'arrived_at',

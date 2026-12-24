@@ -106,6 +106,13 @@ const DAY = new Intl.DateTimeFormat('en-GB', { ...IST, day: 'numeric', month: 's
 export const dayTime = (iso: string): string => DAY_TIME.format(new Date(iso));
 export const weekLabel = (monday: string): string =>
   `Week of ${DAY.format(new Date(`${monday}T12:00:00+05:30`))}`;
+/** The day of a query's status. */
+export const when = (q: DataQuery): string =>
+  q.closedAt
+    ? DAY.format(new Date(q.closedAt))
+    : q.answeredAt
+      ? DAY.format(new Date(q.answeredAt))
+      : `Asked ${DAY.format(new Date(q.raisedAt))}`;
 /** Enough of a random id to tell two records apart on a screen. */
 export const shortId = (id: string): string => id.slice(0, 8);
 
@@ -113,7 +120,7 @@ export const shortId = (id: string): string => id.slice(0, 8);
 export function doubtful(check: string, field: string, value: string | null): string {
   if (check === 'duplicate_registration') return 'Second registration';
   if (value === null) return 'Missing';
-  if (check === 'late_entry') return `${value} after triage`;
+  if (check === 'late_entry') return `${value} late`;
   if (check === 'triage_before_arrival') return `${value} before arrival`;
   return withUnit(field, value);
 }
@@ -188,7 +195,8 @@ export interface Matrix {
   visits: number[];
   totalVisits: number;
   groups: { kind: string; label: string; rows: Row[] }[];
-  max: number;
+  /** The highest share of a site's visits that one check finds. */
+  maxShare: number;
 }
 
 /** Checks by site for one week, or for all of them. */
@@ -213,6 +221,8 @@ export function matrix(q: DataQuality, week: string | null): Matrix {
     visits,
     totalVisits: visits.reduce((a, b) => a + b, 0),
     groups,
-    max: Math.max(1, ...groups.flatMap((g) => g.rows.flatMap((r) => r.cells))),
+    maxShare: Math.max(
+      ...groups.flatMap((g) => g.rows.flatMap((r) => r.cells.map((c, i) => c / (visits[i] || 1)))),
+    ),
   };
 }

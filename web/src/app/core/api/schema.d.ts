@@ -3838,6 +3838,11 @@ export interface components {
                 token: string | null;
                 /** Format: date-time */
                 arrivedAt: string | null;
+                /**
+                 * Format: date-time
+                 * @description The saved triage time when the question is about it
+                 */
+                triagedAt: string | null;
             }[];
         };
         RaiseDataQuery: {
