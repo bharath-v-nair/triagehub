@@ -105,7 +105,9 @@ test.describe('S9 hospital dashboard', () => {
         await page.screenshot({
           path: `${process.env['SHOTS']}/hospital-${page.viewportSize()!.width}-${colorScheme}.png`,
         });
-      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      // The top bar's person button, excused in a11y.e2e.ts: its name says more than the initials on it.
+      const axe = new AxeBuilder({ page }).exclude('[data-testid="person"]');
+      expect((await axe.analyze()).violations).toEqual([]);
       expect(await smallText(page.locator('th-hospital-screen'))).toEqual([]);
       const wide = await page
         .locator('th-hospital-screen')

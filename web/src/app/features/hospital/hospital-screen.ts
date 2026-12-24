@@ -43,6 +43,8 @@ const hhmm = (iso: string) =>
   selector: 'th-hospital-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DecimalPipe, Icon, ZoneChip],
+  // The screen scrolls and holds nothing to click, so the keyboard needs the screen itself.
+  host: { tabindex: '0', role: 'region', 'aria-label': 'Hospital today' },
   templateUrl: './hospital-screen.html',
   styleUrl: './hospital-screen.css',
 })
