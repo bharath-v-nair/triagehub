@@ -3786,7 +3786,7 @@ export interface paths {
         put?: never;
         /**
          * Lock the study data up to a day as a set of files (ADR 0033)
-         * @description Data analyst or biostatistician. The day must be over when the copy was refreshed. A freeze never changes; a mistake is fixed by a new freeze with `replaces`. 409 while a refresh of the copy is running.
+         * @description Data analyst or biostatistician. The day must be over when the copy was refreshed. A freeze never changes; a mistake is fixed by a new freeze with `replaces`. 409 `copy_refreshing` while a refresh of the copy is running, 409 `label_used` when a freeze has this label.
          */
         post: {
             parameters: {

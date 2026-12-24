@@ -36,7 +36,7 @@ internal static class Corrections
                  bool_or(answer = 'duplicate') as duplicate
             from last group by research_id),
         done as (
-          select research_id, array_agg(distinct code) as checks
+          select research_id, coalesce(array_agg(distinct code) filter (where code <> ''), array[]::text[]) as checks
             from given q
             cross join lateral (values
               -- A corrected time can still be before the arrival: the check itself decides again.
