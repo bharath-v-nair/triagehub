@@ -55,6 +55,19 @@ public class RequestTransactionTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Contains("request transaction", error.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>SQL after the commit would run outside the transaction and without the site scope. A second commit has nothing to do.</summary>
+    [Fact]
+    public async Task Nothing_uses_the_database_after_the_commit()
+    {
+        await using var scope = _api.Services.CreateAsyncScope();
+        var transaction = scope.ServiceProvider.GetRequiredService<RequestTransaction>();
+        await transaction.BeginAsync(Cancel);
+        await transaction.CommitAsync(Cancel);
+        await transaction.CommitAsync(Cancel);
+
+        Assert.Contains("is over", Assert.Throws<InvalidOperationException>(() => transaction.CreateCommand("select 1")).Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_context_command_outside_the_request_transaction_is_refused()
     {

@@ -22,6 +22,7 @@ public static class IdentityModule
         services.AddScoped<Contracts.IDeviceStatusReader, DeviceStatusReader>();
         services.AddScoped<Contracts.ISiteStaffing, SiteStaffing>();
         services.AddScoped<Contracts.IPinConfirmations, PinConfirmations>();
+        services.AddScoped<Contracts.IToolTokens, ToolTokens>();
         return services.AddModuleDbContext<IdentityDbContext>(IdentityDbContext.Schema);
     }
 

@@ -7,6 +7,8 @@ public sealed record ArrivalRef(Guid Id, Guid SiteId, string Token, DateOnly Tok
 public sealed record ArrivalCard(Guid Id, string Token, string DisplayName, int AgeYears, string Sex, DateTimeOffset ArrivedAt, int Version,
     Guid PatientId, bool IsUnknown);
 
+public sealed record ArrivalIdentifiers(IReadOnlyList<string> Names, IReadOnlyList<string> Phones, string? Uhid, string Token);
+
 /// <summary>
 /// Arrivals for the Triage and Board modules (ADR 0015 B8). Every call runs in the request transaction under its site
 /// scope, so an arrival of another site is never found.
@@ -40,6 +42,12 @@ public interface IArrivals
 
     /// <summary>The patient's UHID; null while it is pending. Identifying: never log it or put it in an event or an audit row.</summary>
     Task<string?> UhidAsync(Guid arrivalId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What names these arrivals' people, to take it out of a text that goes to a model or an AI client: the patient, who brought
+    /// them and the guardian. An unknown patient has no name here. Identifying: never log it or put it in an event or an audit row.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, ArrivalIdentifiers>> IdentifiersAsync(IReadOnlyCollection<Guid> arrivalIds, CancellationToken cancellationToken);
 
     /// <summary>A user-edited field changed elsewhere (the disposition): bumps <c>arrival.version</c> (ADR 0015 B7).</summary>
     Task BumpVersionAsync(Guid arrivalId, CancellationToken cancellationToken);

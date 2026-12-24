@@ -62,7 +62,27 @@ internal sealed class ProtocolSearch(AiStore store, IAiGateway gateway, Protocol
             FailedAt.TryRemove(key, out _);
         }
 
-        await store.RunAsync(caller.SiteId, async db =>
+        await StoreAsync(caller, embeddingModel, vectors, cancellationToken);
+        return embeddingModel;
+    }
+
+    /// <summary>Puts the chunks in without vectors when none is there: enough for a search by words, and no model is called.</summary>
+    public async Task EnsureTextAsync(AiCaller caller, string embeddingModel, CancellationToken cancellationToken)
+    {
+        var stored = await store.RunAsync(caller.SiteId, db => db.Database.SqlQuery<int>($"""
+            select count(*)::int as "Value" from ai.protocol_chunk
+             where site_id = {caller.SiteId} and corpus_version = {corpus.Version} and embedding_model = {embeddingModel}
+            """).SingleAsync(cancellationToken), cancellationToken);
+        if (stored < corpus.Chunks.Count)
+        {
+            await StoreAsync(caller, embeddingModel, vectors: null, cancellationToken);
+        }
+    }
+
+    private Task StoreAsync(AiCaller caller, string embeddingModel, IReadOnlyList<float[]>? vectors, CancellationToken cancellationToken)
+    {
+        var chunks = corpus.Chunks;
+        return store.RunAsync(caller.SiteId, async db =>
         {
             string?[] literals = vectors is null ? new string?[chunks.Count] : [.. vectors.Select(Literal)];
             await db.Database.ExecuteSqlAsync($"""
@@ -86,7 +106,6 @@ internal sealed class ProtocolSearch(AiStore store, IAiGateway gateway, Protocol
 
             return 0;
         }, cancellationToken);
-        return embeddingModel;
     }
 
     /// <summary>The top chunks for a question: full text and (when a vector is given) cosine distance, fused by rank.</summary>

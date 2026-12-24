@@ -236,11 +236,27 @@ namespace TriageHub.Modules.Identity.Internal.Migrations
                         .HasColumnName("token_hash")
                         .HasAnnotation("TriageHub:Identifying", true);
 
+                    b.PrimitiveCollection<string[]>("ToolNames")
+                        .HasColumnType("text[]")
+                        .HasColumnName("tool_names");
+
+                    b.Property<DateTimeOffset?>("ToolTokenExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("tool_token_expires_at");
+
+                    b.Property<string>("ToolTokenHash")
+                        .HasColumnType("text")
+                        .HasColumnName("tool_token_hash")
+                        .HasAnnotation("TriageHub:Identifying", true);
+
                     b.HasKey("Id");
 
                     b.HasIndex("StaffId");
 
                     b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("ToolTokenHash")
                         .IsUnique();
 
                     b.HasIndex("DeviceId", "StaffId")

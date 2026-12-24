@@ -47,6 +47,14 @@ internal sealed class ArrivalDirectory(RegistrationDbContext db, TimeProvider ti
     public Task<string?> UhidAsync(Guid arrivalId, CancellationToken cancellationToken) =>
         db.Arrivals.AsNoTracking().Where(a => a.Id == arrivalId).Join(db.Patients, a => a.PatientId, p => p.Id, (_, p) => p.Uhid).FirstOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, ArrivalIdentifiers>> IdentifiersAsync(IReadOnlyCollection<Guid> arrivalIds, CancellationToken cancellationToken) =>
+        (await db.Arrivals.AsNoTracking().Where(a => arrivalIds.Contains(a.Id))
+            .Join(db.Patients.AsNoTracking(), a => a.PatientId, p => p.Id, (a, p) => new { a.Id, a.Token, a.BroughtByName, a.GuardianName, p.Name, p.Phone, p.Uhid })
+            .ToListAsync(cancellationToken))
+        .ToDictionary(r => r.Id, r => new ArrivalIdentifiers(Present(r.Name, r.BroughtByName, r.GuardianName), Present(r.Phone), r.Uhid, r.Token));
+
+    private static string[] Present(params string?[] values) => [.. values.OfType<string>().Where(v => !string.IsNullOrWhiteSpace(v))];
+
     public async Task BumpVersionAsync(Guid arrivalId, CancellationToken cancellationToken)
     {
         var arrival = await db.Arrivals.FirstAsync(a => a.Id == arrivalId, cancellationToken);

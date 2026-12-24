@@ -19,7 +19,7 @@ internal sealed class CurrentDevice
 /// </summary>
 internal static class SessionMiddleware
 {
-    private sealed record Outcome(string? Failure, DeviceInfo? Device, Guid SessionId, StaffInfo? Staff, IReadOnlyList<RoleInfo> Roles, DateTimeOffset ShiftExpiresAt);
+    private sealed record Outcome(string? Failure, DeviceInfo? Device, Guid SessionId, StaffInfo? Staff, IReadOnlyList<RoleInfo> Roles, DateTimeOffset ShiftExpiresAt, IReadOnlyList<string>? Tools = null);
 
     public static async Task InvokeAsync(HttpContext context, RequestDelegate next)
     {
@@ -39,9 +39,22 @@ internal static class SessionMiddleware
         var userActivity = context.Request.Headers["X-User-Activity"] == "1";
         var report = SyncReport.Read(context.Request.Headers);
 
-        var outcome = string.IsNullOrEmpty(credential)
-            ? new Outcome("device_required", null, default, null, [], default)
-            : await services.GetRequiredService<SystemWork>().RunAsync((_, tx) => ResolveAsync(tx, credential, token, access, userActivity, report, rules, now, cancel), null, cancel);
+        var bearer = access == EndpointAccess.ToolToken ? Bearer(context.Request) : null;
+        if (access == EndpointAccess.ToolToken && context.Request.Headers.ContainsKey("Origin"))
+        {
+            // An AI client is a program, not a web page: a page that reaches this address is refused, whatever it holds.
+            await Problems.WriteAsync(context, StatusCodes.Status403Forbidden, "forbidden", "Not for web pages");
+            return;
+        }
+
+        var outcome = access == EndpointAccess.ToolToken
+            ? bearer is null
+                ? new Outcome("token_required", null, default, null, [], default)
+                : await services.GetRequiredService<SystemWork>().RunAsync((_, tx) => ResolveToolAsync(tx, bearer, rules, now, cancel), null, cancel)
+            : string.IsNullOrEmpty(credential)
+                ? new Outcome("device_required", null, default, null, [], default)
+                : await services.GetRequiredService<SystemWork>().RunAsync(
+                    (_, tx) => ResolveAsync(tx, Secrets.Hash(credential), string.IsNullOrEmpty(token) ? null : Secrets.Hash(token), access, userActivity, report, rules, now, cancel), null, cancel);
 
         if (outcome.Failure is { } failure)
         {
@@ -51,6 +64,7 @@ internal static class SessionMiddleware
                 "session_expired" => "The shift has ended: sign in again",
                 "device_revoked" => "This device is no longer registered",
                 "device_required" => "This device is not registered",
+                "token_required" => "This token is unknown or over: make a new one in TriageHub",
                 _ => "Sign in first",
             }, failure == "device_revoked" ? null : outcome.Device?.Kind);
             return;
@@ -120,7 +134,16 @@ internal static class SessionMiddleware
         var write = Access.IsWrite(context);
         var limit = write ? limits.WritesPerMinute : limits.ReadsPerMinute;
         var kind = write ? "w" : "r";
-        if (!limits.TryAcquire($"device:{device.Id}:{kind}", limit, out var retry) || !limits.TryAcquire($"staff:{staff.Id}:{kind}", limit, out retry))
+        if (access == EndpointAccess.ToolToken)
+        {
+            // A limit of its own: a client that loops must not use up the reads of the person's tablet.
+            if (!limits.TryAcquire($"tool:{outcome.SessionId}", ToolCallsPerMinute, out var toolWait))
+            {
+                await RateLimits.RefuseAsync(context, toolWait);
+                return;
+            }
+        }
+        else if (!limits.TryAcquire($"device:{device.Id}:{kind}", limit, out var retry) || !limits.TryAcquire($"staff:{staff.Id}:{kind}", limit, out retry))
         {
             await RateLimits.RefuseAsync(context, retry);
             return;
@@ -130,6 +153,7 @@ internal static class SessionMiddleware
         var session = services.GetRequiredService<RequestSession>();
         session.Set(outcome.SessionId, staff.Id, staff.DisplayName, roles, central, device.Id, device.Kind, device.SiteId, outcome.ShiftExpiresAt,
             outcome.Roles.Any(r => r.SiteId is null && r.Role == "Admin"), device.CareAreas);
+        session.Tools = outcome.Tools ?? [];
         context.User = session.ToPrincipal();
         var transaction = services.GetRequiredService<RequestTransaction>();
         if (transaction.IsActive)
@@ -140,10 +164,21 @@ internal static class SessionMiddleware
         await next(context);
     }
 
+    internal const int ToolCallsPerMinute = 60;
+
+    private static string? Bearer(HttpRequest request) =>
+        request.Headers.Authorization.ToString() is var header && header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) && header[7..].Trim() is { Length: > 0 } token ? token : null;
+
+    // The same checks as every request of the person: device, session, idle time, shift and roles. The token adds nothing.
+    private static async Task<Outcome> ResolveToolAsync(RequestTransaction tx, string token, SessionRules rules, DateTimeOffset now, CancellationToken cancel) =>
+        await ToolTokens.FindAsync(tx, token, now, cancel) is { } found
+            ? await ResolveAsync(tx, found.Device, found.Session, EndpointAccess.ToolToken, false, null, rules, now, cancel) with { Tools = found.Tools }
+            : new Outcome("token_required", null, default, null, [], default);
+
     private static async Task<Outcome> ResolveAsync(
-        RequestTransaction tx, string credential, string? token, EndpointAccess access, bool userActivity, SyncReport? report, SessionRules rules, DateTimeOffset now, CancellationToken cancel)
+        RequestTransaction tx, string credentialHash, string? tokenHash, EndpointAccess access, bool userActivity, SyncReport? report, SessionRules rules, DateTimeOffset now, CancellationToken cancel)
     {
-        var device = await Lookups.FindDeviceAsync(tx, Secrets.Hash(credential), cancel);
+        var device = await Lookups.FindDeviceAsync(tx, credentialHash, cancel);
         if (device is null)
         {
             return new Outcome("device_required", null, default, null, [], default);
@@ -162,7 +197,7 @@ internal static class SessionMiddleware
             return new Outcome(null, device, default, null, [], default);
         }
 
-        if (string.IsNullOrEmpty(token))
+        if (tokenHash is null)
         {
             return new Outcome("session_required", device, default, null, [], default);
         }
@@ -170,7 +205,7 @@ internal static class SessionMiddleware
         (Guid Id, Guid StaffId, DateTimeOffset Expires, DateTimeOffset LastActivity)? session = null;
         await using (var command = tx.CreateCommand(
             "select id, staff_id, expires_at, last_activity_at from identity.device_session where token_hash = $1 and device_id = $2 and ended_at is null",
-            Secrets.Hash(token), device.Id))
+            tokenHash, device.Id))
         {
             await using var reader = await command.ExecuteReaderAsync(cancel);
             if (await reader.ReadAsync(cancel))

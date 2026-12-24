@@ -263,6 +263,7 @@ internal static partial class SessionEndpoints
 
         var token = Secrets.NewToken();
         session.TokenHash = Secrets.Hash(token); // a new cookie at each resume; the old one stops working
+        (session.ToolTokenHash, session.ToolTokenExpiresAt, session.ToolNames) = (null, null, null); // a stopped tool token never comes back
         session.PinFailures = 0;
         session.LastActivityAt = now;
         await db.SaveChangesAsync(cancel);
@@ -323,8 +324,16 @@ internal static partial class SessionEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<NoContent> LockAsync(RequestSession session, AuditWriter audit, CancellationToken cancel)
+    private static async Task<NoContent> LockAsync(RequestSession session, RequestTransaction transaction, AuditWriter audit, CancellationToken cancel)
     {
+        await using (var stop = transaction.CreateCommand("""
+            update identity.device_session set tool_token_hash = null, tool_token_expires_at = null, tool_names = null
+             where id = $1 and tool_token_hash is not null
+            """, session.SessionId!.Value))
+        {
+            await stop.ExecuteNonQueryAsync(cancel); // a locked screen: nobody is there, so no client reads for them
+        }
+
         await audit.WriteAsync([new AuditEntry("session.lock", "identity.device_session", session.SessionId.ToString(), session.SiteId, null, null)], cancel);
         return TypedResults.NoContent();
     }

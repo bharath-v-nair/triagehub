@@ -73,6 +73,7 @@ const SAID: Readonly<Record<string, string>> = {
   'paper.settled': 'Differences of a paper form settled',
   'paper.same_content': 'Paper form with equal content stopped',
   'handover.approved': 'Shift handover approved',
+  'handover.tool_token': 'Read token made for an AI client',
   'research.refresh': 'Study data refreshed',
   'research.freeze.create': 'Data freeze made',
   'research.freeze.download': 'Data freeze downloaded',
