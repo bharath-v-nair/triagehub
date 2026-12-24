@@ -103,6 +103,7 @@
   font-size: 28px;
 }
 .message {
+  --code-size: 150px;
   align-items: center;
   justify-content: center;
   text-align: center;
@@ -112,14 +113,6 @@
   margin: 0;
   font-size: 44px;
   font-weight: 600;
-}
-.message .code {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 150px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  line-height: 1;
 }
 .message .hint {
   margin: 0;

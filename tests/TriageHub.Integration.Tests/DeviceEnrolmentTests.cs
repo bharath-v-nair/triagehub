@@ -172,6 +172,79 @@ public sealed class DeviceEnrolmentTests(SessionEnvironment env) : IClassFixture
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    private static async Task<(Guid Id, string Code, Action<HttpRequestMessage> Secret)> StartPairingAsync(Browser tv)
+    {
+        var started = await Browser.JsonAsync(await tv.PostAsync("/api/v1/display/pairing", new { kind = "display" }));
+        var secret = started.GetProperty("pollSecret").GetString()!;
+        return (started.GetProperty("pairingId").GetGuid(), started.GetProperty("code").GetString()!, r => r.Headers.Add("X-Pairing-Secret", secret));
+    }
+
+    private static Task<HttpResponseMessage> BindAsync(Browser admin, string code, Guid? site = null) =>
+        admin.PostAsync("/api/v1/admin/display-pairings", new { code, siteId = site ?? SessionEnvironment.Site1, kind = "display", label = "Waiting room TV" });
+
+    [Fact]
+    public async Task A_display_code_binds_one_screen_once_even_before_the_screen_has_collected_it()
+    {
+        var admin = await AdminAsync();
+        var tv = env.NewBrowser();
+        var (id, code, secret) = await StartPairingAsync(tv);
+
+        var first = await BindAsync(admin, code);
+        var beforeCollected = await BindAsync(admin, code);
+        var collected = await tv.SendAsync(HttpMethod.Get, $"/api/v1/display/pairing/{id}", xsrf: false, tweak: secret);
+        var afterCollected = await BindAsync(admin, code);
+
+        Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, collected.StatusCode);
+        foreach (var refused in new[] { beforeCollected, afterCollected })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Equal("code_invalid", await Browser.CodeAsync(refused));
+        }
+
+        // The display reads its own hospital's tokens and nothing of the staff's.
+        Assert.Equal(HttpStatusCode.OK, (await tv.GetAsync("/api/v1/display")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await tv.GetAsync("/api/v1/board")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_expired_display_code_starts_no_screen(bool approvedInTime)
+    {
+        var admin = await AdminAsync();
+        var tv = env.NewBrowser();
+        var (id, code, secret) = await StartPairingAsync(tv);
+        if (approvedInTime)
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await BindAsync(admin, code)).StatusCode);
+        }
+
+        env.Clock.Now = env.Clock.GetUtcNow().AddMinutes(16);
+        var late = await BindAsync(await AdminAsync(), code); // the first admin's session has idled out by now
+        var poll = await tv.SendAsync(HttpMethod.Get, $"/api/v1/display/pairing/{id}", xsrf: false, tweak: secret);
+
+        Assert.Equal(HttpStatusCode.BadRequest, late.StatusCode);
+        Assert.Equal("code_invalid", await Browser.CodeAsync(late));
+        Assert.Equal(HttpStatusCode.NotFound, poll.StatusCode);
+        Assert.Null(tv.Cookie(Browser.DeviceCookie));
+    }
+
+    [Fact]
+    public async Task Staff_without_the_admin_role_cannot_approve_a_display_and_the_refusal_leaves_the_code_usable()
+    {
+        var admin = await AdminAsync();
+        var tv = env.NewBrowser();
+        var (id, code, secret) = await StartPairingAsync(tv);
+        var (nurse, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1);
+        await nurse.SignInAsync(SessionEnvironment.UserName(await env.NewStaffAsync("Nurse", SessionEnvironment.Site1)));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await BindAsync(nurse, code)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await BindAsync(env.NewBrowser(), code)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await tv.SendAsync(HttpMethod.Get, $"/api/v1/display/pairing/{id}", xsrf: false, tweak: secret)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await BindAsync(admin, code)).StatusCode);
+    }
+
     [Fact]
     public async Task An_admin_enrols_a_totp_secret_for_a_central_user_who_can_then_sign_in()
     {

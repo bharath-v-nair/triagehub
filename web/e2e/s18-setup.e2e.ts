@@ -184,7 +184,7 @@ test('a device gets a code, a screen is paired by its own code, and a revoke ask
   await form.getByLabel('Name on lists').fill('Wall board');
   await form.getByLabel('Hospital').selectOption({ label: 'S01 · Site 1' });
   await expect(page.getByText('Type the 6 digits that the screen shows.')).toBeVisible();
-  await form.getByLabel('Code on the screen').fill('135790');
+  await form.getByLabel('Code on the screen').fill('135 790');
   api.answers.set('POST /admin/display-pairings', () => ({ status: 204 }));
   await page.getByRole('button', { name: 'Pair the screen' }).click();
   await expect(page.getByText('Paired. The screen starts now.')).toBeVisible();

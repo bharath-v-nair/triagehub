@@ -328,6 +328,25 @@ ol {
   gap: 2vh;
   text-align: center;
 }
+.pair {
+  --code-size: min(14vh, 14vw);
+}
+/* The code is longer than a token, and this screen may be a tablet held upright while it is set up. */
+.pair .big {
+  font-size: min(5.6vh, 4.4vw);
+}
+.pair .sub {
+  font-size: min(3.4vh, 3vw);
+}
+.pair .staff {
+  margin-top: 0;
+  max-width: 86vw;
+  font-size: min(2.4vh, 2.4vw);
+}
+.not-token {
+  margin-top: 3vh;
+  color: var(--quiet);
+}
 .big {
   font-size: 6vh;
   font-weight: 600;

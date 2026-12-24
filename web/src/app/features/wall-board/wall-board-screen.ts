@@ -19,6 +19,7 @@ import { ZoneChip, zoneWord } from '../../ui/zone-chip';
 import { type GroupZone, hasAlert, zoneGroups } from '../board/board';
 import { WaitCell } from '../board/wait-cell';
 import { isStale } from '../display/display';
+import { TvPairing } from '../tv-pairing/tv-pairing';
 import {
   fitWall,
   moreNote,
@@ -33,14 +34,13 @@ import {
   wallSplit,
 } from './wall-board';
 import { WallBoardFeed } from './wall-board-feed';
-import { WallPairing, spaced } from './wall-pairing';
 
 const TICK_MS = 1_000;
 /** Waits and re-triage states move with time; a read every 30 s keeps the server's timer states in step. */
 const REFRESH_MS = 30_000;
 /** While not live, or after a failed read: try every 10 s, as the waiting-room display. */
 const RETRY_MS = 10_000;
-const PAIR_POLL_MS = 3_000;
+const CHECK_MS = 3_000;
 const REHUB_MS = 60_000;
 /** Laid out for a 1920×1080 TV and scaled to the screen, so a 720p set shows the same board. */
 const DESIGN_W = 1920;
@@ -71,7 +71,7 @@ const hhmm = (t: number) =>
 @Component({
   selector: 'th-wall-board-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, ZoneChip, WaitCell],
+  imports: [Icon, TvPairing, ZoneChip, WaitCell],
   templateUrl: './wall-board-screen.html',
   styleUrl: './wall-board-screen.css',
   host: {
@@ -86,7 +86,6 @@ const hhmm = (t: number) =>
 export class WallBoardScreen {
   readonly #http = inject(HttpClient);
   protected readonly feed = new WallBoardFeed(this.#http);
-  protected readonly pairing = new WallPairing(this.#http);
   protected readonly live = inject(LiveConnection);
   readonly #session = inject(SessionService);
   protected readonly now = signal(Date.now());
@@ -156,7 +155,7 @@ export class WallBoardScreen {
   protected readonly workstation = computed(() => !!this.#session.session()?.staffId);
   /**
    * What fills the screen: the board once read (greyed when stale), the pairing code when the server says this browser is no
-   * device (401), "not a wall board" for any other device (403: a workstation is never paired from here), else a message.
+   * device, "not a wall board" for any other device (a workstation is never paired from here), else a message.
    */
   protected readonly view = computed(() => {
     const s = this.feed.state();
@@ -173,7 +172,6 @@ export class WallBoardScreen {
   protected readonly drift = computed(
     () => DRIFTS[Math.floor(this.now() / DRIFT_MS) % DRIFTS.length],
   );
-  protected readonly code = computed(() => spaced(this.pairing.code() ?? ''));
   protected readonly zoneWord = zoneWord;
   /**
    * The enter class for a new tile (DESIGN.md §Motion: slide in 8 px, a 2 s petrol ring): empty until the first board has
@@ -267,41 +265,17 @@ export class WallBoardScreen {
         wasLive = isLive;
       });
     });
-    // Unpaired: show a new code each time the screen becomes unpaired (first start, or a revoked device), then wait for an
-    // admin to type it.
-    let wasPairing = false;
-    effect(() => {
-      const pairing = this.view() === 'pairing';
-      untracked(() => {
-        if (pairing && !wasPairing) void this.pairing.start();
-        wasPairing = pairing;
-      });
-    });
-    let polling = false;
-
     let lastRead = Date.now();
     const timer = setInterval(() => {
       const view = this.view();
-      if (view === 'pairing') {
-        // One poll at a time, so a slow poll and an expiry never start two pairings (the code would change while typed).
-        if (this.pairing.state() === 'waiting' && !polling) {
-          polling = true;
-          void this.pairing
-            .poll()
-            .then((paired) => {
-              if (paired) void this.feed.load();
-            })
-            .finally(() => (polling = false));
-        }
-        return;
-      }
-      if (view === 'workstation') return;
+      // Unpaired: the pairing code runs its own polls and says when to read again.
+      if (view === 'pairing' || view === 'workstation') return;
       const behind = this.live.state() !== 'live' || this.feed.state() !== 'ok';
       if (Date.now() - lastRead >= (behind ? RETRY_MS : REFRESH_MS)) {
         lastRead = Date.now();
         void this.feed.load();
       }
-    }, PAIR_POLL_MS);
+    }, CHECK_MS);
     const rehub = setInterval(() => {
       if (hubStarted && this.live.state() === 'polling') void this.live.start(() => undefined);
     }, REHUB_MS);

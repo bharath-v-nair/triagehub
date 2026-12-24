@@ -61,7 +61,7 @@ The second command shows a password, an authenticator key and a device code, onc
 3. Choose **Central team** and sign in with the name, the password and the code from the app.
 4. Open **Setup**. Make a second administrator, then the staff and a code for each device.
 
-A TV for the staff wall board works the other way round: open `/wall` on the TV, and type the code it shows into Setup.
+A TV works the other way round. Open `/display` (waiting room) or `/wall` (staff wall board) on it, and type the code it shows into Setup, under Devices. The code works once and for 15 minutes; then the TV shows a new one.
 
 Lost the only administrator? Run the `admin` command again with another name. Whoever controls this server can always do that, so limit who does. Each run leaves a row in the audit log.
 
@@ -101,7 +101,6 @@ Also ask from **another** machine whether `https://triage.example.org/health/rea
 ## What is not ready
 - **eHealth is not connected.** The search finds three made-up people, and visit summaries wait in a queue. A connection needs `EHEALTH_ADAPTER=Http`, its addresses and `EHEALTH_SENDER=true`; it was tried only with our own stand-in.
 - The AI features are off.
-- **A TV for the waiting room cannot be connected**: the display has no screen that shows its pairing code yet. The staff wall board has one.
 - One machine is one point of failure. If it dies, you restore on another one, and the wards use paper until then.
 - The operating system, the network and the physical safety of the machine are yours.
 

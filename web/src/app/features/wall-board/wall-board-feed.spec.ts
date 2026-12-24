@@ -1,7 +1,7 @@
 import { HttpErrorResponse, type HttpClient } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { WallBoardFeed } from './wall-board-feed';
-import { WallPairing, spaced } from './wall-pairing';
+import { ScreenPairing, spaced } from '../tv-pairing/pairing';
 
 function fakeHttp(answer: () => unknown) {
   const calls: string[] = [];
@@ -17,8 +17,8 @@ function fakeHttp(answer: () => unknown) {
   } as unknown as HttpClient;
   return { http, calls };
 }
-const fail = (status: number) => () => {
-  throw new HttpErrorResponse({ status });
+const fail = (status: number, code?: string) => () => {
+  throw new HttpErrorResponse({ status, error: { code } });
 };
 
 describe('WallBoardFeed', () => {
@@ -46,13 +46,16 @@ describe('WallBoardFeed', () => {
     const { http } = fakeHttp(() => answer());
     const feed = new WallBoardFeed(http);
     await feed.load();
-    for (const [status, state] of [
+    for (const [status, state, code] of [
       [0, 'offline'],
-      [401, 'unpaired'],
+      [401, 'unpaired', 'device_required'],
+      [401, 'unpaired', 'device_revoked'],
+      // A workstation where nobody is signed in: pairing it would replace its own credential.
+      [401, 'forbidden', 'session_required'],
       [403, 'forbidden'],
       [500, 'error'],
     ] as const) {
-      answer = fail(status);
+      answer = fail(status, code);
       await feed.load();
       expect(feed.state()).toBe(state);
       expect(feed.items().map((i) => i.token)).toEqual(['009']);
@@ -80,7 +83,7 @@ describe('WallBoardFeed', () => {
   });
 });
 
-describe('WallPairing', () => {
+describe('ScreenPairing', () => {
   it('shows the code in two halves and starts over when the code has expired', async () => {
     const posted: unknown[] = [];
     let n = 0;
@@ -91,7 +94,7 @@ describe('WallPairing', () => {
       },
       get: () => throwError(() => new HttpErrorResponse({ status: 404 })),
     } as unknown as HttpClient;
-    const p = new WallPairing(http);
+    const p = new ScreenPairing(http, () => 'wall_board');
     await p.start();
     expect(spaced(p.code()!)).toBe('482 911');
     expect(await p.poll()).toBe(false);
@@ -104,7 +107,7 @@ describe('WallPairing', () => {
       post: () => of({ pairingId: 'p', code: '123456', pollSecret: 's' }),
       get: () => of({ status: 200 }),
     } as unknown as HttpClient;
-    const p = new WallPairing(http);
+    const p = new ScreenPairing(http, () => 'wall_board');
     await p.start();
     expect(await p.poll()).toBe(true);
     expect(p.state()).toBe('paired');

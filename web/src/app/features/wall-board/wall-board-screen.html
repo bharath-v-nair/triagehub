@@ -195,15 +195,12 @@
   @case ('pairing') {
     <div class="wall message">
       <p class="big">Not paired</p>
-      @if (code()) {
-        <p class="code" data-testid="pairing-code">{{ code() }}</p>
+      <th-tv-pairing kind="wall_board" class="hint" (paired)="feed.load()">
         <p class="hint">
           An admin enters this code to pair this screen as the staff wall board. It never shows
           patient names or complaints.
         </p>
-      } @else {
-        <p class="hint">Getting a pairing code…</p>
-      }
+      </th-tv-pairing>
     </div>
   }
   @case ('workstation') {

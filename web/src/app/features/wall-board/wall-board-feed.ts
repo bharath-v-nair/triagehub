@@ -2,11 +2,13 @@ import { type HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../../core/api/api';
+import { isUnknownDevice } from '../../core/session/session.service';
 import type { WallBoardItem } from './wall-board';
 
 /**
- * `unpaired`: 401, this browser has no device credential, or a revoked one, so it may pair. `forbidden`: 403, a device that
- * is not a wall board (a staff workstation, the waiting-room display): never paired from here.
+ * `unpaired`: this browser has no device credential, or a revoked one, so it may pair. `forbidden`: a device that is not a
+ * wall board (a workstation, signed in or not, the waiting-room display): never paired from here, or it would lose its own
+ * credential.
  */
 export type WallFeedState = 'loading' | 'ok' | 'offline' | 'error' | 'unpaired' | 'forbidden';
 
@@ -14,9 +16,9 @@ const stateOf = (e: unknown): WallFeedState => {
   const status = e instanceof HttpErrorResponse ? e.status : 0;
   return status === 0
     ? 'offline'
-    : status === 401
+    : isUnknownDevice(e)
       ? 'unpaired'
-      : status === 403
+      : status === 401 || status === 403
         ? 'forbidden'
         : 'error';
 };

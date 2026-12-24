@@ -157,13 +157,33 @@
       <p lang="ml" class="big ml">ആരംഭിക്കുന്നു…</p>
     </div>
   }
+  @case ('pairing') {
+    <div class="message pair">
+      <p class="big">This display isn't paired to a site</p>
+      <p lang="ml" class="big ml">ഈ ഡിസ്‌പ്ലേ ഇതുവരെ ബന്ധിപ്പിച്ചിട്ടില്ല</p>
+      <p class="sub">Staff will call you in person. Please ask at the desk.</p>
+      <p lang="ml" class="sub ml">ജീവനക്കാർ നേരിട്ട് വിളിക്കും. ഡെസ്കിൽ ചോദിക്കുക.</p>
+      <p class="sub not-token">
+        For staff: a pairing code, not a token · <span lang="ml">ഇത് ടോക്കൺ അല്ല</span>
+      </p>
+      <th-tv-pairing kind="display" class="staff" (paired)="start()">
+        <p class="staff">
+          Staff: an admin types this code in Setup, under Devices, as a waiting-room display. A code
+          works once and for 15 minutes; then this screen shows a new one.
+        </p>
+      </th-tv-pairing>
+    </div>
+  }
   @case ('denied') {
     <div class="message" role="alert">
       <p class="big">This display isn't paired to a site</p>
       <p lang="ml" class="big ml">ഈ ഡിസ്‌പ്ലേ ഇതുവരെ ബന്ധിപ്പിച്ചിട്ടില്ല</p>
       <p class="sub">Staff will call you in person. Please ask at the desk.</p>
       <p lang="ml" class="sub ml">ജീവനക്കാർ നേരിട്ട് വിളിക്കും. ഡെസ്കിൽ ചോദിക്കുക.</p>
-      <p class="staff">Staff: ask the system admin to pair this display again.</p>
+      <p class="staff">
+        Staff: this browser is registered as another device. If this is the TV, an admin removes
+        that device in Setup first, then opens this page again.
+      </p>
     </div>
   }
   @default {
