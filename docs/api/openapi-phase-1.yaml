@@ -3442,16 +3442,17 @@ components:
             properties:
               id: { type: string, format: uuid }
               at: { type: string, format: date-time }
-              site: { type: [string, 'null'], description: The hospital's code }
-              device: { type: [string, 'null'], description: The name of the device }
-              role: { type: [string, 'null'] }
-              person: { type: [string, 'null'] }
+              site: { type: string, nullable: true, description: The hospital's code }
+              device: { type: string, nullable: true, description: The name of the device }
+              role: { type: string, nullable: true }
+              person: { type: string, nullable: true }
               action: { type: string }
               entity: { type: string }
               fields: { type: array, items: { type: string } }
               intact: { type: boolean, description: The row matches its own hash }
               visit:
-                type: [object, 'null']
+                type: object
+                nullable: true
                 required: [arrivalId, token, day]
                 properties:
                   arrivalId: { type: string, format: uuid }
