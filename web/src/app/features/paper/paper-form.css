@@ -1,0 +1,190 @@
+/* The G.O. form on screen: the bands and columns stand where they stand on the paper, so the eye finds them without reading. */
+form {
+  display: grid;
+  gap: 16px;
+}
+h3,
+h4,
+p {
+  margin: 0;
+}
+.part {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 16px;
+}
+.numbers {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.field > :is(span, label):first-child {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.field small {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.input {
+  width: auto;
+  min-width: 0;
+  padding: 0 12px;
+}
+.short {
+  width: 5rem;
+}
+.pair {
+  display: flex;
+  gap: 4px;
+}
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.line > .tick {
+  min-height: var(--density-control);
+}
+.tick input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
+}
+.tick.on {
+  font-weight: 700;
+}
+.boxes-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px 24px;
+  margin: -16px -16px 0;
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--card);
+}
+.find {
+  flex: 1 1 320px;
+  display: grid;
+  gap: 4px;
+}
+.find .input {
+  width: 100%;
+}
+#pf-found {
+  display: grid;
+}
+#pf-found p {
+  padding: 2px 8px;
+}
+#pf-found small {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+#pf-found .first {
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 700;
+}
+#pf-found .first small {
+  color: inherit;
+}
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+}
+.chosen li {
+  display: flex;
+  align-items: center;
+}
+/* While differences are settled, only the open fields look like fields. */
+.input:disabled {
+  border-color: transparent;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+.count {
+  font-weight: 600;
+}
+.band {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 16px;
+}
+.band + .band,
+.written {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.groups {
+  columns: 3 240px;
+  column-gap: 24px;
+}
+fieldset {
+  break-inside: avoid;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0 0 4px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.written {
+  align-items: center;
+}
+.foot {
+  position: sticky;
+  z-index: 2;
+  bottom: -24px; /* the page's own lower padding: nothing shows under the bar */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 24px;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+.problem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-weight: 600;
+}
+.problem svg {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 700px) {
+  .band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.foot .kbd {
+  font-size: 0.875rem;
+}
