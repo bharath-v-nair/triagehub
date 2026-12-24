@@ -64,7 +64,7 @@ public sealed class RequestTransaction(DatabaseConnections connections) : IAsync
 
     public async Task CommitAsync(CancellationToken cancellationToken)
     {
-        if (_released)
+        if (_released || _completed)
         {
             return;
         }

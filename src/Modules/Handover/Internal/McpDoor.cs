@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using TriageHub.BuildingBlocks.Auditing;
@@ -23,7 +24,10 @@ internal static class McpDoor
 
     internal sealed record TokenBody(string[]? Tools);
 
-    public static void Add(IServiceCollection services) =>
+    public static void Add(IServiceCollection services)
+    {
+        // The library writes whole messages, patient records too, to the trace log: this server never lets it.
+        services.AddLogging(log => log.AddFilter("ModelContextProtocol", LogLevel.Warning));
         services.AddMcpServer(options =>
             {
                 options.ServerInfo = new Implementation { Name = "triagehub", Version = "1.0" };
@@ -42,6 +46,7 @@ internal static class McpDoor
                 .AddCallToolFilter(next => async (request, cancel) => Opens(request.Services, request.Params?.Name)
                     ? await next(request, cancel)
                     : new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = "This token does not open this tool." }] }));
+    }
 
     /// <param name="app">The root, for <c>/mcp</c>: the token is checked there, never a cookie.</param>
     public static void MapServer(IEndpointRouteBuilder app) => app.MapMcp("/mcp").RequireToolToken().RequireRequestTransaction();

@@ -36,6 +36,12 @@ The provider is any OpenAI-compatible endpoint: Gemini (default) or an Azure AI 
    "Ask the pilot data" was measured with a real model: scores, method and limits in [docs/evals/data-assistant.md](docs/evals/data-assistant.md).
 5. A site admin switches a feature off for the site with `PUT /api/v1/ai/features/<feature>`; the next question sees it.
 
+### Let your own AI client read the department (off by default)
+The API can offer four read-only tools through MCP (Model Context Protocol; [ADR 0044 §9](docs/adr/0044-shift-handover.md)). Use it with demo data only: the records go to the model of your client.
+1. Start the API with `Mcp__Enabled=true`.
+2. Sign in as a nurse or a doctor. In that session send `POST /api/v1/handover/tool-token` with `{ "tools": ["board", "patient_records", "open_items", "protocol_search"] }`. The answer holds a token for 30 minutes.
+3. In the client, add a server of the type "streamable HTTP": address `<API address>/mcp`, header `Authorization: Bearer <token>`.
+
 ## Run the whole stack (laptop and phone)
 Works on Intel and Apple-silicon Macs and on Linux: the images build for the machine's own CPU. Needs Docker Desktop running and about 6 GB free disk. Everything below is Development only, with synthetic data.
 
