@@ -27,6 +27,7 @@ export class ResultsScreen {
   readonly #session = inject(SessionService);
 
   protected readonly view = view;
+  protected readonly report = `${API_BASE}/research/results/report`;
   protected readonly longDay = longDay;
   protected readonly periods = Array.from({ length: 8 }, (_, i) => i + 1);
 

@@ -30,8 +30,21 @@ public sealed class StudyResultsTests(SessionEnvironment env) : IClassFixture<Se
     [InlineData("Biostatistician", HttpStatusCode.OK)]
     [InlineData("Coordinator", HttpStatusCode.Forbidden)]
     [InlineData("Admin", HttpStatusCode.Forbidden)]
-    public async Task Only_the_study_team_reads_the_results(string role, HttpStatusCode expected) =>
-        Assert.Equal(expected, (await (await env.CentralAsync(role)).GetAsync(Path)).StatusCode);
+    public async Task Only_the_study_team_reads_the_results(string role, HttpStatusCode expected)
+    {
+        var browser = await env.CentralAsync(role);
+        Assert.Equal(expected, (await browser.GetAsync(Path)).StatusCode);
+        Assert.Equal(expected, (await browser.GetAsync($"{Path}/report")).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_report_downloads_as_a_page_that_says_it_is_demo_data()
+    {
+        var response = await (await env.CentralAsync("PI")).GetAsync($"{Path}/report");
+        Assert.Equal(("text/html", "attachment", "triagehub-study-report.html"),
+            (response.Content.Headers.ContentType!.MediaType, response.Content.Headers.ContentDisposition!.DispositionType, response.Content.Headers.ContentDisposition.FileName));
+        Assert.Contains("Demonstration on demo data", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
 
     [Fact]
     public async Task An_investigator_of_one_site_does_not_read_the_results()
@@ -41,6 +54,7 @@ public sealed class StudyResultsTests(SessionEnvironment env) : IClassFixture<Se
         var signIn = await browser.SignInAsync(SessionEnvironment.UserName(staff), totp: SessionEnvironment.TotpAt(env.Clock.GetUtcNow()));
         Assert.Equal(HttpStatusCode.Created, signIn.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await browser.GetAsync(Path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await browser.GetAsync($"{Path}/report")).StatusCode);
     }
 
     private static async Task<JsonElement> ReadAsync(Browser browser)

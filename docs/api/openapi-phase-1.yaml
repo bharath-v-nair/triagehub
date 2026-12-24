@@ -2107,6 +2107,18 @@ paths:
               schema: { $ref: '#/components/schemas/StudyResults' }
           description: The results and the check of the method
         '403': { $ref: '#/components/responses/Problem' }
+  /research/results/report:
+    get:
+      tags: [Research]
+      summary: 'Download the study report (S21)'
+      description: The same roles as the results. One HTML page that prints as A4, made by `analysis/` from the same result files, on demo data.
+      responses:
+        '200':
+          content:
+            text/html:
+              schema: { type: string }
+          description: The report, as an attachment
+        '403': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     session:
