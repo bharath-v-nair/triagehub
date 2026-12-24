@@ -37,7 +37,8 @@ async function open(page: Page, role = 'HospitalManager') {
   });
   await api.attach(page);
   await new FakeHub().attach(page, api);
-  await page.goto('/reports');
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Reports' }).click();
   return api;
 }
 const inbox = (page: Page) => page.getByRole('region', { name: 'Reports' });
@@ -146,7 +147,9 @@ test.describe('S16 reports', () => {
           await page.screenshot({
             path: `${process.env['SHOTS']}/report-${name}-${page.viewportSize()!.width}-${colorScheme}.png`,
           });
-        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        // The top bar's person button, excused in a11y.e2e.ts: its name says more than the initials on it.
+        const axe = new AxeBuilder({ page }).exclude('[data-testid="person"]');
+        expect((await axe.analyze()).violations).toEqual([]);
         expect(await smallText(page.locator('th-reports-screen'))).toEqual([]);
         const wide = await page
           .locator('.reader')
