@@ -196,7 +196,7 @@ public sealed class TrainingModeTests(SessionEnvironment env) : IClassFixture<Se
         return text;
     }
 
-    /// <summary>The place nobody thought of: no table in the database gets or loses a row, except the practice table and the audit log.</summary>
+    /// <summary>The place nobody thought of: no table in the database gets or loses a row, except the practice table and the audit log with its hash chain.</summary>
     [Fact]
     public async Task Practice_adds_rows_to_its_own_table_only()
     {
@@ -206,7 +206,9 @@ public sealed class TrainingModeTests(SessionEnvironment env) : IClassFixture<Se
         await PractiseEverythingAsync(nurse);
 
         var after = await CountsAsync();
-        Assert.Equal(["audit.audit_log", "trial.practice_attempt"], after.Where(t => before[t.Key] != t.Value).Select(t => t.Key).Order(StringComparer.Ordinal));
+        // The hash chain (ADR 0038) queues each audit row by trigger, and a job links it later: part of the audit log, at any moment.
+        var changed = after.Where(t => before[t.Key] != t.Value && !t.Key.StartsWith("audit.chain_", StringComparison.Ordinal)).Select(t => t.Key);
+        Assert.Equal(["audit.audit_log", "trial.practice_attempt"], changed.Order(StringComparer.Ordinal));
         Assert.Contains("registration.arrival", after.Keys);
     }
 
