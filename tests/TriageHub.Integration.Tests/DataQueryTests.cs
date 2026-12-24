@@ -24,6 +24,7 @@ public sealed class DataQueryTests(QualityTests.Environment env) : IClassFixture
         var seen = Assert.Single(await ListAsync(clerk, SiteQueries), q => q.GetProperty("query").GetProperty("id").GetGuid() == id);
         Assert.Equal("open", seen.GetProperty("query").GetProperty("status").GetString());
         Assert.False(string.IsNullOrEmpty(seen.GetProperty("token").GetString()));
+        Assert.Equal(JsonValueKind.Null, seen.GetProperty("triagedAt").ValueKind);
         Assert.Equal(HttpStatusCode.NoContent, await AnswerAsync(clerk, id, "corrected", "9.7"));
 
         // A doubtful answer goes back with a new question; the site answers again.
@@ -77,6 +78,10 @@ public sealed class DataQueryTests(QualityTests.Environment env) : IClassFixture
         Assert.Equal(HttpStatusCode.Conflict, await CloseAsync(id));
 
         var clerk = await StaffAsync("DEO", record.Site);
+        // The question is about the triage time, so the clerk sees the saved one.
+        var asked = Assert.Single(await ListAsync(clerk, SiteQueries), q => q.GetProperty("query").GetProperty("id").GetGuid() == id);
+        Assert.Equal(await env.Session.ScalarAsync($"select extract(epoch from triaged_at)::bigint from analytics.research_visit where research_id = '{record.Id}'"),
+            asked.GetProperty("triagedAt").GetDateTimeOffset().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert.Equal(HttpStatusCode.BadRequest, await AnswerAsync(clerk, id, "duplicate", null));
         Assert.Equal(HttpStatusCode.NoContent, await AnswerAsync(clerk, id, "confirmed", null));
         Assert.Equal(HttpStatusCode.Conflict, await AnswerAsync(clerk, id, "confirmed", null));
