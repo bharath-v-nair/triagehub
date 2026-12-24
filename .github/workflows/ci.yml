@@ -41,6 +41,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: The readiness alert (deploy/ops/watch-ready.sh)
+        run: deploy/ops/watch-ready.test.sh
+
       - name: Lint the API contract
         run: npx --yes @redocly/cli@1 lint docs/api/openapi-phase-1.yaml --skip-rule operation-4xx-response --skip-rule info-license
 
