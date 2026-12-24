@@ -1,5 +1,4 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -42,7 +41,7 @@ const hhmm = (iso: string) =>
 @Component({
   selector: 'th-hospital-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe, Icon, ZoneChip],
+  imports: [Icon, ZoneChip],
   // The screen scrolls and holds nothing to click, so the keyboard needs the screen itself.
   host: { tabindex: '0', role: 'region', 'aria-label': 'Hospital today' },
   templateUrl: './hospital-screen.html',
@@ -71,6 +70,7 @@ export class HospitalScreen {
   protected readonly outcomes = computed(() =>
     dispositionRows(this.data()?.figures.dispositions ?? {}),
   );
+  protected readonly decided = computed(() => this.outcomes().reduce((n, o) => n + o.count, 0));
   /** Triage and each zone's doctor wait, as rows of one table. */
   protected readonly waits = computed(() => {
     const f = this.data()?.figures;

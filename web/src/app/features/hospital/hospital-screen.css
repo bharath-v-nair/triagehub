@@ -140,9 +140,20 @@ h3 {
   width: 16px;
   height: 16px;
 }
-[data-over='true'] .over {
+.over {
+  font-size: 1.25rem;
   font-weight: 700;
-  color: var(--alert-critical-fg);
+  color: var(--alert-warning-fg);
+}
+.over[data-red='true'] {
+  padding: 2px 10px;
+  border-radius: var(--radius-md);
+  background: var(--alert-critical-fill);
+  color: var(--alert-critical-ink);
+}
+.line {
+  display: block;
+  white-space: nowrap;
 }
 .also {
   display: flex;
@@ -160,6 +171,22 @@ h3 {
 .also dt {
   color: var(--muted-foreground);
 }
+.also svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: -2px;
+}
+.also .late :is(dt, dd) {
+  font-weight: 700;
+  color: var(--alert-warning-fg);
+}
+.apart {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.apart p {
+  font-weight: 600;
+}
 .also dd {
   display: flex;
   align-items: baseline;
@@ -170,6 +197,7 @@ h3 {
 .two {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  align-items: start;
   gap: 12px;
 }
 .sum .hint {
@@ -182,6 +210,21 @@ h3 {
 }
 .hours rect {
   fill: var(--chart-live);
+}
+.hours .running,
+.swatch.running {
+  fill: var(--card);
+  stroke: var(--chart-live);
+  stroke-width: 2;
+}
+.hours .grid {
+  stroke: var(--chart-grid);
+}
+/* The dashed line stays readable where it crosses a bar. */
+.hours .halo {
+  fill: none;
+  stroke: var(--card);
+  stroke-width: 6;
 }
 .hours .axis {
   stroke: var(--chart-axis);
@@ -212,6 +255,11 @@ h3 {
   border-radius: 2px;
   background: var(--chart-live);
 }
+.swatch.running {
+  margin-left: 8px;
+  border: 2px solid var(--chart-live);
+  border-radius: 2px;
+}
 .swatch.usual {
   height: 0;
   margin-left: 8px;
@@ -239,11 +287,11 @@ h3 {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px 12px;
 }
-.bars .track {
-  grid-column: 1 / -1;
-}
 .lwbs {
-  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
 }
@@ -277,9 +325,6 @@ table .r {
   grid-template-columns: minmax(80px, 1fr) 3.2em auto;
   align-items: center;
   gap: 10px;
-}
-.card > .hint {
-  margin-top: 8px;
 }
 
 @media (max-width: 900px) {
