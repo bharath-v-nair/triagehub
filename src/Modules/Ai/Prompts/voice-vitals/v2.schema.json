@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "voice-vitals v2",
+  "description": "Vital signs heard in a nurse's speech. A sign not clearly heard is left out. The limits here are wide on purpose: code checks each sign on its own, so one impossible value does not cost the others.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "heartRate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "pulse, beats per minute",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9999
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        }
+      }
+    },
+    "systolicBp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "upper blood pressure, mmHg",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9999
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        }
+      }
+    },
+    "diastolicBp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "lower blood pressure, mmHg",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9999
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        }
+      }
+    },
+    "respiratoryRate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "breaths per minute",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9999
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        }
+      }
+    },
+    "spo2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "oxygen saturation, percent",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9999
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        }
+      }
+    },
+    "temperature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "as said, in Fahrenheit or Celsius",
+      "properties": {
+        "value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 9999
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        }
+      }
+    },
+    "grbsMgDl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "blood sugar, mg/dL",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9999
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        }
+      }
+    },
+    "painScore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "pain score",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9999
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        }
+      }
+    },
+    "avpu": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "heard"
+      ],
+      "description": "AVPU",
+      "properties": {
+        "value": {
+          "type": "string",
+          "enum": [
+            "alert",
+            "voice",
+            "pain",
+            "unresponsive"
+          ]
+        },
+        "heard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        }
+      }
+    }
+  }
+}

@@ -5,6 +5,8 @@ date: 2026-12-25
 
 # 0048 Voice entry of vital signs: a model proposes, code checks the words, a nurse confirms each value
 
+**Built so far (25 December 2026):** the safety checks and the server call. There is no screen and no evaluation, so nobody can use voice entry yet.
+
 Builds on the AI gateway and the boundaries of ADR 0013. Replaces one line of ADR 0029: speech recognition is no longer Azure AI Speech.
 
 ## Context
@@ -23,7 +25,8 @@ A triage nurse measures with both hands and types afterwards. Saying "pulse nine
    - a reader in code finds by itself which number stands beside which sign. When it reads a sign, the model must agree with it. A sign that code does not know by name can pass, marked for the nurse, only if no other sign has claimed that number;
    - "pulse 98, no, 89": the last one counts. The same sign said twice without such a word is refused, and so is a correction without a clear new number;
    - **only known, harmless words may stand beside a value** ("is", "patient", "on room air"). Any other word in the same clause refuses it, so "pulse nearly 98", "BP left arm 150/90" and "sugar patient on metformin 500" give nothing. Doubt that comes after a comma ("pulse 120, that was yesterday") and a second number refuse it too;
-   - a sentence that names another person ("mother's BP") gives no value;
+   - a word of the past ("yesterday", "was") covers every sign behind it, until the nurse says "now";
+   - a text that names a family member, a friend or a bystander from a fixed list ("mother's BP") gives no value. "Sister" is not on the list, because it also means a nurse;
    - range and unit: a pulse with "percent" or a sugar in mmol is refused. A temperature is °F or °C by its range, and a unit that was said must agree. Nothing is converted without the nurse seeing it (ADR 0019 §9);
    - a blood pressure is two numbers, the upper above the lower, or nothing;
    - AVPU only from fixed phrases ("alert", "responds to pain"). "Drowsy" is a judgement, so the nurse chooses;
@@ -51,6 +54,9 @@ The first version listed the dangerous words ("was", "around", "or"). A review g
 - The word lists need care: a new way to say a sign is a change in code with a test.
 - A run of vital signs that looks like a phone number is masked (ADR 0029), so those values stay empty.
 - The ranges here are for plausibility of speech only. They are no clinical limits, and the nurse can type a value outside them.
+
+- The hosted demo replays answers for its example sentences. They are written by hand, not by a model, so they show the flow and prove nothing about quality.
+- The suggestion ledger counts the signs that the model proposed, also those that the check refused. The nurse reviews only what the screen shows.
 
 ## Evaluation
 Made-up transcripts, called demo data, in a development set and a held-out set: English, Malayalam, mixed, noise, corrections, missing units and attacks. Target: no wrong value passes the check. The results come with that step.

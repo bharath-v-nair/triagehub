@@ -11,7 +11,7 @@ public class OutputSchemaTests
     [Fact]
     public void A_valid_answer_has_no_errors()
     {
-        var answer = JsonNode.Parse("""{"heartRate":{"value":112,"heard":"pulse one twelve"},"temperatureC":{"value":38.4,"heard":"temp 38.4"}}""");
+        var answer = JsonNode.Parse("""{"heartRate":{"value":112,"heard":"pulse one twelve"},"temperature":{"value":38.4,"heard":"temp 38.4"}}""");
 
         Assert.Empty(Vitals.Validate(answer));
     }
@@ -33,8 +33,8 @@ public class OutputSchemaTests
     }
 
     [Theory]
-    [InlineData("""{"heartRate":{"value":400,"heard":"x"}}""", "Maximum", "$.heartRate.value")]
-    [InlineData("""{"gcs":{"value":2,"heard":"x"}}""", "Minimum", "$.gcs.value")]
+    [InlineData("""{"heartRate":{"value":40000,"heard":"x"}}""", "Maximum", "$.heartRate.value")]
+    [InlineData("""{"temperature":{"value":-2,"heard":"x"}}""", "Minimum", "$.temperature.value")]
     [InlineData("""{"heartRate":{"value":112.5,"heard":"x"}}""", "Type", "$.heartRate.value")]
     [InlineData("""{"heartRate":{"value":"112","heard":"x"}}""", "Type", "$.heartRate.value")]
     [InlineData("""{"heartRate":{"value":112}}""", "Required", "$.heartRate")]

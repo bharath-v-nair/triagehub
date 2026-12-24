@@ -3604,6 +3604,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/voice/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vital signs from the text of what a nurse said: only values that code has checked against the words (ADR 0048)
+         * @description Site staff. Neither the text nor a value is stored, so no Idempotency-Key. A nurse confirms each value before it goes into the triage form. Every outcome is a 200; `off`, `over_budget`, `unavailable` and `nothing` mean: type the values by hand. Audio is never sent to this server.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        transcript: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The checked values, and the signs that stay empty */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VoiceReply"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rules/versions": {
         parameters: {
             query?: never;
@@ -6789,6 +6839,39 @@ export interface components {
             rangeWarnings: number | null;
             outages: number;
         };
+        VoiceReply: {
+            /**
+             * Format: uuid
+             * @description For /ai/calls/{callId}/reviews; all zeros when the server itself failed, then there is nothing to review
+             */
+            callId: string;
+            /** @enum {string} */
+            outcome: "read" | "nothing" | "off" | "over_budget" | "unavailable";
+            values: {
+                sign: components["schemas"]["VoiceSign"];
+                /** @description A number with a decimal point, or the AVPU word */
+                value: string;
+                /**
+                 * @description Only for the temperature
+                 * @enum {string|null}
+                 */
+                unit: "F" | "C" | null;
+                /** @description The words of the text from the sign to the number, cut out by the server */
+                heard: string;
+                /**
+                 * @description What the nurse must look at twice
+                 * @enum {string|null}
+                 */
+                note: "sign_not_named" | "unit_not_said" | null;
+            }[];
+            refused: {
+                sign: components["schemas"]["VoiceSign"];
+                /** @enum {string} */
+                problem: "not_proposed" | "not_in_transcript" | "other_number" | "other_sign" | "other_person" | "said_twice" | "taken_back" | "not_sure" | "unreadable" | "out_of_range" | "wrong_unit" | "talks_to_program";
+            }[];
+        };
+        /** @enum {string} */
+        VoiceSign: "heartRate" | "systolicBp" | "diastolicBp" | "respiratoryRate" | "spo2" | "temperature" | "grbsMgDl" | "painScore" | "avpu";
         ProtocolReply: {
             /** Format: uuid */
             questionId: string;

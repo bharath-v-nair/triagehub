@@ -15,7 +15,7 @@ Needs Docker and the .NET 10 SDK.
 - Tests: `dotnet test --verbosity quiet` (integration tests start `pgvector/pgvector:pg18` (PostgreSQL 18 + pgvector) with Testcontainers, so Docker must be running).
 
 ## Run with your own keys
-The AI features (voice vitals, "Ask the protocol", "Ask the pilot data"; ADR 0029, 0031, 0032) run in one of four modes, set by `Ai:Mode`. Triage works the same in every mode: the AI never sets a zone, and with AI off or down the nurse uses the printed chart.
+The AI features ("Ask the protocol", "Ask the pilot data"; ADR 0029, 0031, 0032) run in one of four modes, set by `Ai:Mode`. Triage works the same in every mode: the AI never sets a zone, and with AI off or down the nurse uses the printed chart. Voice entry of vital signs is not usable yet: the server call and its safety checks exist, the screen and the evaluation do not (ADR 0048).
 
 | Mode | What it does | Key |
 |---|---|---|

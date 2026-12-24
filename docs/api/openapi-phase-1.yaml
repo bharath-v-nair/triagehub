@@ -1664,6 +1664,33 @@ paths:
           description: The reply to show
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /ai/voice/read:
+    post:
+      tags: [AI]
+      summary: 'Vital signs from the text of what a nurse said: only values that code has checked against the words (ADR 0048)'
+      description: >
+        Site staff. Neither the text nor a value is stored, so no Idempotency-Key. A nurse confirms each value before it goes into
+        the triage form. Every outcome is a 200; `off`, `over_budget`, `unavailable` and `nothing` mean: type the values by hand.
+        Audio is never sent to this server.
+      parameters:
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transcript]
+              properties:
+                transcript: { type: string, minLength: 1, maxLength: 600 }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VoiceReply' }
+          description: The checked values, and the signs that stay empty
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /rules/versions:
     get:
       tags: [Rules]
@@ -3510,6 +3537,34 @@ components:
         duplicateShare: { type: number, nullable: true }
         rangeWarnings: { type: integer, nullable: true, description: Null when 1-4 (hidden) }
         outages: { type: integer }
+    VoiceReply:
+      type: object
+      required: [callId, outcome, values, refused]
+      properties:
+        callId: { type: string, format: uuid, description: 'For /ai/calls/{callId}/reviews; all zeros when the server itself failed, then there is nothing to review' }
+        outcome: { type: string, enum: [read, nothing, off, over_budget, unavailable] }
+        values:
+          type: array
+          items:
+            type: object
+            required: [sign, value, unit, heard, note]
+            properties:
+              sign: { $ref: '#/components/schemas/VoiceSign' }
+              value: { type: string, description: 'A number with a decimal point, or the AVPU word' }
+              unit: { type: string, nullable: true, enum: [F, C, null], description: 'Only for the temperature' }
+              heard: { type: string, description: 'The words of the text from the sign to the number, cut out by the server' }
+              note: { type: string, nullable: true, enum: [sign_not_named, unit_not_said, null], description: 'What the nurse must look at twice' }
+        refused:
+          type: array
+          items:
+            type: object
+            required: [sign, problem]
+            properties:
+              sign: { $ref: '#/components/schemas/VoiceSign' }
+              problem:
+                type: string
+                enum: [not_proposed, not_in_transcript, other_number, other_sign, other_person, said_twice, taken_back, not_sure, unreadable, out_of_range, wrong_unit, talks_to_program]
+    VoiceSign: { type: string, enum: [heartRate, systolicBp, diastolicBp, respiratoryRate, spo2, temperature, grbsMgDl, painScore, avpu] }
     ProtocolReply:
       type: object
       required: [questionId, outcome, answer, citations, message, refusal, cacheHit, corpusVersion]

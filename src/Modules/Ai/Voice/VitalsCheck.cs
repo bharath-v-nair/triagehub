@@ -51,7 +51,10 @@ internal static class VitalsCheck
             seen = [.. seen.Select(s => s.Vital is { Sign: "systolicBp" or "diastolicBp", Problem: null } ? (s.Vital with { Value = null, Problem = VitalProblems.Unreadable }, -1) : s)];
         }
 
-        return [.. seen.Select(s => s.Vital)];
+        // A sign that the words name and the model left out: the nurse sees why it is empty.
+        var left = read.Signs.Values.SelectMany(r => (r.Sign == VitalWords.BloodPressure ? ["systolicBp", "diastolicBp"] : new[] { r.Sign })
+            .Select(s => new CheckedVital(s, null, null, null, null, read.Problem ?? r.Problem ?? VitalProblems.NotProposed)));
+        return [.. seen.Select(s => s.Vital).Concat(left).DistinctBy(v => v.Sign)];
     }
 
     private static decimal? Number(CheckedVital? vital) => vital?.Value is { } value ? decimal.Parse(value, CultureInfo.InvariantCulture) : null;
@@ -102,7 +105,7 @@ internal static class VitalsCheck
             // A state of mind is only accepted from words that the code knows.
             return reading is null ? Refuse(VitalProblems.NotInTranscript)
                 : reading.Avpu != heard.Value ? Refuse(VitalProblems.OtherNumber)
-                : (new CheckedVital("avpu", reading.Avpu, null, transcript[reading.Start..reading.End], null, null), reading.Start);
+                : (new CheckedVital("avpu", reading.Avpu, null, transcript[reading.Shown], null, null), reading.Start);
         }
 
         if (!decimal.TryParse(heard.Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value))
@@ -112,7 +115,8 @@ internal static class VitalsCheck
 
         string? unit = null;
         string? note = null;
-        int start, end, at;
+        Range shown;
+        int at;
         if (reading is not null)
         {
             if (reading.Values[heard.Sign == "diastolicBp" && part == VitalWords.BloodPressure ? 1 : 0] != value || !Within(reading.Start, reading.End))
@@ -120,19 +124,19 @@ internal static class VitalsCheck
                 return Refuse(VitalProblems.OtherNumber);
             }
 
-            (start, end, unit) = (reading.Start, reading.End, reading.Unit);
-            at = start + (heard.Sign == "diastolicBp" ? 1 : 0);
+            (shown, unit) = (reading.Shown, reading.Unit);
+            at = reading.Start + (heard.Sign == "diastolicBp" ? 1 : 0);
         }
         else
         {
             // No word that the code knows names this sign. The number must then be one that no other sign has claimed.
-            var free = read.Free.Where(f => f.Value == value && Within(f.Start, f.End)).ToList();
+            var free = read.Free.Where(f => f.Number.Value == value && Within(f.Number.Start, f.Number.End)).ToList();
             if (free.Count != 1)
             {
                 return Refuse(SpokenNumbers.Read(words).Any(w => w.Value == value) ? VitalProblems.OtherSign : VitalProblems.OtherNumber);
             }
 
-            (start, end, at, note) = (free[0].Start, free[0].End, free[0].Start, "sign_not_named");
+            (shown, at, note) = (free[0].Shown, free[0].Number.Start, "sign_not_named");
         }
 
         if (heard.Sign == "temperature")
@@ -156,6 +160,6 @@ internal static class VitalsCheck
             unit = null;
         }
 
-        return (new CheckedVital(heard.Sign, value.ToString("0.##", CultureInfo.InvariantCulture), unit, transcript[start..end], note, null), at);
+        return (new CheckedVital(heard.Sign, value.ToString("0.##", CultureInfo.InvariantCulture), unit, transcript[shown], note, null), at);
     }
 }

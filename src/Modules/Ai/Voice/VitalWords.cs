@@ -59,10 +59,17 @@ internal static class VitalWords
         "അല്ലെങ്കിൽ", "ഇല്ല", "കിട്ടിയില്ല", "ആയിരുന്നു", "മയക്കം",
     ];
 
+    /// <summary>Words of the past. They reach over every sign behind them, until "now".</summary>
+    private static readonly string[] PastList =
+    [
+        "was", "were", "yesterday", "yesterday's", "earlier", "previous", "previously", "before", "last", "morning", "night", "usual", "usually", "normally", "baseline", "home",
+        "ഇന്നലെ", "മുമ്പ്", "മുൻപ്", "നേരത്തെ", "ആയിരുന്നു",
+    ];
+
     /// <summary>Someone else is in the sentence: whose value it is cannot be known, so none is used.</summary>
     private static readonly string[] OtherPersonList =
     [
-        "mother", "mother's", "father", "father's", "husband", "husband's", "wife", "wife's", "son", "son's", "daughter", "daughter's", "baby", "baby's", "fetal", "foetal", "fetus", "relative",
+        "mother", "mother's", "father", "father's", "husband", "husband's", "wife", "wife's", "son", "son's", "daughter", "daughter's", "brother", "brother's", "friend", "friend's", "neighbour", "neighbour's", "baby", "baby's", "fetal", "foetal", "fetus", "relative",
         "relative's", "bystander", "bystander's", "അമ്മയുടെ", "അച്ഛന്റെ", "ഭർത്താവിന്റെ", "ഭാര്യയുടെ", "കുഞ്ഞിന്റെ",
     ];
 
@@ -84,8 +91,9 @@ internal static class VitalWords
     public static readonly string[][] Cues = [.. CueList.Select(Split).OrderByDescending(w => w.Length)];
     public static readonly string[][] Nows = [.. NowList.Select(Split)];
     public static readonly string[][] Fillers = [.. FillerList.Select(Split).OrderByDescending(w => w.Length)];
+    public static readonly HashSet<string> Past = [.. PastList.Select(SpokenNumbers.Same)];
     public static readonly HashSet<string> OtherPerson = [.. OtherPersonList.Select(SpokenNumbers.Same)];
-    public static readonly HashSet<string> Doubt = [.. DoubtList.Select(SpokenNumbers.Same)];
+    public static readonly HashSet<string> Doubt = [.. DoubtList.Concat(PastList).Distinct().Select(SpokenNumbers.Same)];
     public static readonly Dictionary<string, string[]> Units = UnitList
         .SelectMany(u => u.Words.Split('|').Select(w => (Word: SpokenNumbers.Same(w), u.Signs))).ToDictionary(u => u.Word, u => u.Signs, StringComparer.Ordinal);
 
