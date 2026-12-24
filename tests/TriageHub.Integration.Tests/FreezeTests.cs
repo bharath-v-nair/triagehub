@@ -52,6 +52,11 @@ public sealed class FreezeTests(QualityTests.Environment env) : IClassFixture<Qu
     [Fact]
     public async Task No_group_of_fewer_than_five_people_keeps_its_age_band_and_no_file_names_a_patient()
     {
+        // The generated data has no group this small: three people become one.
+        await Sql.ExecuteAsync(env.Session.Database.Superuser, $"""
+            update analytics.research_visit set sex = 'other', age_band = '90+' where person_id in
+              (select person_id from analytics.research_visit where day <= '{LastDay}' group by person_id order by person_id limit 3)
+            """);
         var (id, _) = await FreezeAsync("Privacy");
         var visits = await RowsAsync(id, "visits.csv");
         var groups = visits.Where(v => v["age_band"] != "").GroupBy(v => (v["sex"], v["age_band"])).ToList();
@@ -74,7 +79,11 @@ public sealed class FreezeTests(QualityTests.Environment env) : IClassFixture<Qu
         foreach (var patient in env.Loaded.Select(a => a.Patient).DistinctBy(p => p.Id).Take(300))
         {
             Assert.DoesNotContain(patient.Id.ToString(), text, StringComparison.Ordinal);
-            Assert.DoesNotContain(patient.Name, text, StringComparison.OrdinalIgnoreCase);
+            if (patient.Name is { } name)
+            {
+                Assert.DoesNotContain(name, text, StringComparison.OrdinalIgnoreCase);
+            }
+
             if (patient.Uhid is { } uhid)
             {
                 Assert.DoesNotContain(uhid, text, StringComparison.Ordinal);

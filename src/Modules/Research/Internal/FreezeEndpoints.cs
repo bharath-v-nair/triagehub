@@ -252,7 +252,9 @@ internal static class FreezeEndpoints
             Json(new JsonObject { ["lastDay"] = cutoff.ToString("O"), ["sites"] = "all", ["training"] = false, ["dataRefreshedAt"] = refreshed.ToString("O"), ["smallGroupUnder"] = SmallGroup }),
             Json(new JsonObject
             {
-                ["visits"] = set.Rows.Count, ["people"] = set.People, ["ageBandHidden"] = set.Hidden,
+                ["visits"] = set.Rows.Count,
+                ["people"] = set.People,
+                ["ageBandHidden"] = set.Hidden,
                 ["perSite"] = new JsonObject(set.PerSite.Select(s => KeyValuePair.Create(s.Key, (JsonNode?)s.Value))),
             }),
             set.OpenQueries, new NpgsqlParameter { Value = (object?)replaces ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Uuid }, person, created))
