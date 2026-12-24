@@ -24,6 +24,9 @@ public enum EndpointAccess
 
     /// <summary>A registered device's credential alone, no staff session, its own site scope (sign-in's ED pulse).</summary>
     SiteDevice,
+
+    /// <summary>A short-lived token that a signed-in person made for an AI client, for a fixed list of read tools (ADR 0044 §9).</summary>
+    ToolToken,
 }
 
 /// <summary>Endpoint conventions read by the CSRF, rate-limit and session middleware.</summary>
@@ -65,12 +68,17 @@ public static class Access
     public static TBuilder ReadsOnly<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(Marker.ReadsOnly);
 
+    /// <summary>Only the person's tool token opens it, never a cookie; it is a read (ADR 0044 §9).</summary>
+    public static TBuilder RequireToolToken<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(Marker.ToolToken, Marker.ReadsOnly);
+
     /// <summary>What the rate limits and the request figures call a write.</summary>
     public static bool IsWrite(HttpContext context) =>
         !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) && !Has(context, Marker.ReadsOnly);
 
     public static EndpointAccess Of(Endpoint? endpoint) => endpoint?.Metadata is not { } metadata ? EndpointAccess.None
         : metadata.GetMetadata<Marker>() is null ? EndpointAccess.None
+        : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.ToolToken) ? EndpointAccess.ToolToken
         : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.DeviceOnly) ? EndpointAccess.DeviceOnly
         : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.Anonymous) ? EndpointAccess.Anonymous
         : metadata.GetOrderedMetadata<Marker>().Any(m => m == Marker.SiteDevice) ? EndpointAccess.SiteDevice
@@ -82,6 +90,7 @@ public static class Access
 
     internal sealed class Marker(string name)
     {
+        public static readonly Marker ToolToken = new("tool-token");
         public static readonly Marker ReadsOnly = new("reads-only");
         public static readonly Marker SessionRequired = new("session");
         public static readonly Marker DeviceOnly = new("device");

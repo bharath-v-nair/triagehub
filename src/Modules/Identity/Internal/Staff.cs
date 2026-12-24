@@ -109,6 +109,13 @@ internal sealed class DeviceSession
     /// <summary>When the PIN was last re-entered for a step-up (ADR 0027 §2); one use, cleared when a death decision takes it.</summary>
     public DateTimeOffset? PinConfirmedAt { get; set; }
 
+    /// <summary>The one tool token of this session (ADR 0044 §9), its end and the read tools it opens; a new one replaces it.</summary>
+    public string? ToolTokenHash { get; set; }
+
+    public DateTimeOffset? ToolTokenExpiresAt { get; set; }
+
+    public string[]? ToolNames { get; set; }
+
     /// <summary>Public key (JWK) of the per-shift signing key, used to check offline commands on sync.</summary>
     public string? OfflinePublicKey { get; init; }
 

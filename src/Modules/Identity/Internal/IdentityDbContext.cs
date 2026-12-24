@@ -56,7 +56,9 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
             session.HasIndex(d => d.TokenHash).IsUnique();
             session.HasIndex(d => new { d.DeviceId, d.StaffId }).IsUnique().HasFilter("ended_at is null");
             // Secrets: kept out of the audit log (stored as [identifying]).
+            session.HasIndex(d => d.ToolTokenHash).IsUnique();
             session.Property(d => d.TokenHash).IsIdentifying();
+            session.Property(d => d.ToolTokenHash).IsIdentifying();
             session.Property(d => d.PinHash).IsIdentifying();
             session.Property(d => d.OfflinePublicKey).IsIdentifying();
             session.Property(d => d.CreatedAt).HasDefaultValueSql("now()");
