@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { type Page, expect, test } from '@playwright/test';
-import { type FakeApi, collectConsole, fakeApiFor, outbox, signIn } from './fake-api';
+import { type FakeApi, activeRules, collectConsole, fakeApiFor, outbox, signIn } from './fake-api';
 
 type Case = Record<string, unknown> & {
   id: string;
@@ -13,6 +13,11 @@ type Case = Record<string, unknown> & {
 const CASES = JSON.parse(
   readFileSync(resolve(__dirname, '../../src/Modules/Trial/Internal/Practice/cases.json'), 'utf8'),
 ) as Case[];
+
+/** The names of the items on the form, as the rules in effect give them. */
+const LABELS = new Map(
+  (activeRules()['rules'] as { id: string; label: string }[]).map((r) => [r.id, r.label]),
+);
 
 const shot = (page: Page, name: string) =>
   process.env['SCREENSHOTS']
@@ -58,10 +63,23 @@ async function fill(page: Page, id: string, patch: Record<string, string> = {}):
     'Temperature (°F)': ((Number(i['temperatureC']) * 9) / 5 + 32).toFixed(1),
     ...patch,
   };
+  if (i['pregnancy'] === 'pregnant') {
+    await page
+      .getByRole('radiogroup', { name: 'Pregnant' })
+      .getByRole('radio', { name: 'Yes' })
+      .click();
+    readings['Fetal heart rate (/min)'] = String(i['fetalHeartRate']);
+  }
   await page.getByRole('radio', { name: 'Patent airway' }).click();
   for (const [label, value] of Object.entries(readings))
     await page.getByLabel(label, { exact: true }).fill(value);
   await page.getByRole('radio', { name: 'Alert', exact: true }).click();
+  await page
+    .getByRole('radiogroup', { name: 'GCS (3–15)' })
+    .getByRole('radio', { name: String(i['gcs']), exact: true })
+    .click();
+  for (const item of [...(i['complaints'] as string[]), ...(i['injuries'] as string[])])
+    await page.getByRole('button', { name: LABELS.get(item)!, exact: true }).click();
   await page
     .getByRole('radiogroup', { name: 'Suspected cervical spine injury' })
     .getByRole('radio', { name: 'No', exact: true })
@@ -94,7 +112,6 @@ test.describe('S17 training mode', () => {
     );
     await expect(page.getByText('Not a real patient')).toBeVisible();
     await fill(page, 'chest-pain');
-    await page.getByRole('button', { name: '1. Chest Pain' }).click();
     await expect(page.getByTestId('suggestion')).toContainText('Red');
     await shot(page, 'form');
     answerWith(api, 'chest-pain', {
@@ -123,6 +140,26 @@ test.describe('S17 training mode', () => {
     expect(sent.headers['x-user-activity']).toBe('1');
     expect(logs.join('\n')).not.toMatch(/chest_pain|TypeError|NG0/);
   });
+
+  for (const c of CASES)
+    test(`${c.token} filled in as described sends exactly the answer the server holds`, async ({
+      page,
+    }) => {
+      const api = await training(page, 'Nurse');
+      await page
+        .getByRole('button', { name: new RegExp(c.token) })
+        .first()
+        .click();
+      await fill(page, c.id);
+      answerWith(api, c.id, { passed: true, chosenZone: 'red', expectedZone: 'red' });
+      await save(page);
+      await expect(page.getByRole('heading', { name: 'Correct' })).toBeVisible();
+      const [sent] = api.sent('POST', `/training/practice/${c.id}`);
+      const { temperatureC, ...inputs } = (sent.body as { inputs: Record<string, unknown> }).inputs;
+      const { temperatureC: expected, ...rest } = c.inputs;
+      expect(inputs).toMatchObject(rest);
+      expect(temperatureC).toBeCloseTo(expected as number, 1);
+    });
 
   test('a wrong reading is named, and the same patient can be tried again from an empty form', async ({
     page,
@@ -154,7 +191,6 @@ test.describe('S17 training mode', () => {
     const api = await training(page, 'Nurse');
     await page.getByRole('button', { name: /P2/ }).first().click();
     await fill(page, 'chest-pain');
-    await page.getByRole('button', { name: '1. Chest Pain' }).click();
     api.answers.set('POST /training/practice/chest-pain', () => ({ status: 0 }));
     await save(page);
     await expect(page.getByText('Practice needs the network: try again.')).toBeVisible();
