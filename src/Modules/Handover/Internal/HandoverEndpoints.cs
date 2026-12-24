@@ -32,9 +32,9 @@ internal static class HandoverEndpoints
             return Forbidden();
         }
 
-        if ((areas is null ? CareAreas.Effective([.. session.DeviceCareAreas]) : CareAreas.Parse(areas)) is not { } filter)
+        if (Filter(areas, session) is not { } filter)
         {
-            return Invalid("areas is all, or one or more of triage_desk, red, yellow, green");
+            return InvalidAreas();
         }
 
         var draft = await facts.ReadAsync(author.SiteId, filter, cancel);
@@ -58,6 +58,11 @@ internal static class HandoverEndpoints
         }
 
         var entries = body.Patients ?? [];
+        if (entries.Any(e => e is null))
+        {
+            return Invalid("A patient is empty");
+        }
+
         if (entries.Select(e => e.ArrivalId).Distinct().Count() != entries.Count)
         {
             return Invalid("A patient is in the list twice");
@@ -86,18 +91,23 @@ internal static class HandoverEndpoints
 
         var approver = (await staff.DisplayNamesAsync(author.SiteId, [author.StaffId], cancel)).GetValueOrDefault(author.StaffId, "");
         var id = await store.SaveAsync(author, approver, areas, preparedAt, draft, body, cancel);
-        return TypedResults.Created($"/api/v1/handover/latest", new { id });
+        return TypedResults.Created("/api/v1/handover/latest", new { id });
     }
 
-    /// <summary>The last approved sheet, with the names as they are now.</summary>
-    private static async Task<IResult> LatestAsync(HttpContext http, ICommandAuthor authors, HandoverStore store, IArrivals arrivals, AuditWriter audit, CancellationToken cancel)
+    /// <summary>The last approved sheet that covers the areas, with the names as they are now. For all areas: the last one of any area.</summary>
+    private static async Task<IResult> LatestAsync(string? areas, HttpContext http, ICommandAuthor authors, RequestSession session, HandoverStore store, IArrivals arrivals, AuditWriter audit, CancellationToken cancel)
     {
         if (Author(http, authors) is not { } author)
         {
             return Forbidden();
         }
 
-        if (await store.LatestAsync(author.SiteId, cancel) is not { } sheet)
+        if (Filter(areas, session) is not { } filter)
+        {
+            return InvalidAreas();
+        }
+
+        if (await store.LatestAsync(author.SiteId, filter, cancel) is not { } sheet)
         {
             return Problems.Result(StatusCodes.Status404NotFound, "not_found", "No handover has been approved yet");
         }
@@ -117,6 +127,11 @@ internal static class HandoverEndpoints
 
     private static CommandAuthor? Author(HttpContext http, ICommandAuthor authors) =>
         authors.Resolve(http) is { } author && author.InRole("Nurse", "Doctor") ? author : null;
+
+    /// <summary>The areas as asked, else the device's own; null when one is not an area.</summary>
+    private static string[]? Filter(string? areas, RequestSession session) => areas is null ? CareAreas.Effective([.. session.DeviceCareAreas]) : CareAreas.Parse(areas);
+
+    private static IResult InvalidAreas() => Invalid("areas is all, or one or more of triage_desk, red, yellow, green");
 
     private static IResult Forbidden() => Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Nurses and doctors only");
 

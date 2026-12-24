@@ -217,7 +217,16 @@ internal static class Checklist
         {
             patients = patients.OrderBy(p => p.ArrivalId).Select(p => new
             {
-                p.ArrivalId, p.Token, p.DisplayName, p.AgeYears, p.Sex, p.Zone, p.Facts, p.Missing, toDo = p.ToDo.Where(t => t.Kind != "near_24h").Select(t => new { t.Kind, t.At }), items = p.Carried.Select(c => c.Id),
+                p.ArrivalId,
+                p.Token,
+                p.DisplayName,
+                p.AgeYears,
+                p.Sex,
+                p.Zone,
+                p.Facts,
+                p.Missing,
+                toDo = p.ToDo.Where(t => t.Kind != "near_24h").Select(t => new { t.Kind, t.At }),
+                items = p.Carried.Select(c => c.Id),
             }),
             left = left.Select(c => c.Id).Order(),
         });

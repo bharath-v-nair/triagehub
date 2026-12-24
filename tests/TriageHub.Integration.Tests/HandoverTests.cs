@@ -128,7 +128,7 @@ public sealed class HandoverTests(SessionEnvironment env) : IClassFixture<Sessio
         var nurse = await SignedInAsync("Nurse", SessionEnvironment.Site1, "tablet");
         var arrival = await TriagedAsync(desk, nurse, "green");
         var draft = await DraftAsync(nurse);
-        env.Clock.Advance(TimeSpan.FromMinutes(1));
+        env.Clock.Now += TimeSpan.FromMinutes(1);
         Assert.Equal(draft.GetProperty("fingerprint").GetString(), (await DraftAsync(nurse)).GetProperty("fingerprint").GetString());
 
         Assert.Equal(HttpStatusCode.Created, (await TriageTests.PostAsync(nurse, $"/api/v1/arrivals/{arrival}/triages", TriageTests.Triage(env.Clock.Now, "red", "red"))).StatusCode);
@@ -177,6 +177,13 @@ public sealed class HandoverTests(SessionEnvironment env) : IClassFixture<Sessio
         Assert.Equal(HttpStatusCode.Conflict, (await ApproveAsync(other, draft)).StatusCode);
 
         Assert.Equal(HttpStatusCode.Created, (await ApproveAsync(nurse, draft)).StatusCode);
+        // A later sheet of another area does not hide this one from the nurse of the yellow area.
+        env.Clock.Now += TimeSpan.FromSeconds(1);
+        var green = await DraftAsync(nurse, "green");
+        Assert.Equal(HttpStatusCode.Created, (await ApproveAsync(nurse, green, areas: "green")).StatusCode);
+        Assert.Equal("all", (await Browser.JsonAsync(await nurse.GetAsync("/api/v1/handover/latest?areas=yellow", activity: true))).GetProperty("areas")[0].GetString());
+        Assert.Equal("green", (await Browser.JsonAsync(await nurse.GetAsync("/api/v1/handover/latest?areas=green", activity: true))).GetProperty("areas")[0].GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await nurse.GetAsync("/api/v1/handover/latest?areas=blue", activity: true)).StatusCode);
         await Assert.ThrowsAsync<Npgsql.PostgresException>(() => Sql.ExecuteAsync(env.Database.Superuser, "update handover.sheet set approver_name = 'x'"));
     }
 }

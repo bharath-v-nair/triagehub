@@ -35,7 +35,16 @@ internal sealed class HandoverStore(RequestTransaction transaction, AuditWriter 
         {
             patients = draft.Patients.Select(p => new
             {
-                p.ArrivalId, p.Token, p.AgeYears, p.Sex, p.Zone, p.ArrivedAt, p.Facts, p.Missing, p.ToDo, p.Carried,
+                p.ArrivalId,
+                p.Token,
+                p.AgeYears,
+                p.Sex,
+                p.Zone,
+                p.ArrivedAt,
+                p.Facts,
+                p.Missing,
+                p.ToDo,
+                p.Carried,
                 note = Trimmed(entries.GetValueOrDefault(p.ArrivalId)?.Note),
                 newItems = Items(entries.GetValueOrDefault(p.ArrivalId)),
                 closedItems = entries.GetValueOrDefault(p.ArrivalId)?.ClosedItems ?? [],
@@ -75,10 +84,10 @@ internal sealed class HandoverStore(RequestTransaction transaction, AuditWriter 
         return id;
     }
 
-    public async Task<SheetRow?> LatestAsync(Guid siteId, CancellationToken cancel)
+    public async Task<SheetRow?> LatestAsync(Guid siteId, string[] areas, CancellationToken cancel)
     {
         await using var command = transaction.CreateCommand(
-            "select id, areas, approved_at, approver_name, content::text from handover.sheet where site_id = $1 order by approved_at desc, id desc limit 1", siteId);
+            "select id, areas, approved_at, approver_name, content::text from handover.sheet where site_id = $1 and ('all' = any($2) or 'all' = any(areas) or areas @> $2) order by approved_at desc, id desc limit 1", siteId, areas);
         await using var reader = await command.ExecuteReaderAsync(cancel);
         return await reader.ReadAsync(cancel)
             ? new SheetRow(reader.GetGuid(0), reader.GetFieldValue<string[]>(1), reader.GetFieldValue<DateTimeOffset>(2), reader.GetString(3), reader.GetString(4))
