@@ -25,11 +25,11 @@ The bias in the first set is inside the limit, but it is more than twice its sta
 | Trials with the planted effect | Main model: bias | Main model: coverage | Check S1: bias | Check S1: coverage |
 |---|---|---|---|---|
 | Seeds 1 to 200 | −0.0061 (0.0026) | 95.0% | 0.0011 (0.0027) | 95.0% |
-| Seeds 1001 to 1400 | −0.0091 (0.0017) | 96.8% | @FB@ (@FE@) | @FC@% |
+| Seeds 1001 to 1400 | −0.0091 (0.0017) | 96.8% | −0.0019 (0.0018) | 96.8% |
 
 The number in brackets is the standard error. The bias is real, and it makes the effect look about 1% stronger than it is (a ratio of 0.454 in place of 0.458). It stays inside the limit of 0.01.
 
-**Cause.** The main model treats the hospitals as a random draw, so a part of its answer comes from comparing one hospital with another. That is fair when the order of switching is drawn at random. The demo hospitals always switch in the same order, S01 to S07, and each has a fixed speed of its own. The same small error therefore comes back in every trial and does not average out. Check S1 gives each hospital its own fixed level, so it only compares a hospital with itself, and it does not have this bias.
+**Cause.** The main model treats the hospitals as a random draw, so a part of its answer comes from comparing one hospital with another. That is fair when the order of switching is drawn at random. The demo hospitals always switch in the same order, S01 to S07, and each has a fixed speed of its own. The same small error therefore comes back in every trial and does not average out. This can be calculated without any trial: with the seven planted hospital speeds and the spreads measured on the freeze, the order S01 to S07 gives a bias of −0.0097. Over all 5,040 possible orders it is between −0.028 and 0.028, and exactly 0 on average (`test_the_small_bias_comes_from_the_fixed_order_of_the_hospitals`). Check S1 gives each hospital its own fixed level, so it only compares a hospital with itself, and it does not have this bias.
 
 **What this means for the result.** The main model stays the main model: it was chosen before any result was read. The S1 figure is shown beside it, and here it is the safer of the two:
 
