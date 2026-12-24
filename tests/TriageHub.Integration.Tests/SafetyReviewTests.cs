@@ -232,17 +232,24 @@ public sealed class SafetyReviewTests(SessionEnvironment env) : IClassFixture<Se
         if (await CountAsync("registration.arrival") == 0)
         {
             await Outputs.LoadAsync(Parameters.Load(), "study", Outputs.DefaultSeed, Now, env.Database.System, poolSize: 2);
-            // The generator lowers no Red and sends no Green patient to intensive care, so one visit is planted for each of these signs.
+            // The generator lowers no Red, sends no Green patient to intensive care and lets nobody leave unseen, so one visit is planted for each of these signs.
             await Sql.ExecuteAsync(env.Database.Superuser, $"""
                 create table public.planted as
                   select a.id, row_number() over (order by a.id) as n from registration.arrival a join triage.triage t on t.arrival_id = a.id join triage.disposition d on d.arrival_id = a.id
                    where a.arrived_at between '2026-10-01' and '2026-10-20' and not a.is_training and t.confirmed_zone = 'green' and t.suggested_zone = 'green' and d.kind = 'discharged'
                      and (select count(*) from triage.triage o where o.arrival_id = a.id) = 1 order by a.id limit 4;
+                insert into public.planted
+                  select a.id, 5 from registration.arrival a join triage.triage t on t.arrival_id = a.id join triage.disposition d on d.arrival_id = a.id
+                   where a.arrived_at between '2026-10-01' and '2026-10-20' and not a.is_training and t.confirmed_zone = 'yellow' and t.suggested_zone = 'yellow' and d.kind = 'discharged'
+                     and (select count(*) from triage.triage o where o.arrival_id = a.id) = 1 order by a.id limit 1;
                 set session_replication_role = replica;
                 update triage.disposition set kind = 'admitted_icu' where arrival_id = (select id from public.planted where n = 1);
                 update triage.disposition set kind = 'died_in_ed' where arrival_id = (select id from public.planted where n = 2);
                 update triage.triage set suggested_zone = 'red', server_zone = 'red', override_reason_code = 'remeasured_normal' where arrival_id = (select id from public.planted where n = 3);
                 update triage.triage set suggested_zone = 'yellow', server_zone = 'yellow', override_reason_code = null, override_reason = null where arrival_id = (select id from public.planted where n = 4);
+                delete from triage.ed_exit where arrival_id = (select id from public.planted where n = 5);
+                update triage.arrival_state set first_doctor_at = null where arrival_id = (select id from public.planted where n = 5);
+                update triage.disposition set kind = 'absconded' where arrival_id = (select id from public.planted where n = 5);
                 reset session_replication_role;
                 """);
             Assert.True(await FindAsync() > 0);
