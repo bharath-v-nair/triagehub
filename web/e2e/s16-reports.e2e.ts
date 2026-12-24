@@ -113,6 +113,15 @@ test.describe('S16 reports', () => {
     await expect(page.getByRole('button', { name: 'Print or save as PDF' })).toBeHidden();
     await expect(page.getByRole('article')).toBeVisible();
     await expect(page.getByRole('article')).toHaveCSS('color', 'rgb(0, 0, 0)');
+    // Without this the browser leaves the bars and the zone colours off the paper.
+    await expect(page.getByRole('article').locator('.month i').first()).toHaveCSS(
+      'print-color-adjust',
+      'exact',
+    );
+    await expect(page.getByRole('article').locator('th-zone-chip span').first()).toHaveCSS(
+      'print-color-adjust',
+      'exact',
+    );
     // The whole report is on paper, not only the part that was on screen.
     const cut = await page.getByRole('article').evaluate((el) => {
       const reader = el.parentElement!;

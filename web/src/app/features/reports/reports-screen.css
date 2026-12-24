@@ -346,7 +346,39 @@ article footer {
   .days li {
     break-inside: avoid;
   }
-  .track i {
+  /* Browsers drop backgrounds on paper, and the bars and zone chips are backgrounds. */
+  article {
     print-color-adjust: exact;
+  }
+  h3 {
+    break-after: avoid;
+  }
+  .month {
+    break-inside: avoid;
+  }
+  /* A month on one sheet: outcomes in two columns, the parts of a share on its line. */
+  th,
+  td {
+    padding-block: 4px;
+  }
+  td small {
+    display: inline;
+  }
+  .two table,
+  .two tbody {
+    display: block;
+  }
+  .two tbody {
+    columns: 2;
+    column-gap: 36px;
+  }
+  .two tr {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .two th,
+  .two td {
+    border: 0;
   }
 }
