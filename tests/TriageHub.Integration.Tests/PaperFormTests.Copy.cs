@@ -25,15 +25,15 @@ public sealed partial class PaperFormTests
         var rate = suggested == "incomplete" ? (int?)null : 16;
         var arrived = env.Clock.Now;
 
-        var registered = await desk.SendAsync(HttpMethod.Post, "/api/v1/arrivals", RegistrationTests.Register(), activity: true);
+        // A man: the paper has no box for "not pregnant", so a calm form of a woman of 42 is incomplete by the rules.
+        var registered = await desk.SendAsync(HttpMethod.Post, "/api/v1/arrivals", RegistrationTests.Register(newPatient: new { name = "Test Same Row", sex = "male", ageEstimateYears = 42, phone = "00000 91234", address = "Synthetic Lane" }), activity: true);
         var visit = (await Browser.JsonAsync(registered)).GetProperty("arrivalId").GetGuid();
         env.Clock.Now += TimeSpan.FromMinutes(2);
         var examined = env.Clock.Now;
         var triaged = await TriageTests.PostAsync(await StaffAsync("Nurse", site), $"/api/v1/arrivals/{visit}/triages", TriageTests.Triage(examined, suggested, confirmed, TriageTests.Inputs(i =>
         {
             i["ageMonths"] = 42 * 12;
-            i["sex"] = "female";
-            i["pregnancy"] = "not_pregnant";
+            i["sex"] = "male";
             i["respiratoryRate"] = rate;
             i["complaints"] = new JsonArray([.. ticks.Select(t => JsonValue.Create(t))]);
         })));
@@ -52,7 +52,7 @@ public sealed partial class PaperFormTests
             ["arrivedAt"] = arrived,
             ["examinedAt"] = examined,
             ["ageMonths"] = (42 * 12) + 11, // 42 years and 11 months is still 42 years
-            ["sex"] = "female",
+            ["sex"] = "male",
             ["modeOfArrival"] = "walk_in",
             ["respiratoryRate"] = rate,
             ["spo2"] = 98,
@@ -91,7 +91,8 @@ public sealed partial class PaperFormTests
         await AddAsync(desk, "2", new JsonObject { ["day"] = "2026-08-03", ["disposition"] = "brought_dead", ["nameBlank"] = true });
         Assert.Equal("2", await CopyAsync(site, "count(*)"));
 
-        await SwitchAsync(site, "2026-09-10", "approved");
+        await SwitchAsync(site, "2026-09-10", "pending");
+        await ApproveAsync(site);
         Assert.Equal("1", await CopyAsync(site, "count(*)"));
         Assert.Equal("0|true|true|unknown", await CopyAsync(site, "min(concat_ws('|', triage_count, brought_dead, unknown_patient, case when coalesce(received_at, triaged_at, arrived_at) is null and suggested_zone is null then 'unknown' end))"));
     }
@@ -128,7 +129,8 @@ public sealed partial class PaperFormTests
         foreach (var (check, wrong, value) in new[] { ("arrival_time_missing", "2025-08-03T09:50:00+05:30", "2026-08-03T09:50:00+05:30"), ("triage_time_missing", "2026-08-05T00:00:00+05:30", "2026-08-03T10:05:00+05:30") })
         {
             var finding = Assert.Single(await FindingsAsync(analyst, check, site));
-            Assert.Equal(("2026-08-03", JsonValueKind.Null), (finding.GetProperty("day").GetString(), finding.GetProperty("arrivedAt").ValueKind));
+            var known = check == "triage_time_missing" ? JsonValueKind.String : JsonValueKind.Null; // the arrival was answered first
+            Assert.Equal(("2026-08-03", known), (finding.GetProperty("day").GetString(), finding.GetProperty("arrivedAt").ValueKind));
             var query = (await Browser.JsonAsync(await AskAsync(analyst, record, check))).GetProperty("id").GetGuid();
             var asked = (await Browser.JsonAsync(await desk.GetAsync(SiteQueries))).GetProperty("queries").EnumerateArray().Single(q => q.GetProperty("query").GetProperty("id").GetGuid() == query);
             Assert.Equal(("B-7", "2026-08-03", JsonValueKind.Null),
@@ -179,6 +181,10 @@ public sealed partial class PaperFormTests
             Assert.Empty(await FindingsAsync(analyst, check, site));
         }
     }
+
+    private Task ApproveAsync(Guid site) => Sql.ExecuteAsync(env.Database.Superuser, $"""
+        update trial.schedule_change set status = 'approved', decided_by = '{Guid.CreateVersion7()}', decided_by_name = 'Test PI', decided_at = now() where site_id = '{site}'
+        """);
 
     /// <summary>A value of the site's rows after a new refresh.</summary>
     private async Task<string> CopyAsync(Guid site, string columns)

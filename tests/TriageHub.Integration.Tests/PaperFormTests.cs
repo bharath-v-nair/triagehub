@@ -78,9 +78,7 @@ public sealed partial class PaperFormTests(SessionEnvironment env) : IClassFixtu
         var (site, desk) = await SiteWithDeskAsync();
         await SwitchAsync(site, "2026-09-10", "pending");
         await AddAsync(desk, "1", new JsonObject { ["day"] = "2026-09-20" });
-        await Sql.ExecuteAsync(env.Database.Superuser, $"""
-            update trial.schedule_change set status = 'approved', decided_by = '{Guid.CreateVersion7()}', decided_by_name = 'Test PI', decided_at = now() where site_id = '{site}'
-            """);
+        await ApproveAsync(site);
         Assert.Equal("not_paper_period", await Browser.CodeAsync(await PostAsync(desk, "2", new JsonObject { ["day"] = "2026-09-10" })));
         await AddAsync(desk, "3", new JsonObject { ["day"] = "2026-09-09" });
         var period = (await Browser.JsonAsync(await desk.GetAsync(Forms))).GetProperty("period");
