@@ -12,6 +12,8 @@ namespace TriageHub.Modules.Research.Internal.Migrations
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
+            -- A refresh in progress holds the table: a long one fails the deploy, and readers do not queue behind the wait.
+            set local lock_timeout = '10s';
             alter table analytics.research_visit
               add column retriage_due integer,
               add column retriage_on_time integer,

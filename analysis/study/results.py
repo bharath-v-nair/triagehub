@@ -97,12 +97,16 @@ def _share(code: str, title: str, base: pd.DataFrame) -> dict:
 
 def _retriage(data: pd.DataFrame) -> dict:
     """§4: one row for each re-triage that came due. A visit with an unknown due time is left out."""
-    code, title = "retriage_on_time", "Re-triage on time"
+    code, title = "retriage_on_time", "Re-triage on time (of re-triages due)"
     known = data[data["retriage_due"].notna()]
     due = known.loc[known.index.repeat(known["retriage_due"].astype(int))]
-    if due.empty:
-        return {"code": code, "title": title, "notAvailable": "The data freeze holds no re-triage that came due."}
-    return _share(code, title, due.assign(**{code: due.groupby(level=0).cumcount() < due[code]}))
+    due = due.assign(**{code: due.groupby(level=0).cumcount() < due[code]})
+    if any(rows.empty for _, rows in _groups(due)):
+        return {"code": code, "title": title, "notAvailable": "In one group no re-triage came due."}
+    # One patient can have many re-triages, so the small-count rule looks at the patients behind the counts.
+    if any(hidden(rows.loc[rows[code] == done, "person_id"].nunique()) is None for _, rows in _groups(due) for done in (True, False)):
+        return {"code": code, "title": title, "notAvailable": "Fewer than 5 patients stand behind one of the counts."}
+    return _share(code, title, due)
 
 
 def _sensitivity(data: pd.DataFrame, timed: pd.DataFrame) -> list[dict]:

@@ -57,6 +57,17 @@ internal sealed class ReportingCopy(IServiceScopeFactory scopes, TimeProvider ti
     // triage was made by then. One triage without a stored due time leaves both counts of the visit empty: unknown, not zero.
     private const string Rows = """
         insert into analytics.research_visit
+               (research_id, person_id, site_id, day, week_start, arrived_at,
+                period_index, site_mode, mode_of_arrival, sex,
+                age_band,
+                brought_dead, unknown_patient, phone_reason_missing,
+                triaged_at, received_at,
+                respiratory_rate, spo2, heart_rate,
+                systolic_bp, temperature_c,
+                temperature_not_measured,
+                suggested_zone, zone,
+                override_reason_missing,
+                triage_count, first_doctor_at, disposition, disposition_at, retriage_due, retriage_on_time)
         select v.research_id, person.research_id, a.site_id, a.token_day, date_trunc('week', a.token_day)::date, a.arrived_at,
                p.period_index, p.planned_mode, a.mode_of_arrival, pt.sex,
                case when g.age is null then null when g.age >= 90 then '90+' else (g.age / 5 * 5) || '-' || (g.age / 5 * 5 + 4) end,

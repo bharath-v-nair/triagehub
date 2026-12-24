@@ -254,14 +254,14 @@ def build(results: dict, method: dict) -> str:
 <li><b>1.1</b> says which tables hide small counts. No analysis changed.</li>
 <li><b>1.2</b> states the degrees of freedom of check S7, and one hidden count now also hides a second one. The program fits the same main model in a safer way, because the general routine could stop at a wrong answer in small groups.</li>
 <li><b>1.3</b> adds a second set of 400 generated trials and the score of check S1, to explain a small error seen in the first set. The simulations of carry-over and power are analysed as check S1. No analysis of the data freeze changed.</li>
-<li><b>1.4</b> adds the analysis of re-triage on time, after the first results were seen. The outcome was named from the start, but the data freeze did not hold the due times. Its exact definition was written with this version. A new freeze of the same generated visits holds the due times.</li>
+<li><b>1.4</b> adds the analysis of re-triage on time, after the first results were seen. The outcome was named from the start, but the data freeze did not hold the due times. Its exact definition was written with this version. A new freeze of the same generated visits, with their re-triages added, holds the due times. The size of this effect in the demo data was already public.</li>
 </ul>
 </section>
 
 <section>
 <h2>2. Results</h2>
 <h3>Which visits count</h3>
-<p>{n(main['visits'])} of {n(freeze['visits'])} visits are in the main result. {n(flow['study']['total'])} are in the study set, the base for patients who left without being seen. The other outcomes use the visits with a triage.</p>
+<p>{n(main['visits'])} of {n(freeze['visits'])} visits are in the main result. {n(flow['study']['total'])} are in the study set, the base for patients who left without being seen. Re-triage on time uses the re-triages that came due. The other outcomes use the visits with a triage.</p>
 {flow_table}
 <h3>Main result</h3>
 <p>{headline(main)} {spread([r for _, r in checks])}</p>

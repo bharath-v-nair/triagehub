@@ -26,7 +26,7 @@
 ## 3. `analytics.research_visit`
 `research_id, person_id, site_id, day, week_start, arrived_at, period_index, site_mode, mode_of_arrival, sex, age_band, brought_dead, unknown_patient, phone_reason_missing, triaged_at, received_at, respiratory_rate, spo2, heart_rate, systolic_bp, temperature_c, temperature_not_measured, suggested_zone, zone, override_reason_missing, triage_count, first_doctor_at, disposition, disposition_at, retriage_due, retriage_on_time`.
 
-`retriage_due` counts the re-triages whose due time came while the patient was in the department, up to the refresh; `retriage_on_time` counts those done by then. The due time is the one stored with each triage (`triage.retriage_due_at`). If one triage of a visit has none (saved before 24 Dec 2026), both counts are empty: unknown, never zero.
+`retriage_due` counts the re-triages whose due time came while the patient was in the department, up to the refresh; `retriage_on_time` counts those done by then. The due time is the one stored with each triage (`triage.retriage_due_at`). If one triage of a visit has none (saved before 24 Dec 2026), or the site corrected the time of the first triage, both counts are empty: unknown, never zero.
 
 The triage columns are those of the **first** triage by clinical time, because the trial measures arrival to first triage. `seq` counts in order of receipt, so an offline tablet's first triage can have a higher `seq` than a re-triage. The S8 overview still uses `seq` = 1; the two differ only for such a visit. Training arrivals are left out. A vital that is not a number in the source is null.
 
