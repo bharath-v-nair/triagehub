@@ -188,7 +188,7 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
     expect(rail(roles, roles.includes('Admin'))).toEqual(labels),
   );
   it('the admin of one site has no Setup', () =>
-    expect(rail(['Admin'])).toEqual(['Live ops', 'Overview', 'Pilot data']));
+    expect(rail(['Admin'])).toEqual(['Live ops', 'Overview', 'Timeline', 'Pilot data']));
 });
 
 describe('device line', () => {
