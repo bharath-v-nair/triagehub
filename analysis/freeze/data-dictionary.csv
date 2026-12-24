@@ -25,6 +25,8 @@ suggested_zone,code,"red, yellow, green, incomplete",Zone the rules gave at firs
 zone,code,"red, yellow, green",Zone the nurse or doctor confirmed at first triage
 override_reason_missing,yes or no,"1 = yes, 0 = no",The zone was lowered and no reason was given
 triage_count,number,count,"Triages of this visit, the first one included. 0 = not triaged"
+retriage_due,number,count,"Re-triages whose due time came while the patient was in the department. Empty when a due time was not stored, or the site corrected the time of the first triage"
+retriage_on_time,number,count,"Of those, the ones done by the due time"
 first_doctor_at,date and time,"YYYY-MM-DDThh:mm:ss+05:30, Indian time",First contact with a doctor. Empty when not yet at the refresh
 disposition,code,"admitted_ward, admitted_icu, discharged, referred_higher_centre, lama_dama, absconded, died_in_ed, brought_dead, sent_to_op_fast_track",How the visit ended. Empty when not yet at the refresh. lama_dama: left against medical advice
 disposition_at,date and time,"YYYY-MM-DDThh:mm:ss+05:30, Indian time",When the visit ended. Empty when not yet at the refresh
