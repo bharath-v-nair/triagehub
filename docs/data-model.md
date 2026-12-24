@@ -116,11 +116,12 @@ Schema `research`, owned by the Research module (`ResearchDbContext`, migration 
 | `analytics.research_visit` **[site]** | one de-identified row per arrival, all sites | rebuilt nightly and on demand by the system role; read only by `triagehub_analyst` under the all-sites scope; no grant for the app role |
 | `research.pseudonym` | source_id (PK), kind (visit, person), research_id (random, unique) | the linkage key: system role only; never updated or deleted |
 | `research.refresh_run` | id, reason (nightly, manual), requested_by, started_at, finished_at, row_count | append-only |
+| `research.data_query` **[site]** | research_id, triage_id, check_code, field, old_value, question, status (open, answered, closed), answer, new_value, who and when for each step | one unfinished query per record and check; the site answers under its own scope; the system role raises, returns and closes for the analyst; never deleted |
 
 ## Later phases (entity level)
 | Phase | Entities |
 |---|---|
-| 2 Trial & research | `data_query` (record, raised_by, status, answer); `data_freeze` (id, cutoff, criteria, schema/dictionary/SAP versions, row counts, manifest with SHA-256 per file, query status, locked_by, previous_freeze_id, unlock reason); `export_log`; `data_dictionary_field`; `report_run` (kind, period, file, sent_to); `training_case`; `site_readiness_item`; `safety_review_item` (override / under-triage / delay flags); reporting copy: built, see research above |
+| 2 Trial & research | `data_freeze` (id, cutoff, criteria, schema/dictionary/SAP versions, row counts, manifest with SHA-256 per file, query status, locked_by, previous_freeze_id, unlock reason); `export_log`; `data_dictionary_field`; `report_run` (kind, period, file, sent_to); `training_case`; `site_readiness_item`; `safety_review_item` (override / under-triage / delay flags); reporting copy and data queries: built, see research above |
 | 3 Resilience | conflict resolution screen on the Phase 1 `sync_conflict` table; `backup_run`; `incident` |
 | 4 AI | (`ai.call`, `ai.suggestion_review`, `ai.feature_switch` built in AI0, above); `eval_run`, `eval_case`; `kb_document`, `kb_chunk` (embeddings, pgvector) for the help assistant; `voice_intake` (audio ref, transcript, WER sample flag) |
 | 5 Story | none (content only) |
