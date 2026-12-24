@@ -3,6 +3,10 @@
     <ProjectReference Include="../../BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The study results (S21): what analysis/ made from its data freeze, shown as it is. -->
+    <EmbeddedResource Include="../../../analysis/results/results.json;../../../analysis/results/method.json;../../../analysis/results/report.html" LogicalName="results/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="TriageHub.Integration.Tests" />
   </ItemGroup>
 </Project>

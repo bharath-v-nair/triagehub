@@ -66,7 +66,7 @@ expect_pilot_data "false unavailable"
 
 echo "== Restart with the analyst password: the same commit skips migrations and seed, the live feed backfills without doubling"
 docker rm -f th-hosted-test-app > /dev/null
-run -e TRIAGEHUB_ANALYST_PASSWORD=analyst-test-only
+run -e TRIAGEHUB_ANALYST_PASSWORD=analyst-test-only -e STUDY_DATA_DELAY=100000
 if ! deploy/hosted/smoke.sh http://localhost:10080; then docker logs --tail 80 th-hosted-test-app; exit 1; fi
 # Logs captured first: grep -q stops reading early, and under pipefail the SIGPIPE to docker logs would fail the check.
 logs="$(docker logs th-hosted-test-app 2>&1)"
@@ -77,4 +77,23 @@ dupes="$(docker exec th-hosted-test-db psql -qtA -U postgres -d demo -c "select 
 [[ "$dupes" == "0" ]] || { echo "FAIL: arrivals and their registration events differ by $dupes after restart" >&2; exit 1; }
 tokens="$(docker exec th-hosted-test-db psql -qtA -U postgres -d demo -c "select max(last_no) - (select count(*) from registration.arrival a where a.site_id = c.site_id and a.token_day = c.day) from registration.token_counter c group by site_id, day order by 1 desc limit 1")"
 [[ "$tokens" == "0" ]] || { echo "FAIL: token counters ran ahead of arrivals by $tokens" >&2; exit 1; }
+
+echo "== Restart: the study data loads once, and the site stays up when the load ends"
+load_study() {
+  docker rm -f th-hosted-test-app > /dev/null
+  run -e TRIAGEHUB_ANALYST_PASSWORD=analyst-test-only -e STUDY_DATA_DELAY=0
+}
+study_rows() { docker exec th-hosted-test-db psql -qtA -U postgres -d demo -c "select count(*) from registration.arrival where token_day < current_date - 7"; }
+load_study
+for _ in $(seq 1 90); do docker logs th-hosted-test-app 2>&1 | grep "^Study data" > /dev/null && break; sleep 2; done
+logs="$(docker logs th-hosted-test-app 2>&1)"
+grep -q "^Study data loaded" <<<"$logs" || { echo "FAIL: study data not loaded" >&2; tail -n 20 <<<"$logs" >&2; exit 1; }
+if ! deploy/hosted/smoke.sh http://localhost:10080; then docker logs --tail 80 th-hosted-test-app; exit 1; fi
+rows="$(study_rows)"
+[[ "$rows" -gt 5000 ]] || { echo "FAIL: only $rows study arrivals" >&2; exit 1; }
+load_study
+if ! deploy/hosted/smoke.sh http://localhost:10080; then docker logs --tail 80 th-hosted-test-app; exit 1; fi
+logs="$(docker logs th-hosted-test-app 2>&1)"
+! grep -q "^Loaded " <<<"$logs" && [[ "$(study_rows)" == "$rows" ]] || { echo "FAIL: the study data was loaded again" >&2; exit 1; }
+echo "ok  study data: $rows arrivals, loaded once"
 echo "Cold-start test passed"

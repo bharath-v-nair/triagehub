@@ -4118,6 +4118,15 @@ export interface paths {
                     };
                 };
                 403: components["responses"]["Problem"];
+                /** @description Open demo only: refreshed less than 10 minutes ago */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
                 503: components["responses"]["Problem"];
             };
         };
@@ -4468,10 +4477,466 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/research/freezes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data freezes, newest first, with their files (ADR 0033)
+         * @description Data analyst or biostatistician.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The freezes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FreezeList"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /**
+         * Lock the study data up to a day as a set of files (ADR 0033)
+         * @description Data analyst or biostatistician. The day must be over when the copy was refreshed. A freeze never changes; a mistake is fixed by a new freeze with `replaces`. 409 `copy_refreshing` while a refresh of the copy is running, 409 `label_used` when a freeze has this label, 409 `demo_limit` on the open demo, which keeps five freezes under fixed names.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewFreeze"];
+                };
+            };
+            responses: {
+                /** @description The freeze is locked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                        };
+                    };
+                };
+                /** @description Still running after 20 s; the list shows the freeze when it is locked */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/freezes/{id}/files/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download one file of a freeze (ADR 0033)
+         * @description Data analyst or biostatistician. The file is checked against its SHA-256 first, and the download is logged. 500 `file_changed` when it does not match.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file as frozen */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": string;
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                /** @description Open demo only: 60 files were given out in the last hour */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                500: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who downloaded which file, newest first (ADR 0033)
+         * @description Data analyst or biostatistician. The last 500.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The download log */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DownloadLog"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The study results (S21), as the analysis made them
+         * @description Principal investigator, data analyst or biostatistician. The two result files of `analysis/`, unchanged, on demo data; `method` has more fields than this schema lists. `freeze` is the freeze of this system with the same visits (by SHA-256), or null.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The results and the check of the method */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudyResults"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/results/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the study report (S21)
+         * @description The same roles as the results. One HTML page that prints as A4, made by `analysis/` from the same result files, on demo data.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report, as an attachment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/html": string;
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        StudyResults: {
+            results: {
+                label: string;
+                /** @description Version of the analysis plan */
+                plan: string;
+                freeze: {
+                    number: number;
+                    label: string;
+                    /** Format: date */
+                    lastDay: string;
+                    /** Format: date-time */
+                    createdAt: string;
+                    visits: number;
+                    visitsSha256: string;
+                };
+                flow: {
+                    code: string;
+                    title: string;
+                    total: number;
+                    control: number;
+                    triagehub: number;
+                }[];
+                main: {
+                    /** @description Door-to-triage time, TriageHub divided by control */
+                    ratio: number;
+                    low: number;
+                    high: number;
+                    p: number;
+                    df: number;
+                    visits: number;
+                    controlMinutes: number;
+                    triagehubMinutes: number;
+                    siteSd: number;
+                    cellSd: number;
+                    residualSd: number;
+                };
+                cells: {
+                    site: string;
+                    period: number;
+                    /** @enum {string} */
+                    mode: "control" | "triagehub";
+                    visits: number;
+                    medianMinutes: number;
+                }[];
+                secondary: components["schemas"]["SecondaryOutcome"][];
+                sensitivity: components["schemas"]["SensitivityCheck"][];
+                subgroups: {
+                    group: string;
+                    level: string;
+                    /** @description Null for 1 to 4 people */
+                    control: number | null;
+                    triagehub: number | null;
+                    ratio: number;
+                    low: number;
+                    high: number;
+                    p: number;
+                    df: number;
+                }[];
+                characteristics: {
+                    group: string;
+                    level: string;
+                    control: number | null;
+                    triagehub: number | null;
+                }[];
+                endings: {
+                    level: string;
+                    control: number | null;
+                    triagehub: number | null;
+                }[];
+                quality: {
+                    faults: {
+                        title: string;
+                        control: components["schemas"]["FaultCount"];
+                        triagehub: components["schemas"]["FaultCount"];
+                    }[];
+                    queries: number;
+                    openQueries: number;
+                };
+            };
+            /** @description The score of the method on generated trials with a known answer */
+            method: {
+                plan: string;
+                effect: components["schemas"]["MethodScore"];
+                noEffect: components["schemas"]["MethodScore"];
+                fresh: components["schemas"]["MethodScore"];
+                harder: {
+                    /** @description How much of a month's change stays the next month */
+                    carry: number;
+                    coverage: components["schemas"]["ShareOfTrials"];
+                }[];
+            };
+            freeze: {
+                /** Format: uuid */
+                id: string;
+                number: number;
+                label: string;
+            } | null;
+        };
+        /** @description Either the counts, with a difference when there are enough events, or `notAvailable` */
+        SecondaryOutcome: {
+            code: string;
+            title: string;
+            notAvailable?: string;
+            control?: components["schemas"]["EventShare"];
+            triagehub?: components["schemas"]["EventShare"];
+            allSuspectedDuplicates?: boolean;
+            /** @description Percentage points */
+            difference?: number | null;
+            low?: number | null;
+            high?: number | null;
+            p?: number | null;
+        };
+        SensitivityCheck: {
+            code: string;
+            title: string;
+            visits: number;
+            ratio: number;
+            low: number | null;
+            high: number | null;
+            p: number;
+            df?: number;
+            orders?: number;
+        };
+        EventShare: {
+            /** @description Null for 1 to 4 people */
+            events: number | null;
+            base: number;
+            percent: number | null;
+        };
+        FaultCount: {
+            faults: number;
+            base: number;
+        };
+        MethodScore: {
+            trials: number;
+            plantedRatio: number;
+            meanRatio: number;
+            /** @description On the log scale */
+            bias: number;
+            biasError: number;
+            coverage: components["schemas"]["ShareOfTrials"];
+            significant: components["schemas"]["ShareOfTrials"];
+            s1: {
+                meanRatio: number;
+                bias: number;
+                biasError: number;
+                coverage: components["schemas"]["ShareOfTrials"];
+            };
+        };
+        ShareOfTrials: {
+            percent: number;
+            low: number;
+            high: number;
+        };
+        FreezeList: {
+            freezes: components["schemas"]["Freeze"][];
+        };
+        Freeze: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            label: string;
+            /**
+             * Format: date
+             * @description The last day of arrivals in the freeze
+             */
+            cutoff: string;
+            visits: number;
+            /** @description Data queries not closed when the freeze was made */
+            openQueries: number;
+            /** @description Number of the freeze this one replaces */
+            replaces: number | null;
+            /** Format: date-time */
+            createdAt: string;
+            files: {
+                name: string;
+                rows: number | null;
+                bytes: number;
+                sha256: string;
+            }[];
+        };
+        NewFreeze: {
+            label: string;
+            /** Format: date */
+            cutoff: string;
+            /** Format: uuid */
+            replaces?: string | null;
+        };
+        DownloadLog: {
+            downloads: {
+                /** Format: date-time */
+                at: string;
+                freeze: number;
+                file: string;
+                person: string;
+            }[];
+        };
         DataQuery: {
             /** Format: uuid */
             id: string;

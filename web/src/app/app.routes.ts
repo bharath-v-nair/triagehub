@@ -111,6 +111,18 @@ export const routes: Routes = [
     loadComponent: () => import('./features/research/quality-screen').then((m) => m.QualityScreen),
   },
   {
+    path: 'freezes',
+    title: 'Data freezes',
+    canMatch: [roleGuard(ROUTE_ROLES.freezes)],
+    loadComponent: () => import('./features/research/freezes-screen').then((m) => m.FreezesScreen),
+  },
+  {
+    path: 'results',
+    title: 'Study results',
+    canMatch: [roleGuard(ROUTE_ROLES.results)],
+    loadComponent: () => import('./features/research/results-screen').then((m) => m.ResultsScreen),
+  },
+  {
     path: 'queries',
     title: 'Data queries',
     canMatch: [roleGuard(ROUTE_ROLES.queries)],

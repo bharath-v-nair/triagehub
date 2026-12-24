@@ -16,7 +16,10 @@ public class SiteIsolationTests(PostgresFixture postgres)
                    array(select p.polname from pg_policy p where p.polrelid = c.oid and p.polname <> 'analyst_read' order by p.polname) as policies,
                    (select coalesce(bool_and(r = any (array['triagehub_app', 'triagehub_system']::name[])
                                              -- ADR 0032: the data assistant's role, read only, through its own policy
-                                             or (r = 'triagehub_analyst' and p.polname = 'analyst_read' and p.polcmd = 'r')), false)
+                                             or (r = 'triagehub_analyst' and p.polname = 'analyst_read' and p.polcmd = 'r')
+                                             -- ADR 0038: the audit chain's functions run as the owner and read the log
+                                             or (r = 'triagehub_owner' and p.polname = 'audit_chain_read' and p.polcmd = 'r'
+                                                 and c.oid = 'audit.audit_log'::regclass)), false)
                       from pg_policy p, unnest(p.polroles) as role_oid, lateral (select coalesce(pg_get_userbyid(role_oid), 'public') as r) as roles
                      where p.polrelid = c.oid and role_oid <> 0) as runtime_roles_only,
                    (select count(*) from pg_policy p where p.polrelid = c.oid and 0 = any (p.polroles)) as public_policies
@@ -42,8 +45,15 @@ public class SiteIsolationTests(PostgresFixture postgres)
             Assert.Equal("triagehub_owner", reader.GetString(3));
 
             // ADR 0015 S7: the audit log has its own policy (insert only, any valid scope); every other table the site policies.
-            Assert.Equal(name.StartsWith("audit.", StringComparison.Ordinal) ? ["audit_insert"] : ["site_read", "site_write"], reader.GetFieldValue<string[]>(4));
-            Assert.True(reader.GetBoolean(5), $"{name}: a policy applies to a role other than the app and system roles");
+            // ADR 0038: only the log itself may also be read, by the owner role, for the hash chain.
+            string[] expected = name switch
+            {
+                "audit.audit_log" => ["audit_chain_read", "audit_insert"],
+                _ when name.StartsWith("audit.", StringComparison.Ordinal) => ["audit_insert"],
+                _ => ["site_read", "site_write"],
+            };
+            Assert.Equal(expected, reader.GetFieldValue<string[]>(4));
+            Assert.True(reader.GetBoolean(5), $"{name}: a policy applies to a role that may not have it");
             Assert.Equal(0L, reader.GetInt64(6));
         }
 

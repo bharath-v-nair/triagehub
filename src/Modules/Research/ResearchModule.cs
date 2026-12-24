@@ -31,6 +31,8 @@ public static class ResearchModule
         CopyEndpoints.Map(api);
         QualityEndpoints.Map(api);
         QueryEndpoints.Map(api);
+        FreezeEndpoints.Map(api);
+        ResultsEndpoints.Map(api);
         return api;
     }
 }

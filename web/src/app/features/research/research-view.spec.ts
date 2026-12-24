@@ -1,4 +1,6 @@
 import {
+  fileSize,
+  lastFullDay,
   type DataQuality,
   type DataQuery,
   answerText,
@@ -118,5 +120,18 @@ describe('words', () => {
   it('never offers "right as it is" for a value that cannot be true or is not there', () => {
     for (const code of CODES.filter((c) => /_(missing|impossible)$/.test(c)))
       expect(answersFor(code).map((a) => a.answer)).toEqual(['corrected', 'not_available']);
+  });
+});
+
+describe('a freeze', () => {
+  it('may include the day before the refresh, by the Indian calendar', () => {
+    // 23:59 and 00:01 on the clock in India.
+    expect(lastFullDay('2026-10-21T18:29:00Z')).toBe('2026-10-20');
+    expect(lastFullDay('2026-10-21T18:31:00Z')).toBe('2026-10-21');
+    expect(lastFullDay(null)).toBe('');
+  });
+
+  it('shows a size a person can read', () => {
+    expect([fileSize(812), fileSize(2_113_900)]).toEqual(['1 KB', '2.1 MB']);
   });
 });

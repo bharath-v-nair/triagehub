@@ -108,6 +108,29 @@ jobs:
           npx playwright install --with-deps chromium
           npm run e2e
 
+  analysis:
+    # The study analysis (docs/research/analysis-plan.md): its tests, and the committed results built again from the committed freeze.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: analysis
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: analysis/requirements.txt
+
+      - name: Install the pinned packages
+        run: pip install --require-hashes -r requirements.txt
+
+      - name: Test, and compare the results with the committed ones
+        run: python -m pytest
+
   compose:
     # Builds the images, runs the migration bundles and the seed, and checks that the local stack starts
     # (steps 1.2a and 1.2b, N34), then a passive security scan. Runs beside "checks".

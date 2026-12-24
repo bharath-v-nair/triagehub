@@ -100,7 +100,7 @@ Schema `platform`, owned by BuildingBlocks (`PlatformDbContext`, migration bundl
 | `audit.audit_log` | id, at, actor_id, role, site_id, device_id, action, entity, entity_id, before jsonb, after jsonb, row_hash (SHA-256) | Audit module schema; insert only for the runtime roles (own `audit_insert` policy, ADR 0015 S7); monthly partitions Oct 2026 – Dec 2028 + default; `row_hash` set by trigger from the stored columns (`audit.row_hash(...)` recomputes it); one row per changed row (insert: new row, update: changed columns before/after, delete: old row); identifying columns stored as `[identifying]`, the row referenced by entity + id (ADR 0011) |
 | `audit.chain_link` | chain (the site; zeros for none), seq, audit_id, audit_at, row_hash, prev_hash, link_hash | one chain per site over the audit log (ADR 0038); written only by `audit.link_rows` |
 | `audit.chain_queue` | audit_id, audit_at | rows not linked yet; filled by trigger |
-| `audit.chain_check` | id, at, links, problems, first_problem, heads jsonb | one row per nightly check |
+| `audit.chain_check` | id, at, links, problems, first_problem, heads jsonb, closed_at, closed_note | one row per nightly check |
 
 ### ai
 Schema `ai`, owned by the Ai module (`AiDbContext`, migration bundle `29-ai`; ADR 0029). Built in AI0. No prompt or answer text is stored.
@@ -120,11 +120,14 @@ Schema `research`, owned by the Research module (`ResearchDbContext`, migration 
 | `research.pseudonym` | source_id (PK), kind (visit, person), research_id (random, unique) | the linkage key: system role only; never updated or deleted |
 | `research.refresh_run` | id, reason (nightly, manual), requested_by, started_at, finished_at, row_count | append-only |
 | `research.data_query` **[site]** | research_id, triage_id, check_code, field, old_value, question, status (open, answered, closed), answer, new_value, who and when for each step | one unfinished query per record and check; the site answers under its own scope; the system role raises, returns and closes for the analyst; never deleted |
+| `research.freeze` | number, label, cutoff (last day), criteria, counts, open_queries, previous_id, created_by, created_at | insert only, for the system role; a trigger refuses a change by anyone |
+| `research.freeze_file` | freeze_id, name, rows, bytes, sha256, content (compressed) | insert only, same trigger |
+| `research.download` | freeze_id, file, staff_id, at | insert only, same trigger |
 
 ## Later phases (entity level)
 | Phase | Entities |
 |---|---|
-| 2 Trial & research | `data_freeze` (id, cutoff, criteria, schema/dictionary/SAP versions, row counts, manifest with SHA-256 per file, query status, locked_by, previous_freeze_id, unlock reason); `export_log`; `data_dictionary_field`; `report_run` (kind, period, file, sent_to); `training_case`; `site_readiness_item`; `safety_review_item` (override / under-triage / delay flags); reporting copy and data queries: built, see research above |
+| 2 Trial & research | `report_run` (kind, period, file, sent_to); `training_case`; `site_readiness_item`; `safety_review_item` (override / under-triage / delay flags); reporting copy, data queries and freezes: built, see research above |
 | 3 Resilience | conflict resolution screen on the Phase 1 `sync_conflict` table; `backup_run`; `incident` |
 | 4 AI | (`ai.call`, `ai.suggestion_review`, `ai.feature_switch` built in AI0, above); `eval_run`, `eval_case`; `kb_document`, `kb_chunk` (embeddings, pgvector) for the help assistant; `voice_intake` (audio ref, transcript, WER sample flag) |
 | 5 Story | none (content only) |
