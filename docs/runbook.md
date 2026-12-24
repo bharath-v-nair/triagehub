@@ -80,7 +80,16 @@ If the incident may involve personal data or a security breach: CERT-In Directio
 | Demo RPO | 24 h | In practice: 6 h of Neon history, otherwise the last manual dump (none scheduled). Honest answer: demo data is synthetic and regenerates, so RPO is not needed |
 | Demo RTO | n/a | Rollback in Render: minutes; empty-database rebuild: one redeploy (`start.sh` migrates and seeds) |
 
-Restore drill (runs in CI on every build: `RestoreDrillTests`, postgres:18 container, synthetic data; the job summary shows the numbers). First measurement, 11 Dec 2026, on a laptop: 72 synthetic arrivals plus the seed, **backup 0.2 s, restore 0.3 s**. That is a tiny database. The number shows the procedure works; it does not predict the time for a year of real data. Plan: re-measure on the 1,000-patient-day replay (P4a item 2) before quoting an RTO to anyone.
+Restore drill (runs in CI on every build: `RestoreDrillTests`, postgres:18 container, synthetic data; the job summary shows the numbers). First measurement, 11 Dec 2026, on a laptop: 72 synthetic arrivals plus the seed, **backup 0.2 s, restore 0.3 s**. That is a tiny database. The number shows the procedure works; it does not predict the time for a year of real data.
+
+Second measurement, 24 Dec 2026, on a MacBook Air M4 (16 GB, PostgreSQL 18 in Docker), demo data of 120 days × 7 sites: 137,680 arrivals, 399 MB, 11,100 audit chain links.
+
+| Step | Time |
+|---|---|
+| `backup.sh` (dump of 48 MB and its manifest) | 6.5 s |
+| `restore.sh` into an empty database, all five checks passed | 9.7 s |
+
+The Mac was still busy from the load test before it (load average 17 on 10 cores), so a quiet machine should not be slower. Both databases were on one disk: copying the dump to another machine, making the server and changing the address are not in these times. They show that the restore step is a small part of the 1 h RTO at this size. They do not prove the RTO.
 
 ## 7. The audit log was changed
 You are here because live ops says "The audit log was changed", or `verify-audit.sh` or a restore printed FAIL for the audit log.
