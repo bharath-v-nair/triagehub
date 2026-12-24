@@ -1804,6 +1804,35 @@ paths:
           description: Every hospital, and the cases of each kind that are not closed
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /handover/draft:
+    get:
+      summary: The handover sheet as the records are now (ADR 0044)
+      description: Nurses and doctors of the site. Every open patient of the areas, with facts, gaps and open points. Nothing is stored.
+      parameters:
+        - { name: areas, in: query, required: false, description: "all, or one or more of triage_desk, red, yellow, green; else the device's setting", schema: { type: string } }
+      responses:
+        '200': { description: "areas, preparedAt, fingerprint, patients, left (open items of patients who have left, with token and name)" }
+        '400': { description: Not an area }
+        '403': { description: Not a nurse or a doctor of a site }
+  /handover/approve:
+    post:
+      summary: Approve the sheet; only this stores anything (ADR 0044)
+      description: Body with areas, fingerprint and preparedAt of the draft, a note, new items and closed items for each patient, and closedLeft.
+      responses:
+        '201': { description: Stored }
+        '400': { description: "A patient or an item is not on this sheet, or a text is too long" }
+        '403': { description: Not a nurse or a doctor of a site }
+        '409': { description: "records_changed: a record changed after the draft was made" }
+  /handover/latest:
+    get:
+      summary: The last approved handover of each area, with the names as they are now
+      parameters:
+        - { name: areas, in: query, required: false, description: "all, or one or more of triage_desk, red, yellow, green; else the device's setting", schema: { type: string } }
+      responses:
+        '200': { description: "sheets (newest first; one sheet can cover several areas) and uncovered (the areas that have none)" }
+        '400': { description: Not an area }
+        '403': { description: Not a nurse or a doctor of a site }
+        '404': { description: None approved yet }
   /safety/cases:
     get:
       tags: [Reporting]

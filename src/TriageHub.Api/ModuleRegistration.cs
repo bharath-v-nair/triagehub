@@ -4,6 +4,7 @@ using TriageHub.BuildingBlocks.Platform;
 using TriageHub.Modules.Ai;
 using TriageHub.Modules.Audit;
 using TriageHub.Modules.Board;
+using TriageHub.Modules.Handover;
 using TriageHub.Modules.Identity;
 using TriageHub.Modules.Identity.Contracts;
 using TriageHub.Modules.Integration;
@@ -37,6 +38,7 @@ internal static class ModuleRegistration
         .AddAiModule(configuration)
         .AddResearchModule(configuration)
         .AddReportingModule(configuration)
+        .AddHandoverModule(configuration)
         .AddPaperModule(configuration);
 
     public static IServiceCollection AddLiveHub(this IServiceCollection services) => services.AddSignalR().Services
@@ -66,6 +68,7 @@ internal static class ModuleRegistration
             .MapAiModule()
             .MapResearchModule()
             .MapReportingModule()
+            .MapHandoverModule()
             .MapPaperModule();
 
         // The hub is outside the group: no request transaction for a long-lived connection (see LiveHub).
