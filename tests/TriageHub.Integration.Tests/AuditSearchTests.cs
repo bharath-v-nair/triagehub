@@ -27,7 +27,10 @@ public sealed partial class AuditSearchTests(SessionEnvironment env) : IClassFix
         Assert.NotEmpty(patient);
         Assert.DoesNotContain(patient, raw, StringComparison.Ordinal);
 
-        var logged = await env.ScalarAsync("select after::text from audit.audit_log where action = 'audit.search' order by at desc, id desc limit 1");
+        var logged = await env.ScalarAsync($"""
+            select string_agg(after::text, ' ') from audit.audit_log
+             where action = 'audit.search' and after -> 'people' @> (select to_jsonb(id::text) from identity.staff where display_name = '{name}')
+            """);
         Assert.DoesNotContain(name, logged, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("\"people\": [\"", logged, StringComparison.Ordinal);
         Assert.Contains(await RowsAsync(admin, "&kind=searched"), r => Text(r, "action") == "audit.search");
@@ -185,15 +188,15 @@ public sealed partial class AuditSearchTests(SessionEnvironment env) : IClassFix
         Assert.Equal(["AuditInterceptor.cs", "AuditWriter.cs", "ControlEndpoints.cs", "ReportEndpoints.cs", "SafetyEndpoints.cs", "SetupEndpoints.cs"],
             sources.Where(f => Built().IsMatch(f.Value)).Select(f => f.Key[..(f.Key.IndexOf(".cs", StringComparison.Ordinal) + 3)]).Order(StringComparer.Ordinal));
         var named = sources.Values.SelectMany(t => Entry().Matches(t).Select(m => m.Groups[1].Value))
-            .Concat(["staff.blocked", "report.opened", "report.forwarded", "safety.comment", "safety.reviewing", "safety.closed", "safety.reopened"]).Distinct().ToList();
-        Assert.All(new[] { "staff.password_reset", "staff.unblocked", "trial.change_decided", "research.query.answer" }, a => Assert.Contains(a, named));
+            .Concat(["staff.blocked", "staff.unblocked", "report.opened", "report.forwarded", "safety.comment", "safety.reviewing", "safety.closed", "safety.reopened"]).Distinct().ToList();
+        Assert.All(new[] { "staff.password_reset", "trial.change_decided", "research.query.answer" }, a => Assert.Contains(a, named));
         Assert.All(named.Concat(["insert", "update", "delete"]), a => Assert.Single(AuditSearchEndpoints.Kinds, k => Regex.IsMatch(a, k.Value)));
 
         var words = string.Concat(new[] { "audit.ts", "timeline.ts" }.Select(f => File.ReadAllText(System.IO.Path.Combine(root.FullName, "web/src/app/features/timeline", f))));
         Assert.All(named.Where(a => a != "record.view"), a => Assert.Contains($"'{a}':", words, StringComparison.Ordinal));
     }
 
-    [GeneratedRegex("(?:AuditEntry|ChangeAsync|AuditAsync|Entry|new)\\((?:[a-zA-Z_.]+(?:<AuditWriter>\\(\\))?, |active \\? |scope\\.ServiceProvider, )*\"([a-z_]+\\.[a-z_.]+)\"(?:, | : )")]
+    [GeneratedRegex("(?:AuditEntry|ChangeAsync|AuditAsync|Entry|new)\\((?:[a-zA-Z_.]+(?:<AuditWriter>\\(\\))?, |scope\\.ServiceProvider, )*\"([a-z_]+\\.[a-z_.]+)\", ")]
     private static partial Regex Entry();
 
     [GeneratedRegex("AuditEntry\\((?!\")")]

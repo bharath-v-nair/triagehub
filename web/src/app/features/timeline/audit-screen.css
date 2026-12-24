@@ -119,6 +119,7 @@ td .hint {
   color: var(--muted-foreground);
 }
 td a {
+  white-space: nowrap;
   color: var(--primary);
   font-weight: 600;
 }
