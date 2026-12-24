@@ -118,19 +118,39 @@ Read these with two limits. Everything runs on one laptop, k6 too, and the load 
 
 Timeline and actions: `docs/incidents/2026-12-24-database-restart.md`.
 
-**N5, soak: 40 minutes, not the 2 hours of the target.** 25 iterations/s, about 170 open patients on the board (`close.sh` closes the older ones), load average 2.7.
-
-| | First 10 min | Last 10 min |
-|---|---|---|
-| Reads, p95 | 12 ms | 12 ms |
-| Writes, p95 | 49 ms | 48 ms |
-| API memory, mean | 276 MB | 284 MB |
-| Database memory, mean | 198 MB | 246 MB (second quarter 233, third 242) |
-| Database connections of the app and its jobs, mean | 8 | 7 |
-
-67,101 requests, none failed. No connection leak, and the API's memory grew 3%. The database's memory grew 24%, most of it early and slower each quarter, which fits a cache that fills. 40 minutes cannot prove that, so the "< 10% growth" of N5 is **not shown yet**; a 2-hour run follows.
+**N5, soak: 40 minutes on 24 Dec** (25 iterations/s, about 170 open patients, load average 2.7): 67,101 requests, none failed, p95 the same in the first and last 10 minutes (reads 12 ms, writes 49 and 48 ms). The 2-hour run of the next night is below.
 
 **The board's time follows the open patients, not the history.** With about 380 more open patients on one board (left over from the crash test) the same single request took 43 ms at p95 instead of 14 ms.
+
+### 25 Dec 2026: the 2-hour soak (N5)
+
+00:09 to 02:09 IST, commit `233bea1`, same machine and data as on 24 Dec, 25 iterations/s, `close.sh` running. **201,052 requests, 0 failed, 302 iterations not started.** N5 is **not met as measured**: two jams spoiled the p95, and the API's memory grew more than 10%.
+
+| N5 asks for | Measured | Result |
+|---|---|---|
+| p95 stable | reads 14 → 1,095 ms, writes 52 → 891 ms (first against last 15 minutes); medians 10.3 → 10.9 and 42 → 44 ms | **not met**; caused by the test machine, see below |
+| No connection leak | the pools grew to 20 app connections under pressure and went back to 3 each time | met |
+| Memory growth under 10%, API | 171 → 203 MB, **+19%** (median of the first and last 15 minutes) | **not met**; the live heap did not grow in a later test, see below |
+| Memory growth under 10%, database | 318 → 326 MB, +3%, compared at 9 or fewer connections; with 40 connections it stands at about 455 MB | met |
+
+**The jams came from the Mac, not from the app.** Saved triages carry the time the load tool sent them, so the database shows the delay of each one.
+
+| Time | Writes | What ran |
+|---|---|---|
+| 01:47:30 to 01:49:59 | up to 4.2 s | browser tests, unit tests and lint of other work, started at 01:47:51; load average up to 53 |
+| 02:02:00 to 02:03:38 | up to 6.8 s | browser tests and a production build of other work, started at 02:01:49 and 02:02:16; load average up to 92 |
+| 02:04:24 to 02:04:34 | at most 6 ms | the app's own nightly refresh of the reporting copy, 165,932 rows, 100 MB |
+| All other times | p95 6 ms | only the soak |
+
+The other work had not taken the lock that keeps heavy runs apart. Outside the two jams the slowest minute was 01:05, with a p95 of 74 ms.
+
+**Short run to check this, 03:08 to 03:28,** commit `a62431e`, 20 minutes, with the nightly refresh started in the middle. The Mac was not quiet (load average 7.6, up to 19.5), so its times compare only with themselves.
+- 33,646 requests, 0 failed. p95 first against last 5 minutes: reads 46 → 44 ms, writes 137 → 120 ms, stable.
+- During the refresh (23 s, 168,647 rows) the slowest save waited 102 ms.
+- The refresh lifts the database's memory from 388 to 459 MB. About 5 minutes later, when its connections close, it is back at 372 MB.
+- **Live heap of the API after a forced full collection: 20.8, 23.5 and 22.2 MB** after 6, 15 and 20 minutes, while the container stood at 175 to 188 MB. Nothing piles up in that time. 14 minutes are too short to rule out a slow leak, so a clean 2-hour run with heap readings is still open.
+
+**N16 again, with the 503 answer.** Database stopped without warning at 25 requests/s: serving again after 0.9 s; 20 of 3,377 requests failed within 1 s, **all with 503, none with 500**; 371 of 371 confirmed arrivals and triages in the database. Then the database was stopped for two minutes: the alert (runbook § 1) came 61 s after the stop and the all-clear 15 s after the start, both to a local test receiver.
 
 ## To confirm with the clinical team
 Real arrivals/day and peak hour per site; re-triage interval per zone; retention period for records and audit; device counts; whether the TV is smart.
