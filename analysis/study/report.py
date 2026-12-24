@@ -254,6 +254,7 @@ def build(results: dict, method: dict) -> str:
 <li><b>1.1</b> says which tables hide small counts. No analysis changed.</li>
 <li><b>1.2</b> states the degrees of freedom of check S7, and one hidden count now also hides a second one. The program fits the same main model in a safer way, because the general routine could stop at a wrong answer in small groups.</li>
 <li><b>1.3</b> adds a second set of 400 generated trials and the score of check S1, to explain a small error seen in the first set. The simulations of carry-over and power are analysed as check S1. No analysis of the data freeze changed.</li>
+<li><b>1.4</b> adds re-triage on time. It was planned from the start, but the data freeze did not hold the due times. A new freeze of the same visits holds them.</li>
 </ul>
 </section>
 
@@ -316,7 +317,6 @@ def build(results: dict, method: dict) -> str:
 <li><b>The order of the hospitals is fixed.</b> A real study must draw it at random.</li>
 <li><b>Seven hospitals are few.</b> One unusual hospital weighs a lot.</li>
 <li><b>The data keeps a small sample of the visits,</b> so rare events cannot be compared.</li>
-<li><b>Re-triage on time cannot be reported,</b> because the freeze does not hold the times when a re-triage was due.</li>
 <li><b>The effect in the data is the same everywhere</b> and does not grow or fade. A real one might.</li>
 </ul>
 </section>
@@ -327,7 +327,6 @@ def build(results: dict, method: dict) -> str:
 <li>Get ethics approval and register the study before the first patient.</li>
 <li>Draw the order of the hospitals at random, and record how.</li>
 <li>Name the safety outcomes, and who reads them.</li>
-<li>Add the due times of re-triage to the data freeze.</li>
 <li>Calculate the power again with the hospitals' own numbers.</li>
 </ol>
 </section>

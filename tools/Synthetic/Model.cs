@@ -26,6 +26,9 @@ public sealed record SyntheticTriage(
         init => _clinicalAt = value;
     }
 
+    /// <summary>When the next triage is due: 60 minutes for Green, else 15.</summary>
+    public DateTimeOffset NextDueAt => ClinicalAt.AddMinutes(Confirmed == "green" ? 60 : 15);
+
     /// <summary>A note on the triage, such as the reason for a late entry.</summary>
     public string? Remark { get; init; }
 
@@ -61,7 +64,7 @@ public sealed record SyntheticArrival(
     public Guid? ResponsibleDoctorAt(DateTimeOffset at) => FirstDoctorAt is { } seen ? Doctors.For(SiteNo, at > seen ? at : seen, Id) : null;
 
     public DateTimeOffset? NextRetriageDueAt => Disposition is null && Triage is { } t
-        ? t.PerformedAt.AddMinutes(t.Confirmed == "green" ? 60 : 15)
+        ? t.NextDueAt
         : null;
 
     /// <summary>Earlier versions of the triage kept beside <see cref="Triage"/>, such as the losing side of a sync conflict.</summary>
