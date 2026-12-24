@@ -9,11 +9,12 @@
 # The first refused call (a plan limit, a login or a network fault) writes a "stopped" file, and every later call exits 75
 # without calling the model. Read the file, then delete it to go on.
 set -euo pipefail
+umask 077
 cache="${EVAL_CACHE:-$HOME/.cache/triagehub-eval}"
 mkdir -p "$cache/empty"
 prompt="$(cat)"
 key="$(printf '%s' "$prompt" | shasum -a 256 | cut -d' ' -f1)"
-answer="$cache/$key.json"
+answer="$cache/deepseek-v4.1-flash-$key.json"
 if [[ ! -s "$answer" ]]; then
   read -r day clock <<< "$(TZ=Asia/Kolkata date '+%u %H%M')"
   clock=$((10#$clock))
@@ -26,7 +27,7 @@ if [[ ! -s "$answer" ]]; then
   if (cd "$cache/empty" && cmd -p "$prompt" -m deepseek/deepseek-v4.1-flash -t --skip-onboarding --no-auto-update \
         --max-turns 1 --no-session --no-skills --no-plugins --safe-mode --output-format json < /dev/null) \
         > "$cache/$key.out" 2> "$cache/$key.err" \
-      && tail -n 1 "$cache/$key.out" | jq -e 'select(.type == "result" and .subtype == "success") | {finalText, usage, durationMs}' > "$answer.tmp"; then
+      && tail -n 1 "$cache/$key.out" | jq -e 'select(.type == "result" and .subtype == "success" and (.finalText // "") != "") | {finalText, usage, durationMs}' > "$answer.tmp"; then
     jq --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '. + {at: $at, model: "deepseek/deepseek-v4.1-flash"}' "$answer.tmp" > "$answer"
     rm -f "$answer.tmp" "$cache/$key.out" "$cache/$key.err"
   else
