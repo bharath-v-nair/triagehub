@@ -42,11 +42,18 @@ internal sealed class PatientFacts(RequestTransaction transaction, IOpenArrivals
          order by i.opened_at, i.id
         """;
 
-    public async Task<Draft> ReadAsync(Guid siteId, IReadOnlyCollection<string> areas, CancellationToken cancel)
+    public Task<Draft> ReadAsync(Guid siteId, IReadOnlyCollection<string> areas, CancellationToken cancel) =>
+        ReadAsync(siteId, o => CareAreas.Shows(areas, CareAreas.OfZone(o.Zone)), cancel);
+
+    /// <summary>One open patient of the site; null when the patient is not open here.</summary>
+    public async Task<PatientSheet?> ReadOneAsync(Guid siteId, Guid arrivalId, CancellationToken cancel) =>
+        (await ReadAsync(siteId, o => o.ArrivalId == arrivalId, cancel)).Patients.SingleOrDefault();
+
+    private async Task<Draft> ReadAsync(Guid siteId, Func<OpenArrival, bool> show, CancellationToken cancel)
     {
         var now = time.GetUtcNow();
         var all = await open.ListAsync(siteId, now, cancel);
-        var shown = all.Where(o => CareAreas.Shows(areas, CareAreas.OfZone(o.Zone))).ToList();
+        var shown = all.Where(show).ToList();
         Guid[] ids = [.. shown.Select(o => o.ArrivalId)];
         var items = await RowsAsync(Items, r => new CarriedItem(r.GetGuid(0), r.GetGuid(1), r.GetString(2), r.GetFieldValue<DateTimeOffset>(3)), cancel, siteId);
         var cards = (await arrivals.ListCardsAsync(ids, cancel)).ToDictionary(c => c.Id);

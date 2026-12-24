@@ -1556,7 +1556,7 @@ paths:
       summary: Acceptance rate per suggested field (accepted ÷ reviewed; edited counts as not accepted)
       description: Admin, HospitalManager, ClinicalArchitect, PI, Coordinator or Analyst. Central roles see every site; site roles their own.
       parameters:
-        - { name: feature, in: query, required: true, schema: { type: string, enum: [voice-vitals, protocol-assistant, data-assistant] } }
+        - { name: feature, in: query, required: true, schema: { type: string, enum: [voice-vitals, protocol-assistant, data-assistant, shift-handover] } }
         - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 366, default: 30 } }
       responses:
         '200':
@@ -1610,7 +1610,7 @@ paths:
       summary: 'Kill switch: a site admin turns an AI feature on or off for the site, effective on the next call'
       description: Site admin with a site scope only. With no switch row a feature is off (Ai:FeaturesOnByDefault, default false).
       parameters:
-        - { name: feature, in: path, required: true, schema: { type: string, enum: [voice-vitals, protocol-assistant, data-assistant] } }
+        - { name: feature, in: path, required: true, schema: { type: string, enum: [voice-vitals, protocol-assistant, data-assistant, shift-handover] } }
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Xsrf'
       requestBody:
@@ -1817,12 +1817,22 @@ paths:
   /handover/approve:
     post:
       summary: Approve the sheet; only this stores anything (ADR 0044)
-      description: Body with areas, fingerprint and preparedAt of the draft, a note, new items and closed items for each patient, and closedLeft.
+      description: Body with areas, fingerprint and preparedAt of the draft, a note, the kept lines (part, source, quote, edited), new items and closed items for each patient, and closedLeft.
       responses:
         '201': { description: Stored }
         '400': { description: "A patient or an item is not on this sheet, or a text is too long" }
         '403': { description: Not a nurse or a doctor of a site }
         '409': { description: "records_changed: a record changed after the draft was made" }
+  /handover/patients/{arrivalId}/lines:
+    post:
+      summary: Short lines from one patient's notes, each with its quote (ADR 0044)
+      description: One agent run with read-only tools, for this patient only. Nothing is stored. Without lines (AI off, a limit, no notes) the sheet is still complete.
+      parameters:
+        - { name: arrivalId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: "callId, outcome (lines, nothing_to_read, off, over_budget, unavailable), lines (id, part, source, quote; the quote is whole sentences of the record), removed (why the check refused a line), read, steps" }
+        '403': { description: Not a nurse or a doctor of a site }
+        '404': { description: No open patient with this id }
   /handover/latest:
     get:
       summary: The last approved handover of each area, with the names as they are now

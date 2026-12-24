@@ -12,6 +12,7 @@ public sealed class RequestTransaction(DatabaseConnections connections) : IAsync
     private NpgsqlConnection? _connection;
     private NpgsqlTransaction? _transaction;
     private bool _completed;
+    private bool _released;
 
     public bool IsActive => _transaction is not null && !_completed;
 
@@ -63,8 +64,25 @@ public sealed class RequestTransaction(DatabaseConnections connections) : IAsync
 
     public async Task CommitAsync(CancellationToken cancellationToken)
     {
+        if (_released)
+        {
+            return;
+        }
+
         await Transaction.CommitAsync(cancellationToken);
         _completed = true;
+    }
+
+    /// <summary>
+    /// Commits and gives the connection back before a long wait that needs no database, such as a model call: an idle open
+    /// transaction is ended by the server after 30 seconds, and it keeps a connection from everyone else. Nothing in this
+    /// request can use the database afterwards.
+    /// </summary>
+    public async Task CommitAndReleaseAsync(CancellationToken cancellationToken)
+    {
+        await CommitAsync(cancellationToken);
+        await DisposeAsync();
+        _released = true;
     }
 
     /// <summary>Rolls back anything not committed and returns the connection to the pool.</summary>

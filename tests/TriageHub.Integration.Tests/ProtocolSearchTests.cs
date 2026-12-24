@@ -166,6 +166,8 @@ public sealed class ProtocolSearchTests(SessionEnvironment env) : IClassFixture<
 
         public Task<AiResult> SuggestAsync(AiRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public Task<AiAgentResult> RunAgentAsync(AiAgentRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<AiEmbeddings> EmbedAsync(AiEmbeddingRequest request, CancellationToken cancellationToken)
         {
             Calls++;

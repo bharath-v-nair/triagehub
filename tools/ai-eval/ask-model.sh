@@ -15,6 +15,7 @@ mkdir -p "$cache/empty"
 prompt="$(cat)"
 key="$(printf '%s' "$prompt" | shasum -a 256 | cut -d' ' -f1)"
 answer="$cache/deepseek-v4.1-flash-$key.json"
+own="$cache/$key.$$" # two runs can ask the same question at the same time
 if [[ ! -s "$answer" ]]; then
   read -r day clock <<< "$(TZ=Asia/Kolkata date '+%u %H%M')"
   clock=$((10#$clock))
@@ -26,13 +27,14 @@ if [[ ! -s "$answer" ]]; then
   # An empty folder: the CLI must not read this repository's files into the prompt.
   if (cd "$cache/empty" && cmd -p "$prompt" -m deepseek/deepseek-v4.1-flash -t --skip-onboarding --no-auto-update \
         --max-turns 1 --no-session --no-skills --no-plugins --safe-mode --output-format json < /dev/null) \
-        > "$cache/$key.out" 2> "$cache/$key.err" \
-      && tail -n 1 "$cache/$key.out" | jq -e 'select(.type == "result" and .subtype == "success" and (.finalText // "") != "") | {finalText, usage, durationMs}' > "$answer.tmp"; then
-    jq --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '. + {at: $at, model: "deepseek/deepseek-v4.1-flash"}' "$answer.tmp" > "$answer"
-    rm -f "$answer.tmp" "$cache/$key.out" "$cache/$key.err"
+        > "$own.out" 2> "$own.err" \
+      && tail -n 1 "$own.out" | jq -e 'select(.type == "result" and .subtype == "success" and (.finalText // "") != "") | {finalText, usage, durationMs}' > "$own.tmp"; then
+    jq --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '. + {at: $at, model: "deepseek/deepseek-v4.1-flash"}' "$own.tmp" > "$own.json"
+    mv "$own.json" "$answer"
+    rm -f "$own.tmp" "$own.out" "$own.err"
   else
-    rm -f "$answer.tmp"
-    { tail -c 500 "$cache/$key.err"; tail -c 500 "$cache/$key.out"; } > "$cache/stopped"
+    rm -f "$own.tmp"
+    { tail -c 500 "$own.err"; tail -c 500 "$own.out"; } > "$cache/stopped"
     echo "The model command failed: $(head -c 300 "$cache/stopped")" >&2
     exit 75
   fi

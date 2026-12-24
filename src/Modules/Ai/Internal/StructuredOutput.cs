@@ -108,13 +108,13 @@ internal static partial class StructuredOutput
         + ". Reply again with one JSON object that matches the schema. " + hint;
 
     /// <summary>Tells the model where its answer failed, by schema path and rule; never echoes values back.</summary>
-    private static string RepairRequest(IReadOnlyList<SchemaError> errors) =>
+    internal static string RepairRequest(IReadOnlyList<SchemaError> errors) =>
         "Your answer did not match the JSON schema. Problems: "
         + string.Join("; ", errors.Select(e => e.Kind == SchemaErrorKind.UnknownField ? $"{e.Path}: remove fields the schema does not define" : $"{e.Path}: {e.Kind}"))
         + ". Reply again with one JSON object that matches the schema exactly, and nothing else. Leave out any value you are not sure of.";
 
     /// <summary>Parses the answer, allowing one surrounding Markdown code fence; anything else is not JSON.</summary>
-    private static JsonNode? TryParse(string text)
+    internal static JsonNode? TryParse(string text)
     {
         var trimmed = text.Trim();
         if (trimmed.StartsWith("```", StringComparison.Ordinal))

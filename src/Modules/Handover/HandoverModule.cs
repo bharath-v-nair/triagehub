@@ -13,6 +13,7 @@ public static class HandoverModule
     public static IServiceCollection AddHandoverModule(this IServiceCollection services, IConfiguration configuration) =>
         services.AddModuleDbContext<HandoverDbContext>(HandoverDbContext.Schema)
             .AddScoped<PatientFacts>()
+            .AddScoped<HandoverLines>()
             .AddScoped<HandoverStore>();
 
     /// <param name="api">The <c>/api/v1</c> route group.</param>

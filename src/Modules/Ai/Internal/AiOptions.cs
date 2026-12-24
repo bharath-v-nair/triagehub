@@ -3,6 +3,7 @@ using System.ClientModel.Primitives;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using OpenAI;
+using TriageHub.Modules.Ai.Contracts;
 
 namespace TriageHub.Modules.Ai.Internal;
 
@@ -62,6 +63,13 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
     /// <summary>Daily token cap per feature at a site, all people together.</summary>
     public long FeatureTokensPerDay { get; init; } = 200_000;
 
+    /// <summary>Limits of one agent run (<c>Ai:Agent:*</c>).</summary>
+    public AgentLimits Agent { get; init; } = new();
+
+    /// <summary>The daily caps of a feature: an agent run is made for each patient of a sheet, so its caps are its own.</summary>
+    public (long User, long Feature) TokensPerDay(string feature) =>
+        feature == AiFeatures.ShiftHandover ? (Agent.UserTokensPerDay, Agent.FeatureTokensPerDay) : (UserTokensPerDay, FeatureTokensPerDay);
+
     /// <summary>Paid-tier list prices used to estimate cost, even on the free tier, so the production bill is known in advance.</summary>
     public decimal InputUsdPerMillion { get; init; } = 0.30m;
 
@@ -100,6 +108,7 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
             EmbeddingModel = section["Embedding:Model"] ?? DefaultEmbeddingModel,
             EmbeddingUsdPerMillion = section.GetValue("Pricing:EmbeddingUsdPerMillion", 0.15m),
             Resilience = ReadResilience(section.GetSection("Resilience")),
+            Agent = ReadAgent(section.GetSection("Agent")),
         };
         foreach (var (key, model) in new[] { ("Ai:Model", options.Model), ("Ai:Embedding:Model", options.EmbeddingModel) })
         {
@@ -115,6 +124,19 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
     /// <summary>Live with no key: AI is optional, so its features are off instead of failing on the first request.</summary>
     public AiOptions OffWithoutKey(IConfiguration configuration) =>
         Mode == AiMode.Live && string.IsNullOrWhiteSpace(ApiKey(configuration, Mode)) ? this with { Mode = AiMode.Off, KeyMissing = true } : this;
+
+    private static AgentLimits ReadAgent(IConfigurationSection section)
+    {
+        var defaults = new AgentLimits();
+        return new AgentLimits
+        {
+            MaxSteps = section.GetValue("MaxSteps", defaults.MaxSteps),
+            MaxTokens = section.GetValue("MaxTokens", defaults.MaxTokens),
+            TimeLimit = TimeSpan.FromSeconds(section.GetValue("TimeoutSeconds", defaults.TimeLimit.TotalSeconds)),
+            UserTokensPerDay = section.GetValue("UserTokensPerDay", defaults.UserTokensPerDay),
+            FeatureTokensPerDay = section.GetValue("FeatureTokensPerDay", defaults.FeatureTokensPerDay),
+        };
+    }
 
     private static AiResilience ReadResilience(IConfigurationSection section)
     {
@@ -149,6 +171,22 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
         ResponseFormat = ChatResponseFormat.ForJsonSchema(
             System.Text.Json.JsonSerializer.SerializeToElement(prompt.Schema.Root), prompt.Feature.Replace('-', '_'), null),
     };
+}
+
+/// <summary>Limits of one agent run, and the daily caps of the feature that uses it.</summary>
+internal sealed record AgentLimits
+{
+    /// <summary>Model calls in one run, a repair included: at most three reads, a repair and the answer, and one spare.</summary>
+    public int MaxSteps { get; init; } = 6;
+
+    /// <summary>Input and output tokens of one run together.</summary>
+    public long MaxTokens { get; init; } = 12_000;
+
+    public TimeSpan TimeLimit { get; init; } = TimeSpan.FromSeconds(45);
+
+    public long UserTokensPerDay { get; init; } = 150_000;
+
+    public long FeatureTokensPerDay { get; init; } = 600_000;
 }
 
 internal static class ModelClients
