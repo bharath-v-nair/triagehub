@@ -4648,42 +4648,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** @description The days this hospital worked on paper, by trial control; null when it has none */
-                            period: {
-                                /** Format: date */
-                                from?: string;
-                                /**
-                                 * Format: date
-                                 * @description The day before the switch
-                                 */
-                                to?: string;
-                            } | null;
-                            counts: {
-                                [key: string]: number;
-                            };
-                            forms: {
-                                /** Format: uuid */
-                                id?: string;
-                                formNo?: string;
-                                /**
-                                 * Format: date
-                                 * @description Null while the form waits for its second entry
-                                 */
-                                day?: string | null;
-                                /** @description The day is no longer in the paper period; the study does not count the form */
-                                outsidePeriod?: boolean;
-                                status?: components["schemas"]["PaperFormStatus"];
-                                /** @description As written on the form */
-                                zone?: string | null;
-                                ruleZone?: string | null;
-                                enteredBy?: string;
-                                /** Format: date-time */
-                                enteredAt?: string;
-                                /** @description The caller made the first entry */
-                                mine?: boolean;
-                            }[];
-                        };
+                        "application/json": components["schemas"]["PaperFormList"];
                     };
                 };
                 400: components["responses"]["Problem"];
@@ -4771,25 +4736,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: uuid */
-                            id?: string;
-                            formNo?: string;
-                            status?: components["schemas"]["PaperFormStatus"];
-                            canSettle?: boolean;
-                            entries?: {
-                                /** @enum {string} */
-                                kind?: "first" | "second" | "settled";
-                                values?: components["schemas"]["PaperValues"];
-                                ruleZone?: string | null;
-                                /** @description Fields in which the second entry differs from the first */
-                                differs?: string[];
-                                reason?: string | null;
-                                enteredBy?: string;
-                                /** Format: date-time */
-                                enteredAt?: string;
-                            }[];
-                        };
+                        "application/json": components["schemas"]["PaperFormDetail"];
                     };
                 };
                 403: components["responses"]["Problem"];
@@ -4889,8 +4836,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         values: components["schemas"]["PaperValues"];
-                        /** @enum {string} */
-                        reason: "typing_error" | "misread" | "unclear_writing" | "left_out";
+                        reason: components["schemas"]["PaperSettleReason"];
                     };
                 };
             };
@@ -7292,6 +7238,63 @@ export interface components {
              */
             ehealthLink?: string | null;
         };
+        PaperFormList: {
+            /** @description The days this hospital worked on paper, by trial control; null when it has none */
+            period: {
+                /** Format: date */
+                from: string;
+                /**
+                 * Format: date
+                 * @description The day before the switch
+                 */
+                to: string;
+            } | null;
+            counts: {
+                [key: string]: number;
+            };
+            forms: {
+                /** Format: uuid */
+                id: string;
+                formNo: string;
+                /**
+                 * Format: date
+                 * @description Null while the form waits for its second entry
+                 */
+                day: string | null;
+                /** @description The day is no longer in the paper period; the study does not count the form */
+                outsidePeriod: boolean;
+                status: components["schemas"]["PaperFormStatus"];
+                /** @description As written on the form */
+                zone: string | null;
+                ruleZone: string | null;
+                enteredBy: string;
+                /** Format: date-time */
+                enteredAt: string;
+                /** @description The caller made the first entry */
+                mine: boolean;
+            }[];
+        };
+        PaperFormDetail: {
+            /** Format: uuid */
+            id: string;
+            formNo: string;
+            status: components["schemas"]["PaperFormStatus"];
+            canSettle: boolean;
+            entries: {
+                /** @enum {string} */
+                kind: "first" | "second" | "settled";
+                values: components["schemas"]["PaperValues"];
+                ruleZone: string | null;
+                /** @description Fields in which the second entry differs from the first */
+                differs: string[];
+                reason: string | null;
+                enteredBy: string;
+                /** Format: date-time */
+                enteredAt: string;
+            }[];
+        };
+        /** @enum {string} */
+        PaperSettleReason: "typing_error" | "misread" | "unclear_writing" | "left_out";
         /** @enum {string} */
         PaperFormStatus: "entered" | "waiting" | "matched" | "differs" | "settled";
         /** @description What the paper says. A blank field is null or left out, and is not stored. Any other field in a request is not stored. */
