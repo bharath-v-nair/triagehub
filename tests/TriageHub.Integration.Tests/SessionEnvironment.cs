@@ -108,6 +108,19 @@ public sealed class SessionEnvironment(PostgresFixture postgres) : IAsyncLifetim
         return signIn.IsSuccessStatusCode ? browser : throw new InvalidOperationException($"Sign-in as {role} failed: {signIn.StatusCode}");
     }
 
+    /// <summary>One person with a central role and a role at the second hospital. The setup screen never makes one: these are rows in the database.</summary>
+    internal async Task<Browser> BothAsync(string central, string atSite)
+    {
+        var staff = await NewStaffAsync(central, null, TotpSecret);
+        await Sql.ExecuteAsync(Database.Superuser, $"""
+            insert into identity.staff_role (id, staff_id, role, site_id, valid_from)
+            values ('{Guid.CreateVersion7()}', '{staff}', '{atSite}', '{Site2}', '2026-01-01+05:30')
+            """);
+        var (browser, _) = await DeviceBrowserAsync(Site2, "laptop");
+        var signIn = await browser.SignInAsync(UserName(staff), totp: TotpAt(Clock.GetUtcNow()));
+        return signIn.IsSuccessStatusCode ? browser : throw new InvalidOperationException($"Sign-in as {central} and {atSite} failed: {signIn.StatusCode}");
+    }
+
     internal async Task<string> ScalarAsync(string sql) => Convert.ToString(await Sql.ScalarAsync<object>(Database.Superuser, sql)) ?? "";
 
     internal static string UserName(Guid staffId) => $"user.{staffId:N}";

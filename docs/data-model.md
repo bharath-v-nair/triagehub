@@ -83,6 +83,9 @@ erDiagram
 | `trial_schedule` | id, version, randomisation_method, sequence_count, period_length_days, locked_at, locked_by | one locked schedule version at a time (R13) |
 | `site_mode_period` **[site]** | site_id, schedule_id, sequence_id, period_index, planned_mode (control, transition, triagehub, training), planned_starts_on, planned_ends_on, planned_switch_at, actual_switch_at, actual_mode, locked, is_synthetic | planned vs actual exposure kept separately (R13, CONSORT stepped-wedge). Step 1.11 builds site_id, period_index (key with site_id), the planned columns and is_synthetic; the schedule, sequence, switch and lock columns come with S11. Read only for the app role |
 | `site_day_summary` **[site]** | site_id, day (IST; key with site_id), site_mode, arrivals, triaged, complete (every required item recorded), retriage_due, retriage_on_time, door_to_triage_minutes int[] (count per whole minute, last bucket = 240 min or more), is_synthetic, created_at | daily rollup of one closed day for the S8 overview (step 1.11): medians combine exactly across days; no patient rows. The overview reads closed days from here and today from the live rows. Written by the system role (synthetic history now; a nightly rollup job later); read only for the app role |
+| `practice_attempt` **[site]** | site_id, staff_id, case_id, at, rule_version_id, expected_zone, chosen_zone, wrong_fields, passed | training mode (ADR 0043): one practice triage of a made-up patient; append-only, points at no arrival |
+| `network_check` **[site]** | site_id, device_id, staff_id, at, sent, failed, p95_ms, passed | connection check run on the device itself; append-only |
+| `readiness_decision` **[site]** | site_id, ready, open_facts, note, decided_by, decided_by_name, decided_at | who recorded a hospital as ready; the newest counts, none is edited |
 | `fidelity_event` **[site]** | site_id, at, kind (contamination, downtime, training, cross-cover), detail, recorded_by | contamination and fidelity log |
 
 ### platform
@@ -147,7 +150,7 @@ Schema `reporting`, owned by the Reporting module (`ReportingDbContext`, migrati
 ## Later phases (entity level)
 | Phase | Entities |
 |---|---|
-| 2 Trial & research | `training_case`; `site_readiness_item`; reporting copy, data queries and freezes: built, see research above |
+| 2 Trial & research | reporting copy, data queries and freezes: built, see research above |
 | 3 Resilience | conflict resolution screen on the Phase 1 `sync_conflict` table; `backup_run`; `incident` |
 | 4 AI | (`ai.call`, `ai.suggestion_review`, `ai.feature_switch` built in AI0, above); `eval_run`, `eval_case`; `kb_document`, `kb_chunk` (embeddings, pgvector) for the help assistant; `voice_intake` (audio ref, transcript, WER sample flag) |
 | 5 Story | none (content only) |
