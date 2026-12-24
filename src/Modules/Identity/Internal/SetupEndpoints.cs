@@ -23,7 +23,7 @@ internal static partial class SetupEndpoints
 {
     private static readonly string[] SiteRoles = ["DEO", "Nurse", "Doctor", "HospitalManager"];
     private static readonly string[] CentralRoles = ["PI", "Coordinator", "ClinicalArchitect", "Biostatistician", "Analyst", "FieldCoordinator", "Admin"];
-    private static readonly PasswordHasher<string> Hasher = new();
+    private static readonly PasswordHasher<string> Hasher = Passwords.Hasher;
 
     private const string LockStaff = "select pg_advisory_xact_lock(hashtextextended('identity.staff', 0))";
 

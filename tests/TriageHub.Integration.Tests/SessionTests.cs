@@ -144,6 +144,73 @@ public sealed class SessionTests(SessionEnvironment env) : IClassFixture<Session
     }
 
     [Fact]
+    public async Task A_one_time_code_signs_in_once_even_when_two_requests_come_at_the_same_moment()
+    {
+        var staff = await env.NewStaffAsync("Coordinator", null, SessionEnvironment.TotpSecret);
+        var now = env.Clock.GetUtcNow();
+        async Task<HttpStatusCode> SignIn(DateTimeOffset at)
+        {
+            var (laptop, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "laptop");
+            return (await laptop.SignInAsync(SessionEnvironment.UserName(staff), totp: SessionEnvironment.TotpAt(at))).StatusCode;
+        }
+
+        var together = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => SignIn(now)));
+
+        Assert.Single(together, HttpStatusCode.Created);
+        Assert.Equal(4, together.Count(s => s == HttpStatusCode.Unauthorized));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignIn(now.AddSeconds(-30))); // the code before it, still in its window
+        Assert.Equal(HttpStatusCode.Created, await SignIn(now.AddSeconds(30)));
+        Assert.Equal("5", await env.ScalarAsync("select count(*) from audit.audit_log where action = 'session.sign_in_failed' and after::text like '%totp_used%'"));
+    }
+
+    [Fact]
+    public async Task A_wrong_password_does_not_spend_the_code()
+    {
+        var staff = await env.NewStaffAsync("Coordinator", null, SessionEnvironment.TotpSecret);
+        var (laptop, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "laptop");
+        var code = SessionEnvironment.TotpAt(env.Clock.GetUtcNow());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await laptop.SignInAsync(SessionEnvironment.UserName(staff), password: "not-it", totp: code)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await laptop.SignInAsync(SessionEnvironment.UserName(staff), totp: code)).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_older_password_hash_still_signs_in_and_is_stored_again_with_the_rounds_of_the_asvs_table()
+    {
+        var (browser, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1);
+        var staff = await env.NewStaffAsync("Nurse", SessionEnvironment.Site1);
+        var old = new Microsoft.AspNetCore.Identity.PasswordHasher<string>().HashPassword("staff", SessionEnvironment.Password); // the framework's 100,000
+        await Sql.ExecuteAsync(env.Database.Superuser, $"update identity.staff set password_hash = '{old}' where id = '{staff}'");
+        Assert.Equal(100_000u, Rounds(old));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.SignInAsync(SessionEnvironment.UserName(staff), password: "not-it")).StatusCode);
+        Assert.Equal(old, await env.ScalarAsync($"select password_hash from identity.staff where id = '{staff}'"));
+        Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync(SessionEnvironment.UserName(staff))).StatusCode);
+
+        var stored = await env.ScalarAsync($"select password_hash from identity.staff where id = '{staff}'");
+        Assert.Equal(210_000u, Rounds(stored));
+        Assert.Equal(210_000u, Rounds(await env.ScalarAsync($"select pin_hash from identity.device_session where staff_id = '{staff}'")));
+        Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync(SessionEnvironment.UserName(staff))).StatusCode);
+        Assert.Equal(stored, await env.ScalarAsync($"select password_hash from identity.staff where id = '{staff}'"));
+    }
+
+    /// <summary>The rounds are bytes 5 to 8 of the framework's hash format, after the version and the kind of HMAC.</summary>
+    private static uint Rounds(string hash) => System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(Convert.FromBase64String(hash).AsSpan(5));
+
+    [Fact]
+    public async Task No_answer_of_the_server_may_be_kept_by_a_browser()
+    {
+        var (browser, _, _) = await SignedInAsync();
+        foreach (var path in new[] { "/api/v1/session", "/api/v1/board", "/api/v1/rules/active", "/api/v1/nothing-here", "/health/live" })
+        {
+            var answer = await browser.GetAsync(path);
+            Assert.True(answer.Headers.CacheControl?.NoStore, $"{path}: {(int)answer.StatusCode}");
+        }
+
+        Assert.True((await env.NewBrowser().GetAsync("/api/v1/board")).Headers.CacheControl?.NoStore); // refused, not signed in
+    }
+
+    [Fact]
     public async Task A_central_role_without_an_enrolled_totp_cannot_sign_in()
     {
         var (browser, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "laptop");

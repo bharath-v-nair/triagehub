@@ -63,6 +63,8 @@ internal static class HttpEhealthAdapters
                     client.Timeout = Timeout.InfiniteTimeSpan; // the pipeline's 2 s budget is the timeout
                     client.DefaultRequestHeaders.Accept.ParseAdd("application/fhir+json");
                 })
+                // A redirect would carry a name or a UHID to an address that nobody set (ASVS 15.3.2): it counts as a failure.
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
                 .AddResilienceHandler(name, pipeline => pipeline
                     .AddTimeout(TimeSpan.FromSeconds(2))
                     .AddRetry(new HttpRetryStrategyOptions { MaxRetryAttempts = 1, Delay = TimeSpan.FromMilliseconds(200), BackoffType = DelayBackoffType.Constant, UseJitter = true })

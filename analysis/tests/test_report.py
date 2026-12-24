@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from study import PAPER_PLAN_VERSION
 from study.report import BANNER, build, headline, meaning, others, recovery, spread, wedge
 
 RESULTS = Path(__file__).parent.parent / "results"
@@ -70,9 +71,11 @@ def test_a_clear_other_outcome_is_named():
 def test_every_change_of_the_plan_is_in_the_report():
     plan = (RESULTS.parent.parent / "docs/research/analysis-plan.md").read_text(encoding="utf-8")
     changes = re.findall(r"^\| (1\.\d+) \|", plan, flags=re.M)[1:]
-    assert changes[-1] == NUMBERS["plan"]
+    # The last version only adds rules for paper forms: a freeze without them stays with the version before.
+    assert changes[-2:] == [NUMBERS["plan"], PAPER_PLAN_VERSION]
     html = build(NUMBERS, METHOD)
-    assert re.findall(r"<li><b>(1\.\d+)</b>", html) == changes
+    assert re.findall(r"<li><b>(1\.\d+)</b>", html) == changes[:-1]
+    assert re.findall(r"<li><b>(1\.\d+)</b>", build(NUMBERS | {"plan": PAPER_PLAN_VERSION}, METHOD)) == changes
     assert "after the first results were seen" in html
 
 

@@ -1135,17 +1135,29 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search patients by UHID, name or phone (local + eHealth adapter); no match → register with "UHID pending" (ADR 0017) */
-        get: {
+        get?: never;
+        put?: never;
+        /** Search patients by UHID, name or phone (local + eHealth adapter); no match → register with "UHID pending" (ADR 0017). Reads only; the text is in the body, never in the address */
+        post: {
             parameters: {
-                query: {
-                    q: string;
+                query?: never;
+                header: {
+                    /** @description Sent only on user-initiated calls; only these reset the 15-minute idle timer (sync worker calls omit it) */
+                    "X-User-Activity"?: components["parameters"]["UserActivity"];
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
                 };
-                header?: never;
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description A name, a UHID or a phone number */
+                        q: string;
+                    };
+                };
+            };
             responses: {
                 /** @description Candidates */
                 200: {
@@ -1162,8 +1174,6 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5365,7 +5375,7 @@ export interface paths {
         put?: never;
         /**
          * Ask a site about one record that a check finds (ADR 0033)
-         * @description Data analyst or biostatistician. The server takes the doubtful value from the copy. 409 when an unfinished query asks the same.
+         * @description Data analyst or biostatistician. The server takes the doubtful value from the copy. 409 when an unfinished query asks the same, when a paper form still waits for its second entry, or when its two entries differ and the question is about something else.
          */
         post: {
             parameters: {
@@ -6070,7 +6080,12 @@ export interface components {
         SiteDataQueryList: {
             queries: {
                 query: components["schemas"]["DataQuery"];
+                /** @description Null for a paper form */
                 token: string | null;
+                /** @description The number written on the paper form; null for an app visit */
+                formNo: string | null;
+                /** Format: date */
+                day: string | null;
                 /** Format: date-time */
                 arrivedAt: string | null;
                 /**
@@ -6134,8 +6149,13 @@ export interface components {
                 researchId: string;
                 /** Format: uuid */
                 siteId: string;
-                /** Format: date-time */
-                arrivedAt: string;
+                /** Format: date */
+                day: string;
+                /**
+                 * Format: date-time
+                 * @description Null when a paper form has no arrival time
+                 */
+                arrivedAt: string | null;
                 /** @description The doubtful value as text; null when it is missing */
                 value: string | null;
             }[];

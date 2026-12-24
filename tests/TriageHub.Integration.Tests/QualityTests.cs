@@ -61,7 +61,7 @@ public sealed class QualityTests(QualityTests.Environment env, ITestOutputHelper
         var source = (await env.Session.ScalarAsync("select string_agg(research_id || '=' || source_id, ',') from research.pseudonym where kind = 'visit'"))
             .Split(',').Select(p => p.Split('=')).ToDictionary(p => Guid.Parse(p[0]), p => Guid.Parse(p[1]));
         var checks = (await CountsAsync()).GetProperty("checks").EnumerateArray().Select(c => c.GetProperty("code").GetString()!).ToList();
-        Assert.Equal(15, checks.Count);
+        Assert.Equal(18, checks.Count);
         var (planted, found, falseAlarms) = (0, 0, 0);
         foreach (var check in checks)
         {

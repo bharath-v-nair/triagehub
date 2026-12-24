@@ -28,17 +28,27 @@ internal static partial class Answers
     {
         if (answer is "corrected")
         {
-            return Value(field, value?.Trim(), now) is { } clean ? (answer, clean) : null;
+            // The question about a second registration is not about its time.
+            return checkCode != "duplicate_registration" && Value(field, value?.Trim(), now) is { } clean ? (answer, clean) : null;
         }
 
         var allowed = answer switch
         {
+            // The desk settled the paper form; the next refresh shows if that is so.
+            "confirmed" when checkCode == Checks.EntriesDiffer => true,
             "confirmed" => !checkCode.EndsWith("_missing", StringComparison.Ordinal) && !checkCode.EndsWith("_impossible", StringComparison.Ordinal),
-            "not_available" => checkCode != "duplicate_registration",
+            "not_available" => checkCode is not ("duplicate_registration" or Checks.EntriesDiffer),
             "duplicate" => checkCode == "duplicate_registration",
             _ => false,
         };
         return allowed && string.IsNullOrWhiteSpace(value) ? (answer!, null) : null;
+    }
+
+    /// <summary>The limits of keying in a paper form: the arrival on its day, the examination on that day or the next, in Indian time.</summary>
+    public static bool OnFormDay(string field, string time, DateOnly day)
+    {
+        var at = DateOnly.FromDateTime(DateTimeOffset.Parse(time, CultureInfo.InvariantCulture).ToOffset(new TimeSpan(5, 30, 0)).DateTime);
+        return at >= day && at <= day.AddDays(field == "arrived_at" ? 0 : 1);
     }
 
     [GeneratedRegex(@"^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,7})?)?(Z|[+-]\d\d:\d\d)$", RegexOptions.CultureInvariant)]
@@ -56,8 +66,8 @@ internal static partial class Answers
         {
             "phone_reason" => PhoneReasons.Contains(value) ? value : null,
             "override_reason" => OverrideReasons.Contains(value) ? value : null,
-            // A corrected triage time, for a late entry or a triage before the arrival. The offset must be sent: "10:05" alone is ambiguous.
-            "triaged_at" or "received_at" => value is not null && Offset().IsMatch(value) && DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
+            // A corrected time of triage or arrival. The offset must be sent: "10:05" alone is ambiguous.
+            "triaged_at" or "received_at" or "arrived_at" => value is not null && Offset().IsMatch(value) && DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
                 && at <= now && at > now.AddYears(-5) ? at.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture) : null,
             _ => null,
         };

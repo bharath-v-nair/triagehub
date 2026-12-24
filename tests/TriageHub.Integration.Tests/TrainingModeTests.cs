@@ -146,7 +146,7 @@ public sealed class TrainingModeTests(SessionEnvironment env) : IClassFixture<Se
     [InlineData("Nurse", "tablet", "/board")]
     [InlineData("Nurse", "tablet", "/board/retriage")]
     [InlineData("Nurse", "tablet", "/changes?since=0")]
-    [InlineData("DEO", "desk", "/patients/search?q=practice")]
+    [InlineData("DEO", "desk", "/patients/search")]
     [InlineData("DEO", "desk", "/pulse")]
     [InlineData("HospitalManager", "desk", "/hospital/today")]
     [InlineData("HospitalManager", "desk", "/reports")]
@@ -191,7 +191,7 @@ public sealed class TrainingModeTests(SessionEnvironment env) : IClassFixture<Se
             Assert.Equal(HttpStatusCode.OK, (await reader.PostAsync("/api/v1/research/copy/refresh")).StatusCode);
         }
 
-        var response = await reader.GetAsync("/api/v1" + path);
+        var response = path == "/patients/search" ? await reader.PostAsync("/api/v1" + path, new { q = "practice" }) : await reader.GetAsync("/api/v1" + path);
         var text = await response.Content.ReadAsStringAsync(Cancel);
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"{path}: {(int)response.StatusCode} {text}");
         return text;

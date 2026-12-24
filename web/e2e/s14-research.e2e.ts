@@ -105,6 +105,28 @@ test('the analyst goes from a number to a question, and to a closed query', asyn
   ).toBeVisible();
 });
 
+test('a question about a paper form leads the desk to the form by its number and day', async ({
+  page,
+}) => {
+  const paper = { oldValue: null, researchId: '5f0c1d21-7a11-4c55-9d10-3a2b4c5d6e7f' };
+  const server = await openResearch(
+    page,
+    'DEO',
+    query(1, { ...paper, check: 'arrival_time_missing', field: 'arrived_at', question: 'When?' }),
+    query(2, { ...paper, check: 'paper_entries_differ', field: 'paper_form', question: 'Settle?' }),
+  );
+  const [time, differ] = [0, 1].map((i) => page.locator('[data-query]').nth(i));
+  await expect(time).toContainText('Form B-117');
+  await expect(time).toContainText('3 Aug 2026, no time');
+  await differ.getByRole('button', { name: 'Answer for Form B-117' }).click();
+  // Nothing to type: the form is settled on its own screen.
+  await expect(differ.getByRole('radio')).toHaveCount(1);
+  await differ.getByRole('radio', { name: /^Settled now/ }).check();
+  await differ.getByRole('button', { name: 'Send answer' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Answer sent.' })).toBeVisible();
+  expect(server.queries[1]).toMatchObject({ status: 'answered', answer: 'confirmed' });
+});
+
 test('the desk answers with the keyboard only, and the focus is never lost', async ({ page }) => {
   const server = await openResearch(page, 'DEO', query(1), query(2));
   const [first, next] = [

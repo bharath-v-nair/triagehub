@@ -26,7 +26,7 @@ internal static class QualityEndpoints
 
     internal sealed record WeekCount(string Check, Guid SiteId, DateOnly WeekStart, long Count);
 
-    internal sealed record Finding(Guid ResearchId, Guid SiteId, DateTimeOffset ArrivedAt, string? Value);
+    internal sealed record Finding(Guid ResearchId, Guid SiteId, DateOnly Day, DateTimeOffset? ArrivedAt, string? Value);
 
     private static readonly string CountsSql = $"""
         select c.code, v.site_id, v.week_start, count(*)
@@ -65,7 +65,7 @@ internal static class QualityEndpoints
         var refreshedAt = (await copy.LastAsync(cancel))?.FinishedAt;
         var (totals, counts) = await connections.ReadCopyAsync(async snapshot => (
             await snapshot.RowsAsync(
-                "select site_id, week_start, count(*), count(triaged_at) from analytics.research_visit group by 1, 2 order by 1, 2",
+                "select site_id, week_start, count(*), count(*) filter (where triage_count > 0) from analytics.research_visit group by 1, 2 order by 1, 2",
                 r => new WeekTotal(r.GetGuid(0), r.GetFieldValue<DateOnly>(1), r.GetInt64(2), r.GetInt64(3)), cancel),
             await snapshot.RowsAsync(CountsSql,
                 r => new WeekCount(r.GetString(0), r.GetGuid(1), r.GetFieldValue<DateOnly>(2), r.GetInt64(3)), cancel)), cancel);
@@ -102,9 +102,9 @@ internal static class QualityEndpoints
         var (total, findings) = await connections.ReadCopyAsync(async snapshot => (
             (await snapshot.RowsAsync($"select count(*) from analytics.research_visit v {where}", r => r.GetInt64(0), cancel, Filters()))[0],
             await snapshot.RowsAsync($"""
-                select v.research_id, v.site_id, v.arrived_at, {found.Value} from analytics.research_visit v {where}
-                 order by v.arrived_at desc, v.research_id limit {PageSize} offset $3
-                """, r => new Finding(r.GetGuid(0), r.GetGuid(1), r.GetFieldValue<DateTimeOffset>(2), r.IsDBNull(3) ? null : r.GetString(3)),
+                select v.research_id, v.site_id, v.day, v.arrived_at, {found.Value} from analytics.research_visit v {where}
+                 order by v.day desc, v.arrived_at desc nulls last, v.research_id limit {PageSize} offset $3
+                """, r => new Finding(r.GetGuid(0), r.GetGuid(1), r.GetFieldValue<DateOnly>(2), r.IsDBNull(3) ? null : r.GetFieldValue<DateTimeOffset>(3), r.IsDBNull(4) ? null : r.GetString(4)),
                 cancel, [.. Filters(), (long)(number - 1) * PageSize])), cancel);
 
         await audit.WriteAsync([new AuditEntry("record.view", "research.finding", null, siteId, null,

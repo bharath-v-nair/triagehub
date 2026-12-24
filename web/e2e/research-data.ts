@@ -15,6 +15,9 @@ const CHECKS = [
   ['systolic_bp_missing', 'missing', 'systolic_bp', [6, 8, 7, 5, 9, 6, 7]],
   ['phone_reason_missing', 'missing', 'phone_reason', [4, 3, 6, 5, 2, 6, 4]],
   ['override_reason_missing', 'missing', 'override_reason', [5, 7, 4, 6, 8, 5, 5]],
+  ['arrival_time_missing', 'missing', 'arrived_at', [2, 0, 1, 0, 3, 0, 1]],
+  ['triage_time_missing', 'missing', 'triaged_at', [1, 0, 0, 2, 0, 0, 0]],
+  ['paper_entries_differ', 'missing', 'paper_form', [0, 1, 0, 0, 0, 0, 0]],
   ['temperature_impossible', 'impossible', 'temperature_c', [0, 0, 0, 0, 0, 0, 0]],
   ['respiratory_rate_impossible', 'impossible', 'respiratory_rate', [0, 0, 0, 0, 0, 0, 0]],
   ['spo2_impossible', 'impossible', 'spo2', [6, 4, 7, 5, 8, 4, 6]],
@@ -105,7 +108,11 @@ export class ResearchServer {
         findings: Array.from({ length: Math.min(n, 100) }, (_, i) => ({
           researchId: `${(0xa31f07c2 + i * 7919).toString(16)}-7a11-4c55-9d10-3a2b4c5d6e7f`,
           siteId: site ?? SITES[i % 7].siteId,
-          arrivedAt: new Date(Date.UTC(2026, 9, 24, 14, 5) - i * 7_260_000).toISOString(),
+          day: '2026-10-24',
+          arrivedAt:
+            check === 'arrival_time_missing'
+              ? null
+              : new Date(Date.UTC(2026, 9, 24, 14, 5) - i * 7_260_000).toISOString(),
           value: VALUE[check] ?? null,
         })),
       });
@@ -125,8 +132,14 @@ export class ResearchServer {
           .filter((q) => q.status !== 'closed')
           .map((q, i) => ({
             query: q,
-            token: `0${62 + i}`,
-            arrivedAt: '2026-10-18T04:35:00Z',
+            ...(q.field === 'paper_form' || q.check === 'arrival_time_missing'
+              ? { token: null, formNo: 'B-117', day: '2026-08-03', arrivedAt: null }
+              : {
+                  token: `0${62 + i}`,
+                  formNo: null,
+                  day: '2026-10-18',
+                  arrivedAt: '2026-10-18T04:35:00Z',
+                }),
             triagedAt: q.check === 'late_entry' ? '2026-10-18T04:50:00Z' : null,
           })),
       }),

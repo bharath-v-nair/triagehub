@@ -193,6 +193,11 @@ public sealed class DeviceEnrolmentTests(SessionEnvironment env) : IClassFixture
         });
         Assert.Equal(HttpStatusCode.Created, signIn.StatusCode);
         Assert.Equal("1", await env.ScalarAsync($"select count(*) from audit.audit_log where action = 'staff.totp_enrolled' and entity_id = '{staff}'"));
+        Assert.NotEqual("", await env.ScalarAsync($"select totp_step from identity.staff where id = '{staff}'"));
+
+        // A new key starts afresh: its code works in the same half minute.
+        var second = (await Browser.JsonAsync(await admin.PostAsync($"/api/v1/admin/staff/{staff}/totp"))).GetProperty("secret").GetString()!;
+        Assert.Equal(HttpStatusCode.Created, (await laptop.SignInAsync(SessionEnvironment.UserName(staff), totp: SessionEnvironment.TotpAt(env.Clock.GetUtcNow(), second))).StatusCode);
         Assert.Equal("0", await env.ScalarAsync($"select count(*) from audit.audit_log where (before::text || after::text) like '%{secret}%'"));
     }
 

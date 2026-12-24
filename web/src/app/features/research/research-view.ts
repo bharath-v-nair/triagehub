@@ -38,6 +38,21 @@ const CHECKS: Readonly<Record<string, CheckText>> = {
     thing: 'reason',
     question: 'The zone was lowered without a reason. What was the reason?',
   },
+  arrival_time_missing: {
+    label: 'Paper: no arrival time',
+    thing: 'arrival time',
+    question: 'The paper form has no arrival time. What does the hospital register say?',
+  },
+  triage_time_missing: {
+    label: 'Paper: no triage time',
+    thing: 'triage time',
+    question: 'The paper form shows a triage but no time. When was the patient examined?',
+  },
+  paper_entries_differ: {
+    label: 'Paper: two entries differ',
+    thing: 'paper form',
+    question: 'The two entries of this paper form differ. Please settle them from the paper.',
+  },
   temperature_impossible: impossible('Temperature', 'temperature', '25–45 °C'),
   respiratory_rate_impossible: impossible('Respiratory rate', 'respiratory rate', '0–100'),
   spo2_impossible: impossible('SpO₂', 'SpO₂', '0–100 %'),
@@ -119,6 +134,7 @@ export const shortId = (id: string): string => id.slice(0, 8);
 /** The doubtful value as a person reads it. */
 export function doubtful(check: string, field: string, value: string | null): string {
   if (check === 'duplicate_registration') return 'Second registration';
+  if (check === 'paper_entries_differ') return 'Not settled';
   if (value === null) return 'Missing';
   if (check === 'late_entry') return `${value} late`;
   if (check === 'triage_before_arrival') return `${value} before arrival`;
@@ -134,7 +150,7 @@ export function answerText(q: DataQuery): string {
     case 'corrected':
       if (q.field in CODES) return CODES[q.field][q.newValue!] ?? q.newValue!;
       if (q.field in UNITS) return withUnit(q.field, q.newValue!);
-      return `Triaged ${dayTime(q.newValue!)}`;
+      return `${q.check === 'arrival_time_missing' ? 'Arrived' : 'Triaged'} ${dayTime(q.newValue!)}`;
     case 'confirmed':
       return confirmLabel(q.check);
     case 'not_available':
@@ -148,8 +164,11 @@ export function answerText(q: DataQuery): string {
 
 const NOT_RECORDED = 'Not in the paper record';
 const SAME_VISIT = 'Same visit, registered twice';
-const confirmLabel = (check: string): string =>
-  check === 'duplicate_registration' ? 'Two separate visits' : 'The triage time is right';
+const CONFIRMED: Readonly<Record<string, string>> = {
+  duplicate_registration: 'Two separate visits',
+  paper_entries_differ: 'Settled now, on the paper forms screen',
+};
+const confirmLabel = (check: string): string => CONFIRMED[check] ?? 'The triage time is right';
 
 /** What a site may answer to a check. The API accepts the same and nothing else. */
 export function answersFor(check: string): { answer: Answer; label: string }[] {
@@ -158,6 +177,8 @@ export function answersFor(check: string): { answer: Answer; label: string }[] {
       { answer: 'duplicate', label: SAME_VISIT },
       { answer: 'confirmed', label: confirmLabel(check) },
     ];
+  if (check === 'paper_entries_differ')
+    return [{ answer: 'confirmed', label: confirmLabel(check) }];
   const correct = {
     answer: 'corrected' as const,
     label: `The right ${CHECKS[check]?.thing ?? 'value'} is`,
@@ -239,6 +260,12 @@ const LONG_DAY = new Intl.DateTimeFormat('en-GB', {
   month: 'short',
   year: 'numeric',
 });
+/** When a visit was, as far as it is known: a paper form can have a day and no time. */
+export const visitTime = (v: { day: string | null; arrivedAt: string | null }): string =>
+  v.arrivedAt ? dayTime(v.arrivedAt) : v.day ? `${longDay(v.day)}, no time` : '';
+/** What leads the desk to the paper: the token of an app visit, or the number written on a form. */
+export const paperName = (q: { token: string | null; formNo: string | null }): string =>
+  q.formNo ? `Form ${q.formNo}` : (q.token ?? '–');
 export const longDay = (day: string): string => LONG_DAY.format(new Date(`${day}T12:00:00+05:30`));
 
 export const fileSize = (bytes: number): string =>

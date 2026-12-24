@@ -34,7 +34,7 @@ erDiagram
 ### identity (module Identity & Devices)
 | Table | Columns | Notes |
 |---|---|---|
-| `staff` | id, user_name, display_name **[PII]**, phone **[PII]**, password_hash, totp_secret (central roles), is_active | password hashed with ASP.NET Core Identity's PBKDF2 hasher; written only by the system role (step 1.3a); both secret columns are `[identifying]` in audit rows |
+| `staff` | id, user_name, display_name **[PII]**, phone **[PII]**, password_hash, totp_secret (central roles), totp_step (last one-time code used), is_active | password hashed with ASP.NET Core Identity's PBKDF2 hasher (HMAC-SHA-512, 210,000 rounds; an older hash is stored again at the next sign-in); written only by the system role (step 1.3a); both secret columns are `[identifying]` in audit rows |
 | `staff_role` | staff_id, role, site_id (null for central roles), valid_from, valid_to | role ∈ DEO, Nurse, Doctor, HospitalManager, PI, Coordinator, ClinicalArchitect, Biostatistician, Analyst, FieldCoordinator, Admin |
 | `device` **[site]** | id, site_id, kind (tablet, desk, workstation, display, laptop, wall_board: a staff wall board TV, ADR 0019 §10), label, credential_hash, enrolled_at, revoked_at, last_seen_at, sync_backlog, sync_oldest_at, sync_reported_at, storage_persisted (what the device last reported on `X-Sync-Backlog`, `X-Sync-Oldest-Age`, `X-Storage-Persisted`; ops view S7, N33; step 1.11), care_areas text[] (ADR 0020: tablet one of triage_desk / red / yellow / green; workstation or laptop one or more, or `all`; null = not set, shows everything; LLD §4.10) | credential_hash = SHA-256 of the 256-bit credential in the `__Host-th_device` cookie; unique |
 | `device_session` **[site]** | id, site_id, device_id, staff_id, shift_started_at, expires_at (start + 12 h), token_hash, pin_hash (null for central roles and demo), pin_failures, pin_blocked_at (5 wrong → blocked until a password sign-in), offline_public_key, last_activity_at (reset only by `X-User-Activity: 1`), ended_at | one open row per staff per device (unique where `ended_at is null`); token_hash = SHA-256 of the session cookie, replaced at each resume; token, PIN and key columns are `[identifying]` in audit rows (ADR 0009, ADR 0015 B5) |
@@ -119,7 +119,7 @@ Schema `research`, owned by the Research module (`ResearchDbContext`, migration 
 
 | Table | Columns | Notes |
 |---|---|---|
-| `analytics.research_visit` **[site]** | one de-identified row per arrival, all sites | rebuilt nightly and on demand by the system role; read only by `triagehub_analyst` under the all-sites scope; no grant for the app role |
+| `analytics.research_visit` **[site]** | one de-identified row per arrival and per paper form of the paper period (`source` = app or paper), all sites | rebuilt nightly and on demand by the system role; read only by `triagehub_analyst` under the all-sites scope; no grant for the app role |
 | `research.pseudonym` | source_id (PK), kind (visit, person), research_id (random, unique) | the linkage key: system role only; never updated or deleted |
 | `research.refresh_run` | id, reason (nightly, manual), requested_by, started_at, finished_at, row_count | append-only |
 | `research.data_query` **[site]** | research_id, triage_id, check_code, field, old_value, question, status (open, answered, closed), answer, new_value, who and when for each step | one unfinished query per record and check; the site answers under its own scope; the system role raises, returns and closes for the analyst; never deleted |

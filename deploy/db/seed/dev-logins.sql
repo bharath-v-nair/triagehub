@@ -1,6 +1,7 @@
 -- Test logins and device codes for the local Compose stack only (README "Sign in on the local stack"; the values are in
 -- deploy/db/seed/dev-logins.md). Compose runs this after dev-seed.sql; nothing else loads it. Synthetic only.
--- Every account gets the password "dev-only-pass", hashed exactly as production hashes (ASP.NET Core PasswordHasher, V3).
+-- Every account gets the password "dev-only-pass", hashed in production's format (ASP.NET Core PasswordHasher, V3) with
+-- the older 100,000 rounds, so the first sign-in stores it again with today's.
 -- The central roles also get the TOTP secret "DEVONLYTOTPKEY23". Runs as triagehub_system; safe to re-run.
 begin;
 select set_config('app.scope', 'system', true);

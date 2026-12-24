@@ -86,7 +86,7 @@ fi
 
 public_url="${RENDER_EXTERNAL_URL:-http://localhost:${PORT}}"
 
-# Request logging off (Warning): request lines carry URLs, and search URLs carry what was typed (no identifiers in logs).
+# Request logging off (Warning): request lines carry URLs, and a URL may hold what somebody typed (no identifiers in logs).
 services=()
 quiet='Logging__LogLevel__Microsoft.AspNetCore=Warning'
 
