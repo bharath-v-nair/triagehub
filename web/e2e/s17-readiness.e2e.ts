@@ -82,7 +82,7 @@ async function readiness(page: Page, role: string) {
     .getByRole('link', { name: 'Site readiness' })
     .click();
   await expect(
-    page.getByRole('heading', { name: '1 of 6 hospitals still to switch have everything' }),
+    page.getByRole('heading', { name: '1 of 6 hospitals still to switch has everything' }),
   ).toBeVisible();
   return { api, sites };
 }
@@ -118,7 +118,7 @@ test.describe('S17 site readiness', () => {
       });
       return { status: 204 };
     });
-    await page.getByRole('button', { name: 'Record S02 as ready' }).click();
+    await page.getByRole('button', { name: 'Record as ready: S02' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'S02: recorded as ready.' }),
     ).toBeVisible();
@@ -138,7 +138,7 @@ test.describe('S17 site readiness', () => {
     await expect(s03).toContainText('No device to check yet');
     await s03.locator('[data-fact="training"] summary').click();
     await expect(s03.getByText('2 of 6 practice patients passed')).toBeVisible();
-    await page.getByRole('button', { name: 'Record S03 as ready' }).click();
+    await page.getByRole('button', { name: 'Record as ready: S03' }).click();
     const note = page.getByLabel(/Still open: training, network\. Why is S03 ready anyway\?/);
     await expect(note).toBeFocused();
     const save = s03.getByRole('button', { name: 'Record as ready', exact: true });
@@ -159,19 +159,19 @@ test.describe('S17 site readiness', () => {
 
   test('a note typed for one hospital never reaches the record of another', async ({ page }) => {
     const { api, sites } = await readiness(page, 'Coordinator');
-    await page.getByRole('button', { name: 'Record S03 as ready' }).click();
+    await page.getByRole('button', { name: 'Record as ready: S03' }).click();
     await page.getByLabel(/Why is S03 ready anyway/).fill('Nurse Two finishes tomorrow');
     const post = (i: number) => `/trial/readiness/${sites[i].siteId}`;
     api.answers.set(`POST ${post(1)}`, () => ({ status: 204 }));
     // Once with the form of S03 still open, and once after Cancel.
-    await page.getByRole('button', { name: 'Record S02 as ready' }).click();
+    await page.getByRole('button', { name: 'Record as ready: S02' }).click();
     await expect.poll(() => api.sent('POST', post(1)).length).toBe(1);
     // What was typed for S03 is still there: recording S02 takes nothing away.
     await expect(page.getByLabel(/Why is S03 ready anyway/)).toHaveValue(
       'Nurse Two finishes tomorrow',
     );
     await card(page, 'S03').getByRole('button', { name: 'Cancel' }).click();
-    await page.getByRole('button', { name: 'Record S02 as ready' }).click();
+    await page.getByRole('button', { name: 'Record as ready: S02' }).click();
     await expect.poll(() => api.sent('POST', post(1)).length).toBe(2);
     expect(api.sent('POST', post(1)).map((r) => r.body)).toEqual([
       { ready: true, note: null },
@@ -182,7 +182,7 @@ test.describe('S17 site readiness', () => {
   test('a hospital that nobody has recorded yet can be recorded as not ready', async ({ page }) => {
     const { api, sites } = await readiness(page, 'Coordinator');
     api.answers.set(`POST /trial/readiness/${sites[2].siteId}`, () => ({ status: 204 }));
-    await page.getByRole('button', { name: 'Record S03 as not ready' }).click();
+    await page.getByRole('button', { name: 'Record as not ready: S03' }).click();
     await expect
       .poll(() => api.sent('POST', `/trial/readiness/${sites[2].siteId}`).map((r) => r.body))
       .toEqual([{ ready: false, note: null }]);

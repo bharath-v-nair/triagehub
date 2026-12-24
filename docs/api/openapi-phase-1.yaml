@@ -4376,7 +4376,7 @@ components:
       required: [kind, ok, lines]
       properties:
         kind: { type: string, enum: [people, devices, training, network] }
-        ok: { type: boolean, description: Every line is ok, and there is at least one }
+        ok: { type: boolean, description: 'Every line is ok, and there is at least one' }
         lines:
           type: array
           items:

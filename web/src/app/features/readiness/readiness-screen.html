@@ -4,7 +4,8 @@
       <div>
         <p class="eyebrow">Before a hospital switches to TriageHub</p>
         <h2 id="rd-title">
-          {{ complete() }} of {{ waiting().length }} hospitals still to switch have everything
+          {{ complete() }} of {{ waiting().length }} hospitals still to switch
+          {{ complete() === 1 ? 'has' : 'have' }} everything
         </h2>
       </div>
       <p class="promise">
@@ -92,8 +93,8 @@
                 @if (s.decision?.ready !== false) {
                   <button
                     type="button"
-                    class="btn btn-outline"
-                    [attr.aria-label]="'Record ' + s.code + ' as not ready'"
+                    class="btn btn-ghost"
+                    [attr.aria-label]="'Record as not ready: ' + s.code"
                     [attr.aria-disabled]="busy() || null"
                     (click)="record(s, false, null)"
                   >
@@ -107,7 +108,7 @@
                     [class.btn-primary]="!open(s).length"
                     [class.btn-outline]="open(s).length"
                     [attr.data-ready]="s.code"
-                    [attr.aria-label]="'Record ' + s.code + ' as ready'"
+                    [attr.aria-label]="'Record as ready: ' + s.code"
                     [attr.aria-disabled]="busy() || null"
                     (click)="ready(s)"
                   >
