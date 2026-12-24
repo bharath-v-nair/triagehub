@@ -225,7 +225,7 @@ internal static class ControlEndpoints
         return TypedResults.Ok(new { id, status });
     }
 
-    private static async Task<TrialDbContext> SystemAsync(IServiceProvider services, RequestActor actor, CancellationToken cancel)
+    internal static async Task<TrialDbContext> SystemAsync(IServiceProvider services, RequestActor actor, CancellationToken cancel)
     {
         await services.GetRequiredService<RequestTransaction>().BeginSystemAsync(cancel);
         services.GetRequiredService<RequestActor>().Set(actor.StaffId!.Value, actor.Role ?? "", actor.DeviceId);

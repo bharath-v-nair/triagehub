@@ -4504,6 +4504,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trial/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Is each hospital ready to switch: people, devices, training and network, computed now (S17, ADR 0043) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every hospital, S01 first. Field coordinator, coordinator and PI */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Readiness"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trial/readiness/{siteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a hospital as ready, or not ready, in your name (ADR 0043)
+         * @description Field coordinator or coordinator. The server checks the facts again: "ready" with one open needs a note (409 facts_open). No Idempotency-Key: the newest record counts.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    siteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ready: boolean;
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trial/changes": {
         parameters: {
             query?: never;
@@ -7997,6 +8087,44 @@ export interface components {
                 given: string | null;
                 entered: string | null;
             }[];
+        };
+        ReadinessFact: {
+            /** @enum {string} */
+            kind: "people" | "devices" | "training" | "network";
+            /** @description Every line is ok, and there is at least one */
+            ok: boolean;
+            lines: {
+                what: string;
+                ok: boolean;
+                detail: string;
+            }[];
+        };
+        SiteReadiness: {
+            /** Format: uuid */
+            siteId: string;
+            code: string;
+            name: string;
+            /**
+             * Format: date
+             * @description The planned switch day after approved moves
+             */
+            planNow: string | null;
+            /** Format: date */
+            switchedOn: string | null;
+            facts: components["schemas"]["ReadinessFact"][];
+            /** @description The newest record */
+            decision: {
+                ready: boolean;
+                openFacts: string[];
+                note: string | null;
+                by: string;
+                /** Format: date-time */
+                at: string;
+            } | null;
+        };
+        Readiness: {
+            canDecide: boolean;
+            sites: components["schemas"]["SiteReadiness"][];
         };
         Problem: {
             /** Format: uri */

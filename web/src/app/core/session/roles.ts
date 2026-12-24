@@ -103,6 +103,8 @@ export const ROUTE_ROLES = {
   ],
   // Trial control (ADR 0034): the coordinator and the PI change it, the others read it.
   trial: ['PI', 'Coordinator', 'FieldCoordinator', 'Biostatistician'],
+  // Site readiness (S17, ADR 0043): the field coordinator and the coordinator record it, the PI reads it.
+  readiness: ['FieldCoordinator', 'Coordinator', 'PI'],
   // The rules workbench (ADR 0035): the architect writes, a second architect or the PI signs off.
   rules: ['ClinicalArchitect', 'PI'],
   // The safety review (S13, ADR 0041): cases of all hospitals, without names.
@@ -207,6 +209,7 @@ export const RAIL: readonly {
     | 'sync'
     | 'table'
     | 'training'
+    | 'check'
     | 'clock'
     | 'keyboard';
 }[] = [
@@ -219,6 +222,7 @@ export const RAIL: readonly {
   { path: 'ops', label: 'Live ops', icon: 'gauge' },
   { path: 'overview', label: 'Overview', icon: 'chart' },
   { path: 'trial', label: 'Trial control', icon: 'columns' },
+  { path: 'readiness', label: 'Site readiness', icon: 'check' },
   { path: 'reports', label: 'Reports', icon: 'table' },
   { path: 'safety', label: 'Safety', icon: 'shield' },
   { path: 'timeline', label: 'Timeline', icon: 'clock' },
