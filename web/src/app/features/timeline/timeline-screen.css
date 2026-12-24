@@ -1,0 +1,178 @@
+/* S10 patient timeline: the clock is the spine. Left what happened, right who touched the record. */
+:host {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+label {
+  display: grid;
+  gap: 4px;
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+label[hidden] {
+  display: none;
+}
+.code {
+  width: 9em;
+}
+.alert {
+  margin: 12px 16px 0;
+}
+.hint,
+.who,
+.fields {
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+.empty {
+  max-width: 60ch;
+  padding: 32px 16px;
+  font-size: 1rem;
+}
+
+.page {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
+}
+.page > section {
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 24px;
+}
+.page > section + section {
+  border-left: 1px solid var(--border);
+  background: var(--card);
+}
+section > header {
+  margin-bottom: 16px;
+}
+h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.events > li:not(.gap) {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 16px;
+  padding-bottom: 18px;
+}
+.events time {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.events li > div {
+  padding-left: 16px;
+  border-left: 3px solid var(--border);
+}
+.events li[data-kind='triaged'] > div,
+.events li[data-kind='retriaged'] > div,
+.events li[data-kind='decided'] > div,
+.events li[data-kind='left'] > div {
+  border-left-color: var(--primary);
+}
+/* The time that passed: said once, between the two events that it separates. */
+.gap {
+  margin: 0 0 18px 72px;
+  padding-left: 19px;
+  font-size: var(--density-small);
+  font-weight: 600;
+}
+.gap::before {
+  content: '↓ ';
+  content: '↓ ' / '';
+}
+h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.remark {
+  margin-top: 4px;
+  font-weight: 600;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 16px;
+  margin-top: 8px;
+}
+dt {
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+dd {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.changes li:not(.hint) {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.changes time {
+  font-size: var(--density-small);
+  font-variant-numeric: tabular-nums;
+}
+.changes b {
+  margin-right: 8px;
+  font-weight: 600;
+}
+.fields {
+  overflow-wrap: anywhere;
+}
+.bad {
+  font-weight: 700;
+}
+.broken {
+  padding-left: 10px;
+  border-left: 6px solid var(--alert-warning-fill);
+  background: var(--alert-warning-tint);
+}
+
+@media (max-width: 1000px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+    align-content: start;
+  }
+  .page > section {
+    overflow: visible;
+  }
+  .page > section + section {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}

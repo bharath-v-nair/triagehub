@@ -134,6 +134,18 @@
         </header>
         <p class="fact">{{ sentence(d.case) }}</p>
         <p class="ask">{{ QUESTIONS[d.case.sign] }}</p>
+        @if (architect() && d.case.facts.token) {
+          <a
+            class="btn take"
+            routerLink="/timeline"
+            [queryParams]="{
+              site: d.case.siteCode,
+              day: d.case.facts.day,
+              token: d.case.facts.token,
+            }"
+            >Open the patient's timeline</a
+          >
+        }
 
         <h3>Notes</h3>
         <ol class="notes">

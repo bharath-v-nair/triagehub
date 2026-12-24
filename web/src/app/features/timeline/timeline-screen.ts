@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../../core/api/api';
 import { failureText } from '../../core/api/failure';
 import { label } from '../../core/labels';
-import { SessionStore } from '../../core/session/session-store';
+import { SessionService } from '../../core/session/session.service';
 import { Icon } from '../../ui/icon';
 import { ZoneChip } from '../../ui/zone-chip';
 import { dayTime } from '../research/research-view';
@@ -41,7 +41,7 @@ export class TimelineScreen {
   readonly #http = inject(HttpClient);
   readonly #router = inject(Router);
   readonly #route = inject(ActivatedRoute);
-  readonly #session = inject(SessionStore);
+  readonly #session = inject(SessionService);
 
   protected readonly by = by;
   protected readonly changeText = changeText;
@@ -53,6 +53,7 @@ export class TimelineScreen {
   protected readonly title = title;
   protected readonly time = (iso: string) => TIME.format(new Date(iso));
 
+  /** A role of one hospital has no choice of hospital. */
   protected readonly central = computed(() => !!this.#session.session()?.central);
   protected readonly search = signal({ site: '', day: '', token: '' });
   protected readonly timeline = signal<Timeline | null>(null);
@@ -84,7 +85,9 @@ export class TimelineScreen {
   protected find(site: string, day: string, token: string): void {
     if (!day || !token.trim() || (this.central() && !site)) {
       this.problem.set(
-        this.central() ? 'Give the hospital, the day and the token.' : 'Give the day and the token.',
+        this.central()
+          ? 'Give the hospital, the day and the token.'
+          : 'Give the day and the token.',
       );
       return;
     }
@@ -110,7 +113,11 @@ export class TimelineScreen {
         (
           await firstValueFrom(
             this.#http.get<{ arrivalId: string }>(`${API_BASE}/timeline`, {
-              params: { ...(search.site && { site: search.site }), day: search.day, token: search.token },
+              params: {
+                ...(search.site && { site: search.site }),
+                day: search.day,
+                token: search.token,
+              },
             }),
           )
         ).arrivalId;
