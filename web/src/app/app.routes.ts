@@ -105,6 +105,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/reports/reports-screen').then((m) => m.ReportsScreen),
   },
   {
+    path: 'training',
+    title: 'Training',
+    canMatch: [roleGuard(ROUTE_ROLES.training)],
+    loadComponent: () =>
+      import('./features/training/training-screen').then((m) => m.TrainingScreen),
+  },
+  {
     path: 'setup',
     title: 'People, devices, hospitals',
     canMatch: [roleGuard(ROUTE_ROLES.setup)],

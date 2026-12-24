@@ -3968,6 +3968,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/training/practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Training mode (S17, ADR 0043): the made-up patients, which of them you passed, and this device's last connection check */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The hospital's own staff. The cases are for nurses and doctors; other roles get an empty list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Practice"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training/practice/{caseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Score a practice triage against the rules in effect; saved apart from every real patient (ADR 0043)
+         * @description Nurse or doctor. No Idempotency-Key: a repeat is one more attempt.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description The rule inputs, as POST /arrivals/{arrivalId}/triages sends them */
+                        inputs: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        confirmedZone: "red" | "yellow" | "green";
+                    };
+                };
+            };
+            responses: {
+                /** @description Scored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PracticeResult"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training/network-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save the connection check this device just ran (ADR 0043)
+         * @description From a desk, tablet or workstation. Passed: no request lost and 95% answered within 500 ms.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        sent: number;
+                        failed: number;
+                        /** @description Null when no request was answered */
+                        p95Ms: number | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NetworkCheck"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trial/changes": {
         parameters: {
             query?: never;
@@ -6866,6 +7015,49 @@ export interface components {
         WallChanged: {
             /** Format: int64 */
             version?: number;
+        };
+        /** @description A made-up patient. The expected zone is not sent */
+        PracticeCase: {
+            id: string;
+            /** @description P1, P2, …; no real token looks like it */
+            token: string;
+            age: number;
+            /** @enum {string} */
+            ageUnit: "years" | "months";
+            /** @enum {string} */
+            sex: "male" | "female";
+            story: string;
+            found: string[];
+            /** @description You passed it at least once */
+            passed: boolean;
+        };
+        NetworkCheck: {
+            /** Format: date-time */
+            at: string;
+            sent: number;
+            failed: number;
+            p95Ms: number | null;
+            passed: boolean;
+        };
+        Practice: {
+            cases: components["schemas"]["PracticeCase"][];
+            lastCheck: components["schemas"]["NetworkCheck"] | null;
+            /** @description This is a desk */
+            canCheck: boolean;
+        };
+        PracticeResult: {
+            /** @description The expected zone */
+            passed: boolean;
+            /** @enum {string} */
+            chosenZone: "red" | "yellow" | "green";
+            /** @enum {string} */
+            expectedZone: "red" | "yellow" | "green";
+            firedRules: string[];
+            differences: {
+                field: string;
+                given: string | null;
+                entered: string | null;
+            }[];
         };
         Problem: {
             /** Format: uri */

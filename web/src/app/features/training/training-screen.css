@@ -1,0 +1,245 @@
+/* As the triage screen: the pane fills the window under the header, so the form's decision bar stays in view. The band on
+   top never scrolls away: a practice patient must not be taken for a real one (ADR 0043, hazard H17). */
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 34rem;
+  container: tr / inline-size;
+}
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  color: var(--background);
+  background: var(--foreground);
+}
+.banner svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.panes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  background: var(--card);
+}
+.head {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+h1,
+.net h2 {
+  font-size: 1.125rem;
+}
+.progress {
+  margin-top: 2px;
+  color: var(--muted-foreground);
+}
+.all {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--foreground);
+  font-weight: 600;
+}
+.all svg,
+.mark svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+.cases {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.case {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+  text-align: left;
+  color: var(--foreground);
+  background: var(--card);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.case[aria-current='true'] {
+  background: var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .case:hover {
+    background: var(--muted);
+  }
+}
+.tok {
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--density-small);
+  color: var(--muted-foreground);
+}
+.mark.done {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.net {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-top: auto;
+  padding: 16px;
+  border-top: 1px solid var(--border);
+}
+.net progress {
+  width: 100%;
+}
+.net-result {
+  display: flex;
+  gap: 8px;
+}
+.net-result svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.15em;
+}
+.net-result strong {
+  display: block;
+}
+.net-result[data-ok='false'],
+.net-error {
+  color: var(--alert-warning-fg);
+}
+.pad {
+  margin: 12px;
+}
+.mt {
+  margin-top: 8px;
+}
+.work {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.story {
+  display: grid;
+  gap: 6px;
+  max-height: 40%;
+  overflow: auto;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
+}
+.story-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  font-weight: 600;
+}
+.tag {
+  padding: 0 8px;
+  border: 1px solid currentcolor;
+  border-radius: var(--radius);
+  font-size: var(--density-small);
+}
+.found {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+th-triage-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.rest,
+.result {
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 16px;
+  max-width: 44rem;
+  padding: 32px 24px;
+}
+.rest h2,
+.result h2 {
+  font-size: 1.5rem;
+}
+.result h3 {
+  font-size: 1rem;
+}
+.zones {
+  display: flex;
+  gap: 40px;
+  margin: 0;
+}
+.zones dt {
+  color: var(--muted-foreground);
+}
+.zones dd {
+  margin: 4px 0 0;
+}
+.diff {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.diff li + li {
+  margin-top: 4px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+/* Portrait tablet: one pane at a time, as on the triage screen. */
+@container tr (width < 1100px) {
+  .panes {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+  }
+  .panes:not([data-open='true']) {
+    grid-template-rows: auto auto;
+  }
+  .panes[data-open='true'] .side {
+    display: none;
+  }
+  .panes:not([data-open='true']) .work {
+    order: -1;
+  }
+  .side {
+    border-right: 0;
+    overflow: visible;
+  }
+}

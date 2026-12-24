@@ -1,0 +1,179 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
+import { type Page, expect, test } from '@playwright/test';
+import { type FakeApi, collectConsole, fakeApiFor, outbox, signIn } from './fake-api';
+
+type Case = Record<string, unknown> & {
+  id: string;
+  token: string;
+  inputs: Record<string, unknown>;
+};
+/** The practice patients the server holds, answers included. */
+const CASES = JSON.parse(
+  readFileSync(resolve(__dirname, '../../src/Modules/Trial/Internal/Practice/cases.json'), 'utf8'),
+) as Case[];
+
+const shot = (page: Page, name: string) =>
+  process.env['SCREENSHOTS']
+    ? page.screenshot({ path: `docs/screenshots/s17-${name}-${test.info().project.name}.png` })
+    : Promise.resolve();
+
+async function training(
+  page: Page,
+  role: string,
+  passed: string[] = [],
+  lastCheck: unknown = null,
+) {
+  const api = await fakeApiFor(page, role);
+  api.answers.set('GET /training/practice', () => ({
+    status: 200,
+    body: {
+      cases:
+        role === 'DEO'
+          ? []
+          : CASES.map((c) => ({ ...c, inputs: undefined, passed: passed.includes(c.id) })),
+      lastCheck,
+      canCheck: true,
+    },
+  }));
+  await signIn(page);
+  await page
+    .getByRole('navigation', { name: 'Screens' })
+    .getByRole('link', { name: 'Training' })
+    .click();
+  await expect(page).toHaveURL(/\/training$/);
+  return api;
+}
+
+/** Fills the form with the case as given; `patch` enters one reading differently. */
+async function fill(page: Page, id: string, patch: Record<string, string> = {}): Promise<void> {
+  const i = CASES.find((c) => c.id === id)!.inputs;
+  const readings: Record<string, string> = {
+    'Resp. rate (/min)': String(i['respiratoryRate']),
+    'SpO2 (%)': String(i['spo2']),
+    'Pulse (/min)': String(i['heartRate']),
+    'Systolic BP (mmHg)': String(i['systolicBp']),
+    'Diastolic BP (mmHg)': String(i['diastolicBp']),
+    'Temperature (°F)': ((Number(i['temperatureC']) * 9) / 5 + 32).toFixed(1),
+    ...patch,
+  };
+  await page.getByRole('radio', { name: 'Patent airway' }).click();
+  for (const [label, value] of Object.entries(readings))
+    await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByRole('radio', { name: 'Alert', exact: true }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Suspected cervical spine injury' })
+    .getByRole('radio', { name: 'No', exact: true })
+    .click();
+}
+
+function answerWith(api: FakeApi, id: string, body: Record<string, unknown>): void {
+  api.answers.set(`POST /training/practice/${id}`, () => ({
+    status: 200,
+    body: { firedRules: [], differences: [], ...body },
+  }));
+}
+
+async function save(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^Confirm/ }).click();
+  await page.getByRole('button', { name: /^Yes, save triage/ }).click();
+}
+
+test.describe('S17 training mode', () => {
+  test('a practice triage is scored and never enters the device queue or the patient endpoints', async ({
+    page,
+  }) => {
+    const logs = collectConsole(page);
+    const api = await training(page, 'Nurse');
+    await expect(page.getByRole('note')).toContainText('These patients are made up');
+    await shot(page, 'start');
+    await page.getByRole('button', { name: /P2/ }).first().click();
+    await expect(page.getByRole('complementary', { name: 'The practice patient' })).toContainText(
+      'Chest pain for one hour',
+    );
+    await expect(page.getByText('Not a real patient')).toBeVisible();
+    await fill(page, 'chest-pain');
+    await page
+      .getByRole('checkbox', { name: /Chest Pain/i })
+      .first()
+      .click();
+    await expect(page.getByTestId('suggestion')).toContainText('Red');
+    await shot(page, 'form');
+    answerWith(api, 'chest-pain', {
+      passed: true,
+      chosenZone: 'red',
+      expectedZone: 'red',
+      firedRules: ['chest_pain'],
+    });
+    await save(page);
+
+    await expect(page.getByRole('heading', { name: 'Correct' })).toBeVisible();
+    await expect(page.getByText('Because of: Chest Pain.')).toBeVisible();
+    await expect(page.getByText('1 of 6 passed')).toBeVisible();
+    await shot(page, 'correct');
+    const [sent] = api.sent('POST', '/training/practice/chest-pain');
+    const inputs = (sent.body as { inputs: Record<string, unknown> }).inputs;
+    expect(inputs).toMatchObject({
+      heartRate: 96,
+      complaints: ['chest_pain'],
+      pregnancy: 'not_applicable',
+    });
+    expect(await outbox(page)).toEqual([]);
+    expect(
+      api.received.filter((r) => r.method === 'POST' && r.path.startsWith('/arrivals')),
+    ).toEqual([]);
+    expect(logs).toEqual([]);
+  });
+
+  test('a wrong reading is named, and the same patient can be tried again from an empty form', async ({
+    page,
+  }) => {
+    const api = await training(page, 'Doctor', ['chest-pain']);
+    await page.getByRole('button', { name: /P1/ }).first().click();
+    await fill(page, 'fever-adult', { 'Pulse (/min)': '48' });
+    answerWith(api, 'fever-adult', {
+      passed: false,
+      chosenZone: 'red',
+      expectedZone: 'green',
+      differences: [{ field: 'heartRate', given: '84', entered: '48' }],
+    });
+    await save(page);
+
+    await expect(page.getByRole('heading', { name: 'Not yet' })).toBeVisible();
+    await expect(page.getByText('Pulse: the patient has 84, you entered 48')).toBeVisible();
+    await shot(page, 'not-yet');
+    const axe = await new AxeBuilder({ page }).analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+    await page.getByRole('button', { name: 'Try P1 again' }).click();
+    await expect(page.getByLabel('Pulse (/min)', { exact: true })).toHaveValue('');
+  });
+
+  test('without the network the answer is not kept, and the form says so', async ({ page }) => {
+    const api = await training(page, 'Nurse');
+    await page.getByRole('button', { name: /P2/ }).first().click();
+    await fill(page, 'chest-pain');
+    api.answers.set('POST /training/practice/chest-pain', () => ({ status: 0 }));
+    await save(page);
+    await expect(page.getByText('Practice needs the network: try again.')).toBeVisible();
+    expect(await outbox(page)).toEqual([]);
+  });
+
+  test('the registration desk checks its connection and sees no practice patients', async ({
+    page,
+  }) => {
+    const api = await training(page, 'DEO');
+    await expect(page.getByRole('heading', { name: 'Practice patients' })).toHaveCount(0);
+    api.answers.set('POST /training/network-check', () => ({
+      status: 200,
+      body: { at: new Date().toISOString(), sent: 20, failed: 0, p95Ms: 42, passed: true },
+    }));
+    await page.getByRole('button', { name: 'Check the connection' }).click();
+    await expect(page.getByText('No request lost, 95% answered within 42 ms.')).toBeVisible({
+      timeout: 15_000,
+    });
+    const [sent] = api.sent('POST', '/training/network-check');
+    expect(sent.body).toMatchObject({ sent: 20, failed: 0 });
+    await shot(page, 'desk');
+  });
+});
