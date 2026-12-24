@@ -296,8 +296,11 @@ internal static class WorkbenchEndpoints
         }
 
         var result = evaluator.Evaluate(draft.Definition, golden.Inputs.ToJsonString());
-        draft.Expected = JsonSerializer.Serialize(new Dictionary<string, ExpectedResult>(expected) { [caseId] = new(result.Suggestion, result.FiredRules,
-            golden.ScreenItems is null ? null : result.ScreenItems, golden.Alerts is null ? null : result.Alerts, reason) });
+        draft.Expected = JsonSerializer.Serialize(new Dictionary<string, ExpectedResult>(expected)
+        {
+            [caseId] = new(result.Suggestion, result.FiredRules,
+            golden.ScreenItems is null ? null : result.ScreenItems, golden.Alerts is null ? null : result.Alerts, reason)
+        });
         return await SaveAsync(db, audit, new AuditEntry("rules.draft_expect", "rules.draft", draft.Id.ToString(), null,
             Outcome(caseId, golden.Suggestion, golden.FiredRules), Outcome(caseId, result.Suggestion, result.FiredRules)), cancel);
     }
