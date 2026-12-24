@@ -2980,6 +2980,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trial/control": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * S11 trial control: locked plan, plan now and actual switch per site, and every schedule change (ADR 0034)
+         * @description PI, coordinator, field coordinator or biostatistician. Audited.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every site, S01 first, and every change, newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TrialControl"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trial/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to move a planned switch date, or record the actual switch (ADR 0034)
+         * @description PI or coordinator. Nothing changes until a second person approves. No Idempotency-Key: a site has at most one pending change of each kind (409 already_pending).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        siteId: string;
+                        kind: components["schemas"]["ScheduleChangeKind"];
+                        /**
+                         * Format: date
+                         * @description plan: after today. actual: today or earlier (IST)
+                         */
+                        date: string;
+                        reason: components["schemas"]["ScheduleChangeReason"];
+                        /** @description Required when the reason is other */
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Waiting for a second person */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScheduleChangeState"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trial/changes/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject another person's change, or withdraw your own (ADR 0034) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        decision: "approve" | "reject" | "withdraw";
+                    };
+                };
+            };
+            responses: {
+                /** @description Decided */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScheduleChangeState"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/data/status": {
         parameters: {
             query?: never;
@@ -3743,6 +3897,71 @@ export interface components {
             /** @description Groups of fewer than 5 patients left out */
             hiddenRows: number;
             message: string | null;
+        };
+        /** @enum {string} */
+        ScheduleChangeKind: "plan" | "actual";
+        /** @enum {string} */
+        ScheduleChangeReason: "as_planned" | "site_not_ready" | "training_incomplete" | "staff_shortage" | "technical_problem" | "approval_delay" | "date_correction" | "other";
+        ScheduleChangeState: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "withdrawn";
+        };
+        TrialControl: {
+            /** Format: date */
+            today: string;
+            canChange: boolean;
+            sites: components["schemas"]["SiteSwitch"][];
+            changes: components["schemas"]["ScheduleChange"][];
+        };
+        SiteSwitch: {
+            /** Format: uuid */
+            siteId: string;
+            code: string;
+            name: string;
+            /**
+             * Format: date
+             * @description The date the study started with; never edited
+             */
+            lockedPlan: string | null;
+            /**
+             * Format: date
+             * @description The locked plan after approved moves
+             */
+            planNow: string | null;
+            /** Format: date */
+            switchedOn: string | null;
+            /**
+             * @description due: the planned day has come and no switch is recorded
+             * @enum {string}
+             */
+            state: "control" | "transition" | "due" | "triagehub" | "unplanned";
+            /** @description Days after (+) or before (-) the locked plan */
+            daysFromPlan: number | null;
+        };
+        ScheduleChange: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            siteId: string;
+            kind: components["schemas"]["ScheduleChangeKind"];
+            /** Format: date */
+            fromDate: string | null;
+            /** Format: date */
+            toDate: string;
+            reason: components["schemas"]["ScheduleChangeReason"];
+            note: string | null;
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "withdrawn";
+            decidedBy: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            /** @description The signed-in person asked for it */
+            mine: boolean;
         };
         DataStatus: {
             available: boolean;
