@@ -19,10 +19,20 @@ namespace TriageHub.Modules.Research.Internal.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql($"""
+                -- The first triage of a visit by clinical time, among those received up to a time. Same order as the reporting copy.
+                create function research.first_triage(visit uuid, received_until timestamptz) returns uuid language sql stable as $f$
+                  select t.id from research.pseudonym p
+                    join registration.arrival a on a.id = p.source_id
+                    join triage.triage t on t.site_id = a.site_id and t.arrival_id = a.id
+                   where p.research_id = visit and t.received_at <= received_until
+                   order by t.clinical_at, t.seq limit 1
+                $f$;
+
                 create table research.data_query (
                   id uuid primary key,
                   site_id uuid not null,
                   research_id uuid not null,
+                  triage_id uuid,
                   check_code text not null,
                   field text not null,
                   old_value text,
@@ -56,6 +66,7 @@ namespace TriageHub.Modules.Research.Internal.Migrations
         protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
             alter table if exists analytics.research_visit drop column duplicate_confirmed, drop column resolved_checks;
             drop table research.data_query;
+            drop function research.first_triage;
             """);
     }
 }

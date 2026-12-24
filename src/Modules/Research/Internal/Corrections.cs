@@ -11,11 +11,16 @@ internal static class Corrections
     // For one field asked about twice, the last answer counts. "not available" for an impossible value removes the value: it is
     // known to be wrong, and the gap it leaves is not asked about again. A corrected time for a late entry is the triage time.
     private const string Sql = """
-        with last as (
+        with given as (
+          -- An answer about a triage holds only while that triage is still the first one: an offline tablet can send an earlier one later.
+          select q.* from research.data_query q
+           where q.status = 'closed' and (q.triage_id is null or q.triage_id = research.first_triage(q.research_id, 'infinity'))),
+        last as (
           select distinct on (q.research_id, f.field) q.research_id, q.answer, q.new_value, f.field
-            from research.data_query q
+            from given q
             cross join lateral (values (case q.field when 'received_at' then 'triaged_at' else q.field end)) f (field)
-           where q.status = 'closed' and (q.answer in ('corrected', 'duplicate') or q.answer = 'not_available' and q.check_code like '%\_impossible')
+           where q.answer in ('corrected', 'duplicate')
+              or q.answer = 'not_available' and (q.check_code like '%\_impossible' or q.check_code = 'triage_before_arrival')
            order by q.research_id, f.field, q.answered_at desc),
         fix as (
           select research_id,
@@ -32,16 +37,19 @@ internal static class Corrections
             from last group by research_id),
         done as (
           select research_id, array_agg(distinct code) as checks
-            from research.data_query q
-            cross join lateral (values (q.check_code), (case when q.answer = 'not_available' then replace(q.check_code, '_impossible', '_missing') end)) c (code)
-           where q.status = 'closed' and code is not null group by research_id)
+            from given q
+            cross join lateral (values
+              -- A corrected time can still be before the arrival: the check itself decides again.
+              (case when q.check_code <> 'triage_before_arrival' or q.answer <> 'corrected' then q.check_code else '' end),
+              (case when q.answer = 'not_available' then replace(q.check_code, '_impossible', '_missing') else '' end)) c (code)
+           group by research_id)
         update analytics.research_visit v
            set temperature_c = case when 'temperature_c' = any (f.unknown) then null else coalesce(f.temperature_c::numeric, v.temperature_c) end,
                respiratory_rate = case when 'respiratory_rate' = any (f.unknown) then null else coalesce(f.respiratory_rate::numeric, v.respiratory_rate) end,
                spo2 = case when 'spo2' = any (f.unknown) then null else coalesce(f.spo2::numeric, v.spo2) end,
                heart_rate = case when 'heart_rate' = any (f.unknown) then null else coalesce(f.heart_rate::numeric, v.heart_rate) end,
                systolic_bp = case when 'systolic_bp' = any (f.unknown) then null else coalesce(f.systolic_bp::numeric, v.systolic_bp) end,
-               triaged_at = coalesce(f.triaged_at::timestamptz, v.triaged_at),
+               triaged_at = case when 'triaged_at' = any (f.unknown) then null else coalesce(f.triaged_at::timestamptz, v.triaged_at) end,
                phone_reason_missing = v.phone_reason_missing and not coalesce(f.phone_reason, false),
                override_reason_missing = v.override_reason_missing and not coalesce(f.override_reason, false),
                duplicate_confirmed = coalesce(f.duplicate, false),

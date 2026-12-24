@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace TriageHub.Modules.Research.Internal;
 
@@ -6,7 +7,7 @@ namespace TriageHub.Modules.Research.Internal;
 /// What a site may answer to a data query, by the field asked about: codes and checked values only, never free text, so no name
 /// can reach the analyst (ADR 0033).
 /// </summary>
-internal static class Answers
+internal static partial class Answers
 {
     public static readonly string[] PhoneReasons = ["no_phone", "unconscious", "refused", "not_known"];
 
@@ -15,7 +16,11 @@ internal static class Answers
 
     private static readonly Dictionary<string, (decimal Low, decimal High)> Vitals = new()
     {
-        ["temperature_c"] = (25, 45), ["respiratory_rate"] = (0, 100), ["spo2"] = (0, 100), ["heart_rate"] = (0, 300), ["systolic_bp"] = (0, 300),
+        ["temperature_c"] = (25, 45),
+        ["respiratory_rate"] = (0, 100),
+        ["spo2"] = (0, 100),
+        ["heart_rate"] = (0, 300),
+        ["systolic_bp"] = (0, 300),
     };
 
     /// <summary>The stored form of a correct answer, or null when the answer or its value is not allowed for this check.</summary>
@@ -36,6 +41,9 @@ internal static class Answers
         return allowed && string.IsNullOrWhiteSpace(value) ? (answer!, null) : null;
     }
 
+    [GeneratedRegex(@"^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,7})?)?(Z|[+-]\d\d:\d\d)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Offset();
+
     private static string? Value(string field, string? value, DateTimeOffset now)
     {
         if (Vitals.TryGetValue(field, out var range))
@@ -49,7 +57,7 @@ internal static class Answers
             "phone_reason" => PhoneReasons.Contains(value) ? value : null,
             "override_reason" => OverrideReasons.Contains(value) ? value : null,
             // A corrected triage time, for a late entry or a triage before the arrival. The offset must be sent: "10:05" alone is ambiguous.
-            "triaged_at" or "received_at" => value is { Length: >= 20 } && DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
+            "triaged_at" or "received_at" => value is not null && Offset().IsMatch(value) && DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
                 && at <= now && at > now.AddYears(-5) ? at.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture) : null,
             _ => null,
         };
