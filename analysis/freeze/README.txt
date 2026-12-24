@@ -22,7 +22,7 @@ Privacy
   person has another visit like that. If a site corrects an age, two freezes together can tell a band that one leaves out.
 
 Records the checks still find in visits.csv
-  duplicate_registration: 3
+  duplicate_registration: 2
   heart_rate_missing: 106
   late_entry: 122
   override_reason_missing: 77

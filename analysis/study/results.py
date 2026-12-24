@@ -24,6 +24,9 @@ SECONDARY = (
     ("lowered_no_reason", "Zone lowered without a reason", "triaged"),
 )
 
+# The freeze has the first triage and a count of triages, not the due times (§4).
+RETRIAGE = {"code": "retriage_on_time", "title": "Re-triage on time", "notAvailable": "The data freeze does not hold the times when a re-triage was due."}
+
 
 def number(value: float, digits: int) -> float | None:
     """Rounded, so that a last digit that differs between two computers does not change the file. Never minus zero."""
@@ -60,11 +63,12 @@ def build(freeze: Freeze) -> dict:
             "residualSd": number(math.sqrt(main.residual_variance), 3),
         },
         "cells": _cells(timed),
-        "secondary": [_share(code, title, triaged if base == "triaged" else data) for code, title, base in SECONDARY],
+        "secondary": [_share(code, title, triaged if base == "triaged" else data) for code, title, base in SECONDARY] + [RETRIAGE],
         "sensitivity": _sensitivity(data, timed),
         "subgroups": [_subgroup(timed, column, title, level) for column, title, levels in SUBGROUPS for level in levels],
-        "characteristics": _characteristics(data),
-        "endings": _counts(data, "disposition", sorted(data["disposition"].dropna().unique())),
+        # On the same visits as the subgroups and the triage outcomes: a difference between two tables would show a hidden count.
+        "characteristics": _characteristics(timed),
+        "endings": _counts(triaged, "disposition", sorted(data["disposition"].dropna().unique())),
         "quality": _quality(data, triaged, freeze.queries),
     }
 
@@ -84,7 +88,9 @@ def _share(code: str, title: str, base: pd.DataFrame) -> dict:
     for group, rows in _groups(base):
         events = hidden(int(rows[code].sum()))
         row[group] = {"events": events, "base": len(rows), "percent": None if events is None else number(100 * events / len(rows), 1)}
-    if base[code].sum() < FEWEST_EVENTS:
+    events = base[base[code]]
+    row["allSuspectedDuplicates"] = bool(len(events) and events["suspected_duplicate"].all())
+    if len(events) < FEWEST_EVENTS:
         return row | {"difference": None, "low": None, "high": None, "p": None}
     effect = summaries(base.assign(**{code: base[code].astype(float)}), code, weighted=True)
     low, high = effect.interval
@@ -119,17 +125,24 @@ def _long_waits(data: pd.DataFrame) -> pd.DataFrame:
 
 def _subgroup(timed: pd.DataFrame, column: str, title: str, level: str) -> dict:
     rows = timed[timed[column] == level]
-    return {"group": title, "level": level} | {g: len(r) for g, r in _groups(rows)} | as_ratio(mixed(rows).effect)
+    return {"group": title, "level": level} | {g: hidden(len(r)) for g, r in _groups(rows)} | as_ratio(mixed(rows).effect)
 
 
 def _counts(data: pd.DataFrame, column: str, levels) -> list[dict]:
-    return [{"level": level} | {g: hidden(int((r[column] == level).sum())) for g, r in _groups(data)} for level in levels]
+    """The people at each level. One hidden count could be found from the total, so the next smallest is hidden with it."""
+    table = [{"level": level} | {g: int((r[column] == level).sum()) for g, r in _groups(data)} for level in levels]
+    for g in GROUPS:
+        small = [row for row in table if hidden(row[g]) is None]
+        others = sorted((row for row in table if row[g] >= SMALL), key=lambda row: row[g])
+        for row in small + (others[:1] if len(small) == 1 else []):
+            row[g] = None
+    return table
 
 
 def _characteristics(data: pd.DataFrame) -> list[dict]:
-    known = data.assign(age_group=data["age_group"].fillna("not known"), zone=data["zone"].fillna("not triaged"))
+    known = data.assign(age_group=data["age_group"].fillna("not known"))
     groups = (("sex", "Sex", ("female", "male", "other")), ("age_group", "Age", ("under 15", "15 to 59", "60 and over", "not known")),
-              ("arrival_way", "Way of arrival", ("walk-in", "ambulance", "other")), ("zone", "Zone at first triage", ("red", "yellow", "green", "not triaged")))
+              ("arrival_way", "Way of arrival", ("walk-in", "ambulance", "other")), ("zone", "Zone at first triage", ("red", "yellow", "green")))
     return [{"group": title} | row for column, title, levels in groups for row in _counts(known, column, levels)]
 
 

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using TriageHub.Modules.Research.Internal;
 using TriageHub.Synthetic;
 
 namespace TriageHub.Integration.Tests;
@@ -26,19 +27,20 @@ public sealed class StudyFreezeTests(SessionEnvironment env) : IClassFixture<Ses
         var analyst = await env.CentralAsync("Analyst");
         Assert.True((await analyst.PostAsync($"{Research}/copy/refresh")).IsSuccessStatusCode);
 
-        // The sites have answered the questions about double registrations up to the last two weeks. The later ones are still open.
-        var doubles = (await env.ScalarAsync($"""
-            select string_agg(v.research_id::text, ',') from analytics.research_visit v
-             where v.day <= date '{LastDay}' - 14 and v.disposition = 'absconded' and v.triaged_at is null
-            """)).Split(',');
-        Assert.True(doubles.Length > 20, $"Only {doubles.Length} double registrations");
-        foreach (var record in doubles)
+        // The sites have answered the questions about second registrations up to the last two weeks; the later ones are still open. A
+        // planted double was never triaged. A patient with an own triage came back: a real second visit.
+        var found = (await env.ScalarAsync($"""
+            select string_agg(v.research_id || '=' || (v.triage_count = 0), ',') from analytics.research_visit v
+             where v.day <= date '{LastDay}' - 14 and {Checks.Find("duplicate_registration")!.Found}
+            """)).Split(',').Select(f => f.Split('=')).ToList();
+        Assert.True(found.Count > 20, $"Only {found.Count} suspected double registrations");
+        foreach (var (record, answer) in found.Select(f => (f[0], f[1] == "true" ? "duplicate" : "confirmed")))
         {
             var raised = await analyst.PostAsync($"{Research}/queries", new { researchId = record, check = "duplicate_registration", question = "Is this the same visit?" });
             Assert.Equal(HttpStatusCode.Created, raised.StatusCode);
             var query = (await Browser.JsonAsync(raised)).GetProperty("id").GetGuid();
             await Sql.ExecuteAsync(env.Database.Superuser,
-                $"update research.data_query set status = 'answered', answer = 'duplicate', answered_at = now(), answered_by = raised_by where id = '{query}'");
+                $"update research.data_query set status = 'answered', answer = '{answer}', answered_at = now(), answered_by = raised_by where id = '{query}'");
             Assert.Equal(HttpStatusCode.NoContent, (await analyst.PostAsync($"{Research}/queries/{query}/close")).StatusCode);
         }
 

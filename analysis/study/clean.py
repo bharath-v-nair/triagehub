@@ -23,7 +23,9 @@ def study_set(visits: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
     v = visits.copy()
     for column in ("arrived_at", "triaged_at", "received_at"):
         v[column] = pd.to_datetime(v[column])
-    v["suspected_duplicate"] = _suspected_duplicates(v)
+    # Once the hospital has answered, the visit is a confirmed double (left out below) or a real second visit.
+    answered = v["resolved_checks"].fillna("").str.split(";").map(lambda checks: "duplicate_registration" in checks)
+    v["suspected_duplicate"] = _suspected_duplicates(v) & ~answered
     group = v["site_mode"].where(v["site_mode"].isin(GROUPS) & v["period_index"].notna(), "none")
     flow = []
 
@@ -52,7 +54,7 @@ def study_set(visits: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
     minutes = _minutes(v["triaged_at"], v["arrived_at"])
     v["minutes"] = minutes.where(minutes >= 0).clip(lower=SHORTEST)
     v["log_minutes"] = np.log(v["minutes"])
-    v["triaged"] = v["triaged_at"].notna()
+    v["triaged"] = v["triage_count"] > 0  # not "has a time": a site can say that a time was wrong without giving the right one
     possible = [v[name].between(low, high) for name, (low, high) in VITALS.items()]
     v["complete"] = np.logical_and.reduce(possible)
     v["left_unseen"] = (v["disposition"] == "absconded") & v["first_doctor_at"].isna()

@@ -1,19 +1,12 @@
 """The models of §5, §6 and §8. An effect is TriageHub against control."""
 
 import itertools
-import warnings
 from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
-from scipy import stats
-from statsmodels.regression.mixed_linear_model import MixedLM
-from statsmodels.tools.sm_exceptions import ConvergenceWarning
-
-
-# Tried in this order until one converges. The last two need no slope, so they also work when a variance is close to zero.
-OPTIMISERS = ["bfgs", "lbfgs", "powell", "nm"]
+from scipy import optimize, stats
 
 
 @dataclass(frozen=True)
@@ -56,35 +49,45 @@ def _cell_df(data: pd.DataFrame) -> int:
 
 
 def mixed(data: pd.DataFrame, effect_by_site: bool = False) -> MixedResult:
-    """§5: random hospital and hospital-in-period, fixed periods, REML, t interval. §8 S7 adds a random effect per hospital."""
-    data = data.sort_values(["site", "period"], kind="stable")
-    sites, periods, app = (data[c].to_numpy() for c in ("site", "period", "app"))
-    y = data["log_minutes"].to_numpy()
-    if not np.isfinite(y).all():
+    """§5: random hospital and hospital-in-period, fixed periods, REML, t interval. §8 S7 adds a random effect per hospital.
+
+    Every fixed and random term is the same for all visits of a hospital-period. So its count, mean and inner spread hold all that
+    the likelihood needs, and a fit takes milliseconds. A general program that works on the visits can stop at a wrong optimum when
+    a variance is close to zero; the tests compare this one with statsmodels.
+    """
+    if not np.isfinite(data["log_minutes"]).all():
         raise ValueError("The main model needs a time on every row")
-    names, levels = np.unique(sites), np.unique(periods)
-    rows = [sites == s for s in names]
+    cells = data.groupby(["site", "period", "app"], as_index=False)["log_minutes"].agg(["mean", "size", "var"])
+    sites, app, size = cells["site"].to_numpy(), cells["app"].to_numpy(dtype=float), cells["size"].to_numpy(dtype=float)
+    y, inner = cells["mean"].to_numpy(), float((cells["var"].fillna(0) * (size - 1)).sum())
+    x = _design(sites, cells["period"].to_numpy(), app, fixed_sites=False)
+    same_site = (sites[:, None] == sites[None, :]).astype(float)
+    shapes = [same_site, np.eye(len(y))] + ([same_site * np.outer(app, app)] if effect_by_site else [])
+    free = int(size.sum()) - x.shape[1]
 
-    def component(parts: list[np.ndarray]) -> tuple[list, list]:
-        return parts, [[str(i) for i in range(p.shape[1])] for p in parts]
+    def solve(ratios: np.ndarray):
+        """The best fixed terms for given spreads, each one relative to the spread between visits, and -2 log REML likelihood."""
+        v = np.diag(1 / size) + sum(r**2 * shape for r, shape in zip(ratios, shapes))
+        root = np.linalg.cholesky(v)
+        xs, ys = np.linalg.solve(root, x), np.linalg.solve(root, y)
+        information = xs.T @ xs
+        beta = np.linalg.solve(information, xs.T @ ys)
+        residual = (inner + float(((ys - xs @ beta) ** 2).sum())) / free
+        deviance = free * np.log(residual) + 2 * np.log(np.diag(root)).sum() + np.linalg.slogdet(information)[1]
+        return deviance, beta, information, residual
 
-    cells = [np.column_stack([(periods[r] == p).astype(float) for p in levels if (periods[r] == p).any()]) for r in rows]
-    parts = {"cell": component(cells)}
-    if effect_by_site:
-        parts["slope"] = component([app[r].astype(float)[:, None] for r in rows])
-    order = sorted(parts)
-    components = sm.regression.mixed_linear_model.VCSpec(order, [parts[k][1] for k in order], [parts[k][0] for k in order])
-    with warnings.catch_warnings():
-        # A variance of zero is a valid answer (hospitals can be alike); a fit that did not converge is refused below.
-        warnings.simplefilter("ignore", ConvergenceWarning)
-        fit = MixedLM(y, _design(sites, periods, app, fixed_sites=False), groups=sites, exog_re=np.ones((len(y), 1)), exog_vc=components).fit(
-            reml=True, method=OPTIMISERS)
-    if not fit.converged:
+    # From several starts, and the best one counts: near zero the likelihood can have a second, lower top.
+    starts = [np.full(len(shapes), start) for start in (0.01, 0.1, 0.5)]
+    fits = [optimize.minimize(lambda r: solve(r)[0], start, method="Nelder-Mead", bounds=[(0, None)] * len(shapes),
+                              options={"xatol": 1e-8, "fatol": 1e-10, "maxiter": 4000}) for start in starts]
+    best = min(fits, key=lambda f: f.fun)
+    if not best.success:
         raise RuntimeError("The mixed model did not converge")
-    variances = dict(zip(order, fit.vcomp))
-    df = len(names) - 1 if effect_by_site else _cell_df(data)
-    return MixedResult(Effect(float(fit.fe_params[0]), float(fit.bse_fe[0]), df), float(np.mean(fit.fe_params[1:])),
-                       float(fit.cov_re[0, 0]), float(variances["cell"]), float(fit.scale))
+    _, beta, information, residual = solve(best.x)
+    error = float(np.sqrt(residual * np.linalg.inv(information)[0, 0]))
+    df = len(np.unique(sites)) - 1 if effect_by_site else _cell_df(data)
+    site_variance, cell_variance = (float(residual * r**2) for r in best.x[:2])
+    return MixedResult(Effect(float(beta[0]), error, df), float(np.mean(beta[1:])), site_variance, cell_variance, float(residual))
 
 
 def summaries(data: pd.DataFrame, outcome: str, weighted: bool) -> Effect:
