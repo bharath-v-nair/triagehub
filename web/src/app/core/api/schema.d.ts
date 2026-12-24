@@ -4420,7 +4420,7 @@ export interface paths {
         };
         /**
          * Paper forms of the control period at this site, newest first, at most 100 (ADR 0045)
-         * @description Data entry operator and hospital manager. The zones of a form that waits for its second entry are null.
+         * @description Data entry operator and hospital manager. The day and the zones of a form that waits for its second entry are null.
          */
         get: {
             parameters: {
@@ -4459,8 +4459,13 @@ export interface paths {
                                 /** Format: uuid */
                                 id?: string;
                                 formNo?: string;
-                                /** Format: date */
-                                day?: string;
+                                /**
+                                 * Format: date
+                                 * @description Null while the form waits for its second entry
+                                 */
+                                day?: string | null;
+                                /** @description The day is no longer in the paper period; the study does not count the form */
+                                outsidePeriod?: boolean;
                                 status?: components["schemas"]["PaperFormStatus"];
                                 /** @description As written on the form */
                                 zone?: string | null;

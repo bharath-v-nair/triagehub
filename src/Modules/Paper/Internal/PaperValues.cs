@@ -57,9 +57,20 @@ internal sealed record PaperValues(
             return "The form needs its date";
         }
 
+        if (Day > IstDay(now))
+        {
+            return "The date of the form is in the future";
+        }
+
         if (new[] { ArrivedAt, ExaminedAt, FirstDoctorAt, DispositionAt }.Any(t => t > now))
         {
             return "A time on the form is in the future";
+        }
+
+        // The trial period is judged by the day, so the clinical times must belong to that day. Their order is not checked here: the data checks do that.
+        if (Outside(ArrivedAt, 0) || Outside(ExaminedAt, 1) || Outside(FirstDoctorAt, 7) || Outside(DispositionAt, 30))
+        {
+            return "A time on the form does not belong to its date";
         }
 
         if (Vitals.Any(v => v is < 0 or > 999) || AgeMonths is < 0 or > 1560)
@@ -84,6 +95,10 @@ internal sealed record PaperValues(
         var (a, b) = (JsonSerializer.SerializeToNode(first, Json)!.AsObject(), JsonSerializer.SerializeToNode(second, Json)!.AsObject());
         return [.. a.Select(p => p.Key).Union(b.Select(p => p.Key)).Where(name => !JsonNode.DeepEquals(a[name], b[name])).Order(StringComparer.Ordinal)];
     }
+
+    private bool Outside(DateTimeOffset? at, int daysAfter) => at is { } time && (IstDay(time) < Day || IstDay(time) > Day!.Value.AddDays(daysAfter));
+
+    private static DateOnly IstDay(DateTimeOffset at) => DateOnly.FromDateTime(at.ToOffset(new TimeSpan(5, 30, 0)).DateTime);
 
     private static bool Unknown(string? value, string[] allowed) => value is not null && !allowed.Contains(value);
 }

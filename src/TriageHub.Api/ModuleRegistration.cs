@@ -37,7 +37,7 @@ internal static class ModuleRegistration
         .AddAiModule(configuration)
         .AddResearchModule(configuration)
         .AddReportingModule(configuration)
-            .AddPaperModule(configuration);
+        .AddPaperModule(configuration);
 
     public static IServiceCollection AddLiveHub(this IServiceCollection services) => services.AddSignalR().Services
         .AddSingleton<LiveConnections>()

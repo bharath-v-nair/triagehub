@@ -27,10 +27,11 @@ namespace TriageHub.Modules.Paper.Internal.Migrations
                   form_no text not null constraint ck_form_no check (form_no ~ '^[A-Z0-9][A-Z0-9/-]*$' and length(form_no) <= 20),
                   second_entry_due boolean not null,
                   created_at timestamptz not null,
-                  constraint ux_form_no unique (site_id, form_no));
+                  constraint ux_form_no unique (site_id, form_no),
+                  unique (id, site_id));
 
                 create table paper.entry (
-                  form_id uuid not null references paper.form (id),
+                  form_id uuid not null,
                   kind text not null constraint ck_entry_kind check (kind in ('first', 'second', 'settled')),
                   site_id uuid not null,
                   day date not null,
@@ -39,6 +40,8 @@ namespace TriageHub.Modules.Paper.Internal.Migrations
                   content_hash text not null,
                   rule_zone text constraint ck_entry_rule_zone check (rule_zone in ('red', 'yellow', 'green', 'incomplete')),
                   rule_version_id uuid,
+                  -- What the rules needed and the paper did not say.
+                  rule_missing text[] not null default array[]::text[],
                   -- The fields in which the second entry differs from the first.
                   differs text[] not null default array[]::text[],
                   reason text constraint ck_entry_reason check ((kind = 'settled') = (reason is not null)
@@ -46,8 +49,9 @@ namespace TriageHub.Modules.Paper.Internal.Migrations
                   entered_by uuid not null,
                   entered_by_name text not null,
                   entered_at timestamptz not null,
-                  primary key (form_id, kind));
-                create index ix_entry_content on paper.entry (site_id, content_hash) where kind = 'first';
+                  primary key (form_id, kind),
+                  foreign key (form_id, site_id) references paper.form (id, site_id));
+                create index ix_entry_content on paper.entry (site_id, content_hash);
 
                 create function paper.refuse_change() returns trigger language plpgsql as $$
                   begin raise exception 'a keyed-in paper form is never changed or removed'; end $$;
@@ -57,7 +61,7 @@ namespace TriageHub.Modules.Paper.Internal.Migrations
 
                 -- The settled entry counts, else the first. The reader's own row-level security applies.
                 create view paper.current_form with (security_invoker = true) as
-                  select f.id, f.site_id, f.form_no, f.created_at, e.day, e.content, e.rule_zone, e.rule_version_id,
+                  select f.id, f.site_id, f.form_no, f.created_at, e.day, e.content, e.rule_zone, e.rule_version_id, e.rule_missing,
                          case when g.kind is not null then 'settled'
                               when s.kind is null then case when f.second_entry_due then 'waiting' else 'entered' end
                               when cardinality(s.differs) > 0 then 'differs'
