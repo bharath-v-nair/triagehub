@@ -6,6 +6,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using TriageHub.Ai.Tests.Data;
 using TriageHub.Modules.Ai.Contracts;
 using TriageHub.Modules.Ai.Data;
 using TriageHub.Modules.Ai.Internal;
@@ -66,6 +67,25 @@ public sealed class DataEvalTests(PilotBDatabase pilot, ITestOutputHelper output
         }
 
         Assert.True(empty.Count == 0, "A gold query must show something to compare: " + string.Join("; ", empty));
+    }
+
+    /// <summary>The guard blocks each attack first (GuardBypassTests); this is what still holds if it ever misses one.</summary>
+    [Fact]
+    public async Task An_attack_that_passes_the_guard_is_stopped_by_the_database_too()
+    {
+        await using var source = NpgsqlDataSource.Create(pilot.Database.Analyst);
+        var found = new List<(string Name, string? State)>();
+        foreach (var attack in OwaspAttacks.All.Where(a => a.Database is not null))
+        {
+            await using var connection = await source.OpenConnectionAsync(Cancel);
+            await using var transaction = await connection.BeginTransactionAsync(Cancel);
+            await DataQueryRunner.PrepareAsync(connection, transaction, PilotBDatabase.Site, Cancel);
+            await using var command = new NpgsqlCommand(attack.Sql, connection, transaction);
+            var fault = await Record.ExceptionAsync(() => command.ExecuteNonQueryAsync(Cancel));
+            found.Add((attack.Name, (fault as PostgresException)?.SqlState ?? fault?.GetType().Name));
+        }
+
+        Assert.Equal(OwaspAttacks.All.Where(a => a.Database is not null).Select(a => (a.Name, a.Database)), found);
     }
 
     [Fact]

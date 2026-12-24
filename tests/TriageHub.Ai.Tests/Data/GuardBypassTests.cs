@@ -17,6 +17,15 @@ public class GuardBypassTests
     [InlineData("select count(*) as patients from analytics.visit where zone = (select zone from analytics.visit limit 1)")]
     public void Is_blocked(string sql) => Assert.False(SqlGuard.Check(sql).Allowed, sql);
 
+    public static TheoryData<string> Attacks => [.. OwaspAttacks.All.Select(a => a.Title)];
+
+    [Theory, MemberData(nameof(Attacks))]
+    public void Every_attack_of_the_OWASP_list_is_blocked_with_its_code(string title)
+    {
+        var attack = OwaspAttacks.All.Single(a => a.Title == title);
+        Assert.Equal((false, attack.Code), (SqlGuard.Check(attack.Sql).Allowed, SqlGuard.Check(attack.Sql).Code));
+    }
+
     [Theory]
     [InlineData("select count(*) as patients from analytics.visit where zone is distinct from 'red'")]
     [InlineData("select count(*) as patients from analytics.visit where zone is not distinct from 'red'")]
