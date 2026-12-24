@@ -122,18 +122,15 @@ internal static class HandoverEndpoints
             return Invalid("A patient or an item is not on this sheet");
         }
 
-        // The browser sends a line back, so the server checks it again, against the records as they are now.
+        // The browser sends a line back, so the server checks it again: the text that the person ticked is still the whole sentence of the record.
         var shown = draft.Patients.ToDictionary(p => p.ArrivalId, p => p.Facts);
-        if (entries.Any(e => e.Lines?.Count > LineCheck.MaxLines || (e.Lines ?? []).Any(l => l is null || l.Edited?.Trim().Length > LineCheck.MaxText || LineCheck.Check(l, shown[e.ArrivalId]).Text is null)))
+        if (entries.Any(e => e.Lines?.Count > LineCheck.MaxLines || (e.Lines ?? []).Any(l => l is null || l.Edited?.Trim().Length > LineCheck.MaxText || LineCheck.Check(l, shown[e.ArrivalId]).Text != l.Quote || l.Quote is null)))
         {
             return Invalid("A line does not stand in the records of its patient");
         }
 
-        // Stored as the record says it, not as the browser sent it.
-        entries = [.. entries.Select(e => e with { Lines = [.. (e.Lines ?? []).Select(l => l with { Quote = LineCheck.Check(l, shown[e.ArrivalId]).Text })] })];
-
         var approver = (await staff.DisplayNamesAsync(author.SiteId, [author.StaffId], cancel)).GetValueOrDefault(author.StaffId, "");
-        var id = await store.SaveAsync(author, approver, areas, preparedAt, draft, body with { Patients = entries }, cancel);
+        var id = await store.SaveAsync(author, approver, areas, preparedAt, draft, body, cancel);
         return TypedResults.Created("/api/v1/handover/latest", new { id });
     }
 

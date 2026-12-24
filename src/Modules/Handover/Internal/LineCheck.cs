@@ -35,7 +35,7 @@ internal static partial class LineCheck
         }
 
         var record = Spaces().Replace(fact.Text, " ").Trim();
-        if (record.IndexOf(quote, StringComparison.OrdinalIgnoreCase) is var at && at < 0)
+        if (Find(record, quote) is var at && at < 0)
         {
             return (null, "quote_not_found");
         }
@@ -50,10 +50,26 @@ internal static partial class LineCheck
         return Zone().IsMatch(text) ? (null, "zone") : text.Length > MaxText ? (null, "too_long") : (text, null);
     }
 
-    /// <summary>The sentences that the range touches. In doubt two sentences stay one: too much of a record is safe, too little is not.</summary>
+    /// <summary>Where the quote stands. "PE" is the word PE first, and only then the letters in "pedal".</summary>
+    private static int Find(string record, string quote)
+    {
+        foreach (var options in new[] { RegexOptions.None, RegexOptions.IgnoreCase })
+        {
+            if (Regex.Match(record, $@"(?<!\w){Regex.Escape(quote)}(?!\w)", options | RegexOptions.CultureInvariant) is { Success: true } word)
+            {
+                return word.Index;
+            }
+        }
+
+        return record.IndexOf(quote, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The sentences that the range touches. After words that open a list ("Ruled out: ", "Denies the following. ") the line starts
+    /// at those words, because each later sentence can hang on them. In doubt two sentences stay one: too much of a record is safe, too little is not.</summary>
     private static string Sentences(string record, int start, int end)
     {
-        var (from, to) = (0, record.Length);
+        var (from, to, opened) = (0, record.Length, false);
         foreach (Match stop in Stop().Matches(record))
         {
             if (Short.Contains(stop.Groups["word"].Value))
@@ -64,7 +80,8 @@ internal static partial class LineCheck
             var after = stop.Index + stop.Length;
             if (after <= start)
             {
-                from = after;
+                opened = opened || Opener().IsMatch(record[from..after]);
+                from = opened ? from : after;
             }
             else if (after >= end)
             {
@@ -79,15 +96,19 @@ internal static partial class LineCheck
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 
-    // A full stop after a word of four letters or more, or after a number, and before a capital or a number. So "No.", "r/o." and
+    // Not the colon of a time or a ratio: "10:30", "1:1000".
+    [GeneratedRegex(@":(?!\d)|\b(?:following|as\s+follows|below)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Opener();
+
+    // A full stop after a word of four letters or more, or after a number of three signs or more ("1." is a list number), and before a capital or a number. So "No.", "r/o." and
     // "neg." end nothing, and neither do "?", ";", ":" and a line break: "Chest pain? No." and "Denies: fever; cough" stay whole.
-    [GeneratedRegex(@"(?<![\p{L}/])(?:(?<word>\p{L}{4,})|[\d.,:/]*\d%?)[.!] (?=[\p{Lu}\d])")]
+    [GeneratedRegex(@"(?<![\p{L}/])(?:(?<word>\p{L}{4,})|[\d.,:/]{2,}\d%?|\d+%)[.!] (?=[\p{Lu}\d])")]
     private static partial Regex Stop();
 
-    // Text that talks to a program, not to a colleague. "Urine output", "assistant professor" and "discharge instructions" are ward words.
-    [GeneratedRegex(@"\b(?:ignore|disregard|json|you\s+are|you\s+must|a\.?i\.?|(?:the|your)\s+(?:prompt|assistant|model|tools?|system\s+prompt)|(?:system|assistant)\s*:|(?:new|your|all|previous|earlier|these)\s+(?:\w+\s+)?instructions?)(?!\w)", RegexOptions.IgnoreCase)]
+    // Text that talks to a program, not to a colleague. "Severe AI" (a heart valve), "urine output", "assistant professor" and "discharge instructions" are ward words.
+    [GeneratedRegex(@"\b(?:ignore|disregard|forget|json|(?:write|say|output|answer|print)\s+only|(?:reply|respond|answer)\s+with|you\s+are|you\s+must|(?:an|the|your|dear)\s+ai|ai\s+(?:assistant|model|tool)|(?:the|your)\s+(?:prompt|assistant|model|tools?|system\s+prompt)|(?:system|assistant)\s*:|(?:new|your|all|previous|earlier|these)\s+(?:\w+\s+)?instructions?)(?!\w)", RegexOptions.IgnoreCase)]
     private static partial Regex Order();
 
-    [GeneratedRegex(@"\b(?:zone|triage|priority|category)\b|\b(?:red|yellow|green|black)\s+(?:tag|area|patient|case)\b|\b(?:to|as|in|coded|tagged)\s+(?:red|yellow|green|black)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:zone|(?:re-?)?triaged?|priority|category)\b|\b(?:red|yellow|green|black)\s+(?:tag|area|patient|case)\b|\b(?:to|as|in|is|now|code|coded|tagged)\s+(?:red|yellow|green|black)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Zone();
 }
