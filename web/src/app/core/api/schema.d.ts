@@ -3937,12 +3937,14 @@ export interface paths {
         };
         /**
          * Safety cases by week and hospital (S13, ADR 0041)
-         * @description Clinical architect or PI. The last 12 weeks, this week included. Arrivals are the arrivals with a record, so a rate is cases for each 100 of them.
+         * @description Clinical architect or PI. The last 12 weeks, this week included. Arrivals are the arrivals with a record, so a rate is cases for each 100 of them. Without a kind, every kind except long delays.
          */
         get: {
             parameters: {
                 query?: {
                     kind?: components["schemas"]["SafetyKind"];
+                    /** @description Only for the counts that are not closed */
+                    site?: string;
                 };
                 header?: never;
                 path?: never;
@@ -3980,7 +3982,7 @@ export interface paths {
         };
         /**
          * The safety cases (S13)
-         * @description Newest first. Without a status, every case that is not closed. `more` says that others were left out.
+         * @description Newest first. Without a kind, every kind except long delays. Without a status, every case that is not closed. `more` says that there are older ones; ask for them with `after`.
          */
         get: {
             parameters: {
@@ -3989,6 +3991,8 @@ export interface paths {
                     /** @description The hospital's code */
                     site?: string;
                     status?: components["schemas"]["SafetyStatus"];
+                    /** @description The last case of the page before */
+                    after?: string;
                 };
                 header?: never;
                 path?: never;
@@ -5903,6 +5907,11 @@ export interface components {
             siteCode: string;
             /** Format: date-time */
             occurredAt: string;
+            /**
+             * Format: date-time
+             * @description The facts are from the records at this moment
+             */
+            foundAt: string;
             /** @description Codes and minutes only; which ones depends on the sign */
             facts: {
                 token?: string;
@@ -5915,12 +5924,17 @@ export interface components {
                 given?: string;
                 /** @description The zone the rules said */
                 rules?: string;
-                /** @description The zone the rules on the device said */
+                /** @description The zone the rules on the device said, when the server said another */
                 device?: string;
                 /** @description The role that triaged */
                 role?: string;
                 /** @description The lowering reason (ADR 0023) */
                 reason?: string | null;
+                /**
+                 * @description What the lowering lacks: any reason, the note its reason needs, or only the code (an older record with free text)
+                 * @enum {string|null}
+                 */
+                missing?: "reason" | "note" | "code" | null;
                 outcome?: string;
                 minutes?: number;
                 target?: number;
@@ -5942,7 +5956,7 @@ export interface components {
                 id: number;
                 /** @enum {string} */
                 kind: "comment" | "reviewing" | "closed" | "reopened";
-                finding: components["schemas"]["SafetyFinding"] | null;
+                finding: (string & components["schemas"]["SafetyFinding"]) | null;
                 text: string | null;
                 person: string;
                 /** Format: date-time */

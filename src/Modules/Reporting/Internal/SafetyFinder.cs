@@ -18,7 +18,7 @@ internal sealed class SafetyFinder(IServiceScopeFactory scopes, TimeProvider tim
 
     // Zones by urgency: 1 red, 2 yellow (incomplete counts as yellow, ADR 0023), 3 green. A stub's triage that was copied to the
     // registered arrival, a training visit and a patient brought dead are left out, as in the lowering counts.
-    // A wait is judged when it is over: a doctor came, the visit ended, or a day has passed.
+    // A wait is judged a day after the arrival, so that a "seen" entry from an offline tablet has come in; one case for each arrival.
     private const string Find = """
         with visit as (
           select a.id, a.site_id, a.arrived_at, a.token, a.token_day, d.kind as outcome, d.at as decided_at, s.first_doctor_at,
@@ -31,7 +31,10 @@ internal sealed class SafetyFinder(IServiceScopeFactory scopes, TimeProvider tim
            where a.arrived_at >= $1 and not a.is_training and d.kind is distinct from 'brought_dead'),
         triaged as (
           select v.*, t.id as triage_id, t.clinical_at, t.triaged_by_role, t.confirmed_zone, t.suggested_zone, t.server_zone, t.validation_flags,
-                 t.override_reason_code, t.override_reason, z.given, z.device, least(z.device, z.server) as rules,
+                 t.override_reason_code,
+                 case when 'override_reason_missing' = any(t.validation_flags) or (t.override_reason_code is null and t.override_reason is null) then 'reason'
+                      when 'override_note_missing' = any(t.validation_flags) then 'note'
+                      when t.override_reason_code is null then 'code' end as missing, z.given, z.device, least(z.device, z.server) as rules,
                  row_number() over (partition by t.arrival_id order by t.clinical_at, t.seq) as nth,
                  min(t.clinical_at) filter (where t.confirmed_zone = 'red') over (partition by t.arrival_id) as red_at
             from visit v
@@ -43,16 +46,16 @@ internal sealed class SafetyFinder(IServiceScopeFactory scopes, TimeProvider tim
           select f.*, least(f.given, f.rules) as measured, case least(f.given, f.rules) when 1 then $3::int else $4::int end as target,
                  floor(extract(epoch from coalesce(f.first_doctor_at, f.ended_at, $2) - f.arrived_at) / 60)::int as minutes
             from triaged f
-           where f.nth = 1 and least(f.given, f.rules) < 3 and coalesce(f.first_doctor_at, f.ended_at, f.arrived_at + interval '24 hours') <= $2),
+           where f.nth = 1 and least(f.given, f.rules) < 3 and f.arrived_at <= $2 - interval '24 hours'
+             and not exists (select 1 from reporting.safety_case c where c.source_id = f.id and c.sign in ('late_doctor', 'left_unseen'))),
         found as (
           select 'red_lowered' as kind, 'red_lowered' as sign, triage_id as source_id, id, site_id, clinical_at as at, token, token_day,
-                 jsonb_build_object('given', confirmed_zone, 'rules', suggested_zone, 'role', triaged_by_role, 'reason', override_reason_code) as facts
+                 jsonb_build_object('given', confirmed_zone, 'rules', suggested_zone, 'role', triaged_by_role, 'reason', override_reason_code, 'missing', missing) as facts
             from triaged where suggested_zone = 'red' and given > 1
           union all
           select 'no_reason', 'no_reason', triage_id, id, site_id, clinical_at, token, token_day,
-                 jsonb_build_object('given', confirmed_zone, 'rules', suggested_zone, 'role', triaged_by_role, 'reason', override_reason_code)
-            from triaged where suggested_zone <> 'red' and given > device
-             and ((override_reason_code is null and override_reason is null) or validation_flags && array['override_reason_missing', 'override_note_missing'])
+                 jsonb_build_object('given', confirmed_zone, 'rules', suggested_zone, 'role', triaged_by_role, 'reason', override_reason_code, 'missing', missing)
+            from triaged where suggested_zone <> 'red' and given > device and missing in ('reason', 'note')
           union all
           select 'under_triage', 'rules_disagree', triage_id, id, site_id, clinical_at, token, token_day,
                  jsonb_build_object('given', confirmed_zone, 'rules', server_zone, 'device', suggested_zone, 'role', triaged_by_role)

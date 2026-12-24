@@ -31,17 +31,19 @@ internal static partial class SafetyEndpoints
     // The status is the last note that is not a comment.
     private const string CaseRows = """
         select * from (
-          select c.id, c.kind, c.sign, s.code, c.occurred_at, c.facts::text, coalesce(
+          select c.id, c.kind, c.sign, s.code, c.occurred_at, c.facts::text, c.found_at, coalesce(
                    (select case n.kind when 'reopened' then 'open' else n.kind end from reporting.safety_note n
                      where n.case_id = c.id and n.kind <> 'comment' order by n.id desc limit 1), 'open') as status,
                  (select count(*)::int from reporting.safety_note n where n.case_id = c.id) as notes
             from reporting.safety_case c join trial.site s on s.id = c.site_id
         """;
 
+    // Long delays are many and slow; without a kind they would bury the few signs that ask for a quick look.
     private const string ListRows = CaseRows + """
-           where ($1::text is null or c.kind = $1) and ($2::text is null or s.code = $2)) r
+           where case when $1::text is null then c.kind <> 'long_delay' else c.kind = $1 end and ($2::text is null or s.code = $2)
+             and ($5::uuid is null or (c.occurred_at, c.id) < (select b.occurred_at, b.id from reporting.safety_case b where b.id = $5))) r
          where ($3::text is null and r.status <> 'closed') or r.status = $3
-         order by r.occurred_at desc, r.id limit $4
+         order by r.occurred_at desc, r.id desc limit $4
         """;
 
     private const string OneRow = CaseRows + " where c.id = $1) r";
@@ -54,14 +56,14 @@ internal static partial class SafetyEndpoints
         select w.week::date, s.code,
                (select count(*)::int from registration.arrival a where a.site_id = s.id and not a.is_training
                    and a.arrived_at >= w.week at time zone 'Asia/Kolkata' and a.arrived_at < (w.week + interval '1 week') at time zone 'Asia/Kolkata'),
-               (select count(*)::int from reporting.safety_case c where c.site_id = s.id and ($3::text is null or c.kind = $3)
+               (select count(*)::int from reporting.safety_case c where c.site_id = s.id and case when $3::text is null then c.kind <> 'long_delay' else c.kind = $3 end
                    and c.occurred_at >= w.week at time zone 'Asia/Kolkata' and c.occurred_at < (w.week + interval '1 week') at time zone 'Asia/Kolkata')
           from weeks w cross join trial.site s order by s.code, w.week
         """;
 
     private const string CountRows = """
-        select c.kind, count(*)::int from reporting.safety_case c
-         where coalesce((select n.kind from reporting.safety_note n where n.case_id = c.id and n.kind <> 'comment' order by n.id desc limit 1), 'open') <> 'closed'
+        select c.kind, count(*)::int from reporting.safety_case c join trial.site s on s.id = c.site_id
+         where ($1::text is null or s.code = $1) and coalesce((select n.kind from reporting.safety_note n where n.case_id = c.id and n.kind <> 'comment' order by n.id desc limit 1), 'open') <> 'closed'
          group by c.kind
         """;
 
@@ -86,7 +88,7 @@ internal static partial class SafetyEndpoints
 
     private static IResult NotFound() => Problems.Result(StatusCodes.Status404NotFound, "not_found", "No safety case with this id");
 
-    private static async Task<IResult> TrendAsync(string? kind, RequestSession session, RequestTransaction transaction, TimeProvider time, CancellationToken cancel)
+    private static async Task<IResult> TrendAsync(string? kind, string? site, RequestSession session, RequestTransaction transaction, TimeProvider time, CancellationToken cancel)
     {
         if (Refusal(session) is { } refusal)
         {
@@ -109,7 +111,7 @@ internal static partial class SafetyEndpoints
         }
 
         var open = Kinds.ToDictionary(k => k, _ => 0);
-        await using (var command = transaction.CreateCommand(CountRows))
+        await using (var command = transaction.CreateCommand(CountRows, site))
         await using (var reader = await command.ExecuteReaderAsync(cancel))
         {
             while (await reader.ReadAsync(cancel))
@@ -126,7 +128,7 @@ internal static partial class SafetyEndpoints
         });
     }
 
-    private static async Task<IResult> ListAsync(string? kind, string? site, string? status, RequestSession session, RequestTransaction transaction, CancellationToken cancel)
+    private static async Task<IResult> ListAsync(string? kind, string? site, string? status, Guid? after, RequestSession session, RequestTransaction transaction, CancellationToken cancel)
     {
         if (Refusal(session) is { } refusal)
         {
@@ -139,7 +141,7 @@ internal static partial class SafetyEndpoints
         }
 
         List<object> cases = [];
-        await using var command = transaction.CreateCommand(ListRows, kind, site, status, MaxRows + 1);
+        await using var command = transaction.CreateCommand(ListRows, kind, site, status, MaxRows + 1, after);
         await using var reader = await command.ExecuteReaderAsync(cancel);
         while (await reader.ReadAsync(cancel))
         {
@@ -157,8 +159,9 @@ internal static partial class SafetyEndpoints
         siteCode = row.GetString(3),
         occurredAt = row.GetFieldValue<DateTimeOffset>(4),
         facts = JsonSerializer.Deserialize<JsonElement>(row.GetString(5)),
-        status = row.GetString(6),
-        notes = row.GetInt32(7),
+        foundAt = row.GetFieldValue<DateTimeOffset>(6),
+        status = row.GetString(7),
+        notes = row.GetInt32(8),
     };
 
     private static async Task<IResult> OneAsync(Guid id, RequestSession session, RequestTransaction transaction, AuditWriter audit, CancellationToken cancel)

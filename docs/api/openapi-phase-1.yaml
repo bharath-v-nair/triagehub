@@ -1782,9 +1782,10 @@ paths:
     get:
       tags: [Reporting]
       summary: Safety cases by week and hospital (S13, ADR 0041)
-      description: Clinical architect or PI. The last 12 weeks, this week included. Arrivals are the arrivals with a record, so a rate is cases for each 100 of them.
+      description: Clinical architect or PI. The last 12 weeks, this week included. Arrivals are the arrivals with a record, so a rate is cases for each 100 of them. Without a kind, every kind except long delays.
       parameters:
         - { name: kind, in: query, required: false, schema: { $ref: '#/components/schemas/SafetyKind' } }
+        - { name: site, in: query, required: false, description: Only for the counts that are not closed, schema: { type: string } }
       responses:
         '200':
           content:
@@ -1797,11 +1798,12 @@ paths:
     get:
       tags: [Reporting]
       summary: The safety cases (S13)
-      description: Newest first. Without a status, every case that is not closed. `more` says that others were left out.
+      description: Newest first. Without a kind, every kind except long delays. Without a status, every case that is not closed. `more` says that there are older ones; ask for them with `after`.
       parameters:
         - { name: kind, in: query, required: false, schema: { $ref: '#/components/schemas/SafetyKind' } }
         - { name: site, in: query, required: false, description: The hospital's code, schema: { type: string } }
         - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/SafetyStatus' } }
+        - { name: after, in: query, required: false, description: The last case of the page before, schema: { type: string, format: uuid } }
       responses:
         '200':
           content:
@@ -3068,7 +3070,7 @@ components:
     SafetyFinding: { type: string, enum: [care_correct, process, training, rule, system, record_wrong] }
     SafetyCase:
       type: object
-      required: [id, kind, sign, siteCode, occurredAt, facts, status, notes]
+      required: [id, kind, sign, siteCode, occurredAt, foundAt, facts, status, notes]
       properties:
         id: { type: string, format: uuid }
         kind: { $ref: '#/components/schemas/SafetyKind' }
@@ -3077,6 +3079,7 @@ components:
           enum: [red_lowered, no_reason, rules_disagree, then_died, green_then_icu, green_then_red, late_doctor, left_unseen, zone_conflict, reported]
         siteCode: { type: string }
         occurredAt: { type: string, format: date-time }
+        foundAt: { type: string, format: date-time, description: The facts are from the records at this moment }
         facts:
           type: object
           description: Codes and minutes only; which ones depends on the sign
@@ -3085,9 +3088,10 @@ components:
             day: { type: string, format: date, description: The day of the token }
             given: { type: string, description: The zone the person gave }
             rules: { type: string, description: The zone the rules said }
-            device: { type: string, description: The zone the rules on the device said, when the server's differ }
+            device: { type: string, description: 'The zone the rules on the device said, when the server said another' }
             role: { type: string, description: The role that triaged }
             reason: { type: string, nullable: true, description: The lowering reason (ADR 0023) }
+            missing: { type: string, nullable: true, enum: [reason, note, code, null], description: 'What the lowering lacks: any reason, the note its reason needs, or only the code (an older record with free text)' }
             outcome: { type: string }
             minutes: { type: integer }
             target: { type: integer }
@@ -3118,6 +3122,7 @@ components:
               id: { type: integer }
               kind: { type: string, enum: [comment, reviewing, closed, reopened] }
               finding:
+                type: string
                 nullable: true
                 allOf: [{ $ref: '#/components/schemas/SafetyFinding' }]
               text: { type: string, nullable: true }
