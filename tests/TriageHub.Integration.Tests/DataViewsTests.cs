@@ -1,5 +1,6 @@
 using Npgsql;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Ai.Tests.Data;
 using TriageHub.Modules.Ai.Data;
 using TriageHub.Synthetic;
 
@@ -95,6 +96,52 @@ public class DataViewsTests(PilotBDatabase pilot) : IClassFixture<PilotBDatabase
         var write = await Assert.ThrowsAsync<PostgresException>(() => Sql.ExecuteAsync(analyst,
             "begin read write; insert into analytics.pilot (site_id, starts_on, ends_on) values (gen_random_uuid(), current_date, current_date); commit"));
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, write.SqlState);
+    }
+
+    /// <summary>The guard blocks each attack first (GuardBypassTests); this is what still holds if it ever misses one.</summary>
+    [Fact]
+    public async Task An_attack_that_passes_the_guard_is_stopped_by_the_database_too()
+    {
+        const string readOnly = PostgresErrorCodes.ReadOnlySqlTransaction;
+        var attacks = OwaspAttacks.All.Where(a => a.Database is not null).ToList();
+        var found = new List<(string, string?)>();
+        foreach (var attack in attacks)
+        {
+            found.Add((attack.Name, await StateAsync(attack.Sql)));
+        }
+
+        Assert.Equal(attacks.Select(a => (a.Name, a.Database)), found);
+
+        // The writes were stopped by the read-only transaction; without it the missing grant stops them.
+        foreach (var attack in attacks.Where(a => a.Database == readOnly))
+        {
+            Assert.Equal((attack.Name, PostgresErrorCodes.InsufficientPrivilege), (attack.Name, await StateAsync(attack.Sql, "set transaction read write")));
+        }
+
+        async Task<string?> StateAsync(string sql, string? before = null)
+        {
+            var ct = TestContext.Current.CancellationToken;
+            await using var connection = new NpgsqlConnection(pilot.Database.Analyst);
+            await connection.OpenAsync(ct);
+            await using var transaction = await connection.BeginTransactionAsync(ct);
+            await using var first = new NpgsqlCommand(before ?? "select 1", connection, transaction);
+            await first.ExecuteNonQueryAsync(ct);
+            if (before is null)
+            {
+                await DataQueryRunner.PrepareAsync(connection, transaction, PilotBDatabase.Site, ct);
+            }
+
+            await using var command = new NpgsqlCommand(sql, connection, transaction);
+            return (await Record.ExceptionAsync(() => command.ExecuteNonQueryAsync(ct)) as PostgresException)?.SqlState;
+        }
+    }
+
+    [Fact]
+    public async Task A_view_named_without_its_schema_runs_too()
+    {
+        await using var source = NpgsqlDataSource.Create(pilot.Database.Analyst);
+        var result = await new DataQueryRunner(source).RunAsync(SqlGuard.Check("select count(*) as patients from visit"), PilotBDatabase.Site, TestContext.Current.CancellationToken);
+        Assert.Single(result.Rows);
     }
 
     [Fact]
