@@ -3050,6 +3050,196 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reports inbox (S16)
+         * @description The last revision of each period, newest first. A hospital manager gets the own hospital's reports; the coordinator and the PI get all, and the funder's. `more` says that older ones were left out.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: components["schemas"]["ReportKind"];
+                    /** @description How many of the newest to leave out */
+                    skip?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description At most 200 reports */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportList"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{reportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One stored report (S16)
+         * @description The stored content is checked against its SHA-256 first. When they differ the answer is 409 report_changed, without the content.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    reportId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report, its revisions, and who opened or forwarded it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Report"];
+                    };
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{reportId}/opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a report as opened by this person
+         * @description Counts once per person, so it needs no idempotency key.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    reportId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Marked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{reportId}/forwarded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that this person has forwarded a report
+         * @description TriageHub sends nothing itself. Counts once per person and recipient, so it needs no idempotency key.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path: {
+                    reportId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        recipient: components["schemas"]["ReportRecipient"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/overview/sites": {
         parameters: {
             query?: never;
@@ -5543,6 +5733,121 @@ export interface components {
             dispositions: {
                 [key: string]: number;
             };
+        };
+        /** @enum {string} */
+        ReportKind: "daily" | "weekly" | "monthly" | "funder";
+        /**
+         * @description Directorate of Health Services, Directorate of Medical Education, the hospital itself, or the study funder
+         * @enum {string}
+         */
+        ReportRecipient: "dhs" | "dme" | "institution" | "funder";
+        ReportList: {
+            more: boolean;
+            reports: {
+                /** Format: uuid */
+                id: string;
+                kind: components["schemas"]["ReportKind"];
+                /** @description Null for the funder report */
+                siteCode: string | null;
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                revision: number;
+                /** Format: date-time */
+                createdAt: string;
+                /**
+                 * @description Opened by this person; forwarded by anyone
+                 * @enum {string}
+                 */
+                status: "new" | "opened" | "forwarded";
+                /** @description The last earlier revision that someone forwarded */
+                forwardedRevision: number | null;
+            }[];
+        };
+        Report: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["ReportKind"];
+            siteCode: string | null;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            sha256: string;
+            /** @description FunderReport when the kind is funder, else SiteReport */
+            content: components["schemas"]["SiteReport"] | components["schemas"]["FunderReport"];
+            revisions: {
+                /** Format: uuid */
+                id: string;
+                revision: number;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+            events: {
+                /** @enum {string} */
+                kind: "opened" | "forwarded";
+                /** @enum {string|null} */
+                recipient: "dhs" | "dme" | "institution" | "funder" | null;
+                person: string;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
+        SiteReport: {
+            layout: number;
+            siteCode: string;
+            siteName: string;
+            /** @description All arrivals of the period; `figures.arrivals` is how many of them have a record to count from */
+            arrivals: number;
+            days: {
+                /** Format: date */
+                day: string;
+                arrivals: number;
+            }[];
+            figures: components["schemas"]["SiteFigures"];
+            /** @description As known at 06:00 after the period; null in a daily report */
+            stayedOver24h: number | null;
+            /** @description Null unless every day of the period has the count */
+            retriage: {
+                due: number;
+                onTime: number;
+            } | null;
+            triageTargetMinutes: number;
+        };
+        FunderReport: {
+            layout: number;
+            arrivals: number;
+            arrivalsToDate: number;
+            days: number;
+            sites: {
+                siteCode: string;
+                siteName: string;
+                /**
+                 * Format: date
+                 * @description The plan the study started with
+                 */
+                plannedSwitch: string | null;
+                /**
+                 * Format: date
+                 * @description The plan after approved moves
+                 */
+                planNow: string | null;
+                /**
+                 * Format: date
+                 * @description The recorded switch day
+                 */
+                switched: string | null;
+                arrivals: number;
+                arrivalsToDate: number;
+                triaged: number;
+                /** @description Records with every required item; null when not known for every day */
+                complete: number | null;
+                daysWithArrivals: number;
+            }[];
         };
         HospitalToday: {
             /** Format: date-time */

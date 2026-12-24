@@ -87,6 +87,8 @@ export const ROUTE_ROLES = {
   sync: ['DEO', 'Nurse', 'Doctor'],
   // The hospital dashboard (S9, ADR 0039): the manager's own hospital.
   hospital: ['HospitalManager'],
+  // The stored reports (S16, ADR 0040): the own hospital's for the manager, all for the study's coordinator and PI.
+  reports: ['HospitalManager', 'Coordinator', 'PI'],
   ops: ['Admin', 'HospitalManager'],
   overview: [
     'PI',
@@ -192,7 +194,8 @@ export const RAIL: readonly {
     | 'lock'
     | 'intervals'
     | 'users'
-    | 'sync';
+    | 'sync'
+    | 'table';
 }[] = [
   { path: 'registration', label: 'Register', icon: 'register' },
   { path: 'triage', label: 'Triage', icon: 'activity' },
@@ -202,6 +205,7 @@ export const RAIL: readonly {
   { path: 'ops', label: 'Live ops', icon: 'gauge' },
   { path: 'overview', label: 'Overview', icon: 'chart' },
   { path: 'trial', label: 'Trial control', icon: 'columns' },
+  { path: 'reports', label: 'Reports', icon: 'table' },
   { path: 'rules', label: 'Rules', icon: 'rules' },
   { path: 'setup', label: 'Setup', icon: 'users' },
   { path: 'data', label: 'Pilot data', icon: 'database' },

@@ -1,0 +1,358 @@
+<section class="inbox" aria-label="Reports">
+  <label class="kind">
+    <span>Show</span>
+    <select class="input" [value]="kind()" (change)="choose(value($event))">
+      <option value="">All reports</option>
+      @for (k of kinds; track k) {
+        <option [value]="k">{{ KINDS[k] }}</option>
+      }
+    </select>
+  </label>
+  @if (list(); as l) {
+    <ul>
+      @for (r of l.reports; track r.id) {
+        <li>
+          <button
+            type="button"
+            [attr.aria-current]="wanted() === r.id || null"
+            [attr.data-status]="r.status"
+            (click)="open(r.id)"
+          >
+            <b>{{ periodText(r) }}</b>
+            <span>{{ KINDS[r.kind] }}{{ r.siteCode ? ' · ' + r.siteCode : '' }}</span>
+            <span class="status">{{ STATUS[r.status] }}</span>
+            @if (r.revision > 1) {
+              <span class="rev">
+                Revision {{ r.revision
+                }}{{ r.forwardedRevision ? '; revision ' + r.forwardedRevision + ' was sent' : '' }}
+              </span>
+            }
+          </button>
+        </li>
+      } @empty {
+        <li class="hint">No reports yet. They are made each morning after 06:00.</li>
+      }
+    </ul>
+    @if (l.more) {
+      <button type="button" class="more" (click)="load(true)">Show older reports</button>
+    }
+  } @else if (!problem()) {
+    <p class="hint" role="status">Loading the reports…</p>
+  }
+</section>
+
+<div class="reader">
+  @if (problem(); as text) {
+    <div class="alert" data-tone="warning" role="alert">
+      <svg thIcon="alert"></svg>
+      <p>{{ text }}</p>
+      @if (!list()) {
+        <button type="button" class="btn" (click)="load()">Try now</button>
+      }
+    </div>
+  }
+  <p class="done" role="status">{{ done() }}</p>
+
+  @if (wanted() && !ready() && !problem()) {
+    <p class="empty" role="status">Opening the report…</p>
+  }
+  @if (ready() && report(); as r) {
+    <div class="tools">
+      <button type="button" class="btn btn-primary" (click)="print()">
+        <svg thIcon="printer"></svg>Print or save as PDF
+      </button>
+      <label>
+        <span>Sent it yourself? Note who got it</span>
+        <select #to class="input">
+          @for (k of recipientsOf(r.kind); track k) {
+            <option [value]="k">{{ RECIPIENTS[k] }}</option>
+          }
+        </select>
+      </label>
+      <button
+        type="button"
+        class="btn btn-outline"
+        [attr.aria-disabled]="busy() || null"
+        (click)="forward(to.value)"
+      >
+        Mark as sent
+      </button>
+    </div>
+
+    @if (newest(); as n) {
+      <p class="old">
+        This is revision {{ r.revision }}. Late data changed the figures.
+        <button type="button" class="btn" (click)="open(n.id)">Open the newest</button>
+      </p>
+    }
+
+    <article aria-labelledby="rp-title">
+      <header>
+        <p class="org">
+          <b class="print-only">TriageHub · Synthetic · </b
+          >{{ site() ? site()!.siteName : 'All study hospitals' }}
+        </p>
+        <h2 id="rp-title">{{ TITLES[r.kind] }}</h2>
+        <p class="period">{{ periodText(r) }}</p>
+      </header>
+
+      @if (site(); as s) {
+        @if (note(); as n) {
+          <p class="part">{{ n }}</p>
+        }
+        <dl class="totals">
+          <div>
+            <dt>Arrivals</dt>
+            <dd>{{ count(s.arrivals) }}</dd>
+          </div>
+          <div>
+            <dt>Left without being seen</dt>
+            <dd>
+              {{ count(s.figures.lwbs) }}
+              @if (note()) {
+                <small>of {{ count(s.figures.arrivals) }} records</small>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Brought dead</dt>
+            <dd>
+              {{ count(s.figures.broughtDead) }}
+              @if (note()) {
+                <small>of {{ count(s.figures.arrivals) }} records</small>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Stayed over 24 h</dt>
+            <dd>
+              @if (s.stayedOver24h === null) {
+                <small>not known after one day</small>
+              } @else {
+                {{ count(s.stayedOver24h) }}
+                @if (note()) {
+                  <small>of {{ count(s.figures.arrivals) }} records</small>
+                }
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Re-triage on time</dt>
+            <dd>
+              @if (s.retriage; as t) {
+                {{ share(t.onTime, t.due) }}
+                <small>{{ count(t.onTime) }} of {{ count(t.due) }}</small>
+              } @else {
+                <small>not known for every day</small>
+              }
+            </dd>
+          </div>
+        </dl>
+        <h3>
+          Zones and waits
+          @if (note()) {
+            <small>{{ count(s.figures.arrivals) }} of {{ count(s.arrivals) }} arrivals</small>
+          }
+        </h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Wait from arrival</th>
+                <th scope="col" class="r">Patients</th>
+                <th scope="col" class="r">Target</th>
+                <th scope="col" class="r">Median</th>
+                <th scope="col" class="r">Within target</th>
+                <th scope="col" class="r">Over, or left unseen</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (w of waits(); track w.zone) {
+                <tr>
+                  <th scope="row">
+                    @if (w.zone) {
+                      <th-zone-chip [zone]="w.zone" /> to a doctor
+                    } @else {
+                      To triage
+                    }
+                  </th>
+                  <td class="r">{{ count(w.arrivals) }}</td>
+                  <td class="r">{{ w.target }} min</td>
+                  <td class="r">
+                    {{ w.wait.medianMinutes === null ? '–' : duration(w.wait.medianMinutes) }}
+                  </td>
+                  <td class="r">
+                    {{ w.met === null ? '–' : w.met + '%' }}
+                    <small
+                      >{{ count(w.wait.within) }} of {{ count(w.wait.within + w.wait.over) }}</small
+                    >
+                  </td>
+                  <td class="r">{{ count(w.wait.over) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="two">
+          <section>
+            <h3>
+              Outcomes
+              @if (note()) {
+                <small>{{ count(s.figures.arrivals) }} of {{ count(s.arrivals) }} arrivals</small>
+              }
+            </h3>
+            <table>
+              <tbody>
+                @for (o of outcomes(); track o.kind) {
+                  <tr>
+                    <th scope="row">{{ o.label }}</th>
+                    <td class="r">{{ count(o.count) }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td>No doctor's decision recorded.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
+          @if (bars().length > 1 && bars().length <= 7) {
+            <section>
+              <h3>Arrivals per day</h3>
+              <ol class="days">
+                @for (b of bars(); track b.day) {
+                  <li>
+                    <span>{{ b.label }}</span>
+                    <span class="track" aria-hidden="true"><i [style.width.%]="b.pct"></i></span>
+                    <span class="r">{{ count(b.arrivals) }}</span>
+                  </li>
+                }
+              </ol>
+            </section>
+          }
+        </div>
+        @if (bars().length > 7) {
+          <h3>Arrivals per day</h3>
+          <ol class="month">
+            @for (b of bars(); track b.day; let i = $index) {
+              <li [style.--h]="b.pct + '%'">
+                <span class="sr-only">{{ b.label }}: {{ count(b.arrivals) }}</span>
+                <span aria-hidden="true">{{ b.mark ? count(b.arrivals) : '' }}</span>
+                <i aria-hidden="true"></i>
+                <span aria-hidden="true">{{ i === 0 || (i + 1) % 5 === 0 ? i + 1 : '' }}</span>
+              </li>
+            }
+          </ol>
+        }
+        <p class="note">
+          As the records stood at 06:00 after the period. By the zone of the first triage. When the
+          rules said a more urgent zone, its target counts. Targets are provisional until the
+          trial's protocol sets them. A patient who still waited inside the target is in neither of
+          the last two columns.
+        </p>
+      }
+
+      @if (funder(); as f) {
+        <dl class="totals">
+          <div>
+            <dt>Arrivals this month</dt>
+            <dd>{{ count(f.arrivals) }}</dd>
+          </div>
+          <div>
+            <dt>Arrivals since the start</dt>
+            <dd>{{ count(f.arrivalsToDate) }}</dd>
+          </div>
+          <div>
+            <dt>Hospitals</dt>
+            <dd>{{ f.sites.length }}</dd>
+          </div>
+        </dl>
+        <h3>Progress by hospital</h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Hospital</th>
+                <th scope="col" class="r">Arrivals</th>
+                <th scope="col" class="r">Since the start</th>
+                <th scope="col" class="r">Triaged</th>
+                <th scope="col" class="r">Complete records</th>
+                <th scope="col" class="r">Days with data</th>
+                <th scope="col">Planned switch</th>
+                <th scope="col">Switch to TriageHub</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of f.sites; track p.siteCode) {
+                <tr>
+                  <th scope="row">{{ p.siteCode }}</th>
+                  <td class="r">{{ count(p.arrivals) }}</td>
+                  <td class="r">{{ count(p.arrivalsToDate) }}</td>
+                  <td class="r">{{ share(p.triaged, p.arrivals) }}</td>
+                  <td class="r">{{ share(p.complete, p.arrivals) }}</td>
+                  <td class="r">{{ p.daysWithArrivals }} of {{ f.days }}</td>
+                  <td>
+                    {{ date(p.plannedSwitch) }}
+                    @if (p.planNow !== p.plannedSwitch) {
+                      <small>moved to {{ date(p.planNow) }}</small>
+                    }
+                  </td>
+                  <td>{{ switchText(p, r.to) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="note">
+          Progress only. This report does not compare the time before and after the switch; the
+          analysis plan says how and when that is done.
+        </p>
+      }
+
+      <footer>
+        <p>
+          Made {{ dayTime(r.createdAt) }} · revision {{ r.revision }} · demo data, not real patients
+        </p>
+        <p class="hash">SHA-256 {{ r.sha256 }}</p>
+      </footer>
+    </article>
+
+    @if (r.revisions.length > 1) {
+      <section class="log" aria-labelledby="rp-rev">
+        <h3 id="rp-rev">Revisions</h3>
+        <ul>
+          @for (v of r.revisions; track v.id) {
+            <li>
+              @if (v.id === r.id) {
+                Revision {{ v.revision }}, made {{ dayTime(v.createdAt) }}: this one
+              } @else {
+                <button type="button" class="btn" (click)="open(v.id)">
+                  Open revision {{ v.revision }}
+                </button>
+                made {{ dayTime(v.createdAt) }}
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+    @if (r.events.length) {
+      <section class="log" aria-labelledby="rp-log">
+        <h3 id="rp-log">Opened and sent</h3>
+        <ul>
+          @for (e of r.events; track $index) {
+            <li>
+              {{
+                e.kind === 'opened' ? 'Opened' : 'Marked as sent to the ' + RECIPIENTS[e.recipient!]
+              }}
+              by {{ e.person }}, {{ dayTime(e.at) }}
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  } @else if (!wanted() && !problem() && list()?.reports?.length) {
+    <p class="empty">Choose a report from the list.</p>
+  }
+</div>
