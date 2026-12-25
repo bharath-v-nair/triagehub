@@ -284,19 +284,21 @@
             <div class="flags">
               <label class="check-row">
                 <input
+                  #mlc
                   type="checkbox"
                   class="check-box"
                   [checked]="f.possibleMlc"
-                  (change)="set('possibleMlc', !f.possibleMlc)"
+                  (change)="set('possibleMlc', mlc.checked)"
                 />
                 Possible MLC
               </label>
               <label class="check-row" [class.nsl-on]="f.broughtDead">
                 <input
+                  #dead
                   type="checkbox"
                   class="check-box"
                   [checked]="f.broughtDead"
-                  (change)="set('broughtDead', !f.broughtDead)"
+                  (change)="set('broughtDead', dead.checked)"
                 />
                 No signs of life · doctor now
               </label>

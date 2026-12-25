@@ -66,10 +66,11 @@
           @for (c of patient().carried; track c.id) {
             <label class="tick">
               <input
+                #done
                 type="checkbox"
                 [checked]="entry().closed.includes(c.id)"
                 [disabled]="stored()"
-                (change)="close(c.id)"
+                (change)="close(c.id, done.checked)"
               />
               <span [class.closed]="entry().closed.includes(c.id)"
                 >{{ c.text }} <small>since {{ shortTime(c.openedAt) }}</small></span
@@ -113,9 +114,10 @@
                 } @else {
                   <label class="tick">
                     <input
+                      #kept
                       type="checkbox"
                       [checked]="l.kept"
-                      (change)="line(l.id, { kept: !l.kept })"
+                      (change)="line(l.id, { kept: kept.checked })"
                     />
                     <span
                       >{{ l.edited || l.quote }}

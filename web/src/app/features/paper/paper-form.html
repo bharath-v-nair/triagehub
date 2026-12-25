@@ -11,10 +11,11 @@
     <div class="line">
       <label class="tick">
         <input
+          #blank
           type="checkbox"
           [disabled]="locked('nameBlank')"
           [checked]="draft().nameBlank"
-          (change)="patch({ nameBlank: !draft().nameBlank })"
+          (change)="patch({ nameBlank: blank.checked })"
         />
         No name on the form
       </label>
