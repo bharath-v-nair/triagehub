@@ -5,7 +5,7 @@ date: 2026-12-25
 
 # 0048 Voice entry of vital signs: a model proposes, code checks the words, a nurse confirms each value
 
-**Built so far (25 December 2026):** the safety checks, the server call and the panel on the triage form. There is no evaluation yet: nothing here says how often a model or a browser is right, and nothing says how well it hears a Malayalam accent.
+**Built so far (25 December 2026):** the safety checks, the server call and the panel on the triage form. Measured on 100 made-up typed sentences: no wrong value passed the checks, and the model with the checks found fewer values than the rules alone ([docs/evals/voice-vitals.md](../evals/voice-vitals.md)). Nothing says how well a browser hears a Malayalam accent.
 
 Builds on the AI gateway and the boundaries of ADR 0013. Replaces one line of ADR 0029: speech recognition is no longer Azure AI Speech.
 
@@ -65,4 +65,4 @@ The first version listed the dangerous words ("was", "around", "or"). A review g
 - The suggestion ledger counts the signs that the model proposed, also those that the check refused. The nurse reviews only what the screen shows.
 
 ## Evaluation
-Made-up transcripts, called demo data, in a development set and a held-out set: English, Malayalam, mixed, noise, corrections, missing units and attacks. Target: no wrong value passes the check. The results come with that step.
+Made-up transcripts, called demo data, in a development set and a held-out set: English, Malayalam, mixed, noise, corrections, missing units and attacks. Target: no wrong value passes the check. The results: [docs/evals/voice-vitals.md](../evals/voice-vitals.md).

@@ -65,6 +65,8 @@ public sealed class VoiceEvalTests(ITestOutputHelper output)
 
         var scores = await AskAsync(replay, Sentences, () => null);
 
+        // The totals of docs/evals/voice-vitals.md, both sets.
+        Assert.Equal("100 sentences, right 194, wrong 0, missing 22", Line(scores));
         Assert.Empty(scores.Where(s => s.Wrong.Count > 0).Select(s => s.Sentence.Id));
     }
 
