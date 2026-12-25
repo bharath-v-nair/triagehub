@@ -322,12 +322,14 @@ public sealed partial class ProtocolAssistantTests(SessionEnvironment env) : ICl
     }
 
     /// <summary>Quotes the first line of S1's text (after its heading line) word for word.</summary>
-    private static string QuoteFirstSource(string sent, int call)
+    private static string QuoteFirstSource(string sent, int call) => QuoteFirstSource(sent, "See the quoted procedure.");
+
+    internal static string QuoteFirstSource(string sent, string answer)
     {
         var body = Regex.Match(sent, @"<<<source S1>>>\n[^\n]*\n(?<body>[\s\S]*?)\n<<<end S1>>>").Groups["body"].Value;
         var line = body.Split('\n').Select(l => l.Trim()).First(l => ProtocolGuard.NormaliseQuote(l).Length >= 20);
         var quote = line.Length > 120 ? line[..120] : line;
-        return $$"""{"kind":"answer","answer":"See the quoted procedure.","citations":[{"source":"S1","quote":{{System.Text.Json.JsonSerializer.Serialize(quote)}}}]}""";
+        return System.Text.Json.JsonSerializer.Serialize(new { kind = "answer", answer, citations = new[] { new { source = "S1", quote } } });
     }
 
     private static string Misquote(string sent, int call) =>
