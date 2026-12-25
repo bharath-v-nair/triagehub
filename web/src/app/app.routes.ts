@@ -200,6 +200,14 @@ export const routes: Routes = [
       import('./features/research/site-queries-screen').then((m) => m.SiteQueriesScreen),
   },
   {
+    // The public page (ADR 0050): totals only, for anyone; full screen, without the staff chrome.
+    path: 'public',
+    title: 'Study figures',
+    data: { kiosk: true },
+    loadComponent: () =>
+      import('./features/public-figures/public-figures-screen').then((m) => m.PublicFiguresScreen),
+  },
+  {
     // The UI kit specimen (docs/design/DESIGN.md): no patient data, so no sign-in; full screen like a kiosk.
     path: 'kit',
     title: 'UI kit',

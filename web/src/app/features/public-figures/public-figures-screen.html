@@ -1,0 +1,132 @@
+<div class="page">
+  <div class="top">
+    <span class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="currentColor" />
+        <path
+          d="M6 17h5l2.5-6 4 11 2.5-5H26"
+          stroke="var(--primary-foreground)"
+          stroke-width="2.5"
+          stroke-linejoin="round"
+          fill="none"
+          stroke-linecap="round"
+        />
+      </svg>
+      TriageHub
+    </span>
+    <span class="study">Emergency triage study, Kerala</span>
+    @if (data()?.isDemo) {
+      <strong class="demo">Demo data: generated, no real patients</strong>
+    }
+  </div>
+
+  @if (state() === 'loading') {
+    <h1>Study figures</h1>
+    <p role="status">Loading the figures…</p>
+  } @else if (state() === 'off') {
+    <h1>No public figures here</h1>
+    <p>This server does not publish figures.</p>
+  } @else if (state() === 'error') {
+    <h1>Study figures</h1>
+    <div role="alert">
+      <p>The figures could not be loaded. Try again in a minute.</p>
+      <button type="button" class="btn btn-outline" (click)="load()">Try again</button>
+    </div>
+  }
+  @if (state() === 'ok' && data(); as d) {
+    <h1>{{ head() }}</h1>
+    <p class="lead">
+      {{ range() }}, in the {{ d.sites.length }} hospitals of the study.
+      @if (d.medianMinutesToTriage !== null) {
+        Half of the patients who were triaged had waited no longer than
+        <b class="num">{{ d.medianMinutesToTriage }} min</b>.
+      }
+    </p>
+
+    <section aria-labelledby="weeks-title">
+      <h2 id="weeks-title">Visits per week, all hospitals</h2>
+      <p class="readout" aria-live="polite">
+        @if (week(); as w) {
+          Week from {{ weekName(w.startsOn) }}:
+          @if (w.arrivals === null) {
+            <span>no figure</span>
+          } @else {
+            <b class="num">{{ count(w.arrivals) }}</b> visits, from {{ w.hospitals }} of
+            {{ d.sites.length }} hospitals
+          }
+        }
+      </p>
+      <div class="chart" role="group" aria-label="Pick a week">
+        @for (c of columns(); track c.startsOn; let i = $index) {
+          <button
+            type="button"
+            class="column"
+            [attr.aria-pressed]="picked() === i"
+            [attr.aria-label]="
+              'Week from ' +
+              c.name +
+              ': ' +
+              (c.arrivals === null ? 'no figure' : count(c.arrivals) + ' visits')
+            "
+            (click)="picked.set(i)"
+          >
+            <span class="plot">
+              @if (c.height !== null) {
+                <span class="bar" [style.height.%]="c.height"></span>
+              }
+            </span>
+            <span class="tick num">{{ c.name }}</span>
+          </button>
+        }
+      </div>
+    </section>
+
+    <section aria-labelledby="hospitals-title">
+      <h2 id="hospitals-title">Each hospital</h2>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Hospital</th>
+            <th scope="col" class="trend">Week by week</th>
+            <th scope="col" class="n">Week from {{ week() ? weekName(week()!.startsOn) : '' }}</th>
+            <th scope="col" class="n">{{ d.weeks.length }} weeks</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of rows(); track s.code) {
+            <tr>
+              <th scope="row">{{ s.name }}</th>
+              <td class="trend">
+                <span class="spark" aria-hidden="true">
+                  @for (h of s.heights; track $index) {
+                    <i [class.on]="picked() === $index" [style.height.%]="h ?? 0"></i>
+                  }
+                </span>
+              </td>
+              <td class="n num">{{ count(s.weeks[picked()] ?? null) }}</td>
+              <td class="n num strong">{{ count(s.arrivals) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="note">– means fewer than {{ d.hiddenBelow }} visits that week, or no data.</p>
+    </section>
+
+    <section class="how" aria-labelledby="how-title">
+      <h2 id="how-title">How these figures are made</h2>
+      <ul>
+        <li>
+          Every weekly count is rounded to the nearest {{ d.roundedTo }}. The totals add up the
+          rounded counts.
+        </li>
+        <li>A week appears seven days after it ends.</li>
+        <li>
+          Waiting times are for all hospitals together. By hospital, they would show a result of the
+          study before it is finished.
+        </li>
+        <li>The page is made from daily counts. It never reads a patient's record.</li>
+      </ul>
+    </section>
+  }
+  <div class="foot"><a routerLink="/signin">Staff sign-in</a></div>
+</div>
