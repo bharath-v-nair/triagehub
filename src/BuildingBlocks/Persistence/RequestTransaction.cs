@@ -30,11 +30,11 @@ public sealed class RequestTransaction(DatabaseConnections connections) : IAsync
     /// <summary>Begins on the live database as the app role, with no scope until <see cref="ApplyScopeAsync"/>.</summary>
     public Task BeginAsync(CancellationToken cancellationToken) => BeginAsync(connections.Live, cancellationToken);
 
-    /// <summary>Begins on the system database as the system role, with the system scope applied.</summary>
-    public async Task BeginSystemAsync(CancellationToken cancellationToken)
+    /// <summary>Begins on the system database as the system role, with the system scope, or a narrower one, applied.</summary>
+    public async Task BeginSystemAsync(CancellationToken cancellationToken, SiteScope? scope = null)
     {
         await BeginAsync(connections.System, cancellationToken);
-        await ApplyScopeAsync(SiteScope.System, cancellationToken);
+        await ApplyScopeAsync(scope ?? SiteScope.System, cancellationToken);
     }
 
     /// <summary>Sets <c>app.scope</c> and <c>app.site_id</c> for the rest of the transaction; once per transaction.</summary>

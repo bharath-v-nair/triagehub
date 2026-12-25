@@ -124,6 +124,11 @@ describe('role label in the header', () => {
     expect(roleLabel(staff(roles))).toBe(label);
   });
 
+  it('an admin is of one hospital or of the whole system', () => {
+    expect(roleLabel({ ...staff(['Admin']), central: true })).toBe('System admin');
+    expect(roleLabel(staff(['Admin']))).toBe('Hospital admin');
+  });
+
   it('shows an unknown role as it is, and nothing without a session', () => {
     expect(roleLabel(staff(['Janitor']))).toBe('Janitor');
     expect(roleLabel(null)).toBe('');
@@ -165,10 +170,8 @@ describe('"Triaged by" (ADR 0022)', () => {
 });
 
 describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
-  const rail = (roles: string[], central = false) =>
-    RAIL.filter((r) => hasAnyRole({ ...staff(roles), central }, ROUTE_ROLES[r.path])).map(
-      (r) => r.label,
-    );
+  const rail = (roles: string[]) =>
+    RAIL.filter((r) => hasAnyRole(staff(roles), ROUTE_ROLES[r.path])).map((r) => r.label);
   it.each([
     [['DEO'], ['Register', 'Sync', 'Training', 'Data queries', 'Paper forms']],
     [['Nurse'], ['Triage', 'Board', 'Handover', 'Sync', 'Training']],
@@ -195,12 +198,7 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
       ],
     ],
     [[], []],
-  ])('%j sees %j', (roles, labels) =>
-    // Every admin here is the central one; the admin of one site has no Setup (ADR 0036).
-    expect(rail(roles, roles.includes('Admin'))).toEqual(labels),
-  );
-  it('the admin of one site has no Setup', () =>
-    expect(rail(['Admin'])).toEqual(['Live ops', 'Overview', 'Timeline', 'Pilot data']));
+  ])('%j sees %j', (roles, labels) => expect(rail(roles)).toEqual(labels));
 });
 
 describe('device line', () => {
