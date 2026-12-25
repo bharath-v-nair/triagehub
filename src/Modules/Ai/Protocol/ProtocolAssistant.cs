@@ -106,9 +106,9 @@ internal sealed class ProtocolAssistant(
         var normalised = ProtocolGuard.NormaliseQuestion(text);
         log.QuestionHash = identifierFree ? ProtocolGuard.Hash(normalised) : null;
         log.PromptVersion = prompt.VersionLabel;
-        var cacheKey = identifierFree ? ProtocolGuard.Hash($"{search.Corpus.Version}\n{prompt.VersionLabel}\n{normalised}") : null;
+        var cacheKey = identifierFree ? ProtocolGuard.Hash($"{search.Corpus.Version}\n{prompt.VersionLabel}\n{ProtocolGuard.ChecksVersion}\n{normalised}") : null;
         if (cacheKey is not null && await CachedAsync(caller, cacheKey, cancellationToken) is { } cached
-            && !ZoneGuard.Names(text, cached.Answer!, Shown(cached.Citations), Sections(cached.Citations))) // kept by an older version, perhaps
+            && !ZoneGuard.Names(text, cached.Answer!, Shown(cached.Citations), Sections(cached.Citations)))
         {
             log.Cited = [.. cached.Citations.Select(c => c.ChunkId)];
             return await FinishAsync(cached with { QuestionId = log.Id });

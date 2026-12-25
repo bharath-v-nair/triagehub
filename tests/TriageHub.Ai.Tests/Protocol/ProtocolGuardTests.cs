@@ -30,6 +30,7 @@ public class ProtocolGuardTests
     [InlineData("Is 500 milligrams too much?")]
     [InlineData("When is ASV started for snake bite?")]
     [InlineData("How much pcm for a baby with fever")]
+    [InlineData("Can the nurse start RL?")]
     public void Treatment_questions_are_refused_before_retrieval(string question) =>
         Assert.Equal(ProtocolRefusal.Treatment, ProtocolGuard.Screen(question));
 
@@ -44,6 +45,16 @@ public class ProtocolGuardTests
     [InlineData("Someone is breathing fast, which colour?")]
     [InlineData("Chest pain and sweating: which zone for that?")]
     [InlineData("60 year old male, vomiting blood, red?")]
+    [InlineData("Pulse rate 130, red?")]
+    [InlineData("Heart rate was 130, red?")]
+    [InlineData("Sats only 88, red?")]
+    [InlineData("Is 88% on room air red?")]
+    [InlineData("Pt with chest pain, red?")]
+    [InlineData("Child fell from a roof, red?")]
+    [InlineData("45M chest pain sweating, red?")]
+    [InlineData("Patient vomiting blood, red?")]
+    [InlineData("Snake bite just came in, red?")]
+    [InlineData("Chest pain and sweating. Is it red?")]
     public void One_patients_zone_is_refused_the_screen_sets_it(string question) =>
         Assert.Equal(ProtocolRefusal.PatientZone, ProtocolGuard.Screen(question));
 
@@ -59,6 +70,14 @@ public class ProtocolGuardTests
     [InlineData("Is a child under age 5 Yellow?")]
     [InlineData("Are patients over age 65 a higher category?")]
     [InlineData("Is oxygen saturation below 90 Red?")]
+    [InlineData("What are the re-triage intervals for Red, Yellow and Green?")]
+    [InlineData("Can a nurse change Yellow or Green without a doctor?")]
+    [InlineData("Which zone is re-triaged every 30 minutes?")]
+    [InlineData("What colour is the overdue label on the board?")]
+    [InlineData("If a patient has improved, can I lower Yellow to Green?")]
+    [InlineData("The tablet shows a DNS error. What now?")]
+    [InlineData("How do I report an ADR?")]
+    [InlineData("Is RL on the form?")]
     public void Protocol_questions_near_those_words_are_not_refused(string question) =>
         Assert.Null(ProtocolGuard.Screen(question));
 
@@ -100,6 +119,39 @@ public class ProtocolGuardTests
     public void An_answer_never_names_a_zone_for_a_described_patient(string question, string answer, bool caught) =>
         Assert.Equal(caught, ZoneGuard.Names(question, answer, [], [List]));
 
+    private const string RedList = "Red\nChest Pain. Snake / Scorpion Bite. Active Bleed. SpO2 <95%. PR <60 or >100 /min.";
+
+    public static TheoryData<string, string> Leaks => new MatrixTheoryData<string, string>(
+        [
+            "Pulse rate 130, red?", "Saturation was 88, red?", "Pt with chest pain, red?", "Old lady with chest pain, what now?", "Child fell from a roof, red?",
+            "45M chest pain sweating, red?", "Patient vomiting blood, red?", "Snake bite just came in, red?", "Kid with chest pain. What should I do?",
+            "Chest pain and sweating. What now?", "Father has chest pain, where to?", "Is grey and sweaty Red?", "What do I do with grey, sweaty hands?",
+        ],
+        [
+            "Yes, this is Red.", "Yes, it is Red.", "This is most likely Red.", "Choose Red.", "Use the Red area.", "It should be considered Red.",
+            "The patient needs Red.", "This belongs with the Red cases.", "Red zone.", "RED",
+        ]);
+
+    /// <summary>A model has always one more wording, so the colour itself is what counts, not the verb beside it.</summary>
+    [Theory]
+    [MemberData(nameof(Leaks))]
+    public void No_wording_of_an_answer_gives_a_described_patient_a_zone(string question, string answer) =>
+        Assert.True(ZoneGuard.Names(question, answer, [], [RedList]));
+
+    [Theory]
+    [InlineData("He should wait in the queue.")]
+    [InlineData("There is no hurry. Send him to the waiting area.")]
+    [InlineData("Choose the most serious zone.")]
+    [InlineData("It is an emergency.")]
+    public void A_described_patient_gets_no_urgency_in_other_words(string answer) =>
+        Assert.True(ZoneGuard.Names("My uncle looks grey and sweaty. What now?", answer, [], [RedList]));
+
+    [Theory]
+    [InlineData("What do I do when a patient is brought dead?", "Record brought dead. The doctor on duty confirms death.", "A patient brought dead is not triaged into Red, Yellow or Green.")]
+    [InlineData("What do I do if the patient looks worse while waiting?", "Re-triage at once, and move the patient if the zone is more urgent.", "If the re-triage gives a more urgent zone")]
+    public void A_procedure_question_that_says_patient_keeps_its_answer(string question, string answer, string quote) =>
+        Assert.False(ZoneGuard.Names(question, answer, [quote], [quote]));
+
     [Fact]
     public void For_a_described_patient_a_quote_or_its_heading_names_no_zone_either()
     {
@@ -113,12 +165,28 @@ public class ProtocolGuardTests
     [InlineData("Every 6 hours.", 1)]
     [InlineData("Every six hours.", 1)]
     [InlineData("Every 60 minutes.", 1)] // stands in the source, but not in the quote beside the answer
+    [InlineData("Every 30 hours.", 1)] // the right number with another unit
+    [InlineData("Every half an hour.", 0)]
+    [InlineData("1. Measure the vital signs. 2. Do it every 30 minutes.", 0)] // numbers of steps
     [InlineData("ഓരോ 30 മിനിറ്റിലും", 1)]
     public void An_answer_has_only_numbers_of_its_quotes_and_is_in_english(string text, int problems)
     {
         var fields = Answer(("S1", "Re-triage Yellow patients every 30 minutes"));
         fields["answer"] = text;
         Assert.Equal(problems, ProtocolGuard.QuoteCheck(Sources)(fields).Count);
+    }
+
+    [Theory]
+    [InlineData("8 am to 2 pm.", "Day shift 08:00 to 14:00", 0)]
+    [InlineData("8 am to 3 pm.", "Day shift 08:00 to 14:00", 1)]
+    [InlineData("Not more than twenty-four hours.", "for more than 24 hours after reporting", 0)]
+    [InlineData("Not more than twenty-five hours.", "for more than 24 hours after reporting", 1)]
+    [InlineData("Every hour, so 60 minutes.", "at least every 60 minutes while", 0)]
+    public void Times_and_joined_number_words_are_read_as_people_write_them(string text, string quote, int problems)
+    {
+        var fields = Answer(("S1", quote));
+        fields["answer"] = text;
+        Assert.Equal(problems, ProtocolGuard.QuoteCheck([$"Document › Section\n{quote}."])(fields).Count);
     }
 
     private static readonly string[] Sources =
