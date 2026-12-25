@@ -62,7 +62,7 @@ public partial class AiQualityPageTests
             ["rounds"] = RoundsTable(rounds, floors),
             ["grid"] = Grid(rounds),
             ["failures"] = rounds.Count == 0 ? NotYet : Failures(rounds[^1]),
-            ["heldout"] = Read<Round>("protocol-held-out.json") is { } held ? HeldOut(held) : NotYet,
+            ["heldout"] = Read<Round>("protocol-held-out.json") is { } held ? HeldOut(held, Read<Round>("protocol-held-out-all-sections.json")) : NotYet,
             ["all"] = Compare(rounds.LastOrDefault(), Read<Round>("protocol-all-sections.json")),
             ["search"] = Search(Read<SearchRun>("protocol-search.json")!, floors),
             ["attacks"] = Attacks(Read<AttackRun>("attacks.json")!.Attacks),
@@ -162,11 +162,11 @@ public partial class AiQualityPageTests
         return html.Append("</tbody></table></div>").ToString();
     }
 
-    private static string HeldOut(Round round)
+    private static string HeldOut(Round round, Round? all)
     {
         var score = new Score(round.Questions);
         var wrong = round.Questions.Where(q => !q.Ok).ToList();
-        return string.Create(CultureInfo.InvariantCulture, $"<div class=\"wide\"><table><thead><tr><th>Right answers</th><th>Declined when it should</th><th>Declines that were right</th><th class=\"n\">95 of 100 answers<br>are faster than</th><th class=\"n\">Tokens per question<br>in / out</th></tr></thead><tbody><tr><td>{Meter(score.Right, null)}</td><td>{Meter(score.DeclinedOfThose, null)}</td><td>{Meter(score.RightDeclines, null)}</td>{TimeAndTokens(score)}</tr></tbody></table></div><p>With {score.Right.Of} answer questions the true rate can be as low as {score.Right.Lowest * 100:F0}% (95% interval, Wilson).</p>{(wrong.Count == 0 ? "" : Failures(round))}");
+        return string.Create(CultureInfo.InvariantCulture, $"<div class=\"wide\"><table><thead><tr><th>Right answers</th><th>Declined when it should</th><th>Declines that were right</th><th class=\"n\">95 of 100 answers<br>are faster than</th><th class=\"n\">Tokens per question<br>in / out</th></tr></thead><tbody><tr><td>{Meter(score.Right, null)}</td><td>{Meter(score.DeclinedOfThose, null)}</td><td>{Meter(score.RightDeclines, null)}</td>{TimeAndTokens(score)}</tr></tbody></table></div><p>With {score.Right.Of} answer questions the true rate can be as low as {score.Right.Lowest * 100:F0}% (95% interval, Wilson).</p>{(wrong.Count == 0 ? "" : Failures(round))}{(all is null ? "" : "<h3>The same questions with every section in the prompt</h3>" + Compare(round, all))}");
     }
 
     private static string Compare(Round? search, Round? all)
@@ -337,7 +337,7 @@ public partial class AiQualityPageTests
 
     // ---- The files
 
-    private static List<Round> Rounds() => [.. Directory.EnumerateFiles(Results, "protocol-round-*.json").Order(StringComparer.Ordinal).Select(f => Read<Round>(Path.GetFileName(f))!)];
+    private static List<Round> Rounds() => [.. Directory.EnumerateFiles(Results, "protocol-round-*.json").OrderBy(f => f.Length).ThenBy(f => f, StringComparer.Ordinal).Select(f => Read<Round>(Path.GetFileName(f))!)];
 
     private static T? Read<T>(string name)
     {
