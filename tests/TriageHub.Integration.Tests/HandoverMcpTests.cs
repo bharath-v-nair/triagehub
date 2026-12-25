@@ -13,21 +13,21 @@ public sealed class HandoverMcpTests(SessionEnvironment env) : IClassFixture<Ses
 
     private ApiFactory Api(string enabled = "true") => env.Create(new Dictionary<string, string> { ["Mcp:Enabled"] = enabled });
 
-    private async Task<Browser> SignedInAsync(ApiFactory api, string role, Guid site, string kind = "desk")
+    internal async Task<Browser> SignedInAsync(ApiFactory api, string role, Guid site, string kind = "desk")
     {
         var (browser, _) = await env.DeviceBrowserAsync(site, kind, api);
         Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync(SessionEnvironment.UserName(await env.NewStaffAsync(role, site)))).StatusCode);
         return browser;
     }
 
-    private static async Task<string> TokenAsync(Browser browser, params string[] tools)
+    internal static async Task<string> TokenAsync(Browser browser, params string[] tools)
     {
         var response = await browser.PostAsync("/api/v1/handover/tool-token", new { tools });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await Browser.JsonAsync(response)).GetProperty("token").GetString()!;
     }
 
-    private static async Task<HttpResponseMessage> SendAsync(ApiFactory api, string? token, string method, object? parameters = null, Action<HttpRequestMessage>? change = null)
+    internal static async Task<HttpResponseMessage> SendAsync(ApiFactory api, string? token, string method, object? parameters = null, Action<HttpRequestMessage>? change = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp")
         {
@@ -55,13 +55,13 @@ public sealed class HandoverMcpTests(SessionEnvironment env) : IClassFixture<Ses
         return result;
     }
 
-    private static async Task<(string Text, bool Error)> CallAsync(ApiFactory api, string token, string tool, object? arguments = null)
+    internal static async Task<(string Text, bool Error)> CallAsync(ApiFactory api, string token, string tool, object? arguments = null)
     {
         var result = await ResultAsync(await SendAsync(api, token, "tools/call", new { name = tool, arguments = arguments ?? new { } }));
         return (result.GetProperty("content")[0].GetProperty("text").GetString()!, result.TryGetProperty("isError", out var e) && e.GetBoolean());
     }
 
-    private async Task<(Guid Arrival, Browser Nurse)> PatientAsync(ApiFactory api, Guid site, string note = "Crepitations right base, call 9847012345")
+    internal async Task<(Guid Arrival, Browser Nurse)> PatientAsync(ApiFactory api, Guid site, string note = "Crepitations right base, call 9847012345")
     {
         var (desk, nurse, doctor) = (await SignedInAsync(api, "DEO", site), await SignedInAsync(api, "Nurse", site, "tablet"), await SignedInAsync(api, "Doctor", site));
         var (arrival, _) = await TriageTests.RegisterAsync(desk);
