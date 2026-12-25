@@ -1482,8 +1482,10 @@ paths:
         figures shown. No waiting time: it would show the study's result early. 404 unless the server publishes figures; 60 calls a
         minute per address.
       security: []
+      security: []
       responses:
         '200':
+          description: The figures
           headers:
             Cache-Control: { schema: { type: string, example: 'public, max-age=3600' } }
           content:
