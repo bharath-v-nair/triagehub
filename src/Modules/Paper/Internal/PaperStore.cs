@@ -61,13 +61,14 @@ internal sealed class PaperStore(RequestTransaction transaction)
 
     /// <summary>False when the form already has an entry of this kind.</summary>
     public async Task<bool> AddEntryAsync(Guid formId, Guid siteId, string kind, PaperValues values, RuleResult rules, string[] differs, string? reason,
-        Guid staffId, string staffName, DateTimeOffset now, CancellationToken cancel)
+        Guid staffId, string staffName, DateTimeOffset now, CancellationToken cancel, Guid? photoCallId = null)
     {
         await using var command = transaction.CreateCommand("""
-            insert into paper.entry (form_id, kind, site_id, day, content, content_hash, rule_zone, rule_version_id, rule_missing, differs, reason, entered_by, entered_by_name, entered_at)
-            values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) on conflict (form_id, kind) do nothing
+            insert into paper.entry (form_id, kind, site_id, day, content, content_hash, rule_zone, rule_version_id, rule_missing, differs, reason, entered_by, entered_by_name, entered_at, photo_call_id)
+            values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) on conflict (form_id, kind) do nothing
             """, formId, kind, siteId, values.Day!.Value, new NpgsqlParameter { Value = values.ToJson(), NpgsqlDbType = NpgsqlDbType.Jsonb }, values.Hash(),
-            Null(rules.Zone, NpgsqlDbType.Text), Null(rules.VersionId, NpgsqlDbType.Uuid), rules.Missing.ToArray(), differs, Null(reason, NpgsqlDbType.Text), staffId, staffName, now);
+            Null(rules.Zone, NpgsqlDbType.Text), Null(rules.VersionId, NpgsqlDbType.Uuid), rules.Missing.ToArray(), differs, Null(reason, NpgsqlDbType.Text), staffId, staffName, now,
+            Null(photoCallId, NpgsqlDbType.Uuid));
         return await command.ExecuteNonQueryAsync(cancel) == 1;
     }
 

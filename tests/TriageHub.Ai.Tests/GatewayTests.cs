@@ -160,6 +160,18 @@ public class GatewayTests
 
     internal static readonly AiOptions Live = AiOptions.From(new ConfigurationBuilder().Build()) with { Mode = AiMode.Live };
 
+    [Fact]
+    public async Task A_photo_reaches_the_model_only_for_the_paper_photo_reader_and_only_when_photos_are_allowed()
+    {
+        byte[] jpeg = [0xFF, 0xD8, 1];
+        var chat = new ScriptedChatClient("""{"ticked":[],"unsureBoxes":[],"unreadable":[]}""");
+        var paper = new AiRequest(AiFeatures.PaperPhoto, "One form.", Nurse) { Photo = jpeg };
+        Assert.Equal(AiOutcome.Off, (await Gateway(chat).SuggestAsync(paper, TestContext.Current.CancellationToken)).Outcome);
+        Assert.Empty(chat.Calls);
+        await Assert.ThrowsAsync<ArgumentException>(() => Gateway(chat).SuggestAsync(Request("pulse 112") with { Photo = jpeg }, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ArgumentException>(() => Gateway(chat).SuggestAsync(paper with { Photo = null }, TestContext.Current.CancellationToken));
+    }
+
     private static AiRequest Request(string input) => new(AiFeatures.VoiceVitals, input, Nurse);
 
     internal static AiGateway Gateway(

@@ -19,13 +19,19 @@ internal static partial class StructuredOutput
 
     public static async Task<StructuredAnswer> GetAsync(
         IChatClient chat, Prompt prompt, string maskedInput, ChatOptions options, ILogger log, CancellationToken cancellationToken,
-        IReadOnlyList<string>? sources = null, Func<JsonObject, IReadOnlyList<string>>? check = null, string inputLabel = "Transcript", string repairHint = "")
+        IReadOnlyList<string>? sources = null, Func<JsonObject, IReadOnlyList<string>>? check = null, string inputLabel = "Transcript", string repairHint = "",
+        ReadOnlyMemory<byte>? photo = null)
     {
         List<ChatMessage> messages =
         [
             new(ChatRole.System, prompt.Text),
             new(ChatRole.User, UserMessage(maskedInput, sources, inputLabel)),
         ];
+        if (photo is { } jpeg)
+        {
+            messages[^1].Contents.Add(new DataContent(jpeg, "image/jpeg"));
+        }
+
         long inputTokens = 0, outputTokens = 0;
 
         for (var attempt = 1; attempt <= MaxAttempts; attempt++)

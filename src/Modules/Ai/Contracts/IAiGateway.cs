@@ -41,6 +41,9 @@ public sealed record AiRequest(
 
     /// <summary>The last sentence of the repair request after a failed <see cref="Check"/>.</summary>
     public string RepairHint { get; init; } = "Copy each quote exactly from its source, or answer not_found.";
+
+    /// <summary>A JPEG the model looks at, only for <see cref="AiFeatures.PaperPhoto"/>. Code cannot mask a picture: the person covers the name before it is sent (ADR 0051).</summary>
+    public ReadOnlyMemory<byte>? Photo { get; init; }
 }
 
 /// <summary>A tool of an agent run. It only reads, and it takes no argument: the caller has fixed whose records it reads.</summary>
@@ -140,5 +143,8 @@ public static class AiFeatures
     /// <summary>AI5: a few lines from a patient's notes for the shift handover, each with a quote that the server has checked (ADR 0044).</summary>
     public const string ShiftHandover = "shift-handover";
 
-    public static IReadOnlyList<string> All { get; } = [VoiceVitals, ProtocolAssistant, DataAssistant, ShiftHandover];
+    /// <summary>AI6: a photo of a paper form to a draft of the paper-form screen; a person confirms each field (ADR 0051).</summary>
+    public const string PaperPhoto = "paper-photo";
+
+    public static IReadOnlyList<string> All { get; } = [VoiceVitals, ProtocolAssistant, DataAssistant, ShiftHandover, PaperPhoto];
 }

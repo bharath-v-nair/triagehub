@@ -63,6 +63,15 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
     /// </summary>
     public bool VoiceMicrophone { get; init; }
 
+    /// <summary>
+    /// Photos of paper forms may go to the model (ADR 0051), off by default and beside the switch per hospital: code cannot mask
+    /// a picture, so this is for made-up forms until the hospital approves a provider.
+    /// </summary>
+    public bool PaperPhotos { get; init; }
+
+    /// <summary>A photo costs far more tokens than a sentence, and a pile has many forms, so the caps are its own.</summary>
+    public (long User, long Feature) PhotoTokensPerDay { get; init; } = (200_000, 1_000_000);
+
     /// <summary>Daily token cap per person per feature at a site (IST day).</summary>
     public long UserTokensPerDay { get; init; } = 20_000;
 
@@ -73,8 +82,12 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
     public AgentLimits Agent { get; init; } = new();
 
     /// <summary>The daily caps of a feature: an agent run is made for each patient of a sheet, so its caps are its own.</summary>
-    public (long User, long Feature) TokensPerDay(string feature) =>
-        feature == AiFeatures.ShiftHandover ? (Agent.UserTokensPerDay, Agent.FeatureTokensPerDay) : (UserTokensPerDay, FeatureTokensPerDay);
+    public (long User, long Feature) TokensPerDay(string feature) => feature switch
+    {
+        AiFeatures.ShiftHandover => (Agent.UserTokensPerDay, Agent.FeatureTokensPerDay),
+        AiFeatures.PaperPhoto => PhotoTokensPerDay,
+        _ => (UserTokensPerDay, FeatureTokensPerDay),
+    };
 
     /// <summary>Paid-tier list prices used to estimate cost, even on the free tier, so the production bill is known in advance.</summary>
     public decimal InputUsdPerMillion { get; init; } = 0.30m;
@@ -107,6 +120,8 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
             MaxInputChars = section.GetValue("MaxInputChars", 4000),
             FeaturesOnByDefault = section.GetValue("FeaturesOnByDefault", false),
             VoiceMicrophone = section.GetValue("VoiceMicrophone", false),
+            PaperPhotos = section.GetValue("PaperPhotos", false),
+            PhotoTokensPerDay = (section.GetValue("Budget:PhotoUserTokensPerDay", 200_000L), section.GetValue("Budget:PhotoFeatureTokensPerDay", 1_000_000L)),
             UserTokensPerDay = section.GetValue("Budget:UserTokensPerDay", 20_000L),
             FeatureTokensPerDay = section.GetValue("Budget:FeatureTokensPerDay", 200_000L),
             InputUsdPerMillion = section.GetValue("Pricing:InputUsdPerMillion", 0.30m),

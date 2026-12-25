@@ -1,0 +1,325 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "paper-photo v1",
+  "description": "What is written on one paper form. A blank field is left out. Ranges are what can be written, not normal ranges.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticked",
+    "unsureBoxes",
+    "unreadable"
+  ],
+  "properties": {
+    "day": {
+      "type": "string",
+      "description": "date of examination as YYYY-MM-DD; the paper writes the day first",
+      "minLength": 10,
+      "maxLength": 10
+    },
+    "examinedAt": {
+      "type": "string",
+      "description": "time of examination as HH:MM on the 24-hour clock",
+      "minLength": 5,
+      "maxLength": 5
+    },
+    "age": {
+      "type": "integer",
+      "description": "the number written",
+      "minimum": 0,
+      "maximum": 130
+    },
+    "ageUnit": {
+      "type": "string",
+      "enum": [
+        "years",
+        "months"
+      ]
+    },
+    "sex": {
+      "type": "string",
+      "enum": [
+        "male",
+        "female",
+        "other"
+      ]
+    },
+    "respiratoryRate": {
+      "type": "integer",
+      "description": "RR per minute",
+      "minimum": 0,
+      "maximum": 150
+    },
+    "spo2": {
+      "type": "integer",
+      "description": "percent",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "heartRate": {
+      "type": "integer",
+      "description": "PR per minute",
+      "minimum": 0,
+      "maximum": 300
+    },
+    "systolicBp": {
+      "type": "integer",
+      "description": "SBP mmHg",
+      "minimum": 0,
+      "maximum": 350
+    },
+    "diastolicBp": {
+      "type": "integer",
+      "description": "DBP mmHg",
+      "minimum": 0,
+      "maximum": 250
+    },
+    "avpu": {
+      "type": "string",
+      "enum": [
+        "alert",
+        "voice",
+        "pain",
+        "unresponsive"
+      ]
+    },
+    "gcs": {
+      "type": "integer",
+      "description": "total score",
+      "minimum": 3,
+      "maximum": 15
+    },
+    "singleBreathCount": {
+      "type": "integer",
+      "description": "SBC",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "temperature": {
+      "type": "number",
+      "description": "the number written, never converted",
+      "minimum": 25,
+      "maximum": 115
+    },
+    "temperatureUnit": {
+      "type": "string",
+      "enum": [
+        "C",
+        "F"
+      ]
+    },
+    "grbsMgDl": {
+      "type": "integer",
+      "description": "GRBS mg/dL",
+      "minimum": 0,
+      "maximum": 999
+    },
+    "ticked": {
+      "type": "array",
+      "description": "boxes with a clear mark",
+      "maxItems": 82,
+      "items": {
+        "type": "string",
+        "enum": [
+          "noisy_breathing_stridor",
+          "rr_less_than_10_or_greater_than_24_per_min",
+          "spo2_less_than_95_percent",
+          "pr_less_than_60_or_greater_than_100_per_min",
+          "sbp_less_than_90_or_greater_than_200_mmhg",
+          "dbp_greater_than_120_mmhg",
+          "p_u_score_on_avpu_or_gcs_less_than_12",
+          "cervical_spine_injury_with_sbc_less_than_15",
+          "patent_airway",
+          "rr_10_to_24_per_min",
+          "spo2_greater_than_95_percent",
+          "sbp_greater_than_90_mmhg",
+          "v_on_avpu_or_gcs_13_or_14",
+          "cervical_spine_injury_with_sbc_greater_than_15",
+          "chest_pain",
+          "altered_sensorium",
+          "stroke_fast",
+          "poisoning_with_unstable_signs",
+          "active_seizure",
+          "h_o_syncope",
+          "hanging_drowning_electrocution",
+          "heat_stroke",
+          "snake_scorpion_bite",
+          "amenorrhoea_with_bleeding_pv",
+          "active_bleed_hematemesis_haemoptysis_epistaxis_haematuria",
+          "high_grade_fever_with_delirium",
+          "pallor_with_oedema_breathlessness",
+          "burn_greater_than_20_percent_bsa_or_burns_of_special_areas",
+          "post_ictal_stage",
+          "acute_pain_abdomen_gastroenteritis",
+          "fever_with_headache_chest_pain_jaundice",
+          "fever_with_immunosuppression",
+          "drug_overdose",
+          "poisoning_with_stable_vital_signs",
+          "headache",
+          "vertigo",
+          "obstipation_constipation",
+          "retention_of_urine",
+          "painful_bleeding_pr",
+          "painful_swelling_ulcers",
+          "pallor_or_known_anaemia_for_transfusion",
+          "painful_neck_back_joint",
+          "agitated_patient",
+          "red_eye",
+          "burns_greater_than_10_but_less_than_20_percent_bsa",
+          "bullous_skin_lesions",
+          "animal_bite",
+          "fever",
+          "minor_symptoms_of_existing_illness",
+          "minor_symptoms_and_low_risk_conditions_cough_cold_etc",
+          "for_medicolegal_examination_or_fitness",
+          "urticaria_or_skin_rash",
+          "stab_wound_or_penetrating_injury_head_neck_chest_abdomen_groin",
+          "major_vascular_injury",
+          "open_fractures_except_hand_foot",
+          "two_or_more_long_bone_fractures",
+          "pelvic_fracture",
+          "flail_chest_paradoxical_respiration",
+          "s_c_emphysema_or_seat_belt_mark",
+          "visible_neck_swelling",
+          "multiple_injuries",
+          "suspected_sexual_assault",
+          "open_closed_fractures_of_hand_foot",
+          "isolated_long_bone_fracture",
+          "minor_head_injury",
+          "abrasions_lacerations",
+          "contusions_bruises",
+          "isolated_fracture_of_small_bones_of_hand_foot",
+          "fall_from_3_times_height_of_patient",
+          "fall_from_greater_than_5_stairs",
+          "stuck_between_2_heavy_vehicles",
+          "roll_over_injury",
+          "railway_track_injury",
+          "co_passenger_death",
+          "ejection",
+          "prolonged_extrication",
+          "steering_wheel_injury",
+          "suspected_child_or_elderly_abuse",
+          "fall_from_less_than_3_times_height_of_patient",
+          "fall_from_less_than_5_stairs",
+          "stable_spine_injury_any",
+          "pregnancy_with_injury"
+        ]
+      }
+    },
+    "unsureBoxes": {
+      "type": "array",
+      "description": "boxes where you cannot tell whether they are marked",
+      "maxItems": 82,
+      "items": {
+        "type": "string",
+        "enum": [
+          "noisy_breathing_stridor",
+          "rr_less_than_10_or_greater_than_24_per_min",
+          "spo2_less_than_95_percent",
+          "pr_less_than_60_or_greater_than_100_per_min",
+          "sbp_less_than_90_or_greater_than_200_mmhg",
+          "dbp_greater_than_120_mmhg",
+          "p_u_score_on_avpu_or_gcs_less_than_12",
+          "cervical_spine_injury_with_sbc_less_than_15",
+          "patent_airway",
+          "rr_10_to_24_per_min",
+          "spo2_greater_than_95_percent",
+          "sbp_greater_than_90_mmhg",
+          "v_on_avpu_or_gcs_13_or_14",
+          "cervical_spine_injury_with_sbc_greater_than_15",
+          "chest_pain",
+          "altered_sensorium",
+          "stroke_fast",
+          "poisoning_with_unstable_signs",
+          "active_seizure",
+          "h_o_syncope",
+          "hanging_drowning_electrocution",
+          "heat_stroke",
+          "snake_scorpion_bite",
+          "amenorrhoea_with_bleeding_pv",
+          "active_bleed_hematemesis_haemoptysis_epistaxis_haematuria",
+          "high_grade_fever_with_delirium",
+          "pallor_with_oedema_breathlessness",
+          "burn_greater_than_20_percent_bsa_or_burns_of_special_areas",
+          "post_ictal_stage",
+          "acute_pain_abdomen_gastroenteritis",
+          "fever_with_headache_chest_pain_jaundice",
+          "fever_with_immunosuppression",
+          "drug_overdose",
+          "poisoning_with_stable_vital_signs",
+          "headache",
+          "vertigo",
+          "obstipation_constipation",
+          "retention_of_urine",
+          "painful_bleeding_pr",
+          "painful_swelling_ulcers",
+          "pallor_or_known_anaemia_for_transfusion",
+          "painful_neck_back_joint",
+          "agitated_patient",
+          "red_eye",
+          "burns_greater_than_10_but_less_than_20_percent_bsa",
+          "bullous_skin_lesions",
+          "animal_bite",
+          "fever",
+          "minor_symptoms_of_existing_illness",
+          "minor_symptoms_and_low_risk_conditions_cough_cold_etc",
+          "for_medicolegal_examination_or_fitness",
+          "urticaria_or_skin_rash",
+          "stab_wound_or_penetrating_injury_head_neck_chest_abdomen_groin",
+          "major_vascular_injury",
+          "open_fractures_except_hand_foot",
+          "two_or_more_long_bone_fractures",
+          "pelvic_fracture",
+          "flail_chest_paradoxical_respiration",
+          "s_c_emphysema_or_seat_belt_mark",
+          "visible_neck_swelling",
+          "multiple_injuries",
+          "suspected_sexual_assault",
+          "open_closed_fractures_of_hand_foot",
+          "isolated_long_bone_fracture",
+          "minor_head_injury",
+          "abrasions_lacerations",
+          "contusions_bruises",
+          "isolated_fracture_of_small_bones_of_hand_foot",
+          "fall_from_3_times_height_of_patient",
+          "fall_from_greater_than_5_stairs",
+          "stuck_between_2_heavy_vehicles",
+          "roll_over_injury",
+          "railway_track_injury",
+          "co_passenger_death",
+          "ejection",
+          "prolonged_extrication",
+          "steering_wheel_injury",
+          "suspected_child_or_elderly_abuse",
+          "fall_from_less_than_3_times_height_of_patient",
+          "fall_from_less_than_5_stairs",
+          "stable_spine_injury_any",
+          "pregnancy_with_injury"
+        ]
+      }
+    },
+    "unreadable": {
+      "type": "array",
+      "description": "fields with writing that you cannot read for certain",
+      "maxItems": 14,
+      "items": {
+        "type": "string",
+        "enum": [
+          "day",
+          "examinedAt",
+          "age",
+          "sex",
+          "respiratoryRate",
+          "spo2",
+          "heartRate",
+          "systolicBp",
+          "diastolicBp",
+          "avpu",
+          "gcs",
+          "singleBreathCount",
+          "temperature",
+          "grbsMgDl"
+        ]
+      }
+    }
+  }
+}

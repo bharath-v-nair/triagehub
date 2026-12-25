@@ -24,6 +24,19 @@ public sealed partial class PaperFormTests(SessionEnvironment env) : IClassFixtu
         Assert.Equal("A-1", await env.ScalarAsync($"select form_no from paper.form where site_id = '{site}'"));
     }
 
+    [Fact]
+    public async Task A_first_entry_that_began_with_a_photo_says_so_and_no_other_entry_can()
+    {
+        var (_, desk) = await SiteWithDeskAsync();
+        var call = Guid.CreateVersion7();
+        var id = (await Browser.JsonAsync(await desk.PostAsync(Forms, new { formNo = "1", values = Form(), otherPatient = false, photoCallId = call }))).GetProperty("id").GetGuid();
+        Assert.Equal(call.ToString(), await env.ScalarAsync($"select photo_call_id from paper.entry where form_id = '{id}'"));
+        Assert.Equal("ck_entry_photo", (await Assert.ThrowsAsync<PostgresException>(() => Sql.ExecuteAsync(env.Database.Superuser, $"""
+            insert into paper.entry (form_id, kind, site_id, day, content, content_hash, entered_by, entered_by_name, entered_at, photo_call_id)
+            select form_id, 'second', site_id, day, content, content_hash, entered_by, entered_by_name, entered_at, photo_call_id from paper.entry where form_id = '{id}'
+            """))).ConstraintName);
+    }
+
     [Theory]
     [InlineData("rr_less_than_10_or_greater_than_24_per_min", "red")]
     [InlineData("p_u_score_on_avpu_or_gcs_less_than_12", "red")]

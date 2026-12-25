@@ -43,8 +43,12 @@ internal static class ReplayKey
         var system = list.FirstOrDefault(m => m.Role == ChatRole.System)?.Text;
         var prompt = prompts.All.FirstOrDefault(p => p.Text == system)
             ?? throw new ReplayMissException("the conversation has no known prompt");
-        return (prompt, [.. list.Where(m => m.Role != ChatRole.System).Select(m => new RecordedMessage(m.Role.Value, m.Text))]);
+        return (prompt, [.. list.Where(m => m.Role != ChatRole.System).Select(m => new RecordedMessage(m.Role.Value, m.Text + Photos(m)))]);
     }
+
+    /// <summary>A recording names a photo by its hash and never holds it (ADR 0051).</summary>
+    private static string Photos(ChatMessage message) =>
+        string.Concat(message.Contents.OfType<DataContent>().Select(d => $"\n[photo sha256 {Convert.ToHexStringLower(SHA256.HashData(d.Data.Span))}]"));
 }
 
 /// <summary>Thrown when no recording matches. The gateway treats it like any provider failure: "enter by hand".</summary>
