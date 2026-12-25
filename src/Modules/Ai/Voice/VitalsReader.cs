@@ -7,6 +7,7 @@ internal static class VitalProblems
     public const string NotInTranscript = "not_in_transcript";
     public const string OtherNumber = "other_number";
     public const string OtherSign = "other_sign";
+    public const string SignNotNamed = "sign_not_named";
     public const string OtherPerson = "other_person";
     public const string SaidTwice = "said_twice";
     public const string TakenBack = "taken_back";
@@ -22,13 +23,9 @@ internal static class VitalProblems
 /// <param name="Shown">The words for the nurse: from the sign to the number, with a correction in between.</param>
 internal sealed record Reading(string Sign, IReadOnlyList<decimal> Values, string? Unit, int Start, int End, Range Shown, string? Problem, string? Avpu = null);
 
-/// <summary>A number that no sign the code knows owns, with the words in front of it.</summary>
-internal sealed record FreeNumber(Spoken Number, Range Shown);
-
 /// <param name="Signs">The reading of each sign that the words name, or the reason why it is not clear.</param>
-/// <param name="Free">Numbers beside words the code does not know ("satting 97"). Only for these can the model's own reading count.</param>
 /// <param name="Problem">Set when nothing of the text may be used.</param>
-internal sealed record VitalsRead(IReadOnlyDictionary<string, Reading> Signs, IReadOnlyList<FreeNumber> Free, string? Problem);
+internal sealed record VitalsRead(IReadOnlyDictionary<string, Reading> Signs, string? Problem);
 
 /// <summary>
 /// Reads a transcript in plain code (ADR 0048). The text is cut into blocks: a sign and everything up to the next sign. A
@@ -66,11 +63,10 @@ internal static class VitalsReader
         var heads = Enumerable.Range(0, items.Count).Where(i => items[i].Kind is Kind.Sign or Kind.Avpu).ToList();
         if (NumbersFirst(items, heads) is { } pairs)
         {
-            return new VitalsRead(ByName(pairs), [], problem);
+            return new VitalsRead(ByName(pairs), problem);
         }
 
         var readings = new List<Reading>();
-        var free = heads.Count > 0 ? Free(items, 0, heads[0]) : Free(items, 0, items.Count);
         var clean = 0; // everything before this item belongs to a reading that is sure
         for (var h = 0; h < heads.Count; h++)
         {
@@ -80,7 +76,6 @@ internal static class VitalsReader
             {
                 var sure = before is null && ClauseIsHarmless(items, at + 1, end) && !items.Skip(at + 1).Take(end - at - 1).Any(i => i.Kind is Kind.Doubt or Kind.Cue or Kind.Now);
                 readings.Add(new Reading("avpu", [], null, items[at].First.Start, items[at].Last.End, items[at].First.Start..items[at].Last.End, sure ? null : VitalProblems.NotSure, items[at].Name));
-                free.AddRange(Free(items, at + 1, end));
                 clean = at + 1;
                 continue;
             }
@@ -108,7 +103,7 @@ internal static class VitalsReader
             }
         }
 
-        return new VitalsRead(ByName(readings), free, problem);
+        return new VitalsRead(ByName(readings), problem);
     }
 
     private static Dictionary<string, Reading> ByName(IEnumerable<Reading> readings) => readings.GroupBy(r => r.Sign).ToDictionary(
@@ -301,19 +296,6 @@ internal static class VitalsReader
         }
 
         return readings.Count > 0 && items.Skip(i).All(x => x.Kind is Kind.Stop or Kind.Filler) ? readings : null;
-    }
-
-    /// <summary>A number that no known sign owns, with an unknown word in front of it, if the stretch holds one number and no doubt.</summary>
-    private static List<FreeNumber> Free(List<Item> items, int from, int end)
-    {
-        var groups = Groups(items, from, end, "");
-        if (groups.Count != 1 || groups[0].Numbers.Count != 1 || Past(items, Math.Min(end, items.Count - 1)) || items.Skip(from).Take(end - from).Any(i => i.Kind is Kind.Doubt or Kind.Cue or Kind.Now))
-        {
-            return [];
-        }
-
-        var word = Enumerable.Range(from, groups[0].From - from).Reverse().TakeWhile(i => items[i].Kind != Kind.Stop).FirstOrDefault(i => items[i].Kind != Kind.Filler, -1);
-        return word >= 0 && items[word].Kind == Kind.Word && ClauseIsHarmless(items, groups[0].To, end) ? [new FreeNumber(groups[0].Numbers[0], items[word].First.Start..groups[0].Numbers[0].End)] : [];
     }
 
     private static List<Item> Items(List<Spoken> spoken)

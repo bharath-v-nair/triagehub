@@ -8,8 +8,9 @@ internal sealed record HeardVital(string Sign, string Value, string Heard);
 /// <param name="Value">A number as text with a point, or the AVPU word. Null when it was refused.</param>
 /// <param name="Unit">For the temperature: <c>F</c> or <c>C</c>.</param>
 /// <param name="Heard">The words of the transcript, cut out by code.</param>
-/// <param name="Note"><c>sign_not_named</c>: the words hold the number but do not name the sign in a way the code knows. <c>unit_not_said</c>.</param>
-internal sealed record CheckedVital(string Sign, string? Value, string? Unit, string? Heard, string? Note, string? Problem);
+/// <param name="Note"><c>unit_not_said</c> or <c>sounds_alike</c>.</param>
+/// <param name="SoundsLike">The number that speech recognition could have confused with this one: 115 for 150.</param>
+internal sealed record CheckedVital(string Sign, string? Value, string? Unit, string? Heard, string? Note, string? Problem, string? SoundsLike = null);
 
 /// <summary>
 /// The safety check of voice entry, in plain code (ADR 0048). The model only proposes. A value passes when its words stand
@@ -41,14 +42,14 @@ internal static class VitalsCheck
         // One spoken number belongs to one sign. Two signs with the same place in the text: neither is sure.
         foreach (var same in seen.Where(s => s.Vital.Problem is null && s.At >= 0).GroupBy(s => s.At).Where(g => g.Count() > 1).ToList())
         {
-            seen = [.. seen.Select(s => s.At == same.Key ? (s.Vital with { Value = null, Unit = null, Note = null, Problem = VitalProblems.OtherSign }, -1) : s)];
+            seen = [.. seen.Select(s => s.At == same.Key ? (s.Vital with { Value = null, Unit = null, Heard = null, Note = null, SoundsLike = null, Problem = VitalProblems.OtherSign }, -1) : s)];
         }
 
         // Half a blood pressure, or an upper value that is not above the lower one, is no blood pressure.
         var (upper, lower) = (seen.Find(s => s.Vital.Sign == "systolicBp").Vital, seen.Find(s => s.Vital.Sign == "diastolicBp").Vital);
         if ((upper ?? lower) is not null && !(Number(upper) > Number(lower)))
         {
-            seen = [.. seen.Select(s => s.Vital is { Sign: "systolicBp" or "diastolicBp", Problem: null } ? (s.Vital with { Value = null, Problem = VitalProblems.Unreadable }, -1) : s)];
+            seen = [.. seen.Select(s => s.Vital is { Sign: "systolicBp" or "diastolicBp", Problem: null } ? (s.Vital with { Value = null, Heard = null, Note = null, SoundsLike = null, Problem = VitalProblems.Unreadable }, -1) : s)];
         }
 
         // A sign that the words name and the model left out: the nurse sees why it is empty.
@@ -56,6 +57,14 @@ internal static class VitalsCheck
             .Select(s => new CheckedVital(s, null, null, null, null, read.Problem ?? r.Problem ?? VitalProblems.NotProposed)));
         return [.. seen.Select(s => s.Vital).Concat(left).DistinctBy(v => v.Sign)];
     }
+
+    /// <summary>"Fifteen" and "fifty", also behind a hundred: 115 and 150.</summary>
+    private static int? Twin(int value) => (value % 100) switch
+    {
+        >= 13 and <= 19 and var teen => value - teen + (teen % 10 * 10),
+        >= 30 and var tens when tens % 10 == 0 => value - tens + 10 + (tens / 10),
+        _ => null,
+    };
 
     private static decimal? Number(CheckedVital? vital) => vital?.Value is { } value ? decimal.Parse(value, CultureInfo.InvariantCulture) : null;
 
@@ -113,32 +122,21 @@ internal static class VitalsCheck
             return Refuse(VitalProblems.OtherNumber);
         }
 
-        string? unit = null;
+        if (reading is null)
+        {
+            // The words hold no sign that the code knows for this number: "gave Dolo 650", "burns 40 percent". Never a vital sign.
+            return Refuse(!SpokenNumbers.Read(words).Any(w => w.Value == value) ? VitalProblems.OtherNumber
+                : read.Signs.Values.Any(r => r.Values.Contains(value)) ? VitalProblems.OtherSign : VitalProblems.SignNotNamed);
+        }
+
+        if (reading.Values[heard.Sign == "diastolicBp" && part == VitalWords.BloodPressure ? 1 : 0] != value || !Within(reading.Start, reading.End))
+        {
+            return Refuse(VitalProblems.OtherNumber);
+        }
+
+        var unit = reading.Unit;
         string? note = null;
-        Range shown;
-        int at;
-        if (reading is not null)
-        {
-            if (reading.Values[heard.Sign == "diastolicBp" && part == VitalWords.BloodPressure ? 1 : 0] != value || !Within(reading.Start, reading.End))
-            {
-                return Refuse(VitalProblems.OtherNumber);
-            }
-
-            (shown, unit) = (reading.Shown, reading.Unit);
-            at = reading.Start + (heard.Sign == "diastolicBp" ? 1 : 0);
-        }
-        else
-        {
-            // No word that the code knows names this sign. The number must then be one that no other sign has claimed.
-            var free = read.Free.Where(f => f.Number.Value == value && Within(f.Number.Start, f.Number.End)).ToList();
-            if (free.Count != 1)
-            {
-                return Refuse(SpokenNumbers.Read(words).Any(w => w.Value == value) ? VitalProblems.OtherSign : VitalProblems.OtherNumber);
-            }
-
-            (shown, at, note) = (free[0].Shown, free[0].Number.Start, "sign_not_named");
-        }
-
+        string? twin = null;
         if (heard.Sign == "temperature")
         {
             // 30 to 43 can only be °C, 86 to 110 only °F. A unit that was said must agree; nothing is converted.
@@ -149,7 +147,7 @@ internal static class VitalsCheck
                 return Refuse(byRange is null ? VitalProblems.OutOfRange : VitalProblems.WrongUnit);
             }
 
-            (unit, note) = (byRange, note ?? (said is null ? "unit_not_said" : null));
+            (unit, note) = (byRange, said is null ? "unit_not_said" : null);
         }
         else if (Ranges[heard.Sign] is var range && (value < range.Min || value > range.Max || value != decimal.Truncate(value)))
         {
@@ -158,8 +156,14 @@ internal static class VitalsCheck
         else
         {
             unit = null;
+            // The Malayalam number words do not sound alike.
+            if (Twin((int)value) is { } other && other >= range.Min && other <= range.Max && !transcript[reading.Start..reading.End].Any(c => c is >= '\u0D00' and <= '\u0D7F'))
+            {
+                (note, twin) = ("sounds_alike", other.ToString(CultureInfo.InvariantCulture));
+            }
         }
 
-        return (new CheckedVital(heard.Sign, value.ToString("0.##", CultureInfo.InvariantCulture), unit, transcript[shown], note, null), at);
+        return (new CheckedVital(heard.Sign, value.ToString("0.##", CultureInfo.InvariantCulture), unit, transcript[reading.Shown], note, null, twin),
+            reading.Start + (heard.Sign == "diastolicBp" ? 1 : 0));
     }
 }

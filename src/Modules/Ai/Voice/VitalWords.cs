@@ -14,7 +14,7 @@ internal static class VitalWords
         (BloodPressure, "blood pressure|bp|b p|pressure|ബിപി|ബി പി|ബ്ലഡ് പ്രഷർ|പ്രഷർ|രക്തസമ്മർദ്ദം|രക്തസമ്മർദം"),
         ("systolicBp", "systolic bp|systolic|സിസ്റ്റോളിക്"),
         ("diastolicBp", "diastolic bp|diastolic|ഡയസ്റ്റോളിക്"),
-        ("spo2", "spo2|sp o2|sp o 2|s p o 2|spo 2|sats|sat|o2 saturation|o2 sat|o2 sats|oxygen saturation|saturation|എസ്പിഒടു|എസ്പിഒ2|സാച്ചുറേഷൻ|സാച്ചുറേഷന്‍|സാറ്റുറേഷൻ|ഓക്സിജൻ സാച്ചുറേഷൻ"),
+        ("spo2", "spo2|sp02|satting|saturating|sp o2|sp o 2|s p o 2|spo 2|sats|sat|o2 saturation|o2 sat|o2 sats|oxygen saturation|saturation|എസ്പിഒടു|എസ്പിഒ2|സാച്ചുറേഷൻ|സാച്ചുറേഷന്‍|സാറ്റുറേഷൻ|ഓക്സിജൻ സാച്ചുറേഷൻ"),
         ("respiratoryRate", "respiratory rate|respiration rate|resp rate|resps|resp|respiration|respirations|rr|breathing rate|റെസ്പിറേറ്ററി റേറ്റ്|ശ്വസന നിരക്ക്|ശ്വാസഗതി"),
         ("temperature", "temperature|temp|ടെമ്പറേച്ചർ|ടെംപറേച്ചർ|താപനില|ശരീരതാപനില"),
         ("grbsMgDl", "grbs|rbs|cbg|random blood sugar|blood sugar|blood glucose|sugar|glucose|ജിആർബിഎസ്|ഷുഗർ|ബ്ലഡ് ഷുഗർ|ഗ്ലൂക്കോസ്"),
