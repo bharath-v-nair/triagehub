@@ -15,6 +15,7 @@ public static class TrialModule
         services.AddModuleDbContext<TrialDbContext>(TrialDbContext.Schema)
             .AddScoped<Contracts.ISiteDirectory, SiteDirectory>()
             .AddScoped<Contracts.IPaperPeriods, PaperPeriods>()
+            .AddSingleton<PublicFigures>()
             .AddSingleton<DailyTotals>();
         if (configuration.GetValue("DailyTotals:Enabled", true))
         {
@@ -34,6 +35,7 @@ public static class TrialModule
         OverviewEndpoints.Map(api);
         ControlEndpoints.Map(api);
         SiteEndpoints.Map(api);
+        PublicFigures.Map(api);
         Internal.Practice.PracticeEndpoints.Map(api);
         Internal.Readiness.ReadinessEndpoints.Map(api);
         return api;

@@ -19,6 +19,9 @@ public sealed class RateLimits(IConfiguration configuration, TimeProvider time)
 
     public int IpPerMinute { get; } = configuration.GetValue("RateLimits:IpPerMinute", 10);
 
+    /// <summary>Calls to the public figures from one address: a count of its own, so readers never use up sign-in's (ADR 0050).</summary>
+    public int PublicPerMinute { get; } = configuration.GetValue("RateLimits:PublicPerMinute", 60);
+
     public int WritesPerMinute { get; } = configuration.GetValue("RateLimits:WritesPerMinute", 120);
 
     public int ReadsPerMinute { get; } = configuration.GetValue("RateLimits:ReadsPerMinute", 600);

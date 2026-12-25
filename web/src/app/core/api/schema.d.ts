@@ -3250,6 +3250,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/figures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Totals for the public page (ADR 0050); no sign-in, no input, cached for an hour
+         * @description The last 12 whole weeks (Monday to Sunday, IST) that ended at least 7 days ago. A hospital's week under 10 arrivals has no figure, and neither has a week without data; the others are rounded to 10, and every total is the sum of the figures shown. The waiting time is for all hospitals together. 404 unless the server publishes figures; 60 calls a minute per address.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: {
+                    headers: {
+                        "Cache-Control"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicFigures"];
+                    };
+                };
+                404: components["responses"]["Problem"];
+                429: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/overview/sites": {
         parameters: {
             query?: never;
@@ -6639,6 +6680,34 @@ export interface components {
         };
         StaffActive: {
             active: boolean;
+        };
+        PublicFigures: {
+            /** @description Some of the rows behind the figures are generated */
+            isDemo: boolean;
+            /** Format: date-time */
+            computedAt: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            hiddenBelow: number;
+            roundedTo: number;
+            arrivals: number | null;
+            /** @description Null under 100 triaged patients */
+            medianMinutesToTriage: number | null;
+            weeks: {
+                /** Format: date */
+                startsOn: string;
+                arrivals: number | null;
+                /** @description Hospitals with a figure in this week */
+                hospitals: number;
+            }[];
+            sites: {
+                code: string;
+                name: string;
+                arrivals: number | null;
+                weeks: (number | null)[];
+            }[];
         };
         SetupStaff: {
             /** Format: uuid */
