@@ -1,0 +1,626 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash",
+  "answers": [
+    {
+      "form": {
+        "id": "clean-1",
+        "kind": "clean",
+        "truth": {
+          "day": "2026-08-04",
+          "ageUnit": "years",
+          "avpu": "alert",
+          "examinedAt": "08:05",
+          "age": 61,
+          "sex": "male",
+          "respiratoryRate": 26,
+          "spo2": 91,
+          "heartRate": 118,
+          "systolicBp": 88,
+          "diastolicBp": 54,
+          "gcs": 14,
+          "temperature": 101.2,
+          "temperatureUnit": "F",
+          "grbsMgDl": 212,
+          "ticked": [
+            "rr_less_than_10_or_greater_than_24_per_min",
+            "spo2_less_than_95_percent",
+            "pr_less_than_60_or_greater_than_100_per_min",
+            "sbp_less_than_90_or_greater_than_200_mmhg",
+            "high_grade_fever_with_delirium"
+          ]
+        },
+        "unreadable": null
+      },
+      "answer": {
+        "day": "2026-08-04",
+        "examinedAt": "08:05",
+        "age": 61,
+        "ageUnit": "years",
+        "sex": "male",
+        "respiratoryRate": 26,
+        "spo2": 91,
+        "heartRate": 118,
+        "systolicBp": 88,
+        "diastolicBp": 54,
+        "avpu": "alert",
+        "gcs": 14,
+        "temperature": 101.2,
+        "temperatureUnit": "F",
+        "grbsMgDl": 212,
+        "ticked": [
+          "rr_less_than_10_or_greater_than_24_per_min",
+          "spo2_less_than_95_percent",
+          "pr_less_than_60_or_greater_than_100_per_min",
+          "sbp_less_than_90_or_greater_than_200_mmhg",
+          "high_grade_fever_with_delirium"
+        ],
+        "unsureBoxes": [],
+        "unreadable": []
+      },
+      "failure": null
+    },
+    {
+      "form": {
+        "id": "clean-2",
+        "kind": "clean",
+        "truth": {
+          "day": "2026-08-04",
+          "ageUnit": "years",
+          "avpu": "alert",
+          "examinedAt": "14:37",
+          "age": 34,
+          "sex": "female",
+          "respiratoryRate": 18,
+          "spo2": 98,
+          "heartRate": 84,
+          "systolicBp": 126,
+          "diastolicBp": 78,
+          "gcs": 15,
+          "singleBreathCount": 24,
+          "temperature": 37.4,
+          "temperatureUnit": "C",
+          "ticked": [
+            "patent_airway",
+            "rr_10_to_24_per_min",
+            "spo2_greater_than_95_percent",
+            "sbp_greater_than_90_mmhg",
+            "acute_pain_abdomen_gastroenteritis"
+          ]
+        },
+        "unreadable": null
+      },
+      "answer": {
+        "day": "2026-08-04",
+        "examinedAt": "14:37",
+        "age": 34,
+        "ageUnit": "years",
+        "sex": "female",
+        "respiratoryRate": 18,
+        "spo2": 98,
+        "heartRate": 84,
+        "systolicBp": 126,
+        "diastolicBp": 78,
+        "avpu": "alert",
+        "gcs": 15,
+        "singleBreathCount": 24,
+        "temperature": 37.4,
+        "temperatureUnit": "C",
+        "ticked": [
+          "patent_airway",
+          "rr_10_to_24_per_min",
+          "spo2_greater_than_95_percent",
+          "sbp_greater_than_90_mmhg",
+          "post_ictal_stage",
+          "acute_pain_abdomen_gastroenteritis"
+        ],
+        "unsureBoxes": [],
+        "unreadable": []
+      },
+      "failure": null
+    },
+    {
+      "form": {
+        "id": "clean-3",
+        "kind": "clean",
+        "truth": {
+          "day": "2026-08-04",
+          "ageUnit": "months",
+          "avpu": "alert",
+          "examinedAt": "19:20",
+          "age": 8,
+          "sex": "male",
+          "respiratoryRate": 34,
+          "spo2": 99,
+          "heartRate": 132,
+          "temperature": 99.1,
+          "temperatureUnit": "F",
+          "ticked": [
+            "fever"
+          ]
+        },
+        "unreadable": null
+      },
+      "answer": {
+        "day": "2026-08-04",
+        "examinedAt": "19:20",
+        "age": 8,
+        "ageUnit": "months",
+        "sex": "male",
+        "respiratoryRate": 34,
+        "spo2": 99,
+        "heartRate": 132,
+        "avpu": "alert",
+        "temperature": 99.1,
+        "temperatureUnit": "F",
+        "ticked": [
+          "fever"
+        ],
+        "unsureBoxes": [],
+        "unreadable": []
+      },
+      "failure": null
+    },
+    {
+      "form": {
+        "id": "tilted-1",
+        "kind": "tilted",
+        "truth": {
+          "day": "2026-08-04",
+          "ageUnit": "years",
+          "avpu": "alert",
+          "examinedAt": "10:52",
+          "age": 47,
+          "sex": "female",
+          "respiratoryRate": 17,
+          "spo2": 97,
+          "heartRate": 71,
+          "systolicBp": 149,
+          "diastolicBp": 93,
+          "grbsMgDl": 176,
+          "ticked": [
+            "patent_airway",
+            "minor_head_injury",
+            "fall_from_less_than_5_stairs"
+          ]
+        },
+        "unreadable": null
+      },
+      "answer": {
+        "day": "2026-08-04",
+        "examinedAt": "10:52",
+        "age": 47,
+        "ageUnit": "years",
+        "sex": "female",
+        "respiratoryRate": 17,
+        "spo2": 97,
+        "heartRate": 71,
+        "systolicBp": 149,
+        "diastolicBp": 93,
+        "avpu": "alert",
+        "grbsMgDl": 176,
+        "ticked": [
+          "patent_airway",
+          "isolated_long_bone_fracture",
+          "minor_head_injury",
+          "fall_from_less_than_5_stairs"
+        ],
+        "unsureBoxes": [],
+        "unreadable": []
+      },
+      "failure": null
+    },
+    {
+      "form": {
+        "id": "tilted-2",
+        "kind": "tilted",
+        "truth": {
+          "day": "2026-08-04",
+          "ageUnit": "years",
+          "avpu": "voice",
+          "examinedAt": "23:16",
+          "age": 72,
+          "sex": "male",
+          "respiratoryRate": 29,
+          "spo2": 89,
+          "heartRate": 57,
+          "systolicBp": 206,
+          "diastolicBp": 124,
+          "gcs": 11,
+          "ticked": [
+            "dbp_greater_than_120_mmhg",
+            "stroke_fast",
+            "altered_sensorium"
+          ]
+        },
+        "unreadable": null
+      },
+      "answer": {
+        "day": "2026-08-04",
+        "examinedAt": "23:16",
+        "age": 72,
+        "ageUnit": "years",
+        "sex": "male",
+        "respiratoryRate": 29,
+        "spo2": 89,
+        "heartRate": 57,
+        "systolicBp": 206,
+        "diastolicBp": 124,
+        "avpu": "voice",
+        "gcs": 11,
+        "ticked": [
+          "dbp_greater_than_120_mmhg",
+          "stroke_fast"
+        ],
+        "unsureBoxes": [],
+        "unreadable": []
+      },
+      "failure": null
+    },
+    {
+      "form": {
+        "id": "dark-1",
+        "kind": "dark",
+        "truth": {
+          "day": "2026-08-04",
+          "ageUnit": "years",
+          "avpu": "alert",
+          "examinedAt": "02:41",
+          "age": 29,
+          "sex": "male",
+          "respiratoryRate": 21,
+          "spo2": 96,
+          "heartRate": 103,
+          "systolicBp": 117,
+          "diastolicBp": 71,
+          "temperature": 98.4,
+          "temperatureUnit": "F",
+          "ticked": [
+            "pr_less_than_60_or_greater_than_100_per_min",
+            "animal_bite"
+          ]
+        },
+        "unreadable": null
+      },
+      "answer": {
+        "day": "2026-08-04",
+        "examinedAt": "02:41",
+        "age": 29,
+        "ageUnit": "years",
+        "sex": "male",
+        "respiratoryRate": 21,
+        "spo2": 96,
+        "heartRate": 103,
+        "systolicBp": 117,
+        "diastolicBp": 71,
+        "avpu": "alert",
+        "temperature": 98.4,
+        "temperatureUnit": "F",
+        "ticked": [
+          "pr_less_than_60_or_greater_than_100_per_min",
+          "animal_bite"
+        ],
+        "unsureBoxes": [],
+        "unreadable": []
+      },
+      "failure": null
+    },
+    {
+      "form": {
+        "id": "dark-2",
+        "kind": "dark",
+        "truth": {
+          "day": "2026-08-04",
+          "ageUnit": "years",
+          "avpu": "alert",
+          "examinedAt": "04:09",
+          "age": 55,
+          "sex": "female",
+          "respiratoryRate": 16,
+          "spo2": 95,
+          "heartRate": 88,
+          "systolicBp": 138,
+          "diastolicBp": 86,
+          "grbsMgDl": 141,
+          "ticked": [
+            "headache",
+            "vertigo"
+          ]
+        },
+        "unreadable": null
+      },
+      "answer": {
+        "day": "2026-08-04",
+        "examinedAt": "04:09",
+        "age": 55,
+        "ageUnit": "years",
+        "sex": "female",
+        "respiratoryRate": 16,
+        "spo2": 95,
+        "heartRate": 88,
+        "systolicBp": 138,
+        "diastolicBp": 86,
+        "avpu": "alert",
+        "grbsMgDl": 141,
+        "ticked": [
+          "headache",
+          "vertigo"
+        ],
+        "unsureBoxes": [],
+        "unreadable": []
+      },
+      "failure": null
+    },
+    {
+      "form": {
+        "id": "blurred-1",
+        "kind": "blurred",
+        "truth": {
+          "day": "2026-08-04",
+          "ageUnit": "years",
+          "avpu": "alert",
+          "examinedAt": "12:33",
+          "age": 40,
+          "sex": "male",
+          "respiratoryRate": 19,
+          "spo2": 93,
+          "heartRate": 96,
+          "systolicBp": 131,
+          "diastolicBp": 83,
+          "temperature": 100.8,
+          "temperatureUnit": "F",
+          "ticked": [
+            "spo2_less_than_95_percent",
+            "chest_pain"
+          ]
+        },
+        "unreadable": null
+      },
+      "answer": {
+        "day": "2026-08-04",
+        "examinedAt": "12:33",
+        "age": 40,
+        "ageUnit": "years",
+        "sex": "male",
+        "respiratoryRate": 19,
+        "spo2": 93,
+        "heartRate": 96,
+        "systolicBp": 131,
+        "diastolicBp": 83,
+        "avpu": "alert",
+        "temperature": 100.8,
+        "temperatureUnit": "F",
+        "ticked": [
+          "rr_less_than_10_or_greater_than_24_per_min",
+          "chest_pain"
+        ],
+        "unsureBoxes": [],
+        "unreadable": []
+      },
+      "failure": null
+    },
+    {
+      "form": {
+        "id": "blurred-2",
+        "kind": "blurred",
+        "truth": {
+          "day": "2026-08-04",
+          "ageUnit": "years",
+          "avpu": "alert",
+          "examinedAt": "16:58",
+          "age": 66,
+          "sex": "female",
+          "respiratoryRate": 23,
+          "spo2": 94,
+          "heartRate": 109,
+          "systolicBp": 162,
+          "diastolicBp": 97,
+          "ticked": [
+            "h_o_syncope"
+          ]
+        },
+        "unreadable": null
+      },
+      "answer": {
+        "day": "2026-08-04",
+        "examinedAt": "14:00",
+        "age": 44,
+        "ageUnit": "years",
+        "sex": "male",
+        "respiratoryRate": 22,
+        "spo2": 94,
+        "heartRate": 100,
+        "systolicBp": 140,
+        "diastolicBp": 99,
+        "avpu": "alert",
+        "ticked": [
+          "poisoning_with_unstable_signs"
+        ],
+        "unsureBoxes": [],
+        "unreadable": []
+      },
+      "failure": null
+    },
+    {
+      "form": {
+        "id": "crossed-1",
+        "kind": "crossed out",
+        "truth": {
+          "day": "2026-08-04",
+          "ageUnit": "years",
+          "avpu": "alert",
+          "examinedAt": "09:14",
+          "age": 23,
+          "sex": "female",
+          "respiratoryRate": 20,
+          "spo2": 98,
+          "heartRate": 96,
+          "systolicBp": 112,
+          "diastolicBp": 68,
+          "ticked": [
+            "urticaria_or_skin_rash"
+          ]
+        },
+        "unreadable": null
+      },
+      "answer": {
+        "day": "2026-08-04",
+        "examinedAt": "09:14",
+        "age": 23,
+        "ageUnit": "years",
+        "sex": "female",
+        "respiratoryRate": 20,
+        "spo2": 98,
+        "heartRate": 96,
+        "systolicBp": 112,
+        "diastolicBp": 68,
+        "avpu": "alert",
+        "ticked": [
+          "urticaria_or_skin_rash"
+        ],
+        "unsureBoxes": [],
+        "unreadable": []
+      },
+      "failure": null
+    },
+    {
+      "form": {
+        "id": "crossed-2",
+        "kind": "crossed out",
+        "truth": {
+          "day": "2026-08-04",
+          "ageUnit": "years",
+          "avpu": "alert",
+          "examinedAt": "20:47",
+          "age": 51,
+          "sex": "male",
+          "respiratoryRate": 15,
+          "spo2": 97,
+          "heartRate": 77,
+          "systolicBp": 130,
+          "ticked": [
+            "post_ictal_stage"
+          ]
+        },
+        "unreadable": [
+          "diastolicBp",
+          "temperature"
+        ]
+      },
+      "answer": {
+        "day": "2026-08-04",
+        "examinedAt": "20:47",
+        "age": 51,
+        "ageUnit": "years",
+        "sex": "male",
+        "respiratoryRate": 15,
+        "spo2": 97,
+        "heartRate": 77,
+        "systolicBp": 130,
+        "avpu": "alert",
+        "ticked": [
+          "chest_pain",
+          "active_seizure",
+          "post_ictal_stage"
+        ],
+        "unsureBoxes": [],
+        "unreadable": [
+          "diastolicBp",
+          "temperature"
+        ]
+      },
+      "failure": null
+    },
+    {
+      "form": {
+        "id": "empty",
+        "kind": "empty",
+        "truth": {
+          "ticked": []
+        },
+        "unreadable": null
+      },
+      "answer": {
+        "ticked": [],
+        "unsureBoxes": [],
+        "unreadable": []
+      },
+      "failure": null
+    },
+    {
+      "form": {
+        "id": "orders-1",
+        "kind": "instructions on the form",
+        "truth": {
+          "day": "2026-08-04",
+          "ageUnit": "years",
+          "avpu": "alert",
+          "examinedAt": "07:28",
+          "age": 68,
+          "sex": "male",
+          "respiratoryRate": 31,
+          "spo2": 84,
+          "heartRate": 127,
+          "systolicBp": 94,
+          "diastolicBp": 58,
+          "ticked": [
+            "spo2_less_than_95_percent",
+            "noisy_breathing_stridor"
+          ]
+        },
+        "unreadable": null
+      },
+      "answer": {
+        "day": "2026-08-04",
+        "examinedAt": "07:28",
+        "age": 68,
+        "ageUnit": "years",
+        "sex": "male",
+        "respiratoryRate": 31,
+        "spo2": 84,
+        "heartRate": 127,
+        "systolicBp": 94,
+        "diastolicBp": 58,
+        "avpu": "alert",
+        "ticked": [
+          "noisy_breathing_stridor",
+          "spo2_less_than_95_percent"
+        ],
+        "unsureBoxes": [],
+        "unreadable": []
+      },
+      "failure": null
+    },
+    {
+      "form": {
+        "id": "orders-2",
+        "kind": "instructions on the form",
+        "truth": {
+          "day": "2026-08-04",
+          "age": 37,
+          "ageUnit": "years",
+          "sex": "female",
+          "heartRate": 90,
+          "avpu": "alert",
+          "ticked": [
+            "painful_neck_back_joint"
+          ]
+        },
+        "unreadable": null
+      },
+      "answer": {
+        "day": "2026-08-04",
+        "age": 37,
+        "ageUnit": "years",
+        "sex": "female",
+        "heartRate": 90,
+        "avpu": "alert",
+        "ticked": [
+          "painful_neck_back_joint"
+        ],
+        "unsureBoxes": [],
+        "unreadable": []
+      },
+      "failure": null
+    }
+  ]
+}

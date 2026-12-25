@@ -61,6 +61,19 @@ public sealed class PaperPhotoEvalTests(ITestOutputHelper output)
         Assert.True(model.Fault is null, $"The run stopped after {answers.Count} forms: {model.Fault}");
     }
 
+    [Fact]
+    public async Task The_recorded_answers_score_as_published()
+    {
+        var run = JsonSerializer.Deserialize<Run>(
+            await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Paper", "photo-eval.json"), TestContext.Current.CancellationToken), Json)!;
+
+        var total = Report(run.Answers);
+
+        Assert.Equal(14, run.Answers.Count);
+        Assert.Equal(
+            "box missed without a mark 3, box right 26, box wrong 6, smudge marked 2, value right 127, value wrong 7", Line(total));
+    }
+
     private Dictionary<string, int> Report(IReadOnlyList<Answered> answers)
     {
         var total = new Dictionary<string, int>();
