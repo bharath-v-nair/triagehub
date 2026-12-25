@@ -36,7 +36,7 @@ A triage nurse measures with both hands and types afterwards. Saying "pulse nine
 5. **A refused or missing value stays empty, with the reason.** It never becomes a normal value or a zero.
 6. **The nurse confirms each value**, one by one, beside the words it came from. Only then does it go into the form. The form's own checks and its Save step are unchanged, and the rules engine alone gives the zone.
 7. **The model reader on, but down or over budget: the reader in code reads alone**, with the same checks, and the screen says so. Voice entry switched off: nothing is read. In every case the nurse can type, and the form never waits for voice entry.
-   - Added on 25 December 2026. Until then the first version gave nothing without a model. Since code accepts only what it reads by itself, the model is a second opinion. Without it one check is missing, so each value still needs the nurse, and the screen names the reader.
+   - Added on 25 December 2026. Until then the first version gave nothing without a model. Since code accepts only what it reads by itself, the model is a second opinion. Where it is on and does not answer, one check is missing, and the screen says so.
 
 The first version listed the dangerous words ("was", "around", "or"). A review got more than 60 wrong values past it, for example "pulse 120 last night". Such a list is never complete. So the rule was turned round: the code lists the words that are allowed. ADR 0044 learned the same for the lines of the shift handover.
 
@@ -55,6 +55,7 @@ The first version listed the dangerous words ("was", "around", "or"). A review g
 - The check proves that the value was in the **text**. It cannot know that speech recognition heard "ninety" for "nineteen". Only the nurse, who knows what the monitor shows, can see that. This is why each value is confirmed beside its words.
 - It refuses some correct values. The cost is a few seconds of typing.
 - **Changed on 25 December 2026, before the evaluation:** the first version let a number pass with a mark when code did not know its sign ("satting 97"). The same path let "gave Dolo 650" pass as a blood sugar. A mark is not enough for that, and a list of medicines is never complete. So the path is closed. The cost: a new way to say a sign gives nothing until it is in the word list.
+- **Found by a review on 25 December 2026, after the evaluation:** "SpO2 88 ippo (now), 95 on oxygen" gave 95, and "sugar und (has diabetes), 56, male" gave a blood sugar of 56. Both are refused now, in English too. The evaluation set had no such sentence: 0 wrong there is no proof.
 - **Known weak spot:** when a medicine is named only after a comma ("sugar 500, metformin"), code stops the number only if that name is on a short word list. With a name that is not on the list, the number is offered as a blood sugar. The nurse, who compares each value with the monitor, is the last check.
 - A value that was heard but not answered stops the save step and a change of patient. An SpO2 of 88 that was said and never tapped must not be lost quietly.
 - The microphone stops when the tablet locks, the page goes to the background or the patient changes, and the words of that moment are thrown away. Words that were heard but could not be read are asked about once, with a button that drops them, so triage goes on without a connection.
@@ -62,7 +63,7 @@ The first version listed the dangerous words ("was", "around", "or"). A review g
 - A run of vital signs that looks like a phone number is masked (ADR 0029), so those values stay empty.
 - The ranges here are for plausibility of speech only. They are no clinical limits, and the nurse can type a value outside them.
 
-- The hosted demo replays answers for its example sentences. They are written by hand, not by a model, so they show the flow and prove nothing about quality.
+- In the hosted demo the rules read the example sentences and any other sentence. The model reader has recorded answers for the examples, written by hand.
 - The suggestion ledger counts the signs that the model proposed, also those that the check refused. The nurse reviews only what the screen shows.
 
 ## Evaluation

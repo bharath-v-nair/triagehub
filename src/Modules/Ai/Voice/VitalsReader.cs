@@ -142,19 +142,29 @@ internal static class VitalsReader
         var between = items.Skip(from).Take(value.From - from).ToList();
         var after = items.Skip(value.To).Take(end - value.To);
         var clear = cue < 0 ? groups.Count == 1 : OnlyCorrected(items, at + 1, cue, groups);
-        var sure = clear && !between.Exists(i => i is { Kind: Kind.Filler, First.Text: "on", Last.Text: "oxygen" or "o2" }) && between.All(i => i.Kind is Kind.Filler or Kind.Stop) && between.Count(i => i.Kind == Kind.Stop) <= 1
+        var sure = clear && !IsIllness(items, at, between) && !between.Exists(i => i is { Kind: Kind.Filler, First.Text: "on", Last.Text: "oxygen" or "o2" }) && between.All(i => i.Kind is Kind.Filler or Kind.Stop) && between.Count(i => i.Kind == Kind.Stop) <= 1
             && ClauseIsHarmless(items, value.To, end) && !after.Any(i => i.Kind == Kind.Doubt || VitalWords.Medicine.Contains(i.First.Text));
         return (Is(sure ? Fits(sign, value) : cue > 0 ? VitalProblems.TakenBack : value.Numbers.Count > 1 && sign != VitalWords.BloodPressure ? VitalProblems.Unreadable : VitalProblems.NotSure), value.To, false);
     }
 
     /// <summary>
     /// What a correction replaces must be this sign's own number: "pulse 98, gave Pan 40, sorry, 80" corrects the dose. And "no"
-    /// without a number before it is no correction ("pain no 5").
+    /// without a number before it is no correction ("pain no 5"). "Now" replaces only a value of the past, and stands before the
+    /// new one: in "SpO2 88 now, 95 on oxygen" it belongs to the 88.
     /// </summary>
     private static bool OnlyCorrected(List<Item> items, int from, int cue, List<Group> groups) =>
-        (items[cue].Kind == Kind.Now || groups.Exists(g => g.To <= cue))
+        (items[cue].Kind == Kind.Now ? NowReplaces(items, from, cue, groups) : groups.Exists(g => g.To <= cue))
         && Enumerable.Range(from, cue - from).Where(i => !groups.Exists(g => g.From <= i && i < g.To))
             .All(i => items[i].Kind is not (Kind.Word or Kind.Other or Kind.Unit));
+
+    private static bool NowReplaces(List<Item> items, int from, int now, List<Group> groups) =>
+        !groups.Exists(g => g.To <= now)
+        || (items[now + 1].Kind != Kind.Stop && items.Skip(from).Take(now - from).Any(i => VitalWords.Past.Contains(i.First.Text)));
+
+    /// <summary>"Sugar und, 56, male", "has sugar, 56, male": an illness that the patient has, and then the age.</summary>
+    private static bool IsIllness(List<Item> items, int sign, List<Item> between) =>
+        between.Exists(i => i.First.Text is "und" or "undu" or "ഉണ്ട്")
+        || (sign > 0 && items[sign - 1].First.Text == "has" && between.Exists(i => i.Kind == Kind.Stop));
 
     /// <summary>"Yesterday pulse was 120 and BP 180/110": a word of the past covers every sign behind it, until the nurse says "now".</summary>
     private static bool Past(List<Item> items, int at) =>

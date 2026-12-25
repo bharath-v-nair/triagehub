@@ -41,11 +41,13 @@ A wrong value is counted beside the readings, because most stand where nothing s
 3. **The price of being strict is typing.** 12 of 109 readings stay empty with the rules, 16 with the model. Background talk is the weakest: "please wait outside, pulse 100" gives no pulse, because code cannot tell whose pulse it is.
 4. **Malayalam number words in English letters** ("tonnootti ettu" for 98) are not read by the rules. The model reads them right, and the check refuses them because it cannot confirm the number.
 
-Nothing was changed after the development run, and nothing after the held-out run.
+Nothing was changed because of a result. After both runs a review by reading the code found two kinds of sentence that gave a **wrong value** and that no test sentence covered: "SpO2 88 ippo, 95 on oxygen" (the value now is 88, shown was 95) and "sugar und, 56, male" (has diabetes, age 56; shown was a sugar of 56). The rules refuse both now. The scores of the rules, computed again after the fix, are the same.
 
 ## Limits
 - Typed sentences. The browser's hearing comes before all this and was not measured; it may be the weakest part.
 - **An easy test for the rules:** the sentences and the rules were written by the same author. Real nurses will say things that neither knows.
+- The held-out sentences were written in the same step as the last words added to the rules. Three of them (K15, K16, K19) use such words ("aanu", "und"), so the set is less independent than its name says.
+- The one empty reading of "model alone" is not the model's miss: our masking took "responds only" in "patient responds only to pain" for a name.
 - One run per sentence: no measure of how much the answers vary.
 - The model was called through a command-line tool (Command Code), which adds its own system text. An API call can score differently. The recorded token counts are 0 for that reason.
 

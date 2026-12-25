@@ -41,6 +41,13 @@ public sealed class VoiceEvalTests(ITestOutputHelper output)
         Assert.Empty(scores.Where(s => s.Wrong.Count > 0 || s.NotMarked.Count > 0).Select(s => s.Sentence.Id));
     }
 
+    /// <summary>The totals of docs/evals/voice-vitals.md for the reader that the product uses.</summary>
+    [Theory]
+    [InlineData("dev", "50 sentences, right 103, wrong 0, missing 4")]
+    [InlineData("heldout", "50 sentences, right 97, wrong 0, missing 12")]
+    public void The_rules_alone_score_as_published(string set, string expected) =>
+        Assert.Equal(expected, Line([.. Pick(set).Select(s => Rate(s, VoiceEndpoints.Reply(s.Transcript, Fallback)))]));
+
     [Fact]
     public async Task A_model_with_the_checks_gives_no_wrong_value()
     {

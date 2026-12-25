@@ -101,5 +101,9 @@ describe('voice entry, what the nurse sees', () => {
     ]);
     expect(emptyText(r)).toContain('clear enough');
     expect(emptyText(reply([]))).toContain('No reading was found');
+    // Nobody asked an AI, so the text blames none.
+    const failed = { ...reply([]), outcome: 'unavailable' as const };
+    expect(emptyText({ ...failed, readBy: 'rules' })).not.toContain('AI');
+    expect(emptyText({ ...failed, readBy: 'rules_fallback' })).toContain('the AI did not answer');
   });
 });

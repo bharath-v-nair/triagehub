@@ -128,7 +128,9 @@ export function emptyText(reply: VoiceReply): string {
   if (reply.outcome === 'off')
     return 'Voice entry is switched off here. Type the readings in the form.';
   if (reply.outcome === 'unavailable' && reply.refused.length === 0)
-    return 'Voice entry found no reading, and the AI did not answer. Type the readings in the form.';
+    return reply.readBy === 'rules_fallback'
+      ? 'Voice entry found no reading, and the AI did not answer. Type the readings in the form.'
+      : 'Voice entry did not answer. Type the readings in the form, or try again.';
   return reply.refused.length > 0
     ? 'No value was clear enough. Say it again, or type the readings in the form.'
     : 'No reading was found in the words. Say the name and the number, for example “pulse 98”.';
