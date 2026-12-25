@@ -148,6 +148,7 @@ public class ProtocolGuardTests
 
     [Theory]
     [InlineData("What do I do when a patient is brought dead?", "Record brought dead. The doctor on duty confirms death.", "A patient brought dead is not triaged into Red, Yellow or Green.")]
+    [InlineData("How is a patient brought dead recorded?", "Record brought dead.", "A patient brought dead is not triaged into Red, Yellow or Green.")]
     [InlineData("What do I do if the patient looks worse while waiting?", "Re-triage at once, and move the patient if the zone is more urgent.", "If the re-triage gives a more urgent zone")]
     public void A_procedure_question_that_says_patient_keeps_its_answer(string question, string answer, string quote) =>
         Assert.False(ZoneGuard.Names(question, answer, [quote], [quote]));

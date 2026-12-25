@@ -52,7 +52,7 @@ internal static partial class ZoneGuard
     private static bool DescribesPatient(string question)
     {
         var text = ChangeOfAnyPatient().Replace(question, " ");
-        return OnePatient().IsMatch(text) || VitalReading().IsMatch(text) || ColourTag().IsMatch(text) || !(Asking().IsMatch(text) || AboutTheRules(text));
+        return OnePatient().IsMatch(text) || VitalReading().IsMatch(text) || ColourTag().IsMatch(text) || !(Asking().IsMatch(question) || AboutTheRules(question));
     }
 
     private static bool AboutTheRules(string question) => RuleWord().IsMatch(question);
