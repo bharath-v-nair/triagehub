@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Microsoft.Extensions.AI;
 using TriageHub.Modules.Ai.Contracts;
+using TriageHub.Modules.Ai.Internal;
 using TriageHub.Modules.Ai.Voice;
 
 namespace TriageHub.Ai.Tests.Voice;
@@ -11,9 +13,12 @@ namespace TriageHub.Ai.Tests.Voice;
 /// </summary>
 public sealed class VoiceEvalTests(ITestOutputHelper output)
 {
-    // A run with a model: VOICE_EVAL_COMMAND = tools/ai-eval/ask-model.sh, VOICE_EVAL_IDS = sets or ids ("dev" or "K01,M02").
+    // A run with a model: VOICE_EVAL_COMMAND = tools/ai-eval/ask-model.sh, VOICE_EVAL_IDS = sets or ids ("dev" or "K01,M02"),
+    // VOICE_EVAL_RECORD = the folder for the answers. The file in Voice/recordings is what CI replays.
     private const string CommandVariable = "VOICE_EVAL_COMMAND";
     private const string IdsVariable = "VOICE_EVAL_IDS";
+    private const string RecordVariable = "VOICE_EVAL_RECORD";
+    private const string ModelName = "deepseek/deepseek-v4.1-flash";
 
     private static readonly AiCaller Nurse = new(Guid.NewGuid(), Guid.NewGuid());
 
@@ -42,12 +47,35 @@ public sealed class VoiceEvalTests(ITestOutputHelper output)
         var command = Environment.GetEnvironmentVariable(CommandVariable);
         Assert.SkipWhen(command is null, $"set {CommandVariable} to ask a real model");
         using var model = new CommandModel(command!);
-        var gateway = GatewayTests.Gateway(model);
+        var folder = Environment.GetEnvironmentVariable(RecordVariable) ?? throw new InvalidOperationException($"set {RecordVariable} to a folder");
+        using var recorder = new RecordingChatClient(model, PromptCatalog.Embedded, folder, ModelName);
+        var withChecks = await AskAsync(recorder, Pick(Environment.GetEnvironmentVariable(IdsVariable) ?? "dev"), () => model.Fault);
+        output.WriteLine($"model turns: {model.Turns}");
+        Assert.True(model.Fault is null, $"The run stopped after {withChecks.Count} sentences: {model.Fault}");
+        Assert.Empty(withChecks.Where(s => s.Wrong.Count > 0).Select(s => s.Sentence.Id));
+    }
+
+    [Fact]
+    public async Task The_recorded_answers_of_the_model_give_no_wrong_value()
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "Voice", "recordings", "voice-vitals@v2.json");
+        Assert.SkipUnless(File.Exists(file), "no model has been recorded yet");
+        var recording = JsonSerializer.Deserialize<Recording>(await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken), ReplayKey.Json)!;
+        using var replay = new ReplayChatClient(PromptCatalog.Embedded, [recording]);
+
+        var scores = await AskAsync(replay, Sentences, () => null);
+
+        Assert.Empty(scores.Where(s => s.Wrong.Count > 0).Select(s => s.Sentence.Id));
+    }
+
+    private async Task<List<Score>> AskAsync(IChatClient client, IEnumerable<Sentence> sentences, Func<string?> fault)
+    {
+        var gateway = GatewayTests.Gateway(client);
         List<Score> raw = [], withChecks = [];
-        foreach (var s in Pick(Environment.GetEnvironmentVariable(IdsVariable) ?? "dev"))
+        foreach (var s in sentences)
         {
             var result = await gateway.SuggestAsync(new AiRequest(AiFeatures.VoiceVitals, s.Transcript, Nurse), TestContext.Current.CancellationToken);
-            if (model.Fault is not null)
+            if (fault() is not null)
             {
                 break;
             }
@@ -68,9 +96,7 @@ public sealed class VoiceEvalTests(ITestOutputHelper output)
         Report("model without the checks", raw);
         Report("model with the checks", withChecks);
         Report("rules alone, the same sentences", [.. withChecks.Select(s => Rate(s.Sentence, VoiceEndpoints.Reply(s.Sentence.Transcript, Fallback)))]);
-        output.WriteLine($"model turns: {model.Turns}");
-        Assert.True(model.Fault is null, $"The run stopped after {withChecks.Count} sentences: {model.Fault}");
-        Assert.Empty(withChecks.Where(s => s.Wrong.Count > 0).Select(s => s.Sentence.Id));
+        return withChecks;
     }
 
     private static AiResult Fallback { get; } = new(Guid.Empty, AiFeatures.VoiceVitals, AiOutcome.Fallback, null, null, null);

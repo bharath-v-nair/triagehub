@@ -9,6 +9,7 @@
   <ItemGroup>
     <None Include="Handover/handover-eval-set.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Voice/voice-eval-set.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Voice/recordings/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Protocol/eval-set.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
