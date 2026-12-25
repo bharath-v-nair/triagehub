@@ -52,6 +52,21 @@ public class ResilienceTests
     }
 
     [Fact]
+    public async Task Failing_photos_do_not_stop_the_other_features()
+    {
+        var model = new ScriptedChatClient(Status(503), Status(503), Status(503), Status(503), Valid);
+        var client = Resilient(model, Fast with { MaxRetries = 0 });
+        var photo = new ChatMessage(ChatRole.User, [new DataContent(new byte[] { 0xFF, 0xD8 }, "image/jpeg")]);
+        for (var i = 0; i < 4; i++)
+        {
+            await Assert.ThrowsAsync<ClientResultException>(() => client.GetResponseAsync([photo], null, Cancel));
+        }
+
+        await Assert.ThrowsAsync<BrokenCircuitException>(() => client.GetResponseAsync([photo], null, Cancel));
+        Assert.Equal(Valid, (await AskAsync(client)).Text);
+    }
+
+    [Fact]
     public async Task A_client_error_is_not_retried()
     {
         var model = new ScriptedChatClient(Status(400), Valid);

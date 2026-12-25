@@ -12,7 +12,7 @@ Open the arrival from the "Waiting for triage" list. Enter the five vital signs,
 
 ## Ask the protocol
 
-The "Ask the protocol" button on the triage screen answers questions about G.O. 998, the ED procedures and this app. Every answer shows a quote and the document it came from. It does not answer questions about diagnosis, treatment or drug doses: ask the duty medical officer. It never sees patient details, so do not type a patient's name. If it says "Protocol help is unavailable", use the printed chart.
+The "Ask the protocol" button on the triage screen answers questions about G.O. 998, the ED procedures, two government releases about road accidents and this app. Every answer shows a quote and the document it came from. It does not answer questions about diagnosis, treatment or drug doses: ask the duty medical officer. It never sees patient details, so do not type a patient's name. If it says "Protocol help is unavailable", use the printed chart.
 
 ## Offline
 

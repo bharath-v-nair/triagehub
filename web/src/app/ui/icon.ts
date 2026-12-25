@@ -8,6 +8,7 @@ import {
   input,
 } from '@angular/core';
 import {
+  Square,
   Activity,
   ArrowDown,
   ArrowLeft,
@@ -36,6 +37,7 @@ import {
   Keyboard,
   Lock,
   Megaphone,
+  Mic,
   Minus,
   Monitor,
   Plus,
@@ -67,6 +69,8 @@ const LINE = {
   sync: RefreshCw,
   clock: Clock,
   close: X,
+  mic: Mic,
+  stop: Square,
   table: Table,
   columns: Columns3,
   rules: SlidersHorizontal,

@@ -1,5 +1,5 @@
 {
-  "version": "2026-10-05.1",
+  "version": "2026-12-25.1",
   "documents": [
     { "id": "go998", "title": "G.O.(Rt) No. 998/2020/H&FWD: Triage system in Emergency Departments", "kind": "order", "sample": false, "file": "go-998-triage-format.md", "exclude": ["3. Triage Format as JSON"] },
     { "id": "sop01", "title": "SAMPLE ED procedure 01: Re-triage intervals", "kind": "procedure", "sample": true, "file": "sop-retriage.md" },
@@ -7,6 +7,8 @@
     { "id": "sop03", "title": "SAMPLE ED procedure 03: Unknown patients, duplicates and medico-legal cases", "kind": "procedure", "sample": true, "file": "sop-unknown-patient.md" },
     { "id": "sop04", "title": "SAMPLE ED procedure 04: Shift handover and the 24-hour stay limit", "kind": "procedure", "sample": true, "file": "sop-handover-and-stay.md" },
     { "id": "sop05", "title": "SAMPLE ED procedure 05: Disagreeing with the suggested zone", "kind": "procedure", "sample": true, "file": "sop-lowering-a-zone.md" },
-    { "id": "guide", "title": "TriageHub app guide for triage nurses", "kind": "guide", "sample": false, "file": "app-guide.md" }
+    { "id": "guide", "title": "TriageHub app guide for triage nurses", "kind": "guide", "sample": false, "file": "app-guide.md" },
+    { "id": "samaritan", "title": "Government of India release: rules that protect Good Samaritans (2020)", "kind": "release", "sample": false, "file": "pib-good-samaritan.md" },
+    { "id": "rahat", "title": "Government of India release: PM-RAHAT, cashless treatment of road accident victims (2026)", "kind": "release", "sample": false, "file": "pib-pm-rahat.md" }
   ]
 }

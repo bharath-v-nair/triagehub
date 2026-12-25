@@ -14,6 +14,9 @@ internal sealed class CommandModel(string command) : IChatClient
 {
     public int Turns { get; private set; }
 
+    /// <summary>What the script says about the last call on its error output; null when it says nothing.</summary>
+    public CommandCost? LastCost { get; private set; }
+
     /// <summary>Why the command gave no answer; the gateway only logs that a call failed, so the run is stopped by this.</summary>
     public string? Fault { get; private set; }
 
@@ -39,6 +42,7 @@ internal sealed class CommandModel(string command) : IChatClient
             await process.WaitForExitAsync(limit.Token);
             Fault = process.ExitCode == 0 ? null : $"exit {process.ExitCode}: {await error}";
             Turns++;
+            LastCost = CommandCost.Read(await error);
             return Fault is null ? new ChatResponse(new ChatMessage(ChatRole.Assistant, (await answer).Trim())) : throw new InvalidOperationException(Fault);
         }
         catch (OperationCanceledException)
@@ -62,5 +66,15 @@ internal sealed class CommandModel(string command) : IChatClient
 
     public void Dispose()
     {
+    }
+}
+
+/// <summary>Time and tokens of one call, as the command counted them: its own system text is in the tokens, its start is not in the time.</summary>
+internal sealed record CommandCost(int DurationMs, long InputTokens, long OutputTokens)
+{
+    public static CommandCost? Read(string error)
+    {
+        var line = error.Split('\n').LastOrDefault(l => l.StartsWith('{'));
+        return line is null ? null : System.Text.Json.JsonSerializer.Deserialize<CommandCost>(line, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
     }
 }

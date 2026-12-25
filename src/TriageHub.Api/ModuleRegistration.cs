@@ -74,6 +74,8 @@ internal static class ModuleRegistration
         app.MapHandoverMcp();
 
         // The hub is outside the group: no request transaction for a long-lived connection (see LiveHub).
+        // For anyone, so it stands outside the group: no cookie, and no connection from the pool that the staff's screens need (ADR 0050).
+        app.MapPublicFigures();
         app.MapHub<LiveHub>("/api/v1/hubs/live").RequireSession().AllowDisplay().RequireCsrf().AllowHubFrames();
         return app;
     }

@@ -236,6 +236,17 @@ public sealed class DemoInputGuardTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task The_photo_of_a_paper_form_passes_and_its_own_endpoint_judges_it()
+    {
+        var (api, browser) = await StartAsync(On);
+        await using var _ = api;
+
+        // Nobody is signed in: the answer comes from behind the guard, which would say 413 or 422.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.PostAsync("/api/v1/paper/photo/read", new { photo = new byte[180_000] })).StatusCode);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await browser.PostAsync("/api/v1/paper/forms", new { photo = new byte[180_000] })).StatusCode);
+    }
+
+    [Fact]
     public async Task With_the_switch_off_the_same_request_is_not_judged_by_the_guard()
     {
         var (api, browser) = await StartAsync(new Dictionary<string, string> { ["environment"] = "Production" });

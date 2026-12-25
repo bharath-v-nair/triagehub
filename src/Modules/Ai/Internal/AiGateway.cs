@@ -30,6 +30,11 @@ internal sealed partial class AiGateway(
 
     public async Task<AiResult> SuggestAsync(AiRequest request, CancellationToken cancellationToken)
     {
+        if ((request.Photo is not null) != (request.Feature == AiFeatures.PaperPhoto))
+        {
+            throw new ArgumentException("Only the paper photo reader sends a photo, and it always does (ADR 0051).", nameof(request));
+        }
+
         using var call = Begin(request.Feature, request.Caller, "suggest");
         if (await StoppedAsync(call, request.Input, cancellationToken) is { } stopped)
         {
@@ -41,7 +46,7 @@ internal sealed partial class AiGateway(
         try
         {
             answer = await StructuredOutput.GetAsync(
-                chat, call.Prompt, masked.Text, options.ChatOptions(call.Prompt), log, cancellationToken, request.Sources, request.Check, request.InputLabel, request.RepairHint);
+                chat, call.Prompt, masked.Text, options.ChatOptions(call.Prompt), log, cancellationToken, request.Sources, request.Check, request.InputLabel, request.RepairHint, request.Photo);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -112,7 +117,7 @@ internal sealed partial class AiGateway(
     /// <summary>The checks before any model call, in this order: switch, budget, length. Null: go on.</summary>
     private async Task<AiResult?> StoppedAsync(Call call, string input, CancellationToken cancellationToken)
     {
-        if (options.Mode == AiMode.Off || !await switches.IsOnAsync(call.Caller.SiteId, call.Feature, cancellationToken))
+        if (options.Mode == AiMode.Off || (call.Feature == AiFeatures.PaperPhoto && !options.PaperPhotos) || !await switches.IsOnAsync(call.Caller.SiteId, call.Feature, cancellationToken))
         {
             return call.Outcome(AiOutcome.Off, AiResult.OffMessage);
         }

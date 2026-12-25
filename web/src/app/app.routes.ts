@@ -157,7 +157,7 @@ export const routes: Routes = [
   },
   {
     path: 'setup',
-    title: 'People, devices, hospitals',
+    title: 'People and devices',
     canMatch: [roleGuard(ROUTE_ROLES.setup)],
     loadComponent: () => import('./features/setup/setup-screen').then((m) => m.SetupScreen),
   },
@@ -198,6 +198,14 @@ export const routes: Routes = [
     canMatch: [roleGuard(ROUTE_ROLES.queries)],
     loadComponent: () =>
       import('./features/research/site-queries-screen').then((m) => m.SiteQueriesScreen),
+  },
+  {
+    // The public page (ADR 0050): totals only, for anyone; full screen, without the staff chrome.
+    path: 'public',
+    title: 'Study figures',
+    data: { kiosk: true },
+    loadComponent: () =>
+      import('./features/public-figures/public-figures-screen').then((m) => m.PublicFiguresScreen),
   },
   {
     // The UI kit specimen (docs/design/DESIGN.md): no patient data, so no sign-in; full screen like a kiosk.

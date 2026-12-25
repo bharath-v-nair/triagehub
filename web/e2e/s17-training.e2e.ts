@@ -222,6 +222,20 @@ test.describe('S17 training mode', () => {
     await expect(page.getByRole('button', { name: /^P1/ })).toBeFocused();
   });
 
+  test('a tap on the patient that is already open asks nothing and keeps the readings', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await training(page, 'Nurse');
+    const first = page.getByRole('button', { name: /P1/ }).first();
+    await first.click();
+    const pulse = page.getByLabel('Pulse (/min)', { exact: true });
+    await pulse.fill('84');
+    await first.click();
+    await expect(page.getByRole('button', { name: 'Leave without saving' })).toHaveCount(0);
+    await expect(pulse).toHaveValue('84');
+  });
+
   test('fits a phone without sideways scrolling', async ({ page }) => {
     await training(page, 'Nurse', ['chest-pain']);
     await page.setViewportSize({ width: 390, height: 844 });

@@ -11,6 +11,8 @@ export const HOSPITAL_ROLES: readonly { role: Role; label: string }[] = [
   { role: 'Nurse', label: 'Triage nurse' },
   { role: 'Doctor', label: 'ED doctor' },
   { role: 'HospitalManager', label: 'Hospital manager' },
+  // Only the central admin gives this one, and it stands alone (ADR 0049).
+  { role: 'Admin', label: 'Hospital admin' },
 ];
 export const CENTRAL_ROLES: readonly { role: Role; label: string }[] = [
   { role: 'PI', label: 'Principal investigator' },
@@ -21,8 +23,15 @@ export const CENTRAL_ROLES: readonly { role: Role; label: string }[] = [
   { role: 'Analyst', label: 'Analyst' },
   { role: 'Admin', label: 'System admin' },
 ];
-export const roleName = (role: Role): string =>
-  [...HOSPITAL_ROLES, ...CENTRAL_ROLES].find((r) => r.role === role)!.label;
+export const roleName = (role: Role, siteId: string | null): string =>
+  (siteId ? HOSPITAL_ROLES : CENTRAL_ROLES).find((r) => r.role === role)?.label ?? role;
+
+/** A tap on a role. The hospital admin has no second role, so it and the others push each other out. */
+export function toggled(roles: readonly Role[], role: Role, siteId: string | null): Role[] {
+  if (roles.includes(role)) return roles.filter((r) => r !== role);
+  if (!siteId) return [...roles, role];
+  return role === 'Admin' ? ['Admin'] : [...roles.filter((r) => r !== 'Admin'), role];
+}
 
 /** What stops a person from signing in now, most important first; null when nothing does. */
 export function trouble(p: Person): string | null {

@@ -1,0 +1,161 @@
+:host {
+  display: block;
+}
+.ve {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  border: 2px solid var(--foreground);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.ve > * {
+  min-width: 0;
+}
+.ve-head,
+.ve-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ve-head h3 {
+  font-size: 1.125rem;
+}
+.ve-x,
+.ve-again {
+  justify-self: start;
+}
+.ve-mic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ve-talk {
+  flex: 1 1 14rem;
+  min-height: 64px;
+  font-size: 1.125rem;
+}
+/* Not solid black: on this form black reads as the Black zone. */
+.ve-on {
+  border: 3px solid var(--primary);
+  background: var(--card);
+  color: var(--foreground);
+}
+.ve-small {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+.ve-text {
+  width: 100%;
+  min-height: 4.5rem;
+  padding: 10px 12px;
+  resize: vertical;
+  font-size: 1.0625rem;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.ve-ex {
+  display: grid;
+  gap: 4px;
+}
+.ve-exb {
+  min-height: 48px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ve-rows,
+.ve-left ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ve-rows {
+  border-top: 1px solid var(--border);
+}
+.ve-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ve-val {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0 12px;
+  align-items: baseline;
+}
+.ve-val strong {
+  font-size: 1.375rem;
+}
+.ve-heard {
+  grid-column: 2;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+/* A doubtful value, or one that replaces another: the buttons get a row of their own, under the warning. */
+.ve-tall {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ve-note {
+  align-items: center;
+  font-weight: 600;
+}
+.ve-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  /* The row keeps its height after a decision, so the next value does not move under the finger. */
+  min-height: 48px;
+}
+.ve-acts .btn {
+  min-height: 48px;
+  white-space: normal;
+}
+.ve-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.ve-said {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ve-said p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ve-row[data-state='refused'] strong {
+  text-decoration: line-through;
+}
+.ve-left {
+  display: grid;
+  gap: 4px;
+}
+.ve-left li {
+  padding: 2px 0;
+}
+@media (max-width: 639px) {
+  .ve-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ve-acts .btn {
+    flex: 1 1 6rem;
+  }
+}
