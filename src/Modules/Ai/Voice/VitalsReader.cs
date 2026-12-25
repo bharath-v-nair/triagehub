@@ -104,7 +104,7 @@ internal static class VitalsReader
                 }
 
                 // "metformin for BP and sugar 500": the doubt in front of this sign goes on to the next one.
-                clean = before is null ? at + 1 : clean;
+                clean = before is null || items.Skip(at).Take(end - at).Any(EndsClause) ? at + 1 : clean;
             }
         }
 

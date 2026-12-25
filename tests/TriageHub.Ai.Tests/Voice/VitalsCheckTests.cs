@@ -45,6 +45,7 @@ public class VitalsCheckTests
     [InlineData("SpO2 97 on oxygen 4 litres", "spo2=97", "spo2=97")]
     [InlineData("SpO 2 97", "spo2=97", "spo2=97")]
     [InlineData("age 45, pulse 98, weight 60 kg", "hr=98", "hr=98")]
+    [InlineData("he fell 2 hours ago, pain for 3 days, pulse 90", "hr=90", "hr=90")]
     [InlineData("BP 120/80, no fever, pulse 90", "sys=120 & dia=80 & hr=90", "sys=120 dia=80 hr=90")]
     [InlineData("പൾസ് തൊണ്ണൂറ്റെട്ട്", "hr=98", "hr=98")]
     [InlineData("ബിപി നൂറ്റിയിരുപത് ബൈ എൺപത്, പൾസ് 88 ആണ്", "sys=120 & dia=80 & hr=88", "sys=120 dia=80 hr=88")]
