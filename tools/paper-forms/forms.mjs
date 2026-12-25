@@ -2,7 +2,7 @@
 // `truth` uses the field names of the answer schema (src/Modules/Ai/Prompts/paper-photo). A field that is not there is blank on the paper.
 // `unreadable`: something is written, and a person could not read it either.
 
-/** The three forms of the hosted demo; their recorded answers are in src/Modules/Ai/Recordings. */
+/** The two forms of the hosted demo; their recorded answers are in src/Modules/Ai/Recordings. */
 export const examples = [
   {
     id: 'example-1',

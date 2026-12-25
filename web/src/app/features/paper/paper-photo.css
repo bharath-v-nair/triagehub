@@ -89,6 +89,9 @@ ul {
   flex: 1 1 9rem;
   min-width: 0;
 }
+.what small {
+  font-size: 0.875rem;
+}
 .what small,
 .said {
   color: var(--muted-foreground);

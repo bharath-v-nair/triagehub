@@ -51,7 +51,7 @@ const FIRST_COVER: Cover = { x: 8, y: 4, w: 42, h: 5 };
 export class PaperPhoto {
   readonly #http = inject(HttpClient);
   readonly #focus = keepFocus();
-  readonly #canvas = viewChild<ElementRef<HTMLCanvasElement>>('picture');
+  protected readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('picture');
   /** Counts the photos, so a late answer cannot belong to a newer one. */
   #asked = 0;
   #from: { x: number; y: number } | null = null;
@@ -104,7 +104,7 @@ export class PaperPhoto {
         error: () => this.allowed.set(false),
       });
     effect(() => {
-      const [canvas, photo] = [this.#canvas()?.nativeElement, this.photo()];
+      const [canvas, photo] = [this.canvas()?.nativeElement, this.photo()];
       if (canvas && photo) draw(canvas, photo, this.example() ? null : this.cover());
     });
   }
@@ -194,7 +194,7 @@ export class PaperPhoto {
   }
 
   protected async send(): Promise<void> {
-    const canvas = this.#canvas()?.nativeElement;
+    const canvas = this.canvas()?.nativeElement;
     if (!canvas || this.reading()) return;
     const asked = this.#asked;
     this.reading.set(true);
