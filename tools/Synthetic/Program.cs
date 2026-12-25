@@ -6,7 +6,8 @@ namespace TriageHub.Synthetic;
 //   generate --profile full|trimmed|demo|snapshot [--seed N] [--now ISO-8601] [--out dir]
 //   load     [--profile demo] [--seed N] [--connection "..."]   (into the local Compose stack by default)
 //   replay   [--site 1] [--speed 10] [--minutes 20] [--connection "..."]
-//   live     [--seed N] [--connection "..."]   (the hosted demo: all sites, real time, until stopped)
+//   live     [--seed N] [--connection "..."] [--close-old true]   (the hosted demo: all sites, real time, until stopped;
+//            --close-old ends every visit open for more than a day, never for real data)
 //   trials   [--count 200] [--seed 1] [--app-minutes N] [--out dir]   (many whole trials, to check the study analysis)
 //   pilot-b  [--seed N] [--connection "..."] [--out dir]   (simulated pilot B, ADR 0030: into its own database, or files)
 public static class Cli
@@ -68,7 +69,7 @@ public static class Cli
                     Console.WriteLine("Live feed: starting at all sites; SIGTERM or Ctrl+C stops");
                     try
                     {
-                        await LiveFeed.RunAsync(parameters, seed, connection, TimeProvider.System, Console.WriteLine, stop.Token);
+                        await LiveFeed.RunAsync(parameters, seed, connection, TimeProvider.System, Console.WriteLine, stop.Token, closeOld: bool.Parse(Option("close-old", "false")));
                     }
                     catch (OperationCanceledException)
                     {

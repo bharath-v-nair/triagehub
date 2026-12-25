@@ -75,6 +75,9 @@ It waits for the wake-up, then checks the app shell and headers, the eHealth sta
 The live feed (`tools/Synthetic live`) starts 12 hours before the last arrival it wrote (12 hours before now on an empty
 database, at most 48), so a morning wake-up shows a full ED;
 each hour is generated from the seed and the hour, and every write skips rows already there, so restarts add nothing twice.
+After a sleep longer than 48 hours it cannot play the open stays on, and nobody closes a patient that a visitor registered. So
+with `--close-old true` (only this image passes it) the feed closes every visit open for more than 24 hours, at the start and
+then once an hour. It must never run on real data: there a person checks who has left (ADR 0024).
 
 With the analyst password set, two loads follow in the background, once per database, with a limited number of tries: the pilot's 13 weeks
 ([ADR 0030](../../docs/adr/0030-simulated-pilot-b.md)) into a second database, `<database>_pilot`, then the study's rows. The
