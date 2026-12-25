@@ -95,6 +95,8 @@ services:
       # AI (ADR 0029, 0031): off unless .env says otherwise; README "Run with your own keys".
       Ai__Mode: ${AI_MODE:-Off}
       Ai__FeaturesOnByDefault: ${AI_FEATURES_ON:-true}
+      # The microphone of voice entry: some browsers send the sound to their maker, so demo data only (ADR 0048).
+      Ai__VoiceMicrophone: ${AI_VOICE_MICROPHONE:-false}
       Ai__Endpoint: ${AI_ENDPOINT:-https://generativelanguage.googleapis.com/v1beta/openai/}
       Ai__Model: ${AI_MODEL:-gemini-3.6-flash}
       Ai__Embedding__Model: ${AI_EMBEDDING_MODEL:-gemini-embedding-001}

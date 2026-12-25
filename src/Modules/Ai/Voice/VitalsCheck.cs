@@ -58,6 +58,12 @@ internal static class VitalsCheck
         return [.. seen.Select(s => s.Vital).Concat(left).DistinctBy(v => v.Sign)];
     }
 
+    /// <summary>Without a model: what the reader in code found, through the same checks.</summary>
+    public static IReadOnlyList<CheckedVital> CheckAlone(string transcript) => Check(transcript, [.. VitalsReader.Read(transcript).Signs.Values
+        .Where(r => r.Problem is null)
+        .SelectMany(r => (r.Sign == VitalWords.BloodPressure ? ["systolicBp", "diastolicBp"] : new[] { r.Sign })
+            .Select((sign, n) => new HeardVital(sign, r.Avpu ?? r.Values[n].ToString(CultureInfo.InvariantCulture), transcript[r.Start..r.End])))]);
+
     /// <summary>"Fifteen" and "fifty", also behind a hundred: 115 and 150.</summary>
     private static int? Twin(int value) => (value % 100) switch
     {
