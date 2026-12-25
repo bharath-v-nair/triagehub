@@ -26,7 +26,7 @@ The documents have only 74 sections, so the model can also read all of them with
 |---|---|---|
 | Development | 51 of 53 (prompt v3) | 53 of 53 (prompt v2) |
 | Held-out | 22 of 23 | 21 of 23 |
-| Tokens per question, development | 15,894 | 25,224 |
+| Tokens per question, development | 15,895 | 25,224 |
 
 The two ways answer about equally well at this size. The search reads fewer tokens and shows the nurse a short list of sources. It is kept because the documents of a real hospital will be longer, not because it won here.
 
