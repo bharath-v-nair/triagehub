@@ -18,7 +18,7 @@ This statutory scheme will take precedence over any other Central or State-level
 
 Through integration with the 112 Emergency Response Support System (ERSS), the victim or Good Samaritan (RAH-VEER) can obtain necessary information regarding the nearest designated hospital, request an ambulance, or both, as per the situation's requirements.
 
-## What the hospital does at admission
+## What a designated hospital does at admission
 
 As soon as the victim is admitted, the treatment process has to be initiated based on the Health Benefit Packages developed by NHA.
 
