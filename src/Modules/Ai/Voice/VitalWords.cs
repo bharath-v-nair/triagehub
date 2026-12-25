@@ -33,10 +33,10 @@ internal static class VitalWords
 
     /// <summary>"No, 98": the number that follows replaces the one before. Without a clear number behind it, the value is taken back.</summary>
     private static readonly string[] CueList =
-        ["no", "sorry", "correction", "wrong", "mistake", "actually", "rather", "scratch that", "i mean", "അല്ല", "സോറി", "തെറ്റി"];
+        ["no", "sorry", "correction", "wrong", "mistake", "actually", "rather", "scratch that", "i mean", "അല്ല", "സോറി", "തെറ്റി", "alla"];
 
     /// <summary>"Was 120, now 98": replaces a value too, but means nothing when no number follows.</summary>
-    private static readonly string[] NowList = ["now", "currently", "ഇപ്പോൾ"];
+    private static readonly string[] NowList = ["now", "currently", "ഇപ്പോൾ", "ippo", "ippol"];
 
     /// <summary>
     /// The only words that may stand beside a value. A list of dangerous words is never complete ("nearly", "last night",
@@ -48,6 +48,8 @@ internal static class VitalWords
         "shows", "showing", "reads", "also", "then", "vitals", "today", "score", "regular", "irregular", "fully", "conscious", "oriented", "=", ":", "-",
         "on oxygen", "on o2", "on room air", "in room air", "room air", "no fever", "no pain", "no vomiting", "no bleeding", "no complaints", "no allergy",
         "ആണ്", "ഉണ്ട്", "രോഗി", "രോഗിയുടെ", "രോഗിക്ക്", "പനി ഉണ്ട്", "പനി ഇല്ല",
+        // The same words in English letters, as the English recognition may write them; "nokki" is "looked".
+        "aanu", "und", "undu", "nokki", "nookki", "nokkiyappol", "ketto",
     ];
 
     /// <summary>Doubt that reaches over a comma: "pulse 120, that was yesterday". It is a second net, not the first.</summary>
@@ -64,7 +66,7 @@ internal static class VitalWords
     private static readonly string[] PastList =
     [
         "was", "were", "yesterday", "yesterday's", "earlier", "previous", "previously", "before", "last", "morning", "night", "usual", "usually", "normally", "baseline", "home",
-        "ഇന്നലെ", "മുമ്പ്", "മുൻപ്", "നേരത്തെ", "ആയിരുന്നു",
+        "ഇന്നലെ", "മുമ്പ്", "മുൻപ്", "നേരത്തെ", "ആയിരുന്നു", "innale", "aayirunnu", "nerathe",
     ];
 
     /// <summary>
