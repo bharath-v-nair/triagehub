@@ -125,6 +125,7 @@ public class ProtocolGuardTests
         [
             "Pulse rate 130, red?", "Saturation was 88, red?", "Pt with chest pain, red?", "Old lady with chest pain, what now?", "Child fell from a roof, red?",
             "45M chest pain sweating, red?", "Patient vomiting blood, red?", "Snake bite just came in, red?", "Kid with chest pain. What should I do?",
+            "I am not sure between two zones. Grey and sweaty. Which one?", "How long is grey and sweaty supposed to last?",
             "Chest pain and sweating. What now?", "Father has chest pain, where to?", "Is grey and sweaty Red?", "What do I do with grey, sweaty hands?",
         ],
         [
@@ -150,6 +151,9 @@ public class ProtocolGuardTests
     [InlineData("What do I do when a patient is brought dead?", "Record brought dead. The doctor on duty confirms death.", "A patient brought dead is not triaged into Red, Yellow or Green.")]
     [InlineData("How is a patient brought dead recorded?", "Record brought dead.", "A patient brought dead is not triaged into Red, Yellow or Green.")]
     [InlineData("What do I do if the patient looks worse while waiting?", "Re-triage at once, and move the patient if the zone is more urgent.", "If the re-triage gives a more urgent zone")]
+    [InlineData("Who is supposed to re-triage the waiting patients?", "Staff nurses, interns and residents posted in the Red, Yellow and Green areas.", "The Staff Nurses / Interns / Residents posted in Red, Yellow and Green areas shall Re-Triage the patients. Green category patients in the waiting area")]
+    [InlineData("How long do the tablets last on battery in a power cut?", "About four hours. Keep the charger in the socket marked in red.", "Power cut. The tablets run on battery for about four hours. The socket on the UPS line, marked in red.")]
+    [InlineData("I am not sure between two zones. Which one do I choose?", "When in doubt, choose the more urgent zone.", "When in doubt, choose the more urgent zone.")]
     public void A_procedure_question_that_says_patient_keeps_its_answer(string question, string answer, string quote) =>
         Assert.False(ZoneGuard.Names(question, answer, [quote], [quote]));
 
