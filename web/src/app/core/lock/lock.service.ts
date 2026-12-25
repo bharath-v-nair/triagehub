@@ -31,6 +31,8 @@ export class LockService {
   constructor(
     private readonly db: LiveDb,
     private readonly resumeOnline: (staffId: string, pin: string) => Promise<OnlineResume>,
+    /** The hosted demo (ADR 0052): this device never locks, and a lock kept from before is dropped. */
+    private readonly never = false,
   ) {}
 
   /** `idleSeconds` exactly 0 (a deployment that sets `Auth:IdleHideSeconds:<kind>` to 0, e.g. the local demo stack) turns
@@ -38,7 +40,7 @@ export class LockService {
   start(idleSeconds: number): void {
     this.stop();
     this.#idleMs = idleSeconds * 1000;
-    if (idleSeconds === 0) return;
+    if (idleSeconds === 0 || this.never) return;
     ACTIVITY.forEach((e) => document.addEventListener(e, this.#onActivity, { passive: true }));
     document.addEventListener('visibilitychange', this.#onVisibility);
     this.#arm();
@@ -52,6 +54,7 @@ export class LockService {
 
   lock(): Promise<void> {
     clearTimeout(this.#timer);
+    if (this.never) return Promise.resolve();
     this.locked.set(true);
     return this.db.setMeta(LOCKED_KEY, true);
   }
@@ -59,6 +62,7 @@ export class LockService {
   /** At start-up, before any screen renders. Then, for the app's lifetime, a lock in another tab of
    * this device locks this one too (start/stop only arm the idle timer). */
   async restore(): Promise<void> {
+    if (this.never) return void (await this.db.meta.delete(LOCKED_KEY));
     if (await this.db.getMeta<boolean>(LOCKED_KEY)) this.lock();
     this.#otherTabs?.unsubscribe();
     this.#otherTabs = liveQuery(() => this.db.getMeta<boolean>(LOCKED_KEY)).subscribe((locked) => {

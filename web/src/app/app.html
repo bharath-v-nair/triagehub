@@ -1,3 +1,6 @@
+@if (demoBar()) {
+  <th-demo-bar />
+}
 <!-- A paired TV (S6 display, staff wall board) is full screen: no staff chrome. S1 sign-in draws its own split layout. -->
 @if (!kiosk() && !signInPage()) {
   <header class="bar">
@@ -64,7 +67,7 @@
           >
         </th-tip-button>
       }
-      @if (session.mode() === 'live' && !locked()) {
+      @if (session.mode() === 'live' && !locked() && !demo) {
         <button
           type="button"
           class="btn btn-outline bar-lock"
@@ -100,7 +103,7 @@
   }
   <div class="stage">
     <!-- The unsent-work alarms show on every staff screen, sign-in included (hazard H19): a 401 after idle lands there. -->
-    @if (!kiosk()) {
+    @if (!kiosk() && !(demo && signInPage())) {
       <div class="notices">
         @if (sync.rejected() > 0) {
           <div class="alert" data-tone="critical-solid" role="alert">

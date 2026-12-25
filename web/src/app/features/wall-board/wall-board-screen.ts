@@ -12,6 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { DEMO_BAR_PX, demoOn } from '../../core/demo/demo-mode';
 import { LiveConnection } from '../../core/live/live-connection';
 import { SessionService } from '../../core/session/session.service';
 import { Icon } from '../../ui/icon';
@@ -81,6 +82,7 @@ const hhmm = (t: number) =>
     '[style.--dx.px]': 'drift()[0]',
     '[style.--dy.px]': 'drift()[1]',
     '[style.zoom]': 'scale()',
+    '[style.top.px]': 'demoBar / scale()',
   },
 })
 export class WallBoardScreen {
@@ -90,6 +92,7 @@ export class WallBoardScreen {
   readonly #session = inject(SessionService);
   protected readonly now = signal(Date.now());
   protected readonly scale = signal(1);
+  protected readonly demoBar = demoOn() ? DEMO_BAR_PX : 0;
 
   /** Arrivals open over 24 h (not Red) are set aside: one line counts them; every count and tile below is the rest (ADR 0024). */
   readonly #split = computed(() => wallSplit(wallRows(this.feed.items(), this.now())));
@@ -238,7 +241,7 @@ export class WallBoardScreen {
       }
     });
     const fit = () =>
-      this.scale.set(Math.min(window.innerWidth / DESIGN_W, window.innerHeight / DESIGN_H));
+      this.scale.set(Math.min(window.innerWidth / DESIGN_W, (window.innerHeight - this.demoBar) / DESIGN_H));
     fit();
     window.addEventListener('resize', fit);
     const tick = setInterval(() => this.now.set(Date.now()), TICK_MS);

@@ -5,6 +5,8 @@ date: 2026-12-11
 
 # 0028 The hosted demo is open: no shared password, a one-tap page, guarded input
 
+**Changed by [ADR 0052](0052-one-tap-demo.md) (25 Dec 2026):** the page is now the app's own start screen, and no PIN is asked.
+
 Changes ADR 0021 §"demo gate": the nginx password (`DEMO_GATE_PASSWORD`) is no longer set by `render.yaml`. The gate code stays and turns on if the variable is set.
 
 ## Context

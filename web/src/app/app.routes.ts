@@ -1,6 +1,7 @@
 import type { HandoverScreen } from './features/handover/handover-screen';
 import { inject } from '@angular/core';
-import type { RouterStateSnapshot, Routes } from '@angular/router';
+import { type CanMatchFn, Router, type RouterStateSnapshot, type Routes } from '@angular/router';
+import { demoOn } from './core/demo/demo-mode';
 import { displayGuard, roleGuard } from './core/session/role.guard';
 import { ROUTE_ROLES, homeFor } from './core/session/roles';
 import { SessionService } from './core/session/session.service';
@@ -19,11 +20,38 @@ const mayLeave = (
   _: unknown,
   __: unknown,
   next: RouterStateSnapshot,
-): boolean => next.url.startsWith('/signin') || !screen || screen.mayLeave();
+): boolean => signedOut(next) || !screen || screen.mayLeave();
+
+const signedOut = (next: RouterStateSnapshot): boolean => /^\/(signin|start)\b/.test(next.url);
+
+/** The hosted demo's start screen; everywhere else the address does not exist (ADR 0052). */
+const demoOnly: CanMatchFn = () => demoOn();
+/** On the demo a signed-out visitor never meets a sign-in form or a TV's pairing code: the start screen has both ways in. */
+const demoStart =
+  (needsTv = false): CanMatchFn =>
+  () => {
+    const router = inject(Router);
+    if (!demoOn()) return true;
+    const tv = needsTv && inject(SessionService).session();
+    return tv ? true : router.parseUrl('/start');
+  };
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: () => homeFor(inject(SessionService).session()) },
-  { path: 'signin', title: 'Sign in', data: { signIn: true }, component: SignInPage },
+  {
+    path: 'start',
+    title: 'Try TriageHub',
+    data: { signIn: true },
+    canMatch: [demoOnly],
+    loadComponent: () => import('./features/demo/demo-start').then((m) => m.DemoStart),
+  },
+  {
+    path: 'signin',
+    title: 'Sign in',
+    data: { signIn: true },
+    canMatch: [demoStart()],
+    component: SignInPage,
+  },
   {
     path: 'registration',
     title: 'Registration',
@@ -51,7 +79,7 @@ export const routes: Routes = [
     canMatch: [roleGuard(ROUTE_ROLES.handover)],
     canDeactivate: [
       (screen: HandoverScreen, _: unknown, __: unknown, next: RouterStateSnapshot) =>
-        next.url.startsWith('/signin') || screen.mayLeave(),
+        signedOut(next) || screen.mayLeave(),
     ],
     loadComponent: () =>
       import('./features/handover/handover-screen').then((m) => m.HandoverScreen),
@@ -66,7 +94,7 @@ export const routes: Routes = [
     path: 'display',
     title: 'Display',
     data: { kiosk: true },
-    canMatch: [displayGuard],
+    canMatch: [displayGuard, demoStart(true)],
     loadComponent: () => import('./features/display/display-screen').then((m) => m.DisplayScreen),
   },
   {
@@ -74,6 +102,7 @@ export const routes: Routes = [
     path: 'wall',
     title: 'Staff wall board',
     data: { kiosk: true },
+    canMatch: [demoStart(true)],
     loadComponent: () =>
       import('./features/wall-board/wall-board-screen').then((m) => m.WallBoardScreen),
   },
@@ -219,5 +248,6 @@ export const routes: Routes = [
     title: 'No access',
     ...screen('No screen for your role', 'Ask the site admin to check your role.'),
   },
-  { path: '**', redirectTo: '' },
+  // Straight home: a redirect to '' would not follow that route's own redirect, and the page would stay empty.
+  { path: '**', redirectTo: () => homeFor(inject(SessionService).session()) },
 ];

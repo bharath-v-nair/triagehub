@@ -12,6 +12,8 @@ import {
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from './api/api';
+import { demoOn } from './demo/demo-mode';
+import { SLOW_MS, justTapped } from './demo/demo.service';
 import { BrowserSpeech, Speech } from './speech/speech';
 import { LiveConnection } from './live/live-connection';
 import { LockService, type OnlineResume } from './lock/lock.service';
@@ -82,8 +84,10 @@ const services: Provider[] = [
     useFactory: () => {
       const http = inject(HttpClient);
       const session = inject(SessionService);
-      return new LockService(inject(LiveDb), (staffId, pin) =>
-        resumeOnline(http, session, staffId, pin),
+      return new LockService(
+        inject(LiveDb),
+        (staffId, pin) => resumeOnline(http, session, staffId, pin),
+        demoOn(),
       );
     },
   },
@@ -106,6 +110,19 @@ export function provideCore(): EnvironmentProviders {
       await session.restore();
       // A device that was locked before a reload opens locked (ADR 0009).
       await lock.restore();
+      if (demoOn()) {
+        // Which screen opens depends on the server's word, not on an old copy: a visitor whose session is over, or whose
+        // server still sleeps, starts at the start screen. Without a network the copy stays (the app works offline).
+        // A tap has just named this session, so its screen opens however slow the server is.
+        const tapped = justTapped();
+        const answered = await Promise.race([
+          session.refresh(),
+          new Promise<false>((done) => setTimeout(() => done(false), SLOW_MS)),
+        ]);
+        if (!answered && !tapped && navigator.onLine) session.session.set(null);
+        worker.start();
+        return;
+      }
       const cached = session.staffId();
       void session.refresh().then(() => {
         const target = rerouteAfterRefresh(router.url, cached, session.session());
