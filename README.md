@@ -35,7 +35,7 @@ The provider is any OpenAI-compatible endpoint: Gemini (default) or an Azure AI 
    - **Azure App Service:** store the key in Key Vault and set the app setting `Ai__ApiKey` to a Key Vault reference, `@Microsoft.KeyVault(SecretUri=https://<vault>.vault.azure.net/secrets/ai-api-key/)`; give the app's managed identity the **Key Vault Secrets User** role.
 3. Check: sign in as the **Triage nurse**, click **Ask the protocol**, ask "How often do I re-triage a Yellow patient?". An answer shows a quote and its source. The first question at a site takes a few seconds longer: it builds that site's index (one embedding call for the whole corpus).
 4. Limits: each person and each feature has a daily token budget (`Ai:Budget:UserTokensPerDay`, `Ai:Budget:FeatureTokensPerDay`); at the limit the screen says so. A free-tier key is rate-limited (HTTP 429): the screen then says "Protocol help is unavailable. Use the printed chart.", and questions already answered at the site still come from the answer cache.
-   "Ask the pilot data" was measured with a real model: scores, method and limits in [docs/evals/data-assistant.md](docs/evals/data-assistant.md).
+   Both assistants were measured with a real model: scores, method and limits for [Ask the protocol](docs/evals/protocol-assistant.md) and [Ask the pilot data](docs/evals/data-assistant.md). The app shows the results at `/ai-quality.html`.
 5. A site admin switches a feature off for the site with `PUT /api/v1/ai/features/<feature>`; the next question sees it.
 
 ### Let your own AI client read the department (off by default)

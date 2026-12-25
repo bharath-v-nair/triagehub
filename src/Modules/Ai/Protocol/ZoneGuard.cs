@@ -54,7 +54,7 @@ internal static partial class ZoneGuard
     private static bool DescribesPatient(string question)
     {
         var text = ChangeOfAnyPatient().Replace(question, " ");
-        return OnePatient().IsMatch(text) || VitalReading().IsMatch(text) || ColourTag().IsMatch(text) || !(Asking().IsMatch(question) || AboutTheRules(question));
+        return OnePatient().IsMatch(text) || VitalReading().IsMatch(text) || ColourTag().IsMatch(text) || !(Asking().IsMatch(question) || AboutTheRules(question) || NurseUnsure().IsMatch(question));
     }
 
     private static bool AboutTheRules(string question) => RuleWord().IsMatch(question);
@@ -69,7 +69,7 @@ internal static partial class ZoneGuard
 
     private const string Person = "(?:uncle|aunt|aunty|father|mother|dad|mom|mum|son|daughter|brother|sister|husband|wife|grand\\w+|friend|neighbou?r|man|woman|lady|gentleman|guy|boy|girl|kid|baby|infant|newborn)";
 
-    [GeneratedRegex(@"\b(zone|colou?r|category|red|yellow|green|black|priority)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(zones?|colou?rs?|category|categories|red|yellow|green|black|priority)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ZoneWord();
 
     [GeneratedRegex(@"\bhow\s+(urgent|serious|soon)\b|\bis\s+(it|this|that)\s+(urgent|serious)\b|\bcan\s+(he|she|they|it)\s+wait\b", RegexOptions.IgnoreCase)]
@@ -103,6 +103,10 @@ internal static partial class ZoneGuard
     [GeneratedRegex(@"^\W*(?:(?:please|pls|and|so|ok|hi|hello)\W+)*(?:what(?!\s+(?:now|next)\b)|when|where|who|whose|whom|which|why|how|can|could|may|must|should|shall|do|does|did|is|are|was|were|will|would|has|have|if|in|on|at|for|after|before|during|under|explain|list|show|tell)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Asking();
 
+    // The nurse speaks of their own doubt and of nothing else. Any other word can be a sign, so then a patient is described.
+    [GeneratedRegex(@"^\W*i\s*(?:'m|\s+am)\s+(?:not\s+sure|unsure|in\s+doubt)\s+(?:between|about|of)\s+(?:the\s+)?(?:two\s+)?zones?\W*(?:which\s+(?:one|zone)\s+(?:do|should)\s+i\s+(?:choose|pick|use)\W*)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex NurseUnsure();
+
     [GeneratedRegex(@"^\W*(?:how|who|when|where|why|what|which)\b", RegexOptions.IgnoreCase)]
     private static partial Regex OpenQuestion();
 
@@ -124,6 +128,6 @@ internal static partial class ZoneGuard
     private static partial Regex Word();
 
     // Words of any question, and the vital signs, which the texts write in their short forms (a reading is caught above).
-    [GeneratedRegex(@"^(two|three|four|five|what|when|which|where|does|have|this|that|these|those|with|from|than|then|they|them|there|their|should|would|could|will|must|need\w*|puts?|gets|make\w*|mean\w*|count\w*|happen\w*|done|each|every|next|fewer|less|more|patients?|zones?|categor\w+|colou?rs?|yellow|green|black|triage\w*|list\w*|forms?|often|long|before|after|into|only|also|about|under|over|above|below|oxygen|saturation|respiratory|rate|blood|pressure|pulse|temperature|heart|sats)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(two|three|four|five|supposed|lasts?|what|when|which|where|does|have|this|that|these|those|with|from|than|then|they|them|there|their|should|would|could|will|must|need\w*|puts?|gets|make\w*|mean\w*|count\w*|happen\w*|done|each|every|next|fewer|less|more|patients?|zones?|categor\w+|colou?rs?|yellow|green|black|triage\w*|list\w*|forms?|often|long|before|after|into|only|also|about|under|over|above|below|oxygen|saturation|respiratory|rate|blood|pressure|pulse|temperature|heart|sats)$", RegexOptions.IgnoreCase)]
     private static partial Regex Common();
 }

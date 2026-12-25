@@ -1,3 +1,4 @@
 dist/
 .angular/
 src/app/core/api/schema.d.ts
+public/ai-quality.html
