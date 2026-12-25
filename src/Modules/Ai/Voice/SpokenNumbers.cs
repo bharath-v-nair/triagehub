@@ -7,10 +7,7 @@ namespace TriageHub.Modules.Ai.Voice;
 /// <summary>A word, a sign or a number of a transcript, with its place in the text.</summary>
 /// <param name="Text">Lower case, with the different ways to write one Malayalam letter made equal.</param>
 /// <param name="Value">Set for a number, written in digits or in words.</param>
-internal sealed record Spoken(int Start, int End, string Text, decimal? Value = null)
-{
-    public bool IsWord => Value is null && char.IsLetterOrDigit(Text[0]);
-}
+internal sealed record Spoken(int Start, int End, string Text, decimal? Value = null);
 
 /// <summary>
 /// Reads the numbers of a transcript in code (ADR 0048): digits, English words the way staff say them ("one twenty",

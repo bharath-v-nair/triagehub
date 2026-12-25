@@ -12,7 +12,7 @@ namespace TriageHub.Modules.Ai.Voice;
 /// <param name="Refused">Signs that stay empty, each with a code for the reason.</param>
 internal sealed record VoiceReply(Guid CallId, string Outcome, IReadOnlyList<VoiceValue> Values, IReadOnlyList<VoiceRefusal> Refused);
 
-internal sealed record VoiceValue(string Sign, string Value, string? Unit, string Heard, string? Note);
+internal sealed record VoiceValue(string Sign, string Value, string? Unit, string Heard, string? Note, string? SoundsLike);
 
 internal sealed record VoiceRefusal(string Sign, string Problem);
 
@@ -62,7 +62,7 @@ internal static class VoiceEndpoints
 
         var heard = result.Fields!.Select(f => new HeardVital(f.Key, f.Value!["value"]!.ToString(), f.Value["heard"]!.GetValue<string>())).ToList();
         var check = VitalsCheck.Check(transcript, heard);
-        List<VoiceValue> values = [.. check.Where(c => c.Problem is null).Select(c => new VoiceValue(c.Sign, c.Value!, c.Unit, c.Heard!, c.Note))];
+        List<VoiceValue> values = [.. check.Where(c => c.Problem is null).Select(c => new VoiceValue(c.Sign, c.Value!, c.Unit, c.Heard!, c.Note, c.SoundsLike))];
         return new VoiceReply(result.CallId, values.Count > 0 ? "read" : "nothing", values, [.. check.Where(c => c.Problem is not null).Select(c => new VoiceRefusal(c.Sign, c.Problem!))]);
     }
 }

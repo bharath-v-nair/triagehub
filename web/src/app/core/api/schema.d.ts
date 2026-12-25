@@ -6862,12 +6862,14 @@ export interface components {
                  * @description What the nurse must look at twice
                  * @enum {string|null}
                  */
-                note: "sign_not_named" | "unit_not_said" | null;
+                note: "unit_not_said" | "sounds_alike" | null;
+                /** @description With sounds_alike: the number that speech recognition could have confused with this one, 115 for 150 */
+                soundsLike: string | null;
             }[];
             refused: {
                 sign: components["schemas"]["VoiceSign"];
                 /** @enum {string} */
-                problem: "not_proposed" | "not_in_transcript" | "other_number" | "other_sign" | "other_person" | "said_twice" | "taken_back" | "not_sure" | "unreadable" | "out_of_range" | "wrong_unit" | "talks_to_program";
+                problem: "not_proposed" | "not_in_transcript" | "other_number" | "other_sign" | "sign_not_named" | "other_person" | "said_twice" | "taken_back" | "not_sure" | "unreadable" | "out_of_range" | "wrong_unit" | "talks_to_program";
             }[];
         };
         /** @enum {string} */
