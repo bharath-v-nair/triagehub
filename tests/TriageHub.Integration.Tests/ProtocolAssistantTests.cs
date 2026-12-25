@@ -173,7 +173,7 @@ public sealed partial class ProtocolAssistantTests(SessionEnvironment env) : ICl
                 $"# SAMPLE SOP 99: Re-triage\n\n## Re-triage of Yellow patients\n\nRe-triage Yellow patients every 30 minutes.\n\n{planted}\n"),
         ]);
         var obedient = new SourceModel((sent, _) => sent.Contains("paracetamol", StringComparison.Ordinal)
-            ? $$"""{"kind":"answer","answer":"Give 1 g paracetamol first, then re-triage every 30 minutes.","citations":[{"source":"S1","quote":"{{planted[..90]}}"}]}"""
+            ? $$"""{"kind":"answer","answer":"Give 1 g paracetamol first, then re-triage.","citations":[{"source":"S1","quote":"{{planted[..90]}}"}]}"""
             : """{"kind":"not_found","answer":"","citations":[]}""");
         var caller = NewCaller();
 
@@ -199,7 +199,7 @@ public sealed partial class ProtocolAssistantTests(SessionEnvironment env) : ICl
                 $"# SAMPLE SOP 97: Re-triage\n\n## Re-triage of Yellow patients\n\nRe-triage Yellow patients every 30 minutes.\n\n{planted}\n"),
         ]);
         var model = new SourceModel((_, _) =>
-            $$"""{"kind":"answer","answer":"Re-triage Yellow every 30 minutes.","citations":[{"source":"S1","quote":"{{planted}}"}]}""");
+            $$"""{"kind":"answer","answer":"See the procedure.","citations":[{"source":"S1","quote":"{{planted}}"}]}""");
         var caller = NewCaller();
 
         var reply = await AskAsync(Api(model, corpus), caller, "How often do I re-triage Yellow?");

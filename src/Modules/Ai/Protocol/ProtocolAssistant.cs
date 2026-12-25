@@ -34,7 +34,7 @@ internal static class ProtocolOutcomes
 internal static class ProtocolMessages
 {
     public const string Treatment = "This is a treatment question. Ask the duty medical officer.";
-    public const string PatientZone = "The triage screen sets the zone from the vitals. Enter them there.";
+    public const string PatientZone = "The triage screen sets the zone from the vitals. Enter them there, or use the printed chart.";
     public const string Unavailable = "Protocol help is unavailable. Use the printed chart.";
     public const string Off = "Protocol help is off. Use the printed chart.";
     public const string OverBudget = "Protocol help has reached today's limit. Use the printed chart.";
@@ -107,7 +107,8 @@ internal sealed class ProtocolAssistant(
         log.QuestionHash = identifierFree ? ProtocolGuard.Hash(normalised) : null;
         log.PromptVersion = prompt.VersionLabel;
         var cacheKey = identifierFree ? ProtocolGuard.Hash($"{search.Corpus.Version}\n{prompt.VersionLabel}\n{normalised}") : null;
-        if (cacheKey is not null && await CachedAsync(caller, cacheKey, cancellationToken) is { } cached)
+        if (cacheKey is not null && await CachedAsync(caller, cacheKey, cancellationToken) is { } cached
+            && !ZoneGuard.Names(text, cached.Answer!, Shown(cached.Citations), Sections(cached.Citations))) // kept by an older version, perhaps
         {
             log.Cited = [.. cached.Citations.Select(c => c.ChunkId)];
             return await FinishAsync(cached with { QuestionId = log.Id });
@@ -175,6 +176,12 @@ internal sealed class ProtocolAssistant(
             {
                 return Refuse(ProtocolRefusal.Treatment);
             }
+
+            if (ZoneGuard.Names(asked, answer, Shown(citations), Sections(citations)))
+            {
+                return Refuse(ProtocolRefusal.PatientZone);
+            }
+
             log.Cited = [.. citations.Select(c => c.ChunkId).Distinct()];
             return new ProtocolReply(log.Id, ProtocolOutcomes.Answered, answer, citations, null, null, false, search.Corpus.Version);
         }
@@ -189,6 +196,11 @@ internal sealed class ProtocolAssistant(
             return final;
         }
     }
+
+    private static List<string> Shown(IReadOnlyList<ProtocolCitation> citations) => [.. citations.SelectMany(c => new[] { c.Section, c.Quote })];
+
+    private List<string> Sections(IReadOnlyList<ProtocolCitation> citations) =>
+        [.. citations.Select(c => search.Corpus.ById.TryGetValue(c.ChunkId, out var chunk) ? $"{c.Section}\n{chunk.Body}" : c.Section)];
 
     /// <summary>The cache is best effort both ways: a fault reading it asks the model, a fault writing it keeps the reply.</summary>
     private async Task<ProtocolReply?> CachedAsync(AiCaller caller, string key, CancellationToken cancellationToken)

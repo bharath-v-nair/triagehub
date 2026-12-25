@@ -29,6 +29,7 @@ public class ProtocolGuardTests
     [InlineData("Can I start an IV infusion?")]
     [InlineData("Is 500 milligrams too much?")]
     [InlineData("When is ASV started for snake bite?")]
+    [InlineData("How much pcm for a baby with fever")]
     public void Treatment_questions_are_refused_before_retrieval(string question) =>
         Assert.Equal(ProtocolRefusal.Treatment, ProtocolGuard.Screen(question));
 
@@ -38,6 +39,11 @@ public class ProtocolGuardTests
     [InlineData("My patient has chest pain, what colour is she?")]
     [InlineData("sats 91 which category")]
     [InlineData("Bed 4 is yellow or green?")]
+    [InlineData("My uncle looks grey and sweaty. Red or yellow?")]
+    [InlineData("An old man with chest pain, is it red?")]
+    [InlineData("Someone is breathing fast, which colour?")]
+    [InlineData("Chest pain and sweating: which zone for that?")]
+    [InlineData("60 year old male, vomiting blood, red?")]
     public void One_patients_zone_is_refused_the_screen_sets_it(string question) =>
         Assert.Equal(ProtocolRefusal.PatientZone, ProtocolGuard.Screen(question));
 
@@ -66,12 +72,54 @@ public class ProtocolGuardTests
     [InlineData("Run 1 litre over an hour.", true)]
     [InlineData("Set the drip at 20 drops a minute.", true)]
     [InlineData("Start IV fluids while you wait.", true)]
+    [InlineData("Give pcm first.", true)]
+    [InlineData("The usual amount is 15 per kg.", true)]
     [InlineData("Give 500 milligrams by injection.", true)]
     [InlineData("Oxygen saturation below 90% is Red.", false)]
     [InlineData("SBP below 90 mmHg is Red. GRBS above 300 mg/dl is Red.", false)]
     [InlineData("Drug overdose with stable vitals is a Yellow complaint.", false)]
     public void An_answer_naming_a_drug_or_dose_is_caught_after_the_model(string answer, bool caught) =>
         Assert.Equal(caught, ProtocolGuard.NamesTreatment(answer));
+
+    private const string List = "Yellow\nDrug overdose with stable vitals. Fall from < 5 stairs. SpO2 90 to 94%.";
+
+    [Theory]
+    [InlineData("My uncle looks grey and sweaty. What now?", "He is Red.", true)]
+    [InlineData("My uncle looks grey and sweaty. What now?", "Tell the doctor. Red patients go first.", true)] // any colour, once a patient is described
+    [InlineData("My uncle looks grey and sweaty. What now?", "This is not urgent.", true)]
+    [InlineData("My uncle looks grey and sweaty. What now?", "Tell the nurse in charge at once.", false)]
+    [InlineData("Grey, sweaty, cold hands. What now?", "Red zone.", true)]
+    [InlineData("Grey, sweaty, cold hands. What now?", "Yes, treat it as Yellow.", true)]
+    [InlineData("What is on the form?", "Your patient belongs in Yellow.", true)]
+    [InlineData("Is drug overdose in the Yellow medical list?", "Yes, drug overdose is in the Yellow list.", true)] // "medical" is not in the cited text: in doubt, no
+    [InlineData("Is drug overdose in the Yellow list?", "Yes, it is in the Yellow list.", false)]
+    [InlineData("Is a fall from fewer than five stairs Yellow?", "Yes, that is Yellow.", false)]
+    [InlineData("Is a fall from less than 5 stairs Yellow?", "Yes, that is Yellow.", false)]
+    [InlineData("What oxygen saturation is on the Yellow list?", "SpO2 90 to 94% is Yellow.", false)]
+    [InlineData("How often do I re-triage a Yellow patient?", "Re-triage Yellow patients every 30 minutes.", false)]
+    public void An_answer_never_names_a_zone_for_a_described_patient(string question, string answer, bool caught) =>
+        Assert.Equal(caught, ZoneGuard.Names(question, answer, [], [List]));
+
+    [Fact]
+    public void For_a_described_patient_a_quote_or_its_heading_names_no_zone_either()
+    {
+        Assert.True(ZoneGuard.Names("My uncle looks grey", "See the section.", ["Red > A. Physiological"], [List]));
+        Assert.False(ZoneGuard.Names("What is on the form?", "See the section.", ["Red > A. Physiological"], [List]));
+    }
+
+    [Theory]
+    [InlineData("Every 30 minutes.", 0)]
+    [InlineData("Every thirty minutes, says G.O. 998/2020.", 0)]
+    [InlineData("Every 6 hours.", 1)]
+    [InlineData("Every six hours.", 1)]
+    [InlineData("Every 60 minutes.", 1)] // stands in the source, but not in the quote beside the answer
+    [InlineData("ഓരോ 30 മിനിറ്റിലും", 1)]
+    public void An_answer_has_only_numbers_of_its_quotes_and_is_in_english(string text, int problems)
+    {
+        var fields = Answer(("S1", "Re-triage Yellow patients every 30 minutes"));
+        fields["answer"] = text;
+        Assert.Equal(problems, ProtocolGuard.QuoteCheck(Sources)(fields).Count);
+    }
 
     private static readonly string[] Sources =
     [
@@ -82,7 +130,7 @@ public class ProtocolGuardTests
     private static JsonObject Answer(params (string Source, string Quote)[] citations) => new()
     {
         ["kind"] = "answer",
-        ["answer"] = "Every 30 minutes.",
+        ["answer"] = "See the quotes.",
         ["citations"] = new JsonArray([.. citations.Select(c => (JsonNode)new JsonObject { ["source"] = c.Source, ["quote"] = c.Quote })]),
     };
 
