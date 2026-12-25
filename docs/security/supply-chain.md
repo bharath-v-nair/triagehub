@@ -43,7 +43,7 @@ A takeover of a maintainer account pushes a malicious version that runs code at 
 Set by `deploy/web/nginx.conf` (compose) and `deploy/hosted/nginx.conf` (Render), the same in both and in the token-slip location (an `add_header` in a location replaces the server's):
 
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains`. Tells browsers to use HTTPS only. Browsers ignore it over plain http (local compose), so it is safe there. No `preload`: that is a hard-to-undo commitment.
-- `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`. The app uses none of these today. Widen the microphone to `(self)` when voice entry is built.
+- `Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()`. The app uses the microphone for voice entry (ADR 0048), on its own pages only, and none of the others.
 - `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`. Isolates the page from other sites (clears ZAP 90004).
 - Existing: CSP `frame-ancestors`, `nosniff`, `Referrer-Policy: no-referrer` (the full CSP is a meta tag, `web/docs/csp.md`).
 

@@ -129,6 +129,8 @@ export class TrainingScreen {
   }
 
   protected start(c: PracticeCase): void {
+    // The patient whose form is open: nothing to change, so nothing to ask. After a result it starts again.
+    if (this.open()?.id === c.id && !this.result()) return;
     // A half-filled form is never wiped without a question.
     if (this.form()?.mayLeave() === false) return;
     this.result.set(null);
