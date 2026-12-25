@@ -3547,13 +3547,14 @@ components:
           type: array
           items:
             type: object
-            required: [sign, value, unit, heard, note]
+            required: [sign, value, unit, heard, note, soundsLike]
             properties:
               sign: { $ref: '#/components/schemas/VoiceSign' }
               value: { type: string, description: 'A number with a decimal point, or the AVPU word' }
               unit: { type: string, nullable: true, enum: [F, C, null], description: 'Only for the temperature' }
               heard: { type: string, description: 'The words of the text from the sign to the number, cut out by the server' }
-              note: { type: string, nullable: true, enum: [sign_not_named, unit_not_said, null], description: 'What the nurse must look at twice' }
+              note: { type: string, nullable: true, enum: [unit_not_said, sounds_alike, null], description: 'What the nurse must look at twice' }
+              soundsLike: { type: string, nullable: true, description: 'With sounds_alike: the number that speech recognition could have confused with this one, 115 for 150' }
         refused:
           type: array
           items:
@@ -3563,7 +3564,7 @@ components:
               sign: { $ref: '#/components/schemas/VoiceSign' }
               problem:
                 type: string
-                enum: [not_proposed, not_in_transcript, other_number, other_sign, other_person, said_twice, taken_back, not_sure, unreadable, out_of_range, wrong_unit, talks_to_program]
+                enum: [not_proposed, not_in_transcript, other_number, other_sign, sign_not_named, other_person, said_twice, taken_back, not_sure, unreadable, out_of_range, wrong_unit, talks_to_program]
     VoiceSign: { type: string, enum: [heartRate, systolicBp, diastolicBp, respiratoryRate, spo2, temperature, grbsMgDl, painScore, avpu] }
     ProtocolReply:
       type: object

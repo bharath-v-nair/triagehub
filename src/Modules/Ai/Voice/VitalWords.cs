@@ -8,16 +8,17 @@ internal static class VitalWords
     /// <summary>A number that belongs to something else: age, weight, bed. It is taken out, so no sign can claim it.</summary>
     public const string Other = "other";
 
+    // Not here on purpose: "PR" is also "per rectum" and "glucose" is also a drip, so a dose can stand behind them.
     private static readonly (string Sign, string Phrases)[] SignList =
     [
-        ("heartRate", "pulse rate|pulse|heart rate|heartrate|heart beat|hr|pr|പൾസ് റേറ്റ്|പൾസ്|ഹാർട്ട് റേറ്റ്|ഹാർട്ട്റേറ്റ്|നാഡിമിടിപ്പ്|ഹൃദയമിടിപ്പ്"),
+        ("heartRate", "pulse rate|pulse|heart rate|heartrate|heart beat|hr|പൾസ് റേറ്റ്|പൾസ്|ഹാർട്ട് റേറ്റ്|ഹാർട്ട്റേറ്റ്|നാഡിമിടിപ്പ്|ഹൃദയമിടിപ്പ്"),
         (BloodPressure, "blood pressure|bp|b p|pressure|ബിപി|ബി പി|ബ്ലഡ് പ്രഷർ|പ്രഷർ|രക്തസമ്മർദ്ദം|രക്തസമ്മർദം"),
         ("systolicBp", "systolic bp|systolic|സിസ്റ്റോളിക്"),
         ("diastolicBp", "diastolic bp|diastolic|ഡയസ്റ്റോളിക്"),
-        ("spo2", "spo2|sp o2|sp o 2|s p o 2|spo 2|sats|sat|o2 saturation|o2 sat|o2 sats|oxygen saturation|saturation|എസ്പിഒടു|എസ്പിഒ2|സാച്ചുറേഷൻ|സാച്ചുറേഷന്‍|സാറ്റുറേഷൻ|ഓക്സിജൻ സാച്ചുറേഷൻ"),
+        ("spo2", "spo2|sp02|satting|saturating|sp o2|sp o 2|s p o 2|spo 2|sats|sat|o2 saturation|o2 sat|o2 sats|oxygen saturation|saturation|എസ്പിഒടു|എസ്പിഒ2|സാച്ചുറേഷൻ|സാച്ചുറേഷന്‍|സാറ്റുറേഷൻ|ഓക്സിജൻ സാച്ചുറേഷൻ"),
         ("respiratoryRate", "respiratory rate|respiration rate|resp rate|resps|resp|respiration|respirations|rr|breathing rate|റെസ്പിറേറ്ററി റേറ്റ്|ശ്വസന നിരക്ക്|ശ്വാസഗതി"),
         ("temperature", "temperature|temp|ടെമ്പറേച്ചർ|ടെംപറേച്ചർ|താപനില|ശരീരതാപനില"),
-        ("grbsMgDl", "grbs|rbs|cbg|random blood sugar|blood sugar|blood glucose|sugar|glucose|ജിആർബിഎസ്|ഷുഗർ|ബ്ലഡ് ഷുഗർ|ഗ്ലൂക്കോസ്"),
+        ("grbsMgDl", "grbs|rbs|cbg|random blood sugar|blood sugar|blood glucose|sugar|ജിആർബിഎസ്|ഷുഗർ|ബ്ലഡ് ഷുഗർ"),
         ("painScore", "pain score|pain scale|pain|പെയിൻ സ്കോർ|വേദന സ്കോർ|പെയിൻ|വേദന"),
         (Other, "age|aged|weight|height|bed|room|ward|token|gcs|phone|mobile|number|uhid|at|since|for|past|last|oxygen|flow|വയസ്സ്|പ്രായം|തൂക്കം|ഭാരം|ബെഡ്|ടോക്കൺ|ജിസിഎസ്|നമ്പർ|ഓക്സിജൻ"),
     ];
@@ -66,6 +67,16 @@ internal static class VitalWords
         "ഇന്നലെ", "മുമ്പ്", "മുൻപ്", "നേരത്തെ", "ആയിരുന്നു",
     ];
 
+    /// <summary>
+    /// A medicine behind a number, also after a comma: "sugar 500, metformin". A second net for that one case, never complete;
+    /// the first net is that only known words may stand in the clause of a value.
+    /// </summary>
+    private static readonly string[] MedicineList =
+    [
+        "gave", "given", "give", "giving", "started", "tablet", "tablets", "tab", "injection", "inj", "dose", "stat", "syrup", "medicine", "metformin", "insulin", "morphine", "tramadol",
+        "paracetamol", "dolo", "aspirin", "കൊടുത്തു", "ഗുളിക", "മരുന്ന്", "ഇൻസുലിൻ",
+    ];
+
     /// <summary>Someone else is in the sentence: whose value it is cannot be known, so none is used.</summary>
     private static readonly string[] OtherPersonList =
     [
@@ -92,6 +103,7 @@ internal static class VitalWords
     public static readonly string[][] Nows = [.. NowList.Select(Split)];
     public static readonly string[][] Fillers = [.. FillerList.Select(Split).OrderByDescending(w => w.Length)];
     public static readonly HashSet<string> Past = [.. PastList.Select(SpokenNumbers.Same)];
+    public static readonly HashSet<string> Medicine = [.. MedicineList.Select(SpokenNumbers.Same)];
     public static readonly HashSet<string> OtherPerson = [.. OtherPersonList.Select(SpokenNumbers.Same)];
     public static readonly HashSet<string> Doubt = [.. DoubtList.Concat(PastList).Distinct().Select(SpokenNumbers.Same)];
     public static readonly Dictionary<string, string[]> Units = UnitList

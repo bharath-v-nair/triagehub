@@ -7,6 +7,7 @@ internal static class VitalProblems
     public const string NotInTranscript = "not_in_transcript";
     public const string OtherNumber = "other_number";
     public const string OtherSign = "other_sign";
+    public const string SignNotNamed = "sign_not_named";
     public const string OtherPerson = "other_person";
     public const string SaidTwice = "said_twice";
     public const string TakenBack = "taken_back";
@@ -17,18 +18,17 @@ internal static class VitalProblems
     public const string TalksToProgram = "talks_to_program";
 }
 
-/// <param name="Values">One number, two for a blood pressure; empty for AVPU.</param>
+/// <param name="Numbers">One number, two for a blood pressure; empty for AVPU.</param>
 /// <param name="Unit">What stands behind the number, if anything.</param>
 /// <param name="Shown">The words for the nurse: from the sign to the number, with a correction in between.</param>
-internal sealed record Reading(string Sign, IReadOnlyList<decimal> Values, string? Unit, int Start, int End, Range Shown, string? Problem, string? Avpu = null);
-
-/// <summary>A number that no sign the code knows owns, with the words in front of it.</summary>
-internal sealed record FreeNumber(Spoken Number, Range Shown);
+internal sealed record Reading(string Sign, IReadOnlyList<Spoken> Numbers, string? Unit, int Start, int End, Range Shown, string? Problem, string? Avpu = null)
+{
+    public IReadOnlyList<decimal> Values { get; } = [.. Numbers.Select(n => n.Value!.Value)];
+}
 
 /// <param name="Signs">The reading of each sign that the words name, or the reason why it is not clear.</param>
-/// <param name="Free">Numbers beside words the code does not know ("satting 97"). Only for these can the model's own reading count.</param>
 /// <param name="Problem">Set when nothing of the text may be used.</param>
-internal sealed record VitalsRead(IReadOnlyDictionary<string, Reading> Signs, IReadOnlyList<FreeNumber> Free, string? Problem);
+internal sealed record VitalsRead(IReadOnlyDictionary<string, Reading> Signs, string? Problem);
 
 /// <summary>
 /// Reads a transcript in plain code (ADR 0048). The text is cut into blocks: a sign and everything up to the next sign. A
@@ -66,11 +66,10 @@ internal static class VitalsReader
         var heads = Enumerable.Range(0, items.Count).Where(i => items[i].Kind is Kind.Sign or Kind.Avpu).ToList();
         if (NumbersFirst(items, heads) is { } pairs)
         {
-            return new VitalsRead(ByName(pairs), [], problem);
+            return new VitalsRead(ByName(pairs), problem);
         }
 
         var readings = new List<Reading>();
-        var free = heads.Count > 0 ? Free(items, 0, heads[0]) : Free(items, 0, items.Count);
         var clean = 0; // everything before this item belongs to a reading that is sure
         for (var h = 0; h < heads.Count; h++)
         {
@@ -80,7 +79,6 @@ internal static class VitalsReader
             {
                 var sure = before is null && ClauseIsHarmless(items, at + 1, end) && !items.Skip(at + 1).Take(end - at - 1).Any(i => i.Kind is Kind.Doubt or Kind.Cue or Kind.Now);
                 readings.Add(new Reading("avpu", [], null, items[at].First.Start, items[at].Last.End, items[at].First.Start..items[at].Last.End, sure ? null : VitalProblems.NotSure, items[at].Name));
-                free.AddRange(Free(items, at + 1, end));
                 clean = at + 1;
                 continue;
             }
@@ -98,17 +96,19 @@ internal static class VitalsReader
             }
             else
             {
-                // "pain 2 hr": a sign without a number, right behind the number of the sign before. Which of the two owns it?
+                // "sugar, 98 pulse, 97 saturation": a sign without a number, right behind the number of the sign before. Which of the
+                // two owns it? The same question then stands for every number before it.
                 if (clean > 0 && clean <= at && items.Skip(clean).Take(at - clean).All(i => i.Kind == Kind.Filler) && readings.Count > 0 && readings[^1].Values.Count > 0)
                 {
-                    readings[^1] = readings[^1] with { Problem = readings[^1].Problem ?? VitalProblems.NotSure };
+                    readings = [.. readings.Select(r => r with { Problem = r.Problem ?? VitalProblems.NotSure })];
                 }
 
-                clean = at + 1;
+                // "metformin for BP and sugar 500": the doubt in front of this sign goes on to the next one.
+                clean = before is null || items.Skip(at).Take(end - at).Any(EndsClause) ? at + 1 : clean;
             }
         }
 
-        return new VitalsRead(ByName(readings), free, problem);
+        return new VitalsRead(ByName(readings), problem);
     }
 
     private static Dictionary<string, Reading> ByName(IEnumerable<Reading> readings) => readings.GroupBy(r => r.Sign).ToDictionary(
@@ -127,7 +127,7 @@ internal static class VitalsReader
 
         var value = groups[^1];
         var cue = Enumerable.Range(at + 1, end - at - 1).LastOrDefault(i => items[i].Kind is Kind.Cue || (items[i].Kind == Kind.Now && i < value.From), -1);
-        Reading Is(string? problem) => new(sign, [.. value.Numbers.Select(n => n.Value!.Value)], value.Unit, value.Numbers[0].Start, value.Numbers[^1].End, items[at].First.Start..value.Numbers[^1].End, problem);
+        Reading Is(string? problem) => new(sign, value.Numbers, value.Unit, value.Numbers[0].Start, value.Numbers[^1].End, items[at].First.Start..value.Numbers[^1].End, problem);
 
         if (cue > value.From)
         {
@@ -141,10 +141,20 @@ internal static class VitalsReader
         var from = Math.Max(at, cue) + 1;
         var between = items.Skip(from).Take(value.From - from).ToList();
         var after = items.Skip(value.To).Take(end - value.To);
-        var sure = (cue > 0 || groups.Count == 1) && between.All(i => i.Kind is Kind.Filler or Kind.Stop) && between.Count(i => i.Kind == Kind.Stop) <= 1
-            && ClauseIsHarmless(items, value.To, end) && !after.Any(i => i.Kind == Kind.Doubt);
+        var clear = cue < 0 ? groups.Count == 1 : OnlyCorrected(items, at + 1, cue, groups);
+        var sure = clear && !between.Exists(i => i is { Kind: Kind.Filler, First.Text: "on", Last.Text: "oxygen" or "o2" }) && between.All(i => i.Kind is Kind.Filler or Kind.Stop) && between.Count(i => i.Kind == Kind.Stop) <= 1
+            && ClauseIsHarmless(items, value.To, end) && !after.Any(i => i.Kind == Kind.Doubt || VitalWords.Medicine.Contains(i.First.Text));
         return (Is(sure ? Fits(sign, value) : cue > 0 ? VitalProblems.TakenBack : value.Numbers.Count > 1 && sign != VitalWords.BloodPressure ? VitalProblems.Unreadable : VitalProblems.NotSure), value.To, false);
     }
+
+    /// <summary>
+    /// What a correction replaces must be this sign's own number: "pulse 98, gave Pan 40, sorry, 80" corrects the dose. And "no"
+    /// without a number before it is no correction ("pain no 5").
+    /// </summary>
+    private static bool OnlyCorrected(List<Item> items, int from, int cue, List<Group> groups) =>
+        (items[cue].Kind == Kind.Now || groups.Exists(g => g.To <= cue))
+        && Enumerable.Range(from, cue - from).Where(i => !groups.Exists(g => g.From <= i && i < g.To))
+            .All(i => items[i].Kind is not (Kind.Word or Kind.Other or Kind.Unit));
 
     /// <summary>"Yesterday pulse was 120 and BP 180/110": a word of the past covers every sign behind it, until the nurse says "now".</summary>
     private static bool Past(List<Item> items, int at) =>
@@ -156,12 +166,12 @@ internal static class VitalsReader
         var clause = true;
         for (var i = sign - 1; i >= clean; i--)
         {
-            if (items[i].Kind is Kind.Sign or Kind.Avpu or Kind.Now)
+            if (items[i].Kind == Kind.Now)
             {
                 return true;
             }
 
-            clause &= items[i].Kind != Kind.Stop;
+            clause &= !EndsClause(items[i]);
             // "no pulse 98" is not a correction; "sorry pulse 89" is one.
             if (items[i].Kind == Kind.Doubt || (items[i] is { Kind: Kind.Cue, First.Text: "no" } && i == sign - 1)
                 || (clause && items[i].Kind is Kind.Word or Kind.Number or Kind.Unit or Kind.Other && !Harmless(items, i)))
@@ -173,11 +183,14 @@ internal static class VitalsReader
         return true;
     }
 
+    /// <summary>"And" joins: "sugar 500 and metformin given" is one clause.</summary>
+    private static bool EndsClause(Item item) => item is { Kind: Kind.Stop, First.Text: not ("and" or "പിന്നെ") };
+
     private static bool ClauseIsHarmless(List<Item> items, int from, int end)
     {
-        for (var i = from; i < end && items[i].Kind != Kind.Stop; i++)
+        for (var i = from; i < end && !EndsClause(items[i]); i++)
         {
-            if (items[i].Kind is not (Kind.Filler or Kind.Cue or Kind.Now) && !Harmless(items, i))
+            if (items[i].Kind is not (Kind.Filler or Kind.Cue or Kind.Now or Kind.Stop) && !Harmless(items, i))
             {
                 return false;
             }
@@ -296,24 +309,11 @@ internal static class VitalsReader
                 return null;
             }
 
-            readings.Add(new Reading(items[at].Name, [.. group.Numbers.Select(n => n.Value!.Value)], group.Unit, group.Numbers[0].Start, group.Numbers[^1].End, group.Numbers[0].Start..items[at].Last.End, Fits(items[at].Name, group)));
+            readings.Add(new Reading(items[at].Name, group.Numbers, group.Unit, group.Numbers[0].Start, group.Numbers[^1].End, group.Numbers[0].Start..items[at].Last.End, Fits(items[at].Name, group)));
             i = at + 1;
         }
 
         return readings.Count > 0 && items.Skip(i).All(x => x.Kind is Kind.Stop or Kind.Filler) ? readings : null;
-    }
-
-    /// <summary>A number that no known sign owns, with an unknown word in front of it, if the stretch holds one number and no doubt.</summary>
-    private static List<FreeNumber> Free(List<Item> items, int from, int end)
-    {
-        var groups = Groups(items, from, end, "");
-        if (groups.Count != 1 || groups[0].Numbers.Count != 1 || Past(items, Math.Min(end, items.Count - 1)) || items.Skip(from).Take(end - from).Any(i => i.Kind is Kind.Doubt or Kind.Cue or Kind.Now))
-        {
-            return [];
-        }
-
-        var word = Enumerable.Range(from, groups[0].From - from).Reverse().TakeWhile(i => items[i].Kind != Kind.Stop).FirstOrDefault(i => items[i].Kind != Kind.Filler, -1);
-        return word >= 0 && items[word].Kind == Kind.Word && ClauseIsHarmless(items, groups[0].To, end) ? [new FreeNumber(groups[0].Numbers[0], items[word].First.Start..groups[0].Numbers[0].End)] : [];
     }
 
     private static List<Item> Items(List<Spoken> spoken)

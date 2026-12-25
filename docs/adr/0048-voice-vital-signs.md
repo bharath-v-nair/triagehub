@@ -22,7 +22,9 @@ A triage nurse measures with both hands and types afterwards. Saying "pulse nine
 4. **Code checks every value** (`VitalsCheck`), and refuses it in doubt:
    - the words stand in the transcript;
    - the digits are the digits of those words. Code reads digits, English number words the way staff say them ("one twenty", "nine eight") and Malayalam number words;
-   - a reader in code finds by itself which number stands beside which sign. When it reads a sign, the model must agree with it. A sign that code does not know by name can pass, marked for the nurse, only if no other sign has claimed that number;
+   - a reader in code finds by itself which number stands beside which sign. The model must agree with it. A number without a sign that code knows by name is refused, so a dose ("gave Dolo 650", "Pan 40") does not become a vital sign;
+   - a dose near a sign is refused by the clause rule below. "And" does not end a clause, and a correction counts only for the sign's own number ("pulse 98, gave Pan 40, sorry, 80" gives nothing). A short list of medicine words also works over a comma ("sugar 500, metformin"). It is a second net and not complete. "PR" and "glucose" are no sign names, because they also name a route and a drip;
+   - a number that sounds like another one (15 and 50, 118 and 180) is marked, with the other number, when both are possible for that sign. The pairs are an assumption about speech recognition, not a measurement. The marks do not cover other mishearings;
    - "pulse 98, no, 89": the last one counts. The same sign said twice without such a word is refused, and so is a correction without a clear new number;
    - **only known, harmless words may stand beside a value** ("is", "patient", "on room air"). Any other word in the same clause refuses it, so "pulse nearly 98", "BP left arm 150/90" and "sugar patient on metformin 500" give nothing. Doubt that comes after a comma ("pulse 120, that was yesterday") and a second number refuse it too;
    - a word of the past ("yesterday", "was") covers every sign behind it, until the nurse says "now";
@@ -43,14 +45,14 @@ The first version listed the dangerous words ("was", "around", "or"). A review g
 | Azure AI Speech (ADR 0029) | It needs a cloud account, and this project spends nothing on Azure. It fits behind the same interface later. |
 | A speech model on our own server | No audio leaves the hospital, which is the best end state. It needs a test with real Malayalam speech first, and a stronger server than the free demo has. |
 | Send the audio to a model that hears | One step hides two mistakes: nobody can see whether it misheard or misread. |
-| The reader in code alone, no model | It is strict and knows a fixed list of words. The model also finds signs that are said in another way. The evaluation measures both. |
+| The reader in code alone, no model | It is strict and knows a fixed list of words. Since the change of 25 December (below) the model can only take a value away, never add one. The evaluation measures whether this second reader is worth its cost. |
 | The model alone | A value in a valid shape can be made up. |
 | Fill the form at once and let the nurse correct it | People trust a filled field. One look at a full form misses one wrong number. |
 
 ## Consequences
 - The check proves that the value was in the **text**. It cannot know that speech recognition heard "ninety" for "nineteen". Only the nurse, who knows what the monitor shows, can see that. This is why each value is confirmed beside its words.
 - It refuses some correct values. The cost is a few seconds of typing.
-- A sign that code does not know by name is the weakest path: if the model calls "gave Dolo 650" a blood sugar, the value passes with a mark. The evaluation decides whether this path stays.
+- **Changed on 25 December 2026, before the evaluation:** the first version let a number pass with a mark when code did not know its sign ("satting 97"). The same path let "gave Dolo 650" pass as a blood sugar. A mark is not enough for that, and a list of medicines is never complete. So the path is closed. The cost: a new way to say a sign gives nothing until it is in the word list.
 - The word lists need care: a new way to say a sign is a change in code with a test.
 - A run of vital signs that looks like a phone number is masked (ADR 0029), so those values stay empty.
 - The ranges here are for plausibility of speech only. They are no clinical limits, and the nurse can type a value outside them.

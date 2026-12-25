@@ -34,6 +34,7 @@ public sealed class VoiceReadTests(SessionEnvironment env) : IClassFixture<Sessi
         Assert.Equal("read", reply.GetProperty("outcome").GetString());
         Assert.Equal("heartRate=89 respiratoryRate=22 painScore=6", Show(reply));
         Assert.Equal("Pulse 98, no, 89", reply.GetProperty("values")[0].GetProperty("heard").GetString());
+        Assert.Equal(JsonValueKind.Null, reply.GetProperty("values")[0].GetProperty("soundsLike").ValueKind);
         var review = await nurse.SendAsync(HttpMethod.Post, $"/api/v1/ai/calls/{reply.GetProperty("callId").GetGuid()}/reviews",
             new { fields = new[] { new { field = "heartRate", decision = "accepted" } } });
         Assert.Equal(HttpStatusCode.Created, review.StatusCode);
