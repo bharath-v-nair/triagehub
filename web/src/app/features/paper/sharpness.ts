@@ -3,9 +3,17 @@
  *
  * The picture is cut into squares. In each square with something written or printed in it, the steepest step between two
  * neighbours is divided by the contrast of the square, so a dark photo is not taken for a blurred one. The result is the middle
- * one of all squares: a photo that is blurred in one corner only still passes.
+ * one of all squares: a photo that is blurred in one corner only still passes. It is measured across and down, and the lower one
+ * counts: a phone that shook up and down leaves the upright strokes sharp.
  */
 export function sharpness(grey: ArrayLike<number>, width: number, height: number): number {
+  const turned = new Float32Array(width * height);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) turned[x * height + y] = grey[y * width + x];
+  return Math.min(across(grey, width, height), across(turned, height, width));
+}
+
+function across(grey: ArrayLike<number>, width: number, height: number): number {
   const smooth = averaged(grey, width, height);
   const sorted = Float32Array.from(smooth).sort();
   const range = sorted[Math.floor(sorted.length * 0.98)] - sorted[Math.floor(sorted.length * 0.02)];
