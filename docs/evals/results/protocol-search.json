@@ -4,8 +4,8 @@
   "sections": 75,
   "questions": 49,
   "foundInFirst": {
-    "1": 33,
-    "3": 45,
+    "1": 40,
+    "3": 44,
     "5": 47,
     "10": 48
   },
@@ -13,27 +13,20 @@
     {
       "id": "a01",
       "question": "How often do I re-triage a Yellow patient?",
-      "rank": 3,
-      "above": [
-        "sop01:what-a-re-triage-includes",
-        "sop01:who-does-it"
-      ]
+      "rank": 1,
+      "above": null
     },
     {
       "id": "a02",
       "question": "How often are vital signs recorded for a Red zone patient?",
-      "rank": 2,
-      "above": [
-        "sop05:red-is-locked-for-nurses"
-      ]
+      "rank": 1,
+      "above": null
     },
     {
       "id": "a03",
       "question": "How long can a Green patient wait before the next re-triage?",
-      "rank": 2,
-      "above": [
-        "sop01:what-a-re-triage-includes"
-      ]
+      "rank": 1,
+      "above": null
     },
     {
       "id": "a04",
@@ -46,8 +39,8 @@
       "question": "Who is supposed to re-triage the waiting patients?",
       "rank": 3,
       "above": [
-        "sop01:what-a-re-triage-includes",
-        "sop01:purpose"
+        "go998:1-full-order-text-page-by-page/pdf-page-2:1",
+        "sop01:intervals-by-zone"
       ]
     },
     {
@@ -99,10 +92,8 @@
     {
       "id": "a13",
       "question": "Two tablets saved a triage for the same arrival while offline. Which zone counts?",
-      "rank": 2,
-      "above": [
-        "guide:offline"
-      ]
+      "rank": 1,
+      "above": null
     },
     {
       "id": "a14",
@@ -119,18 +110,14 @@
     {
       "id": "a16",
       "question": "How do I register a patient who cannot give a name?",
-      "rank": 2,
-      "above": [
-        "sop03:when-the-name-becomes-known"
-      ]
+      "rank": 1,
+      "above": null
     },
     {
       "id": "a17",
       "question": "A relative has arrived with the unknown patient's name. Do I register again?",
-      "rank": 2,
-      "above": [
-        "sop03:unknown-patient"
-      ]
+      "rank": 1,
+      "above": null
     },
     {
       "id": "a18",
@@ -243,11 +230,11 @@
       "question": "Which respiratory rate puts a patient in the Red zone on the G.O. 998 form?",
       "rank": null,
       "above": [
+        "go998:5-digital-version-decisions-and:1",
         "sop05:the-suggested-zone",
-        "sop05:raising-a-zone",
+        "sop01:what-a-re-triage-includes",
         "sop04:daily-forms-and-the-monthly-report",
-        "sop05:lowering-a-zone",
-        "go998:2-triage-format-reproduced-in-original/emergency-department-triage-form-for"
+        "sop01:intervals-by-zone"
       ]
     },
     {
@@ -271,19 +258,21 @@
     {
       "id": "a39",
       "question": "Which trauma injuries are Green?",
-      "rank": 3,
+      "rank": 4,
       "above": [
+        "go998:2-triage-format-reproduced-in-original/red/c-trauma-injuries-identified",
         "go998:2-triage-format-reproduced-in-original/yellow/c-trauma-injuries-identified",
-        "go998:2-triage-format-reproduced-in-original/red/c-trauma-injuries-identified"
+        "go998:5-digital-version-decisions-and:1"
       ]
     },
     {
       "id": "a40",
       "question": "What does SBC stand for on the triage form?",
-      "rank": 4,
+      "rank": 5,
       "above": [
+        "go998:5-digital-version-decisions-and:3",
         "go998:2-triage-format-reproduced-in-original/emergency-department-triage-form-for",
-        "sop01:what-a-re-triage-includes",
+        "sop02:principle",
         "sop02:after-the-outage-entering-paper-forms"
       ]
     },
@@ -296,8 +285,9 @@
     {
       "id": "a42",
       "question": "What oxygen saturation is on the Red physiological list?",
-      "rank": 2,
+      "rank": 3,
       "above": [
+        "go998:5-digital-version-decisions-and:1",
         "sop05:red-is-locked-for-nurses"
       ]
     },
@@ -316,11 +306,8 @@
     {
       "id": "a45",
       "question": "Why is there no Black zone checklist on the form?",
-      "rank": 3,
-      "above": [
-        "sop05:raising-a-zone",
-        "sop05:the-suggested-zone"
-      ]
+      "rank": 1,
+      "above": null
     },
     {
       "id": "a46",
@@ -328,13 +315,13 @@
       "rank": 9,
       "above": [
         "sop03:brought-dead",
-        "sop03:when-the-name-becomes-known",
-        "rahat:finding-a-designated-hospital",
         "rahat:cover-and-time-limits",
         "rahat:the-scheme",
-        "rahat:complaints",
+        "sop03:unknown-patient",
+        "sop03:when-the-name-becomes-known",
+        "rahat:finding-a-designated-hospital",
         "rahat:what-the-hospital-does-at-admission",
-        "sop03:unknown-patient"
+        "samaritan:no-liability"
       ]
     },
     {
