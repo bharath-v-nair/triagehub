@@ -60,7 +60,7 @@ public sealed class SetupTests(SessionEnvironment env) : IClassFixture<SessionEn
     [InlineData("ab", "Nurse", true, "invalid_staff")]
     [InlineData("two words", "Nurse", true, "invalid_staff")]
     [InlineData("good.name", "Nurse", false, "invalid_roles")] // a hospital role without a hospital
-    [InlineData("good.name", "Admin", true, "invalid_roles")] // a central role at one hospital
+    [InlineData("good.name", "PI", true, "invalid_roles")] // a central role at one hospital
     [InlineData("good.name", "Root", false, "invalid_roles")]
     public async Task A_person_that_makes_no_sense_is_refused(string userName, string role, bool atSite, string code) =>
         Assert.Equal(code, await CodeAsync(await PostStaffAsync(await env.CentralAsync("Admin"), userName, [role], atSite ? Site1 : null), HttpStatusCode.BadRequest));
@@ -164,26 +164,18 @@ public sealed class SetupTests(SessionEnvironment env) : IClassFixture<SessionEn
     }
 
     [Fact]
-    public async Task Only_the_central_admin_sets_up_people_and_hospitals()
+    public async Task Only_the_central_admin_sets_up_hospitals_and_the_study_team()
     {
-        var staff = await env.NewStaffAsync("Admin", Site1);
-        var (siteAdmin, _) = await env.DeviceBrowserAsync(Site1, "laptop");
-        Assert.Equal(HttpStatusCode.Created, (await siteAdmin.SignInAsync(SessionEnvironment.UserName(staff))).StatusCode);
+        var (siteAdmin, self) = await SiteAdminAsync(Site1);
         var pi = await env.CentralAsync("PI");
+        Assert.Equal(HttpStatusCode.Forbidden, (await pi.GetAsync("/api/v1/admin/setup")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await pi.GetAsync("/api/v1/admin/sites")).StatusCode);
         foreach (var browser in new[] { siteAdmin, pi })
         {
-            Assert.Equal(HttpStatusCode.Forbidden, (await browser.GetAsync("/api/v1/admin/setup")).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await browser.GetAsync("/api/v1/admin/sites")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await PostStaffAsync(browser, "good.name", ["Admin"], null)).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await browser.PostAsync($"/api/v1/admin/staff/{staff}/totp")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await browser.PostAsync($"/api/v1/admin/staff/{self}/totp")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await browser.SendAsync(HttpMethod.Put, $"/api/v1/admin/sites/{Site1}", new { name = "Mine" })).StatusCode);
         }
-
-        // An admin of one hospital makes device codes for that hospital only.
-        Assert.Equal(HttpStatusCode.Created, (await siteAdmin.PostAsync("/api/v1/admin/enrolment-codes", new { siteId = Site1, kind = "desk" })).StatusCode);
-        Assert.Equal("other_site", await CodeAsync(
-            await siteAdmin.PostAsync("/api/v1/admin/enrolment-codes", new { siteId = Site(2), kind = "desk" }), HttpStatusCode.Forbidden));
-        Assert.Equal("other_site", await CodeAsync(
-            await siteAdmin.PostAsync("/api/v1/admin/display-pairings", new { code = "123456", siteId = Site(2), kind = "display" }), HttpStatusCode.Forbidden));
     }
 
     [Fact]
@@ -199,6 +191,14 @@ public sealed class SetupTests(SessionEnvironment env) : IClassFixture<SessionEn
     }
 
     private static Guid Site(int n) => Guid.Parse($"01930000-0000-7000-8000-{n:D12}");
+
+    private async Task<(Browser Browser, Guid Id)> SiteAdminAsync(Guid site)
+    {
+        var staff = await env.NewStaffAsync("Admin", site);
+        var (browser, _) = await env.DeviceBrowserAsync(site, "laptop");
+        Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync(SessionEnvironment.UserName(staff))).StatusCode);
+        return (browser, staff);
+    }
 
     private static Task<HttpResponseMessage> PostStaffAsync(Browser admin, string userName, string[] roles, Guid? siteId) =>
         admin.PostAsync("/api/v1/admin/staff", new { userName, displayName = "Test person", roles, siteId });

@@ -520,7 +520,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every staff member and device, for the setup screen (S18, ADR 0036); central admin only */
+        /** Every staff member and device, for the setup screen (S18, ADR 0036); a hospital admin gets the own hospital only (ADR 0049) */
         get: {
             parameters: {
                 query?: never;
@@ -559,7 +559,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add a person; the answer carries the password, which is shown once */
+        /** Add a person; the answer carries the password, which is shown once. A hospital admin adds hospital roles of the own hospital only (codes: other_site, central_only) */
         post: {
             parameters: {
                 query?: never;
@@ -601,7 +601,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Replace the roles of a person; their open shifts end */
+        /** Replace the roles of a person; their open shifts end. For a hospital admin a person of another hospital is not found */
         put: {
             parameters: {
                 query?: never;
@@ -732,7 +732,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The hospitals with their name and district; central admin only */
+        /** The hospitals with their name and district; a hospital admin gets the own one */
         get: {
             parameters: {
                 query?: never;
@@ -770,7 +770,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change the name and district of a hospital; the code and the trial plan stay */
+        /** Change the name and district of a hospital; the code and the trial plan stay; central admin only */
         put: {
             parameters: {
                 query?: never;
@@ -6721,6 +6721,8 @@ export interface components {
             /** Format: date-time */
             lastShiftAt: string | null;
             self: boolean;
+            /** @description False for yourself, and for a hospital admin also for other admins and for people who also work elsewhere (ADR 0049) */
+            canChange: boolean;
         };
         SetupDevice: {
             /** Format: uuid */

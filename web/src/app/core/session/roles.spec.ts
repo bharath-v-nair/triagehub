@@ -124,6 +124,11 @@ describe('role label in the header', () => {
     expect(roleLabel(staff(roles))).toBe(label);
   });
 
+  it('an admin is of one hospital or of the whole system', () => {
+    expect(roleLabel({ ...staff(['Admin']), central: true })).toBe('System admin');
+    expect(roleLabel(staff(['Admin']))).toBe('Hospital admin');
+  });
+
   it('shows an unknown role as it is, and nothing without a session', () => {
     expect(roleLabel(staff(['Janitor']))).toBe('Janitor');
     expect(roleLabel(null)).toBe('');
@@ -165,15 +170,13 @@ describe('"Triaged by" (ADR 0022)', () => {
 });
 
 describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
-  const rail = (roles: string[], central = false) =>
-    RAIL.filter((r) => hasAnyRole({ ...staff(roles), central }, ROUTE_ROLES[r.path])).map(
-      (r) => r.label,
-    );
+  const rail = (roles: string[]) =>
+    RAIL.filter((r) => hasAnyRole(staff(roles), ROUTE_ROLES[r.path])).map((r) => r.label);
   it.each([
     [['DEO'], ['Register', 'Sync', 'Training', 'Data queries', 'Paper forms']],
     [['Nurse'], ['Triage', 'Board', 'Handover', 'Sync', 'Training']],
     [['Doctor'], ['Triage', 'Board', 'Handover', 'Sync', 'Training', 'Timeline', 'Pilot data']],
-    [['Admin'], ['Live ops', 'Overview', 'Timeline', 'Setup', 'Pilot data']],
+    [['Admin'], ['Live ops', 'Timeline', 'Setup', 'Pilot data']],
     [['HospitalManager'], ['Hospital', 'Live ops', 'Reports', 'Data queries', 'Paper forms']],
     [['Coordinator'], ['Overview', 'Trial control', 'Site readiness', 'Reports']],
     [['FieldCoordinator'], ['Overview', 'Trial control', 'Site readiness']],
@@ -195,12 +198,14 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
       ],
     ],
     [[], []],
-  ])('%j sees %j', (roles, labels) =>
-    // Every admin here is the central one; the admin of one site has no Setup (ADR 0036).
-    expect(rail(roles, roles.includes('Admin'))).toEqual(labels),
-  );
-  it('the admin of one site has no Setup', () =>
-    expect(rail(['Admin'])).toEqual(['Live ops', 'Overview', 'Timeline', 'Pilot data']));
+  ])('%j sees %j', (roles, labels) => expect(rail(roles)).toEqual(labels));
+
+  it('the overview of all hospitals is for the central admin, not for the admin of one', () => {
+    const central = { ...staff(['Admin']), central: true };
+    expect(hasAnyRole(central, ROUTE_ROLES.overview)).toBe(true);
+    expect(rerouteFor('/overview', central)).toBeNull();
+    expect(rerouteFor('/overview', staff(['Admin']))).toBe('/ops');
+  });
 });
 
 describe('device line', () => {

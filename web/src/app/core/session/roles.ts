@@ -37,6 +37,7 @@ const ROLE_LABELS: Record<string, string> = {
 /** The first role as the header shows it (mockup shell: "Asha R · Triage nurse"). */
 export function roleLabel(session: Session | null | undefined): string {
   const role = session?.roles?.[0];
+  if (role === 'Admin' && !session?.central) return 'Hospital admin';
   return role ? (ROLE_LABELS[role] ?? role) : '';
 }
 
@@ -101,7 +102,7 @@ export const ROUTE_ROLES = {
     'Biostatistician',
     'Analyst',
     'FieldCoordinator',
-    'Admin',
+    'CentralAdmin',
   ],
   // Trial control (ADR 0034): the coordinator and the PI change it, the others read it.
   trial: ['PI', 'Coordinator', 'FieldCoordinator', 'Biostatistician'],
@@ -115,8 +116,8 @@ export const ROUTE_ROLES = {
   timeline: ['Doctor', 'Admin', 'ClinicalArchitect'],
   // The audit search beside it (ADR 0046): who did what, over days.
   auditLog: ['Admin', 'ClinicalArchitect'],
-  // Users, devices and sites (ADR 0036): the API asks for the central admin.
-  setup: ['CentralAdmin'],
+  // Users and devices (ADR 0036): all hospitals for the central admin, the own one for a hospital admin (ADR 0049).
+  setup: ['Admin'],
   // The data assistant (ADR 0032): de-identified pilot data, one site.
   data: ['Doctor', 'Admin'],
   // Research data (ADR 0033): the analyst's checks and questions, and the site office's answers.
@@ -142,10 +143,10 @@ export function homeFor(session: Session | null): string {
 
 export function hasAnyRole(session: Session | null, roles: readonly string[]): boolean {
   if (!session?.staffId) return false;
-  // The role Admin also exists for one site; "CentralAdmin" is the one with no site.
-  const own = session.roles ?? [];
-  return [...own, ...(session.central && own.includes('Admin') ? ['CentralAdmin'] : [])].some((r) =>
-    roles.includes(r),
+  // 'CentralAdmin' is no role of its own: it is an admin of all hospitals, for screens that show them all.
+  return (session.roles ?? []).some(
+    (r) =>
+      roles.includes(r) || (r === 'Admin' && !!session.central && roles.includes('CentralAdmin')),
   );
 }
 
@@ -190,7 +191,7 @@ export function rerouteAfterRefresh(
   return path === '/' || path === '/signin' ? homeFor(fresh) : rerouteFor(url, fresh);
 }
 
-/** The screens a role may open, in rail order: only its own (ADR 0019 §6). Admin also sees the overview; ADR 0032 adds the pilot data. */
+/** The screens a role may open, in rail order: only its own (ADR 0019 §6). The central admin also sees the overview; ADR 0032 adds the pilot data. */
 export const RAIL: readonly {
   path: keyof typeof ROUTE_ROLES;
   label: string;

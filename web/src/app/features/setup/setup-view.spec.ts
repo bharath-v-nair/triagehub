@@ -1,4 +1,13 @@
-import { type Device, type Person, deviceOrder, goodUserName, trouble } from './setup-view';
+import {
+  type Device,
+  type Person,
+  type Role,
+  deviceOrder,
+  goodUserName,
+  roleName,
+  toggled,
+  trouble,
+} from './setup-view';
 
 const person = (o: Partial<Person>): Person => ({
   id: 'a',
@@ -11,10 +20,26 @@ const person = (o: Partial<Person>): Person => ({
   siteId: 's',
   lastShiftAt: null,
   self: false,
+  canChange: true,
   ...o,
 });
 
 describe('setup view', () => {
+  it('the role Admin is another job at one hospital', () => {
+    expect(roleName('Admin', 's')).toBe('Hospital admin');
+    expect(roleName('Admin', null)).toBe('System admin');
+  });
+
+  it.each([
+    [['Nurse'], 'Doctor', 's', ['Nurse', 'Doctor']],
+    [['Nurse', 'Doctor'], 'Nurse', 's', ['Doctor']],
+    [['Nurse', 'Doctor'], 'Admin', 's', ['Admin']],
+    [['Admin'], 'Nurse', 's', ['Nurse']],
+    [['PI'], 'Admin', null, ['PI', 'Admin']],
+  ] as [Role[], Role, string | null, Role[]][])('%j and a tap on %s at %s is %j', (a, r, s, b) =>
+    expect(toggled(a, r, s)).toEqual(b),
+  );
+
   it.each([
     [{}, null],
     [{ isActive: false, hasPassword: false }, 'Blocked'],

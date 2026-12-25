@@ -157,7 +157,7 @@ export const routes: Routes = [
   },
   {
     path: 'setup',
-    title: 'People, devices, hospitals',
+    title: 'People and devices',
     canMatch: [roleGuard(ROUTE_ROLES.setup)],
     loadComponent: () => import('./features/setup/setup-screen').then((m) => m.SetupScreen),
   },

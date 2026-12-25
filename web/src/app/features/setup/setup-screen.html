@@ -1,7 +1,10 @@
 <div class="page">
   <div class="bar">
+    @if (!central() && sites()[0]; as own) {
+      <h2 class="own">{{ own.code }} · {{ own.name }}</h2>
+    }
     <div class="tabs" role="group" aria-label="What to set up">
-      @for (t of tabs; track t.id) {
+      @for (t of tabs(); track t.id) {
         <button type="button" class="tab" [attr.aria-pressed]="tab() === t.id" (click)="show(t.id)">
           {{ t.label }}
         </button>
@@ -18,18 +21,20 @@
           (input)="query.set(value($event))"
         />
       </label>
-      <label>
-        <span class="sr-only">Hospital</span>
-        <select class="input" (change)="place.set(value($event))">
-          <option value="" [selected]="!place()">Everywhere</option>
-          @if (tab() === 'people') {
-            <option value="central" [selected]="place() === 'central'">Study team</option>
-          }
-          @for (s of sites(); track s.id) {
-            <option [value]="s.id" [selected]="s.id === place()">{{ s.code }}</option>
-          }
-        </select>
-      </label>
+      @if (central()) {
+        <label>
+          <span class="sr-only">Hospital</span>
+          <select class="input" (change)="place.set(value($event))">
+            <option value="" [selected]="!place()">Everywhere</option>
+            @if (tab() === 'people') {
+              <option value="central" [selected]="place() === 'central'">Study team</option>
+            }
+            @for (s of sites(); track s.id) {
+              <option [value]="s.id" [selected]="s.id === place()">{{ s.code }}</option>
+            }
+          </select>
+        </label>
+      }
       <button type="button" class="btn btn-primary add" data-open="new" (click)="add()">
         {{ tab() === 'people' ? 'Add a person' : 'Add a device' }}
       </button>
@@ -130,7 +135,9 @@
               <thead>
                 <tr>
                   <th scope="col">Name</th>
-                  <th scope="col">Hospital</th>
+                  @if (central()) {
+                    <th scope="col">Hospital</th>
+                  }
                   <th scope="col">Role</th>
                   <th scope="col">Last shift</th>
                   <th scope="col">Can sign in</th>
@@ -143,10 +150,12 @@
                     <th scope="row">
                       {{ p.displayName }}<span class="sub">{{ p.userName }}</span>
                     </th>
-                    <td>{{ siteCode(p.siteId) }}</td>
+                    @if (central()) {
+                      <td>{{ siteCode(p.siteId) }}</td>
+                    }
                     <td>
                       @for (r of p.roles; track r) {
-                        <span class="role">{{ roleName(r) }}</span>
+                        <span class="role">{{ roleName(r, p.siteId) }}</span>
                       } @empty {
                         –
                       }
@@ -164,6 +173,8 @@
                     <td>
                       @if (p.self) {
                         <span class="hint">You</span>
+                      } @else if (!p.canChange) {
+                        <span class="hint">Central admin only</span>
                       } @else {
                         <button
                           type="button"
@@ -246,7 +257,9 @@
               <thead>
                 <tr>
                   <th scope="col">Device</th>
-                  <th scope="col">Hospital</th>
+                  @if (central()) {
+                    <th scope="col">Hospital</th>
+                  }
                   <th scope="col">Kind</th>
                   <th scope="col">Last seen</th>
                   <th scope="col">State</th>
@@ -257,7 +270,9 @@
                 @for (v of devices(); track v.id) {
                   <tr [attr.data-row]="v.label" [class.off]="v.revokedAt">
                     <th scope="row">{{ v.label }}</th>
-                    <td>{{ siteCode(v.siteId) }}</td>
+                    @if (central()) {
+                      <td>{{ siteCode(v.siteId) }}</td>
+                    }
                     <td>{{ kindName[v.kind] }}</td>
                     <td class="num">
                       {{
@@ -389,31 +404,38 @@
 </div>
 
 <ng-template #access>
-  <label class="field">
-    <span>Hospital</span>
-    <select class="input" (change)="setWhere(value($event))">
-      <option value="" [selected]="!where()">Choose…</option>
-      @if (tab() === 'people') {
-        <option value="central" [selected]="where() === 'central'">
-          All hospitals (study team)
-        </option>
-      }
-      @for (s of sites(); track s.id) {
-        <option [value]="s.id" [selected]="s.id === where()">{{ s.code }} · {{ s.name }}</option>
-      }
-    </select>
-  </label>
+  @if (central()) {
+    <label class="field">
+      <span>Hospital</span>
+      <select class="input" (change)="setWhere(value($event))">
+        <option value="" [selected]="!where()">Choose…</option>
+        @if (tab() === 'people') {
+          <option value="central" [selected]="where() === 'central'">
+            All hospitals (study team)
+          </option>
+        }
+        @for (s of sites(); track s.id) {
+          <option [value]="s.id" [selected]="s.id === where()">{{ s.code }} · {{ s.name }}</option>
+        }
+      </select>
+    </label>
+  }
   @if (tab() === 'people' && where()) {
     <fieldset class="wide">
       <legend>Role</legend>
       <div class="picks">
-        @for (r of where() === 'central' ? centralRoles : hospitalRoles; track r.role) {
+        @for (r of where() === 'central' ? centralRoles : hospitalRoles(); track r.role) {
           <label class="pick">
             <input type="checkbox" [checked]="roles().includes(r.role)" (change)="toggle(r.role)" />
             {{ r.label }}
           </label>
         }
       </div>
+      @if (central() && where() !== 'central') {
+        <p class="hint">
+          A hospital admin manages the people and devices of this hospital and has no other role.
+        </p>
+      }
     </fieldset>
   }
 </ng-template>

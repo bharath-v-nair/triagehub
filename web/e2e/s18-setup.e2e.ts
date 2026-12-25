@@ -4,7 +4,7 @@ import { FakeApi, FakeHub, sessionFor, signIn } from './fake-api';
 import { smallText } from './text-size';
 import { setDark } from './theme';
 
-/** S18 setup (ADR 0036): people, devices and hospitals, for the central admin. */
+/** S18 setup (ADR 0036): people, devices and hospitals, for the central admin; one hospital for its own admin (ADR 0049). */
 const site = (n: number) => `01930000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const NURSE = '01930000-0020-7000-8000-000000000001';
 const PI = '01930000-0020-7000-8000-000000000002';
@@ -18,6 +18,7 @@ const person = (o: object) => ({
   siteId: site(1),
   lastShiftAt: '2026-12-10T05:00:00Z',
   self: false,
+  canChange: true,
   ...o,
 });
 const device = (o: object) => ({
@@ -48,6 +49,7 @@ async function open(page: Page) {
           siteId: null,
           hasTotp: true,
           self: true,
+          canChange: false,
         }),
         person({ id: NURSE, userName: 's01.nurse', displayName: 'Nurse S01' }),
         person({
@@ -112,7 +114,9 @@ test('a person is added by keyboard and the password is shown once', async ({ pa
   const form = page.locator('form');
   await form.getByLabel('Hospital').selectOption({ label: 'S03 · Site 3' });
   await expect(form.getByLabel('System admin')).toHaveCount(0); // hospital and central roles never mix
+  await form.getByLabel('Hospital admin').check();
   await form.getByLabel('Triage nurse').check();
+  await expect(form.getByLabel('Hospital admin')).not.toBeChecked(); // an admin has no second role
   expect(await axe(page)).toEqual([]);
   api.answers.set('POST /admin/staff', () => ({
     status: 201,
@@ -239,6 +243,104 @@ test('a hospital gets a name', async ({ page }) => {
     name: 'Hill hospital',
     district: null,
   });
+});
+
+async function openOwn(page: Page) {
+  const api = new FakeApi({
+    ...sessionFor('Admin', 'Latha M'),
+    deviceKind: 'laptop',
+    central: false,
+  });
+  api.answers.set('GET /admin/setup', () => ({
+    status: 200,
+    body: {
+      staff: [
+        person({
+          id: 'me',
+          userName: 'latha.m',
+          displayName: 'Latha M',
+          roles: ['Admin'],
+          self: true,
+          canChange: false,
+        }),
+        person({
+          id: 'a2',
+          userName: 'biju.k',
+          displayName: 'Biju K',
+          roles: ['Admin'],
+          canChange: false,
+        }),
+        person({ id: NURSE, userName: 's01.nurse', displayName: 'Nurse S01' }),
+      ],
+      devices: [device({ id: DEVICE, label: 'Triage tablet 1' })],
+    },
+  }));
+  api.answers.set('GET /admin/sites', () => ({
+    status: 200,
+    body: [{ id: site(1), code: 'S01', name: 'Site 1', district: null, isLead: true }],
+  }));
+  await api.attach(page);
+  await new FakeHub().attach(page, api);
+  await signIn(page);
+  await page.getByRole('link', { name: 'Setup' }).click();
+  await page.getByRole('row', { name: /Nurse S01/ }).waitFor();
+  return api;
+}
+
+test('a hospital admin works on the own hospital only', async ({ page }) => {
+  const api = await openOwn(page);
+  await expect(page.getByRole('heading', { name: 'S01 · Site 1' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hospitals' })).toHaveCount(0);
+  await expect(page.getByLabel('Hospital', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('row', { name: /Biju K/ })).toContainText('Central admin only');
+  await expect(page.getByRole('button', { name: /^Change/ })).toHaveCount(1);
+  for (const dark of [false, true]) {
+    await setDark(page, dark);
+    expect(await axe(page)).toEqual([]);
+  }
+
+  await page.getByRole('button', { name: 'Add a person' }).click();
+  const form = page.locator('form');
+  await expect(form.getByLabel('Hospital admin')).toHaveCount(0);
+  await page.getByLabel('Name', { exact: true }).fill('Asha R');
+  await page.getByLabel('User name').fill('asha.r');
+  await form.getByLabel('Triage nurse').check();
+  api.answers.set('POST /admin/staff', () => ({
+    status: 201,
+    body: { id: 'x', password: 'abcd-efgh-jkmn-pqrs' },
+  }));
+  await page.getByRole('button', { name: 'Add and show the password' }).click();
+  await expect(page.locator('[data-secret]')).toBeVisible();
+  expect(api.sent('POST', '/admin/staff')[0].body).toMatchObject({ siteId: site(1) });
+  await page.getByRole('button', { name: 'I have it, close' }).click();
+
+  await page.getByRole('button', { name: 'Devices' }).click();
+  await page.getByRole('button', { name: 'Add a device' }).click();
+  await form.getByLabel('Kind').selectOption('display');
+  await form.getByLabel('Name on lists').fill('Waiting room TV');
+  await form.getByLabel('Code on the screen').fill('135790');
+  api.answers.set('POST /admin/display-pairings', () => ({ status: 204 }));
+  await page.getByRole('button', { name: 'Pair the screen' }).click();
+  await expect(page.getByText('Paired. The screen starts now.')).toBeVisible();
+  expect(api.sent('POST', '/admin/display-pairings')[0].body).toMatchObject({ siteId: site(1) });
+});
+
+test('screenshots of the hospital admin for review', async ({ page }) => {
+  test.skip(!process.env['SHOTS'], 'SHOTS=<folder> writes them');
+  await openOwn(page);
+  const shot = (name: string) =>
+    page.screenshot({
+      path: `${process.env['SHOTS']}/s18-own-${name}-${page.viewportSize()!.width}.png`,
+      fullPage: true,
+    });
+  await shot('people');
+  await setDark(page, true);
+  await page.getByRole('button', { name: 'Change Nurse S01' }).click();
+  await shot('change-dark');
+  await setDark(page, false);
+  await page.getByRole('button', { name: 'Devices' }).click();
+  await page.getByRole('button', { name: 'Add a device' }).click();
+  await shot('device');
 });
 
 test('screenshots for review', async ({ page }) => {
