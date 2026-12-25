@@ -52,7 +52,7 @@ internal static class Lookups
             select s.id from identity.staff s join identity.staff_role r on r.staff_id = s.id
              where s.is_active and r.role = $1 and (r.site_id = $2 or r.site_id is null)
                and r.valid_from <= $3 and (r.valid_to is null or r.valid_to > $3)
-             order by s.user_name limit 1
+             order by r.site_id nulls first, s.user_name limit 1
             """, role, siteId, now);
         return await command.ExecuteScalarAsync(cancel) is Guid id ? await FindStaffByIdAsync(tx, id, now, cancel) : null;
     }

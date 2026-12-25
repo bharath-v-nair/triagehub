@@ -92,15 +92,20 @@ public sealed class HospitalAdminTests(SessionEnvironment env) : IClassFixture<S
     public async Task A_hospital_admin_gives_no_admin_role_and_changes_no_admin_and_nobody_who_works_elsewhere_too()
     {
         var admin = await SiteAdminAsync(Site1);
-        var (own, colleague, shared) = (await env.NewStaffAsync("Nurse", Site1), await env.NewStaffAsync("Admin", Site1), await env.NewStaffAsync("Nurse", Site1));
+        var (own, colleague, shared, later) = (await env.NewStaffAsync("Nurse", Site1), await env.NewStaffAsync("Admin", Site1), await env.NewStaffAsync("Nurse", Site1), await env.NewStaffAsync("Nurse", Site1));
         await Sql.ExecuteAsync(env.Database.Superuser,
-            $"insert into identity.staff_role (id, staff_id, role, site_id, valid_from) values ('{Guid.NewGuid()}', '{shared}', 'Nurse', '{Site2}', now() - interval '1 year')");
+            $"insert into identity.staff_role (id, staff_id, role, site_id, valid_from) values ('{Guid.NewGuid()}', '{shared}', 'Nurse', '{Site2}', now() - interval '1 year'), ('{Guid.NewGuid()}', '{later}', 'Nurse', '{Site2}', now() + interval '1 month')");
 
         Assert.Equal(HttpStatusCode.Forbidden, (await PostStaffAsync(admin, ["Admin"], Site1)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await RolesAsync(admin, own, ["Admin"], Site1)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await RolesAsync(admin, own, ["PI"], null)).StatusCode);
         Assert.Equal("other_site", await CodeAsync(await RolesAsync(admin, own, ["Nurse"], Site2), HttpStatusCode.Forbidden)); // pushing a person out
-        foreach (var person in new[] { colleague, shared })
+        var people = (await Browser.JsonAsync(await admin.GetAsync("/api/v1/admin/setup"))).GetProperty("staff").EnumerateArray().ToList();
+        var self = people.Single(s => s.GetProperty("self").GetBoolean()).GetProperty("id").GetGuid();
+        Assert.Equal("not_yourself", await CodeAsync(await admin.PostAsync($"/api/v1/admin/staff/{self}/password"), HttpStatusCode.Conflict));
+        var listed = people.ToDictionary(s => s.GetProperty("id").GetGuid(), s => s.GetProperty("canChange").GetBoolean());
+        Assert.Equal((true, false, false, false), (listed[own], listed[colleague], listed[shared], listed[later]));
+        foreach (var person in new[] { colleague, shared, later })
         {
             Assert.Equal("central_only", await CodeAsync(await ActiveAsync(admin, person, false), HttpStatusCode.Forbidden));
             Assert.Equal("central_only", await CodeAsync(await admin.PostAsync($"/api/v1/admin/staff/{person}/password"), HttpStatusCode.Forbidden));
@@ -128,6 +133,12 @@ public sealed class HospitalAdminTests(SessionEnvironment env) : IClassFixture<S
     [InlineData("insert into identity.device_enrolment (id, site_id, kind, code_hash, expires_at) values (gen_random_uuid(), '{site2}', 'desk', 'x', now())", "42501")]
     [InlineData("update identity.staff_role set valid_to = now() where staff_id = '{other}'", "0")]
     [InlineData("update identity.staff_role set valid_to = now() where staff_id = '{admin}'", "0")]
+    [InlineData("update identity.staff_role set valid_to = now() where staff_id = '{shared}'", "0")]
+    [InlineData("update identity.staff_role set staff_id = '{other}' where staff_id = '{own}'", "42501")]
+    [InlineData("update identity.staff_role set role = 'Admin' where staff_id = '{own}'", "42501")]
+    [InlineData("update identity.staff_role set valid_to = now() where staff_id = '{own}'", "1")]
+    [InlineData("update identity.device_enrolment set site_id = '{site2}' where code_hash = 'waiting-{own}'", "42501")]
+    [InlineData("update identity.device_enrolment set site_id = '{site1}' where code_hash = 'waiting-{own}'", "1")]
     [InlineData("update identity.device set revoked_at = now() where site_id = '{site2}'", "0")]
     [InlineData("update identity.staff set is_active = false where id = '{own}'", "1")]
     public async Task The_database_refuses_it_by_itself(string sql, string expected)
@@ -137,6 +148,8 @@ public sealed class HospitalAdminTests(SessionEnvironment env) : IClassFixture<S
         await Sql.ExecuteAsync(env.Database.Superuser,
             $"insert into identity.staff_role (id, staff_id, role, site_id, valid_from) values ('{Guid.NewGuid()}', '{shared}', 'Nurse', '{Site2}', now() - interval '1 year')");
 
+        await Sql.ExecuteAsync(env.Database.Superuser,
+            $"insert into identity.device_enrolment (id, kind, code_hash, secret_hash, expires_at) values ('{Guid.NewGuid()}', 'display', 'waiting-{own}', 'x', now())");
         await using var connection = new NpgsqlConnection(env.Database.System);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);

@@ -6655,7 +6655,7 @@ export interface components {
             /** Format: date-time */
             lastShiftAt: string | null;
             self: boolean;
-            /** @description False for yourself, and for a hospital admin also for other admins (ADR 0049) */
+            /** @description False for yourself, and for a hospital admin also for other admins and for people who also work elsewhere (ADR 0049) */
             canChange: boolean;
         };
         SetupDevice: {

@@ -3381,7 +3381,7 @@ components:
         siteId: { type: string, format: uuid, nullable: true }
         lastShiftAt: { type: string, format: date-time, nullable: true }
         self: { type: boolean }
-        canChange: { type: boolean, description: 'False for yourself, and for a hospital admin also for other admins (ADR 0049)' }
+        canChange: { type: boolean, description: 'False for yourself, and for a hospital admin also for other admins and for people who also work elsewhere (ADR 0049)' }
     SetupDevice:
       type: object
       required: [id, siteId, kind, label, enrolledAt, lastSeenAt, revokedAt, careAreas]

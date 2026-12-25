@@ -28,8 +28,8 @@ namespace TriageHub.Modules.Identity.Internal.Migrations
             create policy hospital_gives on identity.staff_role as restrictive for insert to {SiteIsolationMigrations.AppRole}, {SiteIsolationMigrations.SystemRole}
               with check (current_setting('app.scope', true) = 'system' or (role in ('DEO', 'Nurse', 'Doctor', 'HospitalManager') and identity.only_at(staff_id, site_id)));
             create policy hospital_ends on identity.staff_role as restrictive for update to {SiteIsolationMigrations.AppRole}, {SiteIsolationMigrations.SystemRole}
-              using (current_setting('app.scope', true) = 'system' or role <> 'Admin')
-              with check (current_setting('app.scope', true) = 'system' or role in ('DEO', 'Nurse', 'Doctor', 'HospitalManager'));
+              using (current_setting('app.scope', true) = 'system' or (role <> 'Admin' and identity.only_at(staff_id, site_id)))
+              with check (current_setting('app.scope', true) = 'system' or (role in ('DEO', 'Nurse', 'Doctor', 'HospitalManager') and identity.only_at(staff_id, site_id)));
             create policy hospital_deletes_none on identity.staff_role as restrictive for delete to {SiteIsolationMigrations.AppRole}, {SiteIsolationMigrations.SystemRole}
               using (current_setting('app.scope', true) = 'system');
 

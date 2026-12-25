@@ -176,7 +176,7 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
     [['DEO'], ['Register', 'Sync', 'Training', 'Data queries', 'Paper forms']],
     [['Nurse'], ['Triage', 'Board', 'Handover', 'Sync', 'Training']],
     [['Doctor'], ['Triage', 'Board', 'Handover', 'Sync', 'Training', 'Timeline', 'Pilot data']],
-    [['Admin'], ['Live ops', 'Overview', 'Timeline', 'Setup', 'Pilot data']],
+    [['Admin'], ['Live ops', 'Timeline', 'Setup', 'Pilot data']],
     [['HospitalManager'], ['Hospital', 'Live ops', 'Reports', 'Data queries', 'Paper forms']],
     [['Coordinator'], ['Overview', 'Trial control', 'Site readiness', 'Reports']],
     [['FieldCoordinator'], ['Overview', 'Trial control', 'Site readiness']],
@@ -199,6 +199,13 @@ describe("the rail (ADR 0019 §6: only the role's own screens)", () => {
     ],
     [[], []],
   ])('%j sees %j', (roles, labels) => expect(rail(roles)).toEqual(labels));
+
+  it('the overview of all hospitals is for the central admin, not for the admin of one', () => {
+    const central = { ...staff(['Admin']), central: true };
+    expect(hasAnyRole(central, ROUTE_ROLES.overview)).toBe(true);
+    expect(rerouteFor('/overview', central)).toBeNull();
+    expect(rerouteFor('/overview', staff(['Admin']))).toBe('/ops');
+  });
 });
 
 describe('device line', () => {

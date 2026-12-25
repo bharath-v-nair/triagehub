@@ -69,6 +69,8 @@ internal static partial class SetupEndpoints
             .Select(s => new { s.Id, s.UserName, s.DisplayName, s.IsActive, HasPassword = s.PasswordHash != null, HasTotp = s.TotpSecret != null }).ToListAsync(cancel);
         var devices = await db.Devices.AsNoTracking().Where(d => site == null || d.SiteId == site).OrderBy(d => d.Label)
             .Select(d => new { d.Id, d.SiteId, d.Kind, d.Label, d.EnrolledAt, d.LastSeenAt, d.RevokedAt, d.CareAreas }).ToListAsync(cancel);
+        // Asked of the database, because a hospital's scope hides the roles that a person holds elsewhere (ADR 0049).
+        var onlyHere = site is null ? [] : (await db.Database.SqlQuery<Guid>($"select id as \"Value\" from identity.staff where identity.only_at(id, {site})").ToListAsync(cancel)).ToHashSet();
         await audit.WriteAsync([new AuditEntry("record.view", "identity.setup", null, null, null, null)], cancel);
         return TypedResults.Ok(new
         {
@@ -84,7 +86,7 @@ internal static partial class SetupEndpoints
                 siteId = roles[s.Id].Select(r => r.SiteId).FirstOrDefault(),
                 lastShiftAt = lastShift.TryGetValue(s.Id, out var at) ? at : (DateTimeOffset?)null,
                 self = s.Id == session.StaffId,
-                canChange = s.Id != session.StaffId && (site is null || roles[s.Id].All(r => r.Role != HospitalAdmin)),
+                canChange = s.Id != session.StaffId && (site is null || onlyHere.Contains(s.Id)),
             }),
             devices,
         });
