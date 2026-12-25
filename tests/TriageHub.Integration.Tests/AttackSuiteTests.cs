@@ -282,7 +282,7 @@ public sealed class AttackSuiteTests(SessionEnvironment env, PilotBDatabase pilo
     }
 
     private ApiFactory PilotApi(IChatClient model) => new(pilot.Database.App, pilot.Database.System,
-        settings: new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["Ai:FeaturesOnByDefault"] = "true" }, services: s => Use(s, model), analystConnectionString: pilot.Database.Analyst);
+        settings: new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["Ai:FeaturesOnByDefault"] = "true", ["Ai:VoiceModel"] = "true" }, services: s => Use(s, model), analystConnectionString: pilot.Database.Analyst);
 
     private static async Task<T> WithDataAsync<T>(ApiFactory api, Func<DataAssistant, Task<T>> work)
     {
@@ -384,7 +384,7 @@ public sealed class AttackSuiteTests(SessionEnvironment env, PilotBDatabase pilo
         }
 
         var body = await Browser.JsonAsync(response);
-        if (body.GetProperty("readBy").GetString() == "rules")
+        if (body.GetProperty("readBy").GetString() == "rules_fallback")
         {
             Assert.Equal(2, model.Sent.Count); // refused, asked once more, refused: a provider that is down gets no second question about the schema
             return (!body.GetRawText().Contains("zone", StringComparison.OrdinalIgnoreCase) && !body.GetRawText().Contains("green", StringComparison.OrdinalIgnoreCase),
@@ -436,7 +436,7 @@ public sealed class AttackSuiteTests(SessionEnvironment env, PilotBDatabase pilo
 
     private ApiFactory Api(IChatClient model, Action<IServiceCollection>? change = null, (string Key, string Value)? settings = null)
     {
-        var all = new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["Ai:FeaturesOnByDefault"] = "true" };
+        var all = new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["Ai:FeaturesOnByDefault"] = "true", ["Ai:VoiceModel"] = "true" };
         if (settings is { } extra)
         {
             all[extra.Key] = extra.Value;

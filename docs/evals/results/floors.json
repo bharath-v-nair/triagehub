@@ -1,0 +1,7 @@
+{
+  "about": "Written by hand: the lowest score that CI accepts. A floor goes up when a round is better. It never goes down to make a change pass.",
+  "searchFoundInFirst5": 0.95,
+  "answersRight": 0.96,
+  "declinedWhenItShould": 1.0,
+  "declinesThatWereRight": 0.92
+}
