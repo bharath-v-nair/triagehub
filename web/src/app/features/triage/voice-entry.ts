@@ -31,6 +31,7 @@ import {
   type VoiceValue,
   emptyText,
   fieldsOf,
+  inForm,
   leftEmpty,
   rows,
 } from './voice-view';
@@ -289,6 +290,13 @@ export class VoiceEntry {
     const decision = this.decided().get(row.sign);
     if (decision === 'used' && !row.same) return 'changed';
     return decision ?? (row.same ? 'same' : 'open');
+  }
+
+  /** Buttons on a row of their own. It stays so after the decision: a row that shrinks moves the next value. */
+  protected tall(row: VoiceRow): boolean {
+    const before = this.#before.get(row.sign);
+    const current = before ? inForm({ ...this.form(), ...before }, row.sign) : row.current;
+    return !!row.note || (this.state(row) !== 'same' && !!current);
   }
 
   #slip(): boolean {

@@ -166,7 +166,7 @@
             @for (v of rows(); track v.sign) {
               <li
                 class="ve-row"
-                [class.ve-tall]="v.note || (v.current && state(v) !== 'same')"
+                [class.ve-tall]="tall(v)"
                 [attr.data-state]="state(v)"
                 [attr.data-sign]="v.sign"
               >
