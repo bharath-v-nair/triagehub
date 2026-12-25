@@ -11,8 +11,8 @@ internal sealed record RetrievedChunk(string ChunkId, string DocId, string DocTi
 /// <summary>
 /// The per-site protocol index and hybrid search (ADR 0031): PostgreSQL full-text search and pgvector cosine distance,
 /// each list's top 20 merged by reciprocal rank fusion (k = 60). The index is built on first use, keyed by site, corpus
-/// version and embedding model. Full-text rank is BM25-like: each query term's PostgreSQL rank (headings weigh most,
-/// divided by the log of the chunk's length) times the term's inverse document frequency in the site's corpus, so a
+/// version and embedding model. Full-text rank is BM25-like: each query term's PostgreSQL rank (a word in a heading counts
+/// twice a word in the body) times the term's inverse document frequency in the site's corpus, so a
 /// chunk full of "patient" does not beat a short one about "SpO2". Exact vector search: a site holds about a hundred chunks, so an approximate index would
 /// only lose recall (add HNSW with iterative scans past ~10,000 chunks).
 /// </summary>
@@ -26,6 +26,10 @@ internal sealed class ProtocolSearch(AiStore store, IAiGateway gateway, Protocol
 
     public const int Candidates = 20;
     public const int RrfK = 60;
+
+    // Of a word in: the body, (not used), the title, the heading. Postgres counts a body word a tenth of a heading word, which let a
+    // section with one word in its heading beat the section that holds the answer (measured on the development questions).
+    private static readonly float[] WordWeights = [0.5f, 0.2f, 0.4f, 1f];
 
     public ProtocolCorpus Corpus => corpus;
 
@@ -131,7 +135,7 @@ internal sealed class ProtocolSearch(AiStore store, IAiGateway gateway, Protocol
             ),
             fts as (
               select chunk_id, row_number() over (order by score desc, chunk_id) as r
-                from (select c.chunk_id, sum(i.weight * ts_rank(c.search, i.term, 1)) as score
+                from (select c.chunk_id, sum(i.weight * ts_rank({WordWeights}::real[], c.search, i.term)) as score
                         from chunks c join idf i on c.search @@ i.term
                        group by c.chunk_id) as scored
                order by r limit {Candidates}
