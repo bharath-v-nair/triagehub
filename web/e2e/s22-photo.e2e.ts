@@ -247,6 +247,23 @@ test('no answer, or no reader at all, leaves the form as it was', async ({ page 
   await expect(page.getByText(/^This file is no photo/)).toBeVisible();
 });
 
+test('a blurred photo is not sent: the panel asks for a new one, and a sharper one goes on', async ({
+  page,
+}) => {
+  const api = await open(page);
+  const photo = (name: string) =>
+    page.getByLabel('Choose a photo').setInputFiles(resolve(__dirname, 'fixtures', name));
+  // The two made-up forms of the evaluation: the model invented seven values on the first, and read the second.
+  await photo('form-blurred.jpg');
+  await expect(page.getByText('This photo is too blurred')).toBeVisible();
+  await expect(page.locator('canvas')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Age' })).toBeEditable();
+  await photo('form-slightly-blurred.jpg');
+  await expect(page.locator('canvas')).toBeVisible();
+  await expect(page.getByText('This photo is too blurred')).toHaveCount(0);
+  expect(api.received.filter((r) => r.path.endsWith('/photo/read'))).toHaveLength(0);
+});
+
 test('where photos are not allowed there is no photo panel', async ({ page }) => {
   await open(page, false);
   await expect(page.getByText('Start from a photo')).toHaveCount(0);

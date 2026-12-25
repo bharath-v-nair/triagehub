@@ -32,7 +32,7 @@ A value is one field (age, pulse, date). A box is one of the 82 tick boxes. "Wro
 ## What this means for the screen
 - One answer per reading stays, with no "confirm all". The mistakes look like good values, so the model's own doubt cannot be used to skip a check.
 - Boxes need the same care as values: 6 of the 32 ticks it proposed are not on the paper.
-- Next step, not built: refuse a blurred photo in the browser before it is sent.
+- **Built after this run:** the browser refuses a blurred photo and asks for a new one ([ADR 0051](../adr/0051-paper-form-photo.md)). It would have stopped the form with the seven wrong values and let the other 13 through. The limit was chosen on these same forms, so this is no proof for real photos. The scores above are without it.
 
 ## Limits
 - **Drawn forms are easier than real ones.** The handwriting is one computer font, the light is even and the paper is flat. Real writing will score lower. Nothing here says how the reader does on a real form.
