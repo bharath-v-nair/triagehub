@@ -56,6 +56,8 @@ public sealed class PaperPhotoTests(SessionEnvironment env) : IClassFixture<Sess
         Assert.Equal(HttpStatusCode.Forbidden, (await (await StaffAsync("Nurse")).PostAsync(Url, new { photo = Example(1) })).StatusCode);
     }
 
+    private static readonly byte[] Jfif = [0xFF, 0xE0, 0, 16, .. new byte[14]];
+
     [Fact]
     public void Only_a_small_jpeg_without_the_cameras_data_is_taken()
     {
@@ -64,9 +66,14 @@ public sealed class PaperPhotoTests(SessionEnvironment env) : IClassFixture<Sess
         Assert.NotNull(PaperPhoto.Problem([0x89, 0x50, 0x4E, 0x47, 0x0D]));
         Assert.NotNull(PaperPhoto.Problem([0xFF, 0xD8, .. new byte[PaperPhoto.MaxBytes]]));
         // JFIF first, then the Exif segment that a camera writes.
-        Assert.Equal("The photo still holds the camera's data", PaperPhoto.Problem([0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 1, 0xFF, 0xE1, 0, 4, 1, 1, 0xFF, 0xDA]));
-        // A length of zero must not loop for ever.
-        Assert.Null(PaperPhoto.Problem([0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0]));
+        Assert.Equal("The photo still holds the camera's data", PaperPhoto.Problem([0xFF, 0xD8, .. Jfif, 0xFF, 0xE1, 0, 4, 1, 1, 0xFF, 0xDA, 0, 2]));
+        Assert.Null(PaperPhoto.Problem([0xFF, 0xD8, .. Jfif, 0xFF, 0xDA, 0, 2]));
+        // A comment, a colour profile and a header with a second small picture in it.
+        Assert.NotNull(PaperPhoto.Problem([0xFF, 0xD8, .. Jfif, 0xFF, 0xFE, 0, 4, 1, 1, 0xFF, 0xDA, 0, 2]));
+        Assert.NotNull(PaperPhoto.Problem([0xFF, 0xD8, 0xFF, 0xE2, 0, 4, 1, 1, 0xFF, 0xDA, 0, 2]));
+        Assert.NotNull(PaperPhoto.Problem([0xFF, 0xD8, 0xFF, 0xE0, 0, 20, .. new byte[18], 0xFF, 0xDA, 0, 2]));
+        // A length of zero must not loop for ever, and without a picture it is no JPEG.
+        Assert.NotNull(PaperPhoto.Problem([0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0]));
     }
 
     [Theory]

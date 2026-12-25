@@ -13,6 +13,7 @@ namespace TriageHub.Modules.Paper.Internal.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
             alter table paper.entry add column photo_call_id uuid constraint ck_entry_photo check (photo_call_id is null or kind = 'first');
+            create unique index ux_entry_photo on paper.entry (photo_call_id) where photo_call_id is not null;
             """);
 
         /// <inheritdoc />

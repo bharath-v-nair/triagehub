@@ -11,13 +11,21 @@
         }
       </h3>
       @if (photo()) {
-        <button type="button" class="btn btn-ghost" [disabled]="reading()" (click)="reset()">
-          Remove the photo
-        </button>
+        @if (removing()) {
+          <span class="buttons">
+            <button id="pp-remove" type="button" class="btn btn-outline" (click)="remove()">
+              Remove it and its {{ right() }} {{ right() === 1 ? 'value' : 'values' }}
+            </button>
+            <button type="button" class="btn btn-ghost" (click)="removing.set(false)">Keep</button>
+          </span>
+        } @else {
+          <button type="button" class="btn btn-ghost" (click)="remove()">Remove the photo</button>
+        }
       }
     </div>
 
-    <p class="told" role="status">{{ told() }}</p>
+    <!-- Always here, so that a screen reader knows it. With a photo the eye reads the copy beside the button. -->
+    <p class="told" [class.sr-only]="photo()" role="status">{{ told() }}</p>
 
     @if (!photo()) {
       <div class="start">
@@ -54,9 +62,9 @@
             [attr.aria-label]="
               example()
                 ? 'Photo of a made-up form. The name is covered.'
-                : 'Photo of the form with a black cover'
+                : 'Photo of the form, black covers: ' + covers().length
             "
-            [class.covering]="!example() && !reply()"
+            [class.covering]="covering() && drawing()"
             (pointerdown)="press($event)"
             (pointermove)="drag($event)"
             (pointerup)="release()"
@@ -79,7 +87,8 @@
               @if (open()) {
                 <b class="num">{{ open() }}</b> of {{ items().length }} to check
               } @else if (items().length) {
-                All checked. The right ones are in the form below.
+                All checked: <b class="num">{{ right() }}</b> in the form below,
+                <b class="num">{{ wrong().length }}</b> to type.
               } @else {
                 No field was read for certain.
               }
@@ -87,17 +96,19 @@
             <ul class="items">
               @for (item of items(); track item.id) {
                 @let said = answer(item);
-                <li [class.answered]="said !== undefined">
+                <li [id]="'pp-item-' + item.id" tabindex="-1">
                   <span class="what">
                     <small>{{ item.label }}</small>
                     <b class="num">{{ item.text }}</b>
+                    @if (typed()(item); as own) {
+                      <span>The form says {{ own }} now</span>
+                    }
                   </span>
                   @if (said === undefined) {
                     <span class="buttons">
                       <button
                         type="button"
                         class="btn btn-outline"
-                        [id]="'pp-yes-' + item.id"
                         [attr.aria-label]="'Right: ' + item.label + ', ' + item.text"
                         (click)="say(item, true)"
                       >
@@ -112,10 +123,22 @@
                         Wrong
                       </button>
                     </span>
-                  } @else if (said) {
-                    <span class="said"><svg thIcon="check"></svg> In the form</span>
                   } @else {
-                    <span class="said">Left out. Type it below.</span>
+                    <span class="said">
+                      @if (said) {
+                        <svg thIcon="check"></svg> Right
+                      } @else {
+                        Wrong: type it below
+                      }
+                      <button
+                        type="button"
+                        class="btn btn-ghost"
+                        [attr.aria-label]="'Change: ' + item.label + ', ' + item.text"
+                        (click)="change(item)"
+                      >
+                        Change
+                      </button>
+                    </span>
                   }
                 </li>
               }
@@ -124,6 +147,12 @@
               <h4>Look at the paper for</h4>
               <ul>
                 <li><b>The zone.</b> The photo reader never reads it.</li>
+                @for (item of wrong(); track item.id) {
+                  <li>
+                    <b>{{ item.box ? 'Box “' + item.text + '”' : item.label }}.</b> You said it was
+                    read wrong.
+                  </li>
+                }
                 @for (name of lookUp(); track name) {
                   <li>
                     <b>{{ name }}.</b> Not read for certain, left empty.
@@ -137,19 +166,42 @@
               <p>A made-up form. The name is covered already.</p>
             } @else {
               <p>
-                Draw over the name with a finger or the mouse, from one corner to the other. Cover
-                also a phone number, an address or a signature that names the patient.
+                Draw a black cover over the name, from one corner to the other. Then cover a phone
+                number, an address or a signature in the same way. No name on the form? Cover the
+                empty line.
               </p>
+              <div class="buttons">
+                <button
+                  type="button"
+                  class="btn btn-outline"
+                  [attr.aria-pressed]="drawing()"
+                  (click)="drawing.set(!drawing())"
+                >
+                  {{ drawing() ? 'Drawing: on' : 'Drawing: off, move the photo' }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost"
+                  [disabled]="!covers().length || reading()"
+                  (click)="undoCover()"
+                >
+                  Undo last cover
+                </button>
+              </div>
               <details>
-                <summary>Move the cover with the keyboard</summary>
-                @for (side of sides; track side[0]) {
+                <summary>Cover with the keyboard</summary>
+                <button type="button" class="btn btn-outline" (click)="addCover()">
+                  Add a cover
+                </button>
+                @for (side of covers().length ? sides : []; track side[0]) {
                   <label class="slider">
                     {{ side[1] }}
                     <input
                       type="range"
                       min="0"
                       max="100"
-                      [value]="cover()[side[0]]"
+                      [value]="covers().at(-1)![side[0]]"
+                      [disabled]="reading()"
                       (input)="move(side[0], $event)"
                     />
                   </label>
@@ -161,7 +213,7 @@
               id="pp-send"
               type="button"
               class="btn btn-primary"
-              [disabled]="reading()"
+              [disabled]="reading() || !(example() || covers().length)"
               (click)="send()"
             >
               {{
@@ -169,9 +221,14 @@
                   ? 'Reading…'
                   : example()
                     ? 'Read this form'
-                    : 'The name is covered: read it'
+                    : covers().length
+                      ? 'The name is covered: read it'
+                      : 'Cover the name first'
               }}
             </button>
+            @if (told(); as text) {
+              <p class="beside" aria-hidden="true">{{ text }}</p>
+            }
           }
         </div>
       </div>

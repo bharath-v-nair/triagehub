@@ -27,14 +27,49 @@ public sealed partial class PaperFormTests(SessionEnvironment env) : IClassFixtu
     [Fact]
     public async Task A_first_entry_that_began_with_a_photo_says_so_and_no_other_entry_can()
     {
-        var (_, desk) = await SiteWithDeskAsync();
-        var call = Guid.CreateVersion7();
+        var (site, desk) = await SiteWithDeskAsync();
+        var call = await PhotoCallAsync(site);
         var id = (await Browser.JsonAsync(await desk.PostAsync(Forms, new { formNo = "1", values = Form(), otherPatient = false, photoCallId = call }))).GetProperty("id").GetGuid();
         Assert.Equal(call.ToString(), await env.ScalarAsync($"select photo_call_id from paper.entry where form_id = '{id}'"));
         Assert.Equal("ck_entry_photo", (await Assert.ThrowsAsync<PostgresException>(() => Sql.ExecuteAsync(env.Database.Superuser, $"""
             insert into paper.entry (form_id, kind, site_id, day, content, content_hash, entered_by, entered_by_name, entered_at, photo_call_id)
             select form_id, 'second', site_id, day, content, content_hash, entered_by, entered_by_name, entered_at, photo_call_id from paper.entry where form_id = '{id}'
             """))).ConstraintName);
+    }
+
+    [Theory]
+    [InlineData("invented")]
+    [InlineData("another person's")]
+    [InlineData("another feature's")]
+    [InlineData("without an answer")]
+    [InlineData("used for another form")]
+    public async Task Only_the_own_and_unused_photo_call_marks_an_entry(string kind)
+    {
+        var (site, desk) = await SiteWithDeskAsync();
+        var call = await PhotoCallAsync(site);
+        object Body(string no, int spo2) => new { formNo = no, values = Form(f => f["spo2"] = spo2), otherPatient = false, photoCallId = call };
+        switch (kind)
+        {
+            case "invented":
+                call = Guid.CreateVersion7();
+                break;
+            case "another person's":
+                await StaffAsync("DEO", site);
+                await Sql.ExecuteAsync(env.Database.Superuser, $"update ai.call set staff_id = (select id from identity.staff where id <> staff_id limit 1) where id = '{call}'");
+                break;
+            case "another feature's":
+                await Sql.ExecuteAsync(env.Database.Superuser, $"update ai.call set feature = 'voice-vitals' where id = '{call}'");
+                break;
+            case "without an answer":
+                await Sql.ExecuteAsync(env.Database.Superuser, $"update ai.call set outcome = 'fallback' where id = '{call}'");
+                break;
+            default:
+                Assert.Equal(HttpStatusCode.Created, (await desk.PostAsync(Forms, Body("1", 97))).StatusCode);
+                break;
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await desk.PostAsync(Forms, Body("2", 96))).StatusCode);
+        Assert.Equal("0", await env.ScalarAsync($"select count(*) from paper.form where site_id = '{site}' and form_no = '2'"));
     }
 
     [Theory]
@@ -351,6 +386,17 @@ public sealed partial class PaperFormTests(SessionEnvironment env) : IClassFixtu
 
     private Task<string> KeysAsync(Guid id) =>
         env.ScalarAsync($"select string_agg(k, ',' order by k) from paper.entry e cross join jsonb_object_keys(e.content) k where e.form_id = '{id}'");
+
+    /// <summary>An answered photo call of the one person at this new hospital.</summary>
+    private async Task<Guid> PhotoCallAsync(Guid site)
+    {
+        var call = Guid.CreateVersion7();
+        await Sql.ExecuteAsync(env.Database.Superuser, $"""
+            insert into ai.call (id, site_id, staff_id, feature, prompt_version, model, outcome, attempts, input_tokens, output_tokens, estimated_cost_usd, started_at, fields, duration_ms)
+            select '{call}', '{site}', staff_id, 'paper-photo', 'v1', 'replay', 'suggested', 1, 1, 1, 0, now(), array['spo2'], 1 from identity.staff_role where site_id = '{site}' and role = 'DEO' limit 1
+            """);
+        return call;
+    }
 
     private async Task<(Guid Site, Browser Desk)> SiteWithDeskAsync()
     {

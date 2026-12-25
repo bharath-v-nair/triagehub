@@ -189,7 +189,8 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
     {
         ModelId = Model,
         Temperature = 0,
-        MaxOutputTokens = MaxOutputTokens,
+        // A photo has up to 14 fields and 76 boxes to name.
+        MaxOutputTokens = prompt.Feature == AiFeatures.PaperPhoto ? 2 * MaxOutputTokens : MaxOutputTokens,
         ResponseFormat = ChatResponseFormat.ForJsonSchema(
             System.Text.Json.JsonSerializer.SerializeToElement(prompt.Schema.Root), prompt.Feature.Replace('-', '_'), null),
     };
@@ -236,7 +237,7 @@ internal static class ModelClients
         }
 
         return new ChatClientBuilder(model)
-            .Use(inner => new ResilientChatClient(inner, options.Resilience, time))
+            .Use(inner => new ResilientChatClient(inner, options.Resilience, time, options.Resilience.ForPhotos()))
             .UseOpenTelemetry(sourceName: AiTelemetry.SourceName, configure: telemetry => telemetry.EnableSensitiveData = false)
             .Build();
     }

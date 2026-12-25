@@ -40,7 +40,12 @@
     }
   </div>
   @if (w.kind === 'new' && list()?.period) {
-    <th-paper-photo (confirmed)="fill($event)" (refused)="leave($event)" />
+    <th-paper-photo
+      [typed]="typed"
+      [inert]="busy()"
+      (confirmed)="fill($event)"
+      (undone)="unfill($event)"
+    />
   }
   <th-paper-form
     [start]="start()"

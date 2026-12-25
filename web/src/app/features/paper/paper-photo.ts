@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   output,
   signal,
   viewChild,
@@ -13,6 +14,7 @@ import {
 import { firstValueFrom, timeout } from 'rxjs';
 import { API_BASE } from '../../core/api/api';
 import { failureText } from '../../core/api/failure';
+import { uuidv7 } from '../../core/ids/uuidv7';
 import { Icon } from '../../ui/icon';
 import { keepFocus } from '../research/focus';
 import {
@@ -24,6 +26,7 @@ import {
   itemsOf,
   toLookUp,
 } from './photo-view';
+import type { Draft } from './paper-view';
 import { base64Of, draw, jpegOf } from './picture';
 
 const SAID: Readonly<Record<PhotoReply['outcome'], string>> = {
@@ -34,7 +37,7 @@ const SAID: Readonly<Record<PhotoReply['outcome'], string>> = {
   unavailable: 'The photo reader gave no answer. Key in the form below, or send the photo again.',
 };
 const TIME_LIMIT = 90_000;
-/** Where the name stands on the G.O. form; the person moves it to where it is in this photo. */
+/** Only for the keyboard: a cover to move with the sliders. */
 const FIRST_COVER: Cover = { x: 8, y: 4, w: 42, h: 5 };
 
 /**
@@ -54,19 +57,25 @@ export class PaperPhoto {
   protected readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('picture');
   /** Counts the photos, so a late answer cannot belong to a newer one. */
   #asked = 0;
-  #from: { x: number; y: number } | null = null;
+  #from: { x: number; y: number; before: readonly Cover[] } | null = null;
 
   /** One confirmed item, to put in the form. */
   readonly confirmed = output<Item>();
-  /** The person says that this one is wrong: they type it from the paper. */
-  readonly refused = output<Item>();
+  /** Take a confirmed item out of the form again. */
+  readonly undone = output<Item>();
+  /** What the form says now for an item, when it is something else. */
+  readonly typed = input<(item: Item) => string>(() => '');
 
   protected readonly allowed = signal(false);
   protected readonly examples = signal(false);
   protected readonly photo = signal<ImageBitmap | null>(null);
   /** An example is sent as it is: its name is covered already, and its recorded answer belongs to exactly this file. */
   protected readonly example = signal<Blob | null>(null);
-  protected readonly cover = signal<Cover>(FIRST_COVER);
+  /** None at the start: a box at a guessed place would look like a name that is covered. */
+  protected readonly covers = signal<readonly Cover[]>([]);
+  /** While it is off, a finger moves the picture. */
+  protected readonly drawing = signal(true);
+  protected readonly removing = signal(false);
   protected readonly reading = signal(false);
   protected readonly told = signal<string | null>(null);
   protected readonly reply = signal<PhotoReply | null>(null);
@@ -77,10 +86,20 @@ export class PaperPhoto {
   protected readonly lookUp = computed(() => (this.reply() ? toLookUp(this.reply()!) : []));
   /** What still needs an answer. The form is not saved before this is zero. */
   readonly open = computed(() => this.items().filter((i) => !this.#answers().has(i.id)).length);
-  /** The call to store with the entry: only when a reading reached the form. */
-  readonly callId = computed(() =>
-    [...this.#answers().values()].some(Boolean) ? (this.reply()?.callId ?? null) : null,
+  protected readonly right = computed(
+    () => this.items().filter((i) => this.#answers().get(i.id)).length,
   );
+  protected readonly wrong = computed(() =>
+    this.items().filter((i) => this.#answers().get(i.id) === false),
+  );
+  protected readonly covering = computed(
+    () => !!this.photo() && !this.example() && !this.reply() && !this.reading(),
+  );
+  /**
+   * The call to store with the entry. It stays when the photo is removed or every reading was wrong: the person has seen the
+   * readings, so this entry is not one keyed from the paper alone.
+   */
+  readonly callId = signal<string | null>(null);
   protected readonly sides = [
     ['x', 'Left edge'],
     ['y', 'Top edge'],
@@ -105,12 +124,17 @@ export class PaperPhoto {
       });
     effect(() => {
       const [canvas, photo] = [this.canvas()?.nativeElement, this.photo()];
-      if (canvas && photo) draw(canvas, photo, this.example() ? null : this.cover());
+      if (canvas && photo) draw(canvas, photo, this.covers());
     });
   }
 
   /** The next form of the pile. */
   reset(): void {
+    this.callId.set(null);
+    this.#clear();
+  }
+
+  #clear(): void {
     this.#asked++;
     this.photo()?.close();
     this.photo.set(null);
@@ -119,6 +143,9 @@ export class PaperPhoto {
     this.told.set(null);
     this.reading.set(false);
     this.large.set(false);
+    this.covers.set([]);
+    this.drawing.set(true);
+    this.removing.set(false);
     this.#answers.set(new Map());
   }
 
@@ -149,12 +176,11 @@ export class PaperPhoto {
   }
 
   async #show(file: Blob, example: boolean): Promise<void> {
-    this.reset();
+    this.#clear();
     const asked = this.#asked;
     try {
       const photo = await createImageBitmap(file);
       if (asked !== this.#asked) return photo.close();
-      this.cover.set(FIRST_COVER);
       this.example.set(example ? file : null);
       this.photo.set(photo);
       this.#focus.to('#pp-title');
@@ -163,9 +189,29 @@ export class PaperPhoto {
     }
   }
 
+  /** The confirmed values leave the form with the photo: they may belong to another paper. */
+  protected remove(): void {
+    if (this.right() && !this.removing()) {
+      this.removing.set(true);
+      this.#focus.to('#pp-remove');
+      return;
+    }
+    for (const item of this.items()) if (this.answer(item)) this.undone.emit(item);
+    this.#clear();
+    this.#focus.to('#pp-title');
+  }
+
+  protected addCover(): void {
+    this.covers.update((c) => [...c, FIRST_COVER]);
+  }
+
+  protected undoCover(): void {
+    this.covers.update((c) => c.slice(0, -1));
+  }
+
   protected move(side: keyof Cover, e: Event): void {
     const value = Number((e.target as HTMLInputElement).value);
-    this.cover.update((c) => ({ ...c, [side]: value }));
+    this.covers.update((c) => [...c.slice(0, -1), { ...c.at(-1)!, [side]: value }]);
   }
 
   #at(e: PointerEvent): { x: number; y: number } {
@@ -177,16 +223,16 @@ export class PaperPhoto {
   }
 
   protected press(e: PointerEvent): void {
-    if (this.example() || this.reply() || this.reading() || e.button !== 0) return;
+    if (!this.covering() || !this.drawing() || e.button !== 0) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    this.#from = this.#at(e);
+    this.#from = { ...this.#at(e), before: this.covers() };
   }
 
   protected drag(e: PointerEvent): void {
     if (!this.#from) return;
     const next = coverOf(this.#from, this.#at(e));
-    // A tap is no new cover: the old one stays.
-    if (next.w > 1 && next.h > 0.5) this.cover.set(next);
+    // A tap is no cover.
+    if (next.w > 1 && next.h > 0.5) this.covers.set([...this.#from.before, next]);
   }
 
   protected release(): void {
@@ -195,10 +241,10 @@ export class PaperPhoto {
 
   protected async send(): Promise<void> {
     const canvas = this.canvas()?.nativeElement;
-    if (!canvas || this.reading()) return;
+    if (!canvas || this.reading() || !(this.example() || this.covers().length)) return;
     const asked = this.#asked;
     this.reading.set(true);
-    this.told.set(null);
+    this.told.set('Reading the photo. This can take a minute.');
     try {
       const picture = this.example() ?? (await jpegOf(canvas));
       if (asked !== this.#asked) return;
@@ -215,6 +261,8 @@ export class PaperPhoto {
       if (asked !== this.#asked) return;
       if (reply.outcome === 'read') {
         this.reply.set(reply);
+        this.callId.set(reply.callId);
+        this.told.set(null);
         this.#focus.to('#pp-review');
       } else this.told.set(SAID[reply.outcome]);
     } catch (err) {
@@ -227,21 +275,29 @@ export class PaperPhoto {
   protected say(item: Item, right: boolean): void {
     if (this.#answers().has(item.id)) return;
     this.#answers.update((a) => new Map([...a, [item.id, right]]));
-    (right ? this.confirmed : this.refused).emit(item);
+    if (right) this.confirmed.emit(item);
     const next = this.items().find((i) => !this.#answers().has(i.id));
-    if (next) this.#focus.to(`#pp-yes-${next.id}`);
-    else {
-      this.#focus.to('#pp-review');
-      this.#record();
-    }
+    // The row, not its button: a second Enter must not confirm a reading that nobody has looked at.
+    this.#focus.to(next ? `#pp-item-${next.id}` : '#pp-review');
   }
 
-  /** What was right and wrong, for the measured quality. The form does not wait for it. */
-  #record(): void {
-    const reply = this.reply()!;
-    const fields = decisions(this.items(), this.#answers());
+  protected change(item: Item): void {
+    if (this.answer(item)) this.undone.emit(item);
+    this.#answers.update((a) => new Map([...a].filter(([id]) => id !== item.id)));
+    this.#focus.to(`#pp-item-${item.id}`);
+  }
+
+  /** What was right and wrong, for the measured quality. Sent once, when the form is saved; the form does not wait for it. */
+  record(draft: Draft): void {
+    const reply = this.reply();
+    if (!reply || !this.items().length) return;
+    const fields = decisions(this.items(), this.#answers(), draft);
     this.#http
-      .post(`${API_BASE}/ai/calls/${reply.callId}/reviews`, { fields })
+      .post(
+        `${API_BASE}/ai/calls/${reply.callId}/reviews`,
+        { fields },
+        { headers: { 'Idempotency-Key': uuidv7() } },
+      )
       .subscribe({ error: () => undefined });
   }
 }

@@ -1,6 +1,7 @@
 // Draws made-up paper forms as JPEG photos: node tools/paper-forms/draw.mjs <set> <folder>
 // The layout follows the G.O. 998/2020 form (docs/sources/go-998-triage-format.md). The name on every form is covered, as the
 // screen does it before a photo is sent. Playwright comes from web/node_modules; the handwriting is a font of the Mac.
+import { plain } from './plain.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -62,6 +63,6 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1240, height: 1700 } });
 for (const form of sets[set]) {
   await page.setContent(html(form));
-  await writeFile(path.join(folder, `${form.id}.jpg`), await page.screenshot({ type: 'jpeg', quality: 72 }));
+  await writeFile(path.join(folder, `${form.id}.jpg`), plain(await page.screenshot({ type: 'jpeg', quality: 72 })));
 }
 await browser.close();

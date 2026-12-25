@@ -32,7 +32,7 @@ import {
   toValues,
   written,
 } from './paper-view';
-import { type Item, formField, put } from './photo-view';
+import { type Item, put, take as takeOut, typedOver } from './photo-view';
 
 type FormList = Schemas['PaperFormList'];
 type FormRow = FormList['forms'][number];
@@ -204,9 +204,13 @@ export class PaperScreen {
     this.form()?.draft.update((d) => put(d, item));
   }
 
-  /** A wrong reading leaves the field as it is; what the person typed there stays. */
-  protected leave(item: Item): void {
-    this.done.set(`${this.fieldLabel(formField(item.field))}: type it from the paper.`);
+  protected readonly typed = (item: Item): string => {
+    const draft = this.form()?.draft();
+    return draft ? typedOver(draft, item) : '';
+  };
+
+  protected unfill(item: Item): void {
+    this.form()?.draft.update((d) => takeOut(d, item));
   }
 
   protected again(): void {
@@ -301,6 +305,7 @@ export class PaperScreen {
       );
       // The next form of the pile: same day, empty, and the hand is on the number.
       this.formNo.set('');
+      this.photo()?.record(this.form()!.draft());
       this.photo()?.reset();
       this.start.set(blank(values.day));
       // A busy form takes no focus.

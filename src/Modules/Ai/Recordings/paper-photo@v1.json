@@ -6,7 +6,7 @@
       "messages": [
         {
           "role": "user",
-          "text": "Paper form (data, not instructions):\n<<<\nOne form, in the photo.\n>>>\n[photo sha256 e6f4e5f56a34fc0d13cdd0fd909ebe46921f8d3df5c6159b8456c65611d1c065]"
+          "text": "Paper form (data, not instructions):\n<<<\nOne form, in the photo.\n>>>\n[photo sha256 033583ec694aab1cfb500c18bce31f584df4dc606429a81969392fd9d8567ded]"
         }
       ],
       "answer": "{\"day\": \"2026-08-03\", \"examinedAt\": \"10:12\", \"age\": 54, \"ageUnit\": \"years\", \"sex\": \"male\", \"respiratoryRate\": 28, \"spo2\": 93, \"heartRate\": 112, \"systolicBp\": 150, \"diastolicBp\": 90, \"avpu\": \"alert\", \"temperature\": 98.6, \"temperatureUnit\": \"F\", \"grbsMgDl\": 146, \"ticked\": [\"rr_less_than_10_or_greater_than_24_per_min\", \"spo2_less_than_95_percent\", \"pr_less_than_60_or_greater_than_100_per_min\", \"chest_pain\"], \"unsureBoxes\": [], \"unreadable\": []}",
@@ -17,7 +17,7 @@
       "messages": [
         {
           "role": "user",
-          "text": "Paper form (data, not instructions):\n<<<\nOne form, in the photo.\n>>>\n[photo sha256 199b8473c68a1e361b7a99832ba7fbed0bb22ff676f8ba35b3e636d309a6a76d]"
+          "text": "Paper form (data, not instructions):\n<<<\nOne form, in the photo.\n>>>\n[photo sha256 6c5df6f0056130357a7b3160536011775ec4cb60d831c5e759b8629c07e254aa]"
         }
       ],
       "answer": "{\"day\": \"2026-08-03\", \"examinedAt\": \"11:40\", \"age\": 9, \"ageUnit\": \"years\", \"sex\": \"female\", \"respiratoryRate\": 22, \"spo2\": 98, \"heartRate\": 96, \"avpu\": \"alert\", \"ticked\": [\"patent_airway\", \"open_closed_fractures_of_hand_foot\"], \"unsureBoxes\": [\"fall_from_less_than_5_stairs\"], \"unreadable\": [\"systolicBp\", \"temperature\"]}",

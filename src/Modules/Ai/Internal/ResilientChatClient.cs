@@ -18,15 +18,19 @@ namespace TriageHub.Modules.Ai.Internal;
 /// nurse types instead). After repeated failures the breaker opens and calls fail at once until it half-opens.
 /// The caller's cancellation always wins; every other failure ends as the gateway's fallback, never a guess.
 /// </summary>
-internal sealed class ResilientChatClient(IChatClient inner, AiResilience settings, TimeProvider time) : DelegatingChatClient(inner)
+internal sealed class ResilientChatClient(IChatClient inner, AiResilience settings, TimeProvider time, AiResilience? photos = null) : DelegatingChatClient(inner)
 {
     private readonly ResiliencePipeline _pipeline = Build(settings, time);
+
+    /// <summary>A picture takes longer than a sentence, and its slow answers must not open the breaker of the other features (ADR 0051).</summary>
+    private readonly ResiliencePipeline _photos = Build(photos ?? settings, time);
 
     public override async Task<ChatResponse> GetResponseAsync(
         IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
         var list = messages as IReadOnlyList<ChatMessage> ?? [.. messages];
-        return await _pipeline.ExecuteAsync(
+        var pipeline = list.Any(m => m.Contents.Any(c => c is DataContent)) ? _photos : _pipeline;
+        return await pipeline.ExecuteAsync(
             async token => await base.GetResponseAsync(list, options, token), cancellationToken);
     }
 
@@ -92,6 +96,9 @@ internal sealed record AiResilience
     public int BreakerMinimumCalls { get; init; } = 6;
 
     public TimeSpan BreakDuration { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>For a photo (ADR 0051): the person keys in paper forms, no patient waits.</summary>
+    public AiResilience ForPhotos() => this with { AttemptTimeout = AttemptTimeout * 4, TotalTimeout = TotalTimeout * 2, MaxRetries = Math.Min(MaxRetries, 1) };
 }
 
 /// <summary>Whether a provider failure is worth retrying, and how long the provider asked us to wait.</summary>

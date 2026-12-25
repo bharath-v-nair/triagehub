@@ -3,7 +3,9 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using TriageHub.BuildingBlocks.Persistence;
 using TriageHub.BuildingBlocks.Platform;
 using TriageHub.Modules.Ai.Contracts;
 using TriageHub.Modules.Trial.Contracts;
@@ -39,9 +41,11 @@ internal static partial class PaperPhoto
     /// <param name="Photo">A JPEG, base64 in JSON.</param>
     internal sealed record PhotoBody(byte[]? Photo);
 
-    public static void Map(IEndpointRouteBuilder forms) => forms.MapPost("/paper/photo/read", ReadAsync).AllowWithoutIdempotencyKey();
+    public static void Map(IEndpointRouteBuilder forms) => forms.MapPost("/paper/photo/read", ReadAsync).AllowWithoutIdempotencyKey()
+        .WithMetadata(new RequestSizeLimitAttribute(MaxBytes * 3 / 2));
 
-    private static async Task<IResult> ReadAsync(PhotoBody body, HttpContext http, ICommandAuthor authors, IAiGateway gateway, IPaperPeriods periods, CancellationToken cancel)
+    private static async Task<IResult> ReadAsync(PhotoBody body, HttpContext http, ICommandAuthor authors, IAiGateway gateway, IPaperPeriods periods,
+        RequestTransaction transaction, CancellationToken cancel)
     {
         if (PaperEndpoints.Author(http, authors) is not { } author)
         {
@@ -56,6 +60,8 @@ internal static partial class PaperPhoto
         try
         {
             var period = await periods.ForSiteAsync(author.SiteId, cancel);
+            // The model may take a minute, and holds no connection.
+            await transaction.CommitAndReleaseAsync(cancel);
             var request = new AiRequest(AiFeatures.PaperPhoto, "One form, in the photo.", new AiCaller(author.StaffId, author.SiteId))
             {
                 InputLabel = "Paper form",
@@ -78,15 +84,28 @@ internal static partial class PaperPhoto
             return $"Send one JPEG photo of at most {MaxBytes / 1000} KB";
         }
 
-        // The segments before the picture itself. The browser draws a new picture, so a camera's own data (place, time, device) is a sign that it was skipped.
-        for (var i = 2; i + 4 <= photo.Length && photo[i] == 0xFF && photo[i + 1] != 0xDA;)
+        // The segments before the picture itself. The browser draws a new picture, so a camera's own data (place, time, device), a comment
+        // or a second small picture is a sign that this was skipped. Only the plain JFIF header may stand there beside the tables.
+        var i = 2;
+        while (i + 4 <= photo.Length && photo[i] == 0xFF && photo[i + 1] != 0xDA)
         {
-            if (photo[i + 1] is 0xE1 or 0xED)
+            var (marker, length) = (photo[i + 1], (photo[i + 2] << 8) + photo[i + 3]);
+            if (marker is (> 0xE0 and <= 0xEF) or 0xFE || (marker == 0xE0 && length != 16))
             {
                 return "The photo still holds the camera's data";
             }
 
-            i += 2 + (photo[i + 2] << 8) + photo[i + 3];
+            if (length < 2)
+            {
+                break;
+            }
+
+            i += 2 + length;
+        }
+
+        if (i + 4 > photo.Length || photo[i] != 0xFF || photo[i + 1] != 0xDA)
+        {
+            return "This is no JPEG that can be read";
         }
 
         return null;

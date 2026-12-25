@@ -33,6 +33,12 @@ internal sealed class PaperStore(RequestTransaction transaction)
         return (long)(await count.ExecuteScalarAsync(cancel))!;
     }
 
+    public async Task<bool> HasPhotoAsync(Guid callId, CancellationToken cancel)
+    {
+        await using var command = transaction.CreateCommand("select exists (select 1 from paper.entry where photo_call_id = $1)", callId);
+        return (bool)(await command.ExecuteScalarAsync(cancel))!;
+    }
+
     public async Task<bool> HasNumberAsync(Guid siteId, string formNo, CancellationToken cancel)
     {
         await using var command = transaction.CreateCommand("select exists (select 1 from paper.form where site_id = $1 and form_no = $2)", siteId, formNo);

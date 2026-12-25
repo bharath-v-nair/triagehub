@@ -11,15 +11,15 @@ Paper forms of the control period are keyed in by hand: up to 22 fields and 76 b
 
 ## Decision
 - **A draft, never an entry.** The answer goes to the paper-form screen as proposals beside the photo. Nothing is stored until a person saves.
-- **Every proposal is confirmed one by one.** The person says "it is right", types another value, or clears it. The form cannot be saved while a proposal is open. There is no "confirm all".
+- **Every proposal is confirmed one by one.** The person says "it is right", types another value, or clears it. The form cannot be saved while a proposal is open. There is no "confirm all", and pressing Enter again and again does not confirm the next one. An answer can be changed, and its value then leaves the form.
 - **Unreadable stays empty and is marked.** The model lists the fields it cannot read. A field it does not mention is also empty, and the screen says "not read". Nothing becomes a zero or "not ticked".
 - **Never the zone.** The answer has no field for it, and the prompt does not ask. The person reads the written zone from the paper. The screen says so. The colour band of a ticked box is not in the answer either.
 - **Only closed answers.** Numbers in a range, a date, a time, and choices from fixed lists. There is no free text, so a name or an instruction written on the paper has no place to go. The person types the form number.
-- **The name is covered before the photo leaves the browser.** The person places a black cover over the name, checks the exact picture that will be sent, and then sends it. The browser draws a new, smaller JPEG, so the cover is part of the picture, and the camera's data (place, time, device) is gone. Code cannot prove that the cover is in the right place.
+- **The name is covered before the photo leaves the browser.** The person draws black covers over the name and anything else that names the patient, checks the exact picture that will be sent, and then sends it. There is no ready-made cover: a box at a guessed place would look like a covered name. The browser draws a new, smaller JPEG, so the cover is part of the picture, and the camera's data (place, time, device) is gone. Code cannot prove that the cover is in the right place.
 - **Made-up forms only.** The feature has its own setting, off by default, beside the switch per hospital. The screen says "made-up forms only". Real forms need a provider that the hospital has approved (ADR 0029).
-- **The photo is not kept.** Not in the database, not in logs or traces. The request holds it in memory, and at most 700 KB of JPEG is accepted. A photo that still holds the camera's data is refused.
-- **Not for the second entry, nor for settling a difference.** Those screens have no photo reader. The first entry stores that it began with a photo, so the mistakes of both ways can be compared.
-- **Same gateway:** switch, budget, schema check with one repair try, call log, suggestion ledger. A picture adds one new input to the gateway, and only a feature that is listed for pictures may send one.
+- **The photo is not kept.** Not in the database, not in logs or traces. At most 700 KB of JPEG is accepted, and the web server in front may hold the request in a temporary file while it passes it on. A photo that still holds the camera's data is refused.
+- **Not for the second entry, nor for settling a difference.** Those screens have no photo reader. The first entry stores that it began with a photo, also when the photo was removed or every reading was wrong, so the mistakes of both ways can be compared. The server checks that the photo was read by this person and belongs to no other form.
+- **Same gateway:** switch, budget, schema check with one repair try, call log, suggestion ledger. A picture adds one new input to the gateway, and only a feature that is listed for pictures may send one. A photo has longer time limits and a circuit breaker of its own, so slow photos do not stop the other features.
 - **When it fails** (off, over budget, no answer) the empty form is there, as today.
 
 ## Considered options

@@ -1,5 +1,14 @@
 import { blank, toValues } from './paper-view';
-import { type PhotoReply, coverOf, decisions, itemsOf, put, toLookUp } from './photo-view';
+import {
+  type PhotoReply,
+  coverOf,
+  decisions,
+  itemsOf,
+  put,
+  take,
+  toLookUp,
+  typedOver,
+} from './photo-view';
 
 const REPLY: PhotoReply = {
   callId: 'c',
@@ -48,13 +57,38 @@ describe('photo of a paper form', () => {
 
   it('records the boxes as one field: accepted, edited or rejected', () => {
     const items = itemsOf(REPLY).slice(4);
+    const full = items.reduce(put, blank());
     const said = (...right: boolean[]) =>
-      decisions(items, new Map(items.map((i, n) => [i.id, right[n]])))
+      decisions(items, new Map(items.map((i, n) => [i.id, right[n]])), full)
         .map((d) => d.decision)
         .join();
     expect(said(true, false, true, true)).toBe('accepted,rejected,accepted');
     expect(said(true, true, true, false)).toBe('accepted,accepted,edited');
     expect(said(true, true, false, false)).toBe('accepted,accepted,rejected');
+  });
+
+  it('counts a confirmed value that was typed over as edited', () => {
+    const [spo2] = itemsOf(REPLY).slice(4);
+    const draft = put(blank(), spo2);
+    const over = { ...draft, text: { ...draft.text, spo2: '95' } };
+    expect(decisions([spo2], new Map([[spo2.id, true]]), over)[0].decision).toBe('edited');
+  });
+
+  it('takes a value out again, but not one that the person typed over', () => {
+    const items = itemsOf(REPLY);
+    expect(toValues(items.reduce(take, items.reduce(put, blank())))).toEqual(toValues(blank()));
+    const draft = put(blank(), items[4]);
+    const over = { ...draft, text: { ...draft.text, spo2: '95' } };
+    expect(take(over, items[4])).toBe(over);
+  });
+
+  it('names what the person has typed already', () => {
+    const [day, , age, , spo2] = itemsOf(REPLY);
+    const draft = blank('2026-08-04');
+    expect(typedOver(draft, day)).toBe('2026-08-04');
+    expect(typedOver({ ...draft, age: '9', ageUnit: 'years' }, age)).toBe('9 years');
+    expect(typedOver(draft, spo2)).toBe('');
+    expect(typedOver(put(draft, spo2), spo2)).toBe('');
   });
 
   it('makes a cover from any two corners and keeps it in the picture', () => {

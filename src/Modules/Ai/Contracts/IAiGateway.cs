@@ -25,6 +25,13 @@ public interface IAiGateway
     Task<AiEmbeddings> EmbedAsync(AiEmbeddingRequest request, CancellationToken cancellationToken);
 }
 
+/// <summary>For a module that stores which AI call its record began with.</summary>
+public interface IAiCalls
+{
+    /// <summary>Whether this person, at this hospital, got an answer of this feature in this call.</summary>
+    Task<bool> AnsweredAsync(Guid callId, string feature, AiCaller caller, CancellationToken cancellationToken);
+}
+
 /// <param name="Feature">A feature id from <see cref="AiFeatures"/>.</param>
 /// <param name="Input">Free text for the model (a transcript, a question). It is masked before it leaves the server.</param>
 /// <param name="Caller">Who asks, for the budget and the suggestion ledger.</param>

@@ -50,6 +50,16 @@ async function open(page: Page, on = true) {
 const choose = (page: Page) => page.getByLabel('Choose a photo').setInputFiles(EXAMPLE);
 const send = (page: Page) => page.getByRole('button', { name: 'The name is covered: read it' });
 
+/** A cover from one point of the picture to another, in hundredths of its size. */
+async function cover(page: Page, x1: number, y1: number, x2: number, y2: number) {
+  const box = (await page.locator('canvas').boundingBox())!;
+  await page.mouse.move(box.x + (box.width * x1) / 100, box.y + (box.height * y1) / 100);
+  await page.mouse.down();
+  await page.mouse.move(box.x + (box.width * x2) / 100, box.y + (box.height * y2) / 100);
+  await page.mouse.up();
+}
+const NAME = [8, 4, 50, 9] as const;
+
 /** The colour of a point of the picture, in hundredths of its size. */
 const pixel = (page: Page, x: number, y: number) =>
   page.locator('canvas').evaluate(
@@ -72,6 +82,7 @@ test('each reading is answered before the form can be saved, and the zone is nev
     body: { id: CALL, status: 'entered', writtenZone: 'red', ruleZone: 'red' },
   }));
   await choose(page);
+  await cover(page, ...NAME);
   await send(page).click();
   await expect(page.getByText('5 of 5 to check')).toBeVisible();
   // Nothing is in the form yet.
@@ -82,11 +93,17 @@ test('each reading is answered before the form can be saved, and the zone is nev
   await expect(page.getByText('Box “Fever”. Not read for certain, left empty.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Right: Date, 3 Aug 2026' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Right: Time of examination, 10:12' }),
-  ).toBeFocused();
+  // A second Enter confirms nothing: the next reading has to be looked at first.
   await page.keyboard.press('Enter');
+  await expect(page.getByText('4 of 5 to check')).toBeVisible();
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: /^Right: Age/ }).click();
+  // An answer can be changed, and its value leaves the form.
+  await expect(page.getByRole('textbox', { name: 'Age' })).toHaveValue('54');
+  await page.getByRole('button', { name: /^Change: Age/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Age' })).toHaveValue('');
+  await page.getByRole('button', { name: /^Right: Age/ }).click();
   await page.getByLabel(/^Form number/).fill('p-1');
   await page.getByRole('button', { name: 'Save, next form' }).click();
   await expect(
@@ -97,6 +114,8 @@ test('each reading is answered before the form can be saved, and the zone is nev
   await page.getByRole('button', { name: /^Wrong: SpO₂/ }).click();
   await page.getByRole('button', { name: 'Right: Ticked box, Chest pain' }).click();
   await expect(page.getByLabel(/^SpO₂/)).toHaveValue('');
+  await expect(page.getByText('All checked: 4 in the form below, 1 to type.')).toBeVisible();
+  await expect(page.getByText('SpO₂. You said it was read wrong.')).toBeVisible();
   await page.getByLabel(/^SpO₂/).fill('95');
   await page.getByLabel('Zone on the form').selectOption('red');
   await page.getByRole('button', { name: 'Save, next form' }).click();
@@ -124,6 +143,8 @@ test('each reading is answered before the form can be saved, and the zone is nev
       { field: 'ticked', decision: 'accepted' },
     ],
   });
+  // Without this header the server refuses the record, and nobody would see it.
+  expect(api.sent('POST', `/ai/calls/${CALL}/reviews`)[0].headers['idempotency-key']).toBeTruthy();
   // The next form starts without the old photo.
   await expect(page.getByText('Start from a photo')).toBeVisible();
 });
@@ -133,20 +154,27 @@ test('the cover is part of the picture that is sent, and the camera data is not'
 }) => {
   const api = await open(page);
   await choose(page);
-  const canvas = page.locator('canvas');
-  const box = (await canvas.boundingBox())!;
+  await expect(page.getByRole('button', { name: 'Cover the name first' })).toBeDisabled();
   expect(await pixel(page, 70, 10)).not.toEqual([0, 0, 0]);
-  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.08);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.12);
-  await page.mouse.up();
+  await cover(page, 60, 8, 80, 12);
+  await cover(page, 10, 20, 30, 24);
+  // The second cover leaves the first one where it is.
   expect(await pixel(page, 70, 10)).toEqual([0, 0, 0]);
+  expect(await pixel(page, 20, 22)).toEqual([0, 0, 0]);
+  await page.getByRole('button', { name: 'Undo last cover' }).click();
+  expect(await pixel(page, 20, 22)).not.toEqual([0, 0, 0]);
 
   // By keyboard as well.
-  await page.getByText('Move the cover with the keyboard').click();
-  await page.getByLabel('Left edge').fill('10');
-  expect(await pixel(page, 15, 10)).toEqual([0, 0, 0]);
-  expect(await pixel(page, 70, 10)).not.toEqual([0, 0, 0]);
+  await page.getByText('Cover with the keyboard').click();
+  await page.getByRole('button', { name: 'Add a cover' }).click();
+  await page.getByLabel('Top edge').fill('50');
+  expect(await pixel(page, 20, 52)).toEqual([0, 0, 0]);
+  expect(await pixel(page, 70, 10)).toEqual([0, 0, 0]);
+
+  // With drawing off, a finger moves the picture.
+  await page.getByRole('button', { name: 'Drawing: on' }).click();
+  await cover(page, 60, 30, 80, 34);
+  expect(await pixel(page, 70, 32)).not.toEqual([0, 0, 0]);
 
   await send(page).click();
   await expect(page.getByText('5 of 5 to check')).toBeVisible();
@@ -168,6 +196,29 @@ test('an example is sent as it is, because its answer belongs to exactly that fi
   expect(photo).toBe(readFileSync(EXAMPLE).toString('base64'));
 });
 
+test('a removed photo takes its values with it, after a question', async ({ page }) => {
+  const api = await open(page);
+  await choose(page);
+  await cover(page, ...NAME);
+  await send(page).click();
+  await page.getByRole('button', { name: /^Right: Age/ }).click();
+  await page.getByLabel(/^SpO₂/).fill('97');
+  await page.getByRole('button', { name: 'Remove the photo' }).click();
+  await expect(page.getByRole('textbox', { name: 'Age' })).toHaveValue('54');
+  await page.getByRole('button', { name: 'Remove it and its 1 value' }).click();
+  await expect(page.getByRole('textbox', { name: 'Age' })).toHaveValue('');
+  await expect(page.getByLabel(/^SpO₂/)).toHaveValue('97');
+  await expect(page.getByText('Start from a photo')).toBeVisible();
+
+  // The person has seen the readings: the entry still says that it began with a photo.
+  await page.getByLabel(/^Form number/).fill('p-2');
+  await page.getByLabel('Date', { exact: true }).fill('2026-08-03');
+  await page.getByRole('button', { name: 'Save, next form' }).click();
+  await expect
+    .poll(() => api.sent('POST', '/paper/forms')[0]?.body)
+    .toMatchObject({ photoCallId: CALL });
+});
+
 test('no answer, or no reader at all, leaves the form as it was', async ({ page }) => {
   const api = await open(page);
   api.answers.set('POST /paper/photo/read', () => ({
@@ -182,8 +233,9 @@ test('no answer, or no reader at all, leaves the form as it was', async ({ page 
     },
   }));
   await choose(page);
+  await cover(page, ...NAME);
   await send(page).click();
-  await expect(page.getByText(/^The photo reader gave no answer/)).toBeVisible();
+  await expect(page.locator('.beside')).toHaveText(/^The photo reader gave no answer/);
   await expect(page.getByLabel(/^Form number/)).toBeEditable();
 
   await page.getByRole('button', { name: 'Remove the photo' }).click();
@@ -212,8 +264,10 @@ for (const width of [390, 1366]) {
         colorScheme === 'dark',
       );
       for (const step of ['cover', 'check'] as const) {
-        if (step === 'cover') await choose(page);
-        else {
+        if (step === 'cover') {
+          await choose(page);
+          await cover(page, ...NAME);
+        } else {
           await send(page).click();
           await expect(page.getByText('5 of 5 to check')).toBeVisible();
           await page.getByRole('button', { name: /^Right: Date/ }).click();
@@ -234,6 +288,7 @@ for (const width of [390, 1366]) {
           });
       }
       await page.getByRole('button', { name: 'Remove the photo' }).click();
+      await page.getByRole('button', { name: /^Remove it and/ }).click();
     }
   });
 }

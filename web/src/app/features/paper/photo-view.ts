@@ -78,16 +78,64 @@ export function put(draft: Draft, item: Item): Draft {
   }
 }
 
+/** The draft without that item. What the person has typed over it stays. */
+export function take(draft: Draft, item: Item): Draft {
+  if (item.box)
+    return { ...draft, ticked: new Set([...draft.ticked].filter((b) => b !== item.box)) };
+  if (!holds(draft, item)) return draft;
+  switch (item.field) {
+    case 'day':
+      return { ...draft, day: '' };
+    case 'examinedAt':
+      return { ...draft, clocks: { ...draft.clocks, examinedAt: { time: '', plus: 0 } } };
+    case 'age':
+      return { ...draft, age: '' };
+    default:
+      return { ...draft, text: { ...draft.text, [formField(item.field)]: '' } };
+  }
+}
+
+/** What the person has typed in the field of an item, when it says something else. A box is only added, so it has none. */
+export function typedOver(draft: Draft, item: Item): string {
+  if (item.box || holds(draft, item)) return '';
+  switch (item.field) {
+    case 'day':
+      return draft.day;
+    case 'examinedAt':
+      return draft.clocks['examinedAt']?.time ?? '';
+    case 'age':
+      return draft.age && `${draft.age} ${draft.ageUnit}`;
+    default:
+      return draft.text[formField(item.field) as keyof Draft['text']] ?? '';
+  }
+}
+
+/** Whether the form still says what the photo reader said. */
+export function holds(draft: Draft, item: Item): boolean {
+  const { field, value, unit } = item.proposal ?? { field: '', value: '', unit: null };
+  if (item.box) return draft.ticked.has(item.box);
+  if (field === 'day') return draft.day === value;
+  if (field === 'examinedAt') return draft.clocks['examinedAt']?.time === value;
+  if (field === 'age') return draft.age === value && draft.ageUnit === (unit ?? 'years');
+  if (field === 'temperature')
+    return draft.text.temperatureC === value && draft.fahrenheit === (unit === 'F');
+  return draft.text[field as keyof Draft['text']] === value;
+}
+
 /** For the record of suggestions: the boxes are one field there. */
 export function decisions(
   items: readonly Item[],
   answers: ReadonlyMap<string, boolean>,
+  draft: Draft,
 ): { field: string; decision: 'accepted' | 'edited' | 'rejected' }[] {
   return [...new Set(items.map((i) => i.field))].map((field) => {
-    const right = items.filter((i) => i.field === field).map((i) => answers.get(i.id));
+    const these = items.filter((i) => i.field === field);
+    const right = these.filter((i) => answers.get(i.id));
+    // Confirmed and then typed over is not accepted.
+    const kept = right.filter((i) => holds(draft, i));
     return {
       field,
-      decision: right.every(Boolean) ? 'accepted' : right.some(Boolean) ? 'edited' : 'rejected',
+      decision: kept.length === these.length ? 'accepted' : right.length ? 'edited' : 'rejected',
     };
   });
 }

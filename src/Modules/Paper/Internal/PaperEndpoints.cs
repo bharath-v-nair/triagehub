@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using TriageHub.BuildingBlocks.Auditing;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Ai.Contracts;
 using TriageHub.Modules.Trial.Contracts;
 
 namespace TriageHub.Modules.Paper.Internal;
@@ -92,7 +93,7 @@ internal static partial class PaperEndpoints
     }
 
     private static async Task<IResult> AddAsync(NewForm body, HttpContext http, ICommandAuthor authors, RequestSession session, PaperStore store, PaperRules rules,
-        IPaperPeriods periods, AuditWriter audit, IIdGenerator ids, TimeProvider time, CancellationToken cancel)
+        IPaperPeriods periods, IAiCalls calls, AuditWriter audit, IIdGenerator ids, TimeProvider time, CancellationToken cancel)
     {
         if (Author(http, authors) is not { } author)
         {
@@ -122,6 +123,13 @@ internal static partial class PaperEndpoints
         if (await store.HasNumberAsync(author.SiteId, formNo, cancel))
         {
             return AlreadyEntered(formNo);
+        }
+
+        // After the lock of LockAndCountAsync: two forms cannot take one photo at the same time.
+        if (body.PhotoCallId is { } call
+            && (!await calls.AnsweredAsync(call, AiFeatures.PaperPhoto, new AiCaller(author.StaffId, author.SiteId), cancel) || await store.HasPhotoAsync(call, cancel)))
+        {
+            return Invalid("This photo was not read by you, or belongs to another form");
         }
 
         if (!body.OtherPatient && await store.SameContentAsync(author.SiteId, values.Hash(), cancel) is { } twin)
