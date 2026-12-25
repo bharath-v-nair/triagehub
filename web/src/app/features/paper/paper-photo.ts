@@ -27,7 +27,7 @@ import {
   toLookUp,
 } from './photo-view';
 import type { Draft } from './paper-view';
-import { base64Of, draw, jpegOf } from './picture';
+import { base64Of, draw, isBlurred, jpegOf } from './picture';
 
 const SAID: Readonly<Record<PhotoReply['outcome'], string>> = {
   read: '',
@@ -36,6 +36,9 @@ const SAID: Readonly<Record<PhotoReply['outcome'], string>> = {
   over_budget: 'The photo reader has reached its limit for today. Key in the form below.',
   unavailable: 'The photo reader gave no answer. Key in the form below, or send the photo again.',
 };
+/** On a blurred form the model made up normal-looking values and marked none of them, so such a photo is not sent (ADR 0051). */
+const BLURRED =
+  'This photo is too blurred or too small to be read safely. Take it again: hold the phone still, near the form, in good light. Or key in the form below.';
 const TIME_LIMIT = 90_000;
 /** Only for the keyboard: a cover to move with the sliders. */
 const FIRST_COVER: Cover = { x: 8, y: 4, w: 42, h: 5 };
@@ -178,13 +181,20 @@ export class PaperPhoto {
   async #show(file: Blob, example: boolean): Promise<void> {
     this.#clear();
     const asked = this.#asked;
+    let photo: ImageBitmap | undefined;
     try {
-      const photo = await createImageBitmap(file);
+      photo = await createImageBitmap(file);
       if (asked !== this.#asked) return photo.close();
+      if (isBlurred(photo)) {
+        photo.close();
+        this.told.set(BLURRED);
+        return;
+      }
       this.example.set(example ? file : null);
       this.photo.set(photo);
       this.#focus.to('#pp-title');
     } catch {
+      photo?.close();
       this.told.set('This file is no photo that the browser can open. Take a JPEG or PNG.');
     }
   }

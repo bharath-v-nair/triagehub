@@ -1,4 +1,5 @@
 import type { Cover } from './photo-view';
+import { sharpness } from './sharpness';
 
 /** The server takes at most this much, so that the request passes the web server in front (ADR 0051). */
 const MAX_BYTES = 700_000;
@@ -18,6 +19,27 @@ export function draw(
   pen.fillStyle = '#000';
   const [w, h] = [canvas.width / 100, canvas.height / 100];
   for (const c of covers) pen.fillRect(c.x * w, c.y * h, c.w * w, c.h * h);
+}
+
+/**
+ * Below this a photo is refused. Chosen on drawn forms: 0.11 where the model made up seven values, 0.23 where it read all of them
+ * right, 0.39 or more for the rest (docs/evals/paper-photo.md). Not tested on real photos.
+ */
+const SHARP_ENOUGH = 0.2;
+
+/** Always measured at the size that is sent, so a very small photo counts as blurred too. */
+export function isBlurred(photo: ImageBitmap): boolean {
+  const scale = LONGEST / Math.max(photo.width, photo.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(photo.width * scale);
+  canvas.height = Math.round(photo.height * scale);
+  const pen = canvas.getContext('2d', { willReadFrequently: true })!;
+  pen.drawImage(photo, 0, 0, canvas.width, canvas.height);
+  const { data, width, height } = pen.getImageData(0, 0, canvas.width, canvas.height);
+  const grey = new Float32Array(width * height);
+  for (let i = 0; i < grey.length; i++)
+    grey[i] = 0.299 * data[4 * i] + 0.587 * data[4 * i + 1] + 0.114 * data[4 * i + 2];
+  return sharpness(grey, width, height) < SHARP_ENOUGH;
 }
 
 /** A new JPEG of what the canvas shows: the camera's data (place, time, device) is not in it. Null when it stays too large. */
