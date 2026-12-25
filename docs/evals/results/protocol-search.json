@@ -6,8 +6,8 @@
   "foundInFirst": {
     "1": 44,
     "3": 48,
-    "5": 51,
-    "10": 52
+    "5": 52,
+    "10": 53
   },
   "ranks": [
     {
@@ -225,13 +225,12 @@
     {
       "id": "a35",
       "question": "Which respiratory rate puts a patient in the Red zone on the G.O. 998 form?",
-      "rank": null,
+      "rank": 5,
       "above": [
         "go998:5-digital-version-decisions-and:1",
         "sop05:the-suggested-zone",
         "sop01:what-a-re-triage-includes",
-        "sop04:daily-forms-and-the-monthly-report",
-        "sop01:intervals-by-zone"
+        "sop04:daily-forms-and-the-monthly-report"
       ]
     },
     {

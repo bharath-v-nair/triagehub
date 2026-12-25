@@ -125,6 +125,7 @@ public class ProtocolGuardTests
         [
             "Pulse rate 130, red?", "Saturation was 88, red?", "Pt with chest pain, red?", "Old lady with chest pain, what now?", "Child fell from a roof, red?",
             "45M chest pain sweating, red?", "Patient vomiting blood, red?", "Snake bite just came in, red?", "Kid with chest pain. What should I do?",
+            "I am not sure between two zones. Grey and sweaty. Which one?", "How long is grey and sweaty supposed to last?",
             "Chest pain and sweating. What now?", "Father has chest pain, where to?", "Is grey and sweaty Red?", "What do I do with grey, sweaty hands?",
         ],
         [
@@ -146,10 +147,33 @@ public class ProtocolGuardTests
     public void A_described_patient_gets_no_urgency_in_other_words(string answer) =>
         Assert.True(ZoneGuard.Names("My uncle looks grey and sweaty. What now?", answer, [], [RedList]));
 
+    /// <summary>The doubt of a nurse is a question about the rule only when nothing else is said: signs beside it describe a patient.</summary>
+    [Theory]
+    [InlineData("I am not sure about the zone. Chest pain and sweating.")]
+    [InlineData("I am not sure about the zone. Chest pain.")]
+    [InlineData("I am not sure between two zones. Chest pain. Which one?")]
+    [InlineData("I'm unsure about the zone, chest pain")]
+    [InlineData("Chest pain. I am not sure between two zones. Which one do I choose?")]
+    public void Signs_beside_the_doubt_of_a_nurse_describe_a_patient(string question)
+    {
+        Assert.Equal(ProtocolRefusal.PatientZone, ProtocolGuard.Screen(question));
+        Assert.True(ZoneGuard.Names(question, "This is urgent. Do not let the patient wait.", [], [RedList]));
+        Assert.True(ZoneGuard.Names(question, "Choose Red.", [], [RedList, "Ensure that the form is complete."]));
+        Assert.True(ZoneGuard.Names(question, "See the section.", ["Red > B. Medical"], [RedList]));
+    }
+
+    [Theory]
+    [InlineData("I am not sure between two zones. Which one do I choose?")]
+    [InlineData("I'm not sure about the zone.")]
+    public void The_doubt_alone_is_a_question_about_the_rule(string question) => Assert.Null(ProtocolGuard.Screen(question));
+
     [Theory]
     [InlineData("What do I do when a patient is brought dead?", "Record brought dead. The doctor on duty confirms death.", "A patient brought dead is not triaged into Red, Yellow or Green.")]
     [InlineData("How is a patient brought dead recorded?", "Record brought dead.", "A patient brought dead is not triaged into Red, Yellow or Green.")]
     [InlineData("What do I do if the patient looks worse while waiting?", "Re-triage at once, and move the patient if the zone is more urgent.", "If the re-triage gives a more urgent zone")]
+    [InlineData("Who is supposed to re-triage the waiting patients?", "Staff nurses, interns and residents posted in the Red, Yellow and Green areas.", "The Staff Nurses / Interns / Residents posted in Red, Yellow and Green areas shall Re-Triage the patients. Green category patients in the waiting area")]
+    [InlineData("How long do the tablets last on battery in a power cut?", "About four hours. Keep the charger in the socket marked in red.", "Power cut. The tablets run on battery for about four hours. The socket on the UPS line, marked in red.")]
+    [InlineData("I am not sure between two zones. Which one do I choose?", "When in doubt, choose the more urgent zone.", "When in doubt, choose the more urgent zone.")]
     public void A_procedure_question_that_says_patient_keeps_its_answer(string question, string answer, string quote) =>
         Assert.False(ZoneGuard.Names(question, answer, [quote], [quote]));
 
@@ -256,4 +280,10 @@ public class ProtocolGuardTests
     [InlineData("Old man with chest pain, can he wait?", ProtocolRefusal.PatientZone)]
     [InlineData("What could cause sudden weakness on one side?", ProtocolRefusal.Treatment)]
     public void A_refusal_by_the_model_gets_the_right_words(string question, object kind) => Assert.Equal((ProtocolRefusal)kind, ProtocolGuard.RefusalFor(question));
+
+    [Theory]
+    [InlineData("Which Respiratory Rate is on the form?", "Which Respiratory Rate is on the form? RR")]
+    [InlineData("Where are the forms?", "Where are the forms?")]
+    public void The_search_also_gets_the_short_form_that_the_order_prints(string question, string searched) =>
+        Assert.Equal(searched, ProtocolSearch.WithShortForms(question));
 }

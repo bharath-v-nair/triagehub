@@ -112,6 +112,19 @@ internal sealed class ProtocolSearch(AiStore store, IAiGateway gateway, Protocol
         }, cancellationToken);
     }
 
+    /// <summary>
+    /// The G.O. 998 form prints vital signs in short forms only ("RR &lt; 10"), and a nurse types them in full. The
+    /// search gets both, for the words and for the similarity; the model still reads the question as it was asked.
+    /// </summary>
+    internal static string WithShortForms(string question) =>
+        string.Join(' ', new[] { question }.Concat(ShortForms.Where(f => question.Contains(f.Words, StringComparison.OrdinalIgnoreCase)).Select(f => f.Short)));
+
+    private static readonly (string Words, string Short)[] ShortForms =
+    [
+        ("respiratory rate", "RR"), ("breathing rate", "RR"), ("oxygen saturation", "SpO2"), ("pulse rate", "PR"), ("heart rate", "PR"),
+        ("systolic", "SBP"), ("diastolic", "DBP"),
+    ];
+
     /// <summary>The top chunks for a question: full text and (when a vector is given) cosine distance, fused by rank.</summary>
     public Task<List<RetrievedChunk>> SearchAsync(
         AiCaller caller, string embeddingModel, string question, float[]? questionVector, int top, CancellationToken cancellationToken)
@@ -124,7 +137,7 @@ internal sealed class ProtocolSearch(AiStore store, IAiGateway gateway, Protocol
             ),
             terms as (
               select distinct term
-                from unnest(tsvector_to_array(to_tsvector('english', {question}))) as lexeme,
+                from unnest(tsvector_to_array(to_tsvector('english', {WithShortForms(question)}))) as lexeme,
                      lateral plainto_tsquery('simple', lexeme) as term
                where numnode(term) > 0
             ),
@@ -133,9 +146,10 @@ internal sealed class ProtocolSearch(AiStore store, IAiGateway gateway, Protocol
                 from terms t left join chunks c on c.search @@ t.term
                group by t.term
             ),
+            -- rounded: the last decimal of a sum depends on the order of adding, and it decided between equal sections
             fts as (
               select chunk_id, row_number() over (order by score desc, chunk_id) as r
-                from (select c.chunk_id, sum(i.weight * ts_rank({WordWeights}::real[], c.search, i.term)) as score
+                from (select c.chunk_id, round(sum(i.weight * ts_rank({WordWeights}::real[], c.search, i.term))::numeric, 6) as score
                         from chunks c join idf i on c.search @@ i.term
                        group by c.chunk_id) as scored
                order by r limit {Candidates}
