@@ -3270,6 +3270,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description The figures */
                 200: {
                     headers: {
                         "Cache-Control"?: string;
