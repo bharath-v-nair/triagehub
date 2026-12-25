@@ -150,7 +150,7 @@ The other work had not taken the lock that keeps heavy runs apart. Outside the t
 - 33,646 requests, 0 failed. p95 first against last 5 minutes: reads 46 → 44 ms, writes 137 → 120 ms, stable.
 - During the refresh (23 s, 168,647 rows) the slowest save waited 102 ms.
 - The refresh lifts the database's memory from 388 to 459 MB. About 5 minutes later, when its connections close, it is back at 372 MB.
-- **Live heap of the API after a forced full collection: 20.8, 23.5 and 22.2 MB** after 6, 15 and 20 minutes, while the container stood at 175 to 188 MB. No steady growth in that time. 14 minutes are too short to rule out a slow leak, so a clean 2-hour run with heap readings was still open. It is in the next section.
+- **Live heap of the API after a forced full collection: 20.8, 23.5 and 22.2 MB** after 6, 15 and 20 minutes, while the container stood at 175 to 188 MB. No steady growth in that time. 14 minutes are too short to rule out a slow leak, so a clean 2-hour run with heap readings was still open. The run in the next section has .NET's own heap counters all the time and one heap reading at the end.
 
 **N16 again, with the 503 answer.** Database stopped without warning at 25 requests/s: serving again after 0.9 s; 20 of 3,377 requests failed within 1 s, **all with 503, none with 500**; 371 of 371 confirmed arrivals and triages in the database. Then the database was stopped for two minutes: the alert (runbook § 1) came 61 s after the stop and the all-clear 15 s after the start, both to a local test receiver.
 
@@ -169,13 +169,13 @@ The other work had not taken the lock that keeps heavy runs apart. Outside the t
 
 | Part of the API's memory | First → last 15 minutes |
 |---|---|
-| Private memory of the process | 108 → 123 MB, +13%; it reached 124 MB after one hour and then stayed between 120 and 123 MB (15-minute means) |
+| Private memory of the process | 108 → 123 MB, +14%; it reached 124 MB after one hour and then stayed between 120 and 123 MB (15-minute means) |
 | File memory | flat, 90 MB |
-| .NET heap, long-lived objects (gen 2) | flat, about 25 MB |
+| .NET heap, long-lived objects (gen 2) | flat, about 24 MB |
 | .NET heap, large objects | flat, about 10 MB |
-| .NET memory committed | 66 → 61 MB |
+| .NET memory committed | 63 → 58 MB |
 
-After the run, a forced full collection left 22.5 MB of live objects; the short run in the night gave 20.8 to 23.5 MB. So this run shows no sign of a leak in .NET objects. The growth is outside the .NET heap, and its cause is not known.
+The flat heap counters show no sign of a leak in .NET objects in these two hours. One forced full collection after the run left 22.5 MB of live objects, in the range of the short run in the night (20.8 to 23.5 MB). The growth is outside the .NET heap, and its cause is not known.
 
 **Limits.**
 - One run on one laptop, with the load tool on the same machine. Two hours do not rule out a slow leak that needs days.
