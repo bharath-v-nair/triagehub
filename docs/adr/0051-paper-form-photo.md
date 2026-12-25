@@ -34,6 +34,7 @@ Paper forms of the control period are keyed in by hand: up to 22 fields and 76 b
 ## Consequences
 - Confirming takes time. The evaluation measures what the model gets right, not whether the person is faster. That needs a test with people.
 - A person can still confirm without looking. The random second entry finds a part of that.
+- Before real use: an attempt that times out does not count in the token budget, and several photos sent at once all pass the budget check. A photo costs more than a sentence, so this matters more here.
 - The hosted demo shows made-up example forms with recorded answers. They show the flow and prove nothing about quality.
 
 ## Evaluation
