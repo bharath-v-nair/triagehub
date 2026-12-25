@@ -127,35 +127,47 @@ public static class SqlWriter
     }
 
     /// <summary>
-    /// Closes every visit that arrived before $2 and is still open at $1, and returns how many. Practice patients stay as they are.
-    /// The open ones are found by index, as the board finds them. A decision that is already there is kept.
+    /// The visits that arrived before $1 and are still open, found by index as the board finds them, each under the lock that the app
+    /// takes for a patient (<c>TriageEndpoints.LockAsync</c>). One that a visitor is changing now is left for the next run. Practice
+    /// patients stay as they are.
+    /// </summary>
+    public const string LockOldVisits = """
+        with old as materialized (
+            select a.id from (select arrival_id from triage.arrival_state where status <> 'closed'
+                              union
+                              select arrival_id from triage.arrival_without_state) o
+              join registration.arrival a on a.id = o.arrival_id
+             where a.arrived_at < $1 and not a.is_training)
+        select id from old where pg_try_advisory_xact_lock(hashtextextended(id::text, 0))
+        """;
+
+    /// <summary>
+    /// Closes the visits in $2 at $1, already locked by <see cref="LockOldVisits"/>, and returns how many. A decision that is already
+    /// there is kept. The invented ones carry the flag <c>demo_auto_closed</c>.
     /// </summary>
     public const string CloseOldVisits = """
         with old as materialized (
             select a.id, a.site_id, a.token, s.first_doctor_at, d.kind as decided,
-                   coalesce(d.kind, case when a.brought_dead_flag then 'brought_dead'
+                   coalesce(d.kind, case when a.brought_dead_flag and s.latest_triage_id is null and s.first_doctor_at is null then 'brought_dead'
                                          when s.first_doctor_at is null then 'absconded'
                                          when s.current_zone = 'red' then 'admitted_ward'
                                          else 'discharged' end) as kind,
                    least($1, greatest(a.arrived_at, s.first_doctor_at, d.at,
-                       (select max(t.performed_at) from triage.triage t where t.arrival_id = a.id)) + interval '30 minutes') as at,
+                       (select max(t.performed_at) from triage.triage t where t.site_id = a.site_id and t.arrival_id = a.id)) + interval '30 minutes') as at,
                    coalesce(s.responsible_doctor_id,
                        (select r.staff_id from identity.staff_role r where r.site_id = a.site_id and r.role = 'Doctor' order by r.staff_id limit 1)) as doctor_id
-              from (select arrival_id from triage.arrival_state where status <> 'closed'
-                    union
-                    select arrival_id from triage.arrival_without_state) o
-              join registration.arrival a on a.id = o.arrival_id
+              from registration.arrival a
               left join triage.arrival_state s on s.arrival_id = a.id
               left join triage.disposition d on d.arrival_id = a.id
-             where a.arrived_at < $2 and not a.is_training),
+             where a.id = any($2) and s.status is distinct from 'closed'),
         decision as (
             insert into triage.disposition (arrival_id, site_id, kind, at, received_at, doctor_id, first_doctor_at, validation_flags)
-            select id, site_id, kind, at, at, doctor_id, case when kind = 'brought_dead' then coalesce(first_doctor_at, at) else first_doctor_at end, '{}'
+            select id, site_id, kind, at, at, doctor_id, case when kind = 'brought_dead' then coalesce(first_doctor_at, at) else first_doctor_at end, '{demo_auto_closed}'
               from old where decided is null
             on conflict (arrival_id) do nothing),
         exit as (
             insert into triage.ed_exit (arrival_id, site_id, at, received_at, recorded_by, recorded_by_role, validation_flags)
-            select id, site_id, at, at, doctor_id, 'Doctor', '{}' from old
+            select id, site_id, at, at, doctor_id, 'Doctor', '{demo_auto_closed}' from old
             on conflict (arrival_id) do nothing),
         state as (
             insert into triage.arrival_state (arrival_id, site_id, current_zone, current_zone_at, stage, status, mlc_status, is_pregnant, has_drug_allergy, first_doctor_at)
@@ -167,6 +179,9 @@ public static class SqlWriter
                 current_zone_at = coalesce(excluded.current_zone_at, arrival_state.current_zone_at),
                 first_doctor_at = coalesce(arrival_state.first_doctor_at, excluded.first_doctor_at)
             returning arrival_id, current_zone),
+        conflicts as (
+            update platform.sync_conflict c set status = 'resolved', outcome = 'visit_ended', resolved_by = o.doctor_id, resolved_at = $1
+              from old o where c.arrival_id = o.id and c.kind = 'zone_conflict' and c.status = 'open'),
         events as (
             insert into platform.outbox (id, site_id, type, entity, entity_id, payload, occurred_at)
             select gen_random_uuid(), o.site_id, e.type, e.entity, o.id::text, e.payload, now()

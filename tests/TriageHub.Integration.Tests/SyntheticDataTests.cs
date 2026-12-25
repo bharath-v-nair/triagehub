@@ -126,7 +126,19 @@ public class SyntheticDataTests(PostgresFixture postgres)
 
         // The feed's own closes can hold planted late entries: only the visits closed here are checked below.
         var closedHere = $"s.arrival_id = any('{{{await Sql.ScalarAsync<string>(database.System, $"select string_agg(a.id::text, ',') from {old}", System)}}}'::uuid[])";
+        // Flagged brought dead by mistake, then triaged: alive, so never closed as a death. The same patient has an open zone conflict.
+        var mistaken = await Sql.ScalarAsync<Guid>(database.System, $"select a.id from {old} and s.latest_triage_id is not null and not a.brought_dead_flag limit 1", System);
+        await Sql.ExecuteAsync(database.System, $"""
+            select set_config('app.scope', 'system', false);
+            update registration.arrival set brought_dead_flag = true where id = '{mistaken}';
+            insert into platform.sync_conflict (id, site_id, arrival_id, kind, first_ref, second_ref, payload, status, created_at)
+            select gen_random_uuid(), site_id, id, 'zone_conflict', id, id, jsonb_build_object(), 'open', arrived_at from registration.arrival where id = '{mistaken}';
+            """);
+
         Assert.Equal((int)stuck, await LiveFeed.CloseOldVisitsAsync(connection, woke, cancel));
+
+        Assert.Equal(1L, await Sql.CountAsync(database.System, $"triage.disposition where arrival_id = '{mistaken}' and kind <> 'brought_dead' and validation_flags = '{{demo_auto_closed}}'", System));
+        Assert.Equal(1L, await Sql.CountAsync(database.System, $"platform.sync_conflict where arrival_id = '{mistaken}' and status = 'resolved' and outcome = 'visit_ended'", System));
 
         Assert.Equal(0L, await Sql.CountAsync(database.System, old, System));
         Assert.Equal(today, await Sql.CountAsync(database.System, Open, System));

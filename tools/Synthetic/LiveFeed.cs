@@ -19,7 +19,7 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
     /// open when the container slept is played on to its end.</summary>
     public static readonly TimeSpan Backfill = TimeSpan.FromHours(12);
 
-    /// <summary>A visit open for longer than this is closed (<see cref="CloseOldVisitsAsync"/>): no generated stay lasts a day.</summary>
+    /// <summary>A visit open for longer than this is closed (<see cref="CloseOldVisitsAsync"/>): almost no generated stay lasts a day.</summary>
     public static readonly TimeSpan LongestVisit = TimeSpan.FromHours(24);
 
     /// <summary>The furthest back a start goes, however long the container slept (CPU on a 0.1-CPU instance).</summary>
@@ -164,9 +164,17 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
             // After the backfill, so a stay that the feed can still play on ends at its own time.
             if (closeOld && now - closedAt >= CloseOldEvery)
             {
-                if (await CloseOldVisitsAsync(connection, now, cancel) is > 0 and var closed)
+                try
                 {
-                    log($"Live feed: closed {closed} visits open for more than a day");
+                    if (await CloseOldVisitsAsync(connection, now, cancel) is > 0 and var closed)
+                    {
+                        log($"Live feed: closed {closed} visits open for more than a day");
+                    }
+                }
+                catch (NpgsqlException e) when (connection.State == System.Data.ConnectionState.Open)
+                {
+                    // Tidying must not stop the demo: old patients are better than no demo. It is tried again in an hour.
+                    log($"Live feed: could not close old visits: {e.GetType().Name} {e.SqlState}");
                 }
 
                 closedAt = now;
@@ -188,8 +196,8 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
     }
 
     /// <summary>
-    /// Ends every visit open for longer than <see cref="LongestVisit"/>, half an hour after the last thing recorded in it, with the
-    /// rows and events of a normal close. For the hosted demo only (<c>--close-old true</c>): when its server sleeps for longer than
+    /// Ends every visit open for longer than <see cref="LongestVisit"/>, half an hour after its last triage, with the rows and
+    /// board events of a normal close. For the hosted demo only (<c>--close-old true</c>): when its server sleeps for longer than
     /// <see cref="MaxBackfill"/>, nobody plays the open stays on, and nobody closes a visitor's own patient. Never for real data:
     /// there a person checks who has left (ADR 0024).
     /// </summary>
@@ -202,9 +210,21 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
             await scope.ExecuteNonQueryAsync(cancel);
         }
 
+        var old = new List<Guid>();
+        await using (var pick = new NpgsqlCommand(SqlWriter.LockOldVisits, connection, tx))
+        {
+            pick.Parameters.AddWithValue((now - LongestVisit).ToUniversalTime());
+            await using var reader = await pick.ExecuteReaderAsync(cancel);
+            while (await reader.ReadAsync(cancel))
+            {
+                old.Add(reader.GetGuid(0));
+            }
+        }
+
+        // A second statement, so it sees what a visitor saved just before the lock.
         await using var close = new NpgsqlCommand(SqlWriter.CloseOldVisits, connection, tx) { CommandTimeout = 120 };
         close.Parameters.AddWithValue(now.ToUniversalTime());
-        close.Parameters.AddWithValue((now - LongestVisit).ToUniversalTime());
+        close.Parameters.AddWithValue(old.ToArray());
         var closed = Convert.ToInt32(await close.ExecuteScalarAsync(cancel), System.Globalization.CultureInfo.InvariantCulture);
         await tx.CommitAsync(cancel);
         return closed;
