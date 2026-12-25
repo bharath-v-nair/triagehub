@@ -225,7 +225,7 @@ internal static class DeviceEndpoints
 
         if (!wrong.TryStart(session.StaffId!.Value))
         {
-            return Problems.Result(StatusCodes.Status429TooManyRequests, "too_many_codes", "Too many wrong codes. Wait 15 minutes, then type the code that the screen shows.");
+            return Problems.Result(StatusCodes.Status429TooManyRequests, "too_many_codes", "Too many wrong codes. Wait 15 minutes, then type the code that the screen shows");
         }
 
         var now = time.GetUtcNow();
