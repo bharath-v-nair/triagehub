@@ -61,7 +61,7 @@ public sealed class VoiceReadTests(SessionEnvironment env) : IClassFixture<Sessi
     }
 
     [Theory] // no recording: like a provider that does not answer
-    [InlineData("pulse 61, gave Dolo 650", "read", "heartRate=61")]
+    [InlineData("pulse 61, gave Dolo 650", "unavailable", "heartRate:not_sure")]
     [InlineData("pulse 61, BP 150/90", "read", "diastolicBp=90 heartRate=61 systolicBp=150")]
     [InlineData("pulse nearly 61", "unavailable", "heartRate:not_sure")]
     public async Task Without_an_answer_of_the_model_the_rules_read_alone(string text, string outcome, string shown)
