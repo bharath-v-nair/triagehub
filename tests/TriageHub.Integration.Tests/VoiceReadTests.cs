@@ -48,16 +48,43 @@ public sealed class VoiceReadTests(SessionEnvironment env) : IClassFixture<Sessi
     }
 
     [Theory]
-    [InlineData("Off", true, "off")]
-    [InlineData("Replay", false, "off")]
-    [InlineData("Replay", true, "unavailable")] // no recording: like a provider that does not answer
-    public async Task Without_an_answer_the_nurse_types_and_no_value_is_shown(string mode, bool on, string outcome)
+    [InlineData("Off", true)]
+    [InlineData("Replay", false)]
+    public async Task Off_gives_no_value_not_even_from_the_rules(string mode, bool on)
     {
-        var response = await ReadAsync(await NurseAsync(mode, on), "pulse 61, never recorded");
+        var response = await ReadAsync(await NurseAsync(mode, on), "pulse 61");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var reply = await Browser.JsonAsync(response);
-        Assert.Equal((outcome, ""), (reply.GetProperty("outcome").GetString(), Show(reply)));
+        Assert.Equal(("off", ""), (reply.GetProperty("outcome").GetString(), Show(reply)));
+    }
+
+    [Theory] // no recording: like a provider that does not answer
+    [InlineData("pulse 61, gave Dolo 650", "read", "heartRate=61")]
+    [InlineData("pulse 61, BP 150/90", "read", "diastolicBp=90 heartRate=61 systolicBp=150")]
+    [InlineData("pulse nearly 61", "unavailable", "heartRate:not_sure")]
+    public async Task Without_an_answer_of_the_model_the_rules_read_alone(string text, string outcome, string shown)
+    {
+        var reply = await Browser.JsonAsync(await ReadAsync(await NurseAsync(), text));
+
+        Assert.Equal((outcome, "rules", Guid.Empty), (reply.GetProperty("outcome").GetString(), reply.GetProperty("readBy").GetString(), reply.GetProperty("callId").GetGuid()));
+        Assert.Equal(shown, string.Join(' ', Show(reply).Split(' ').Order(StringComparer.Ordinal)));
+    }
+
+    [Fact]
+    public async Task The_panel_learns_that_the_microphone_is_off_and_each_example_has_an_answer()
+    {
+        var nurse = await NurseAsync();
+
+        var voice = (await Browser.JsonAsync(await nurse.GetAsync("/api/v1/ai/features"))).GetProperty("voice");
+
+        Assert.False(voice.GetProperty("microphone").GetBoolean());
+        var examples = voice.GetProperty("examples").EnumerateArray().Select(e => e.GetString()!).ToList();
+        Assert.Equal(4, examples.Count);
+        foreach (var example in examples)
+        {
+            Assert.Equal("model", (await Browser.JsonAsync(await ReadAsync(nurse, example))).GetProperty("readBy").GetString());
+        }
     }
 
     [Fact]

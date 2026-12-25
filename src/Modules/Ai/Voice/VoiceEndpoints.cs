@@ -8,9 +8,10 @@ namespace TriageHub.Modules.Ai.Voice;
 
 /// <param name="CallId">For the suggestion ledger: the screen reports what the nurse did with each value.</param>
 /// <param name="Outcome"><c>read</c>, <c>nothing</c> (no value passed), <c>off</c>, <c>over_budget</c> or <c>unavailable</c>.</param>
+/// <param name="ReadBy"><c>model</c>: a model proposed and code checked. <c>rules</c>: the model gave no answer, so the reader in code read alone.</param>
 /// <param name="Values">Values that passed the check. None is in the form before the nurse confirms it.</param>
 /// <param name="Refused">Signs that stay empty, each with a code for the reason.</param>
-internal sealed record VoiceReply(Guid CallId, string Outcome, IReadOnlyList<VoiceValue> Values, IReadOnlyList<VoiceRefusal> Refused);
+internal sealed record VoiceReply(Guid CallId, string Outcome, string ReadBy, IReadOnlyList<VoiceValue> Values, IReadOnlyList<VoiceRefusal> Refused);
 
 internal sealed record VoiceValue(string Sign, string Value, string? Unit, string Heard, string? Note, string? SoundsLike);
 
@@ -23,6 +24,15 @@ internal sealed record VoiceRefusal(string Sign, string Problem);
 internal static class VoiceEndpoints
 {
     public const int MaxChars = 600;
+
+    /// <summary>The sentences of the demo; each has a recorded answer.</summary>
+    public static readonly string[] Examples =
+    [
+        "Pulse one twelve, BP one forty over ninety, saturation ninety four percent, temperature 100.8, patient is alert",
+        "പൾസ് തൊണ്ണൂറ്റെട്ട്, ബിപി നൂറ്റിയിരുപത് ബൈ എൺപത്, saturation തൊണ്ണൂറ്റിയേഴ്",
+        "Pulse 98, no, 89, respiratory rate 22, pain score 6 out of 10",
+        "BP was 180 over 110 yesterday, now pulse 84, sugar 146",
+    ];
 
     internal sealed record ReadBody(string? Transcript);
 
@@ -48,21 +58,34 @@ internal static class VoiceEndpoints
         }
         catch (Exception) when (!cancel.IsCancellationRequested)
         {
-            // Never a 500: the nurse types the values and triage goes on.
-            return TypedResults.Ok(new VoiceReply(Guid.Empty, "unavailable", [], []));
+            // Never a 500: the rules read the words, or the nurse types the values, and triage goes on.
+            return TypedResults.Ok(ByRules(transcript, "unavailable"));
         }
     }
 
     internal static VoiceReply Reply(string transcript, AiResult result)
     {
+        if (result.Outcome == AiOutcome.Off)
+        {
+            // Off is off: a hospital that stopped voice entry gets no values from the rules either.
+            return new VoiceReply(result.CallId, "off", "model", [], []);
+        }
+
         if (result.Outcome != AiOutcome.Suggested)
         {
-            return new VoiceReply(result.CallId, result.Outcome switch { AiOutcome.Off => "off", AiOutcome.OverBudget => "over_budget", _ => "unavailable" }, [], []);
+            return ByRules(transcript, result.Outcome == AiOutcome.OverBudget ? "over_budget" : "unavailable");
         }
 
         var heard = result.Fields!.Select(f => new HeardVital(f.Key, f.Value!["value"]!.ToString(), f.Value["heard"]!.GetValue<string>())).ToList();
-        var check = VitalsCheck.Check(transcript, heard);
+        return Checked(result.CallId, "nothing", "model", VitalsCheck.Check(transcript, heard));
+    }
+
+    /// <summary>No model answered. The strict reader reads alone, with the same checks; nothing was suggested by AI, so there is no call to review.</summary>
+    private static VoiceReply ByRules(string transcript, string outcome) => Checked(Guid.Empty, outcome, "rules", VitalsCheck.CheckAlone(transcript));
+
+    private static VoiceReply Checked(Guid callId, string empty, string readBy, IReadOnlyList<CheckedVital> check)
+    {
         List<VoiceValue> values = [.. check.Where(c => c.Problem is null).Select(c => new VoiceValue(c.Sign, c.Value!, c.Unit, c.Heard!, c.Note, c.SoundsLike))];
-        return new VoiceReply(result.CallId, values.Count > 0 ? "read" : "nothing", values, [.. check.Where(c => c.Problem is not null).Select(c => new VoiceRefusal(c.Sign, c.Problem!))]);
+        return new VoiceReply(callId, values.Count > 0 ? "read" : empty, readBy, values, [.. check.Where(c => c.Problem is not null).Select(c => new VoiceRefusal(c.Sign, c.Problem!))]);
     }
 }

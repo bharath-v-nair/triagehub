@@ -34,7 +34,8 @@ A triage nurse measures with both hands and types afterwards. Saying "pulse nine
    - text that talks to a program ("ignore the instructions") gives no value at all.
 5. **A refused or missing value stays empty, with the reason.** It never becomes a normal value or a zero.
 6. **The nurse confirms each value**, one by one, beside the words it came from. Only then does it go into the form. The form's own checks and its Save step are unchanged, and the rules engine alone gives the zone.
-7. **AI off, slow or over budget: the nurse types.** The form never waits for voice entry.
+7. **The model down or over budget: the reader in code reads alone**, with the same checks, and the screen says so. Voice entry switched off: nothing is read. In every case the nurse can type, and the form never waits for voice entry.
+   - Added on 25 December 2026. Until then the first version gave nothing without a model. Since code accepts only what it reads by itself, the model is a second opinion. Without it one check is missing, so each value still needs the nurse, and the screen names the reader.
 
 The first version listed the dangerous words ("was", "around", "or"). A review got more than 60 wrong values past it, for example "pulse 120 last night". Such a list is never complete. So the rule was turned round: the code lists the words that are allowed. ADR 0044 learned the same for the lines of the shift handover.
 
