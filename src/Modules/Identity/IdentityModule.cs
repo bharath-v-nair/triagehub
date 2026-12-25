@@ -15,6 +15,7 @@ public static class IdentityModule
     public static IServiceCollection AddIdentityModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<SessionRules>();
+        services.AddSingleton<WrongCodes>();
         services.AddSingleton<SystemWork>();
         services.AddScoped<CurrentDevice>();
         services.AddSingleton<Contracts.ISessionValidator, SessionValidator>();

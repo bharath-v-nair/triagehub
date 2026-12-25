@@ -399,6 +399,7 @@ paths:
         '204': { description: Bound }
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+        '429': { description: 'too_many_codes: 10 wrong codes in 15 minutes by this person', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /admin/devices/{id}/revoke:
     post:
       tags: [Session]
