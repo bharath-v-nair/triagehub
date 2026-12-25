@@ -161,7 +161,7 @@ The other work had not taken the lock that keeps heavy runs apart. Outside the t
 | N5 asks for | Measured (first against last 15 minutes) | Result |
 |---|---|---|
 | p95 stable | reads 16 → 15 ms, writes 58 → 55 ms; slowest single answers 2.7 s and 2.3 s | met |
-| No connection leak | app and jobs together rose to 41 (13:23 to 13:33) and fell back to 6; they rose again to 27 at 14:28 and were 6 at the end | met |
+| No connection leak | app and jobs together rose and fell several times; the highest was 41, between 13:23 and 13:33, and it was 6 again at 13:39. The last rise, to 27 at 14:28, was back at 6 at the end | met |
 | Memory growth under 10%, API | 189 → 205 MB, **+9%** (means; by medians, as in the first run, 193 → 206 MB, +7%) | met, but close |
 | Memory growth under 10%, database | 263 → 243 MB, −8%; highest 15-minute mean 304 MB | met |
 
