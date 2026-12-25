@@ -1592,8 +1592,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [features]
+                required: [features, voice]
                 properties:
+                  voice:
+                    type: object
+                    description: What the voice entry panel may offer (ADR 0048)
+                    required: [microphone, examples]
+                    properties:
+                      microphone: { type: boolean, description: 'Ai:VoiceMicrophone, off by default: some browsers send the sound to their maker' }
+                      examples: { type: array, items: { type: string }, description: 'Example sentences; only where answers are replayed (the demo)' }
                   features:
                     type: array
                     items:
@@ -1670,7 +1677,8 @@ paths:
       summary: 'Vital signs from the text of what a nurse said: only values that code has checked against the words (ADR 0048)'
       description: >
         Site staff. Neither the text nor a value is stored, so no Idempotency-Key. A nurse confirms each value before it goes into
-        the triage form. Every outcome is a 200; `off`, `over_budget`, `unavailable` and `nothing` mean: type the values by hand.
+        the triage form. Every outcome is a 200; without an answer of the model the reader in code reads alone (`readBy: rules`). `off`,
+        `over_budget`, `unavailable` and `nothing` mean: no value passed, type the values by hand.
         Audio is never sent to this server.
       parameters:
         - $ref: '#/components/parameters/Xsrf'
@@ -3540,10 +3548,11 @@ components:
         outages: { type: integer }
     VoiceReply:
       type: object
-      required: [callId, outcome, values, refused]
+      required: [callId, outcome, readBy, values, refused]
       properties:
-        callId: { type: string, format: uuid, description: 'For /ai/calls/{callId}/reviews; all zeros when the server itself failed, then there is nothing to review' }
+        callId: { type: string, format: uuid, description: 'For /ai/calls/{callId}/reviews; all zeros when readBy is rules, then there is nothing to review' }
         outcome: { type: string, enum: [read, nothing, off, over_budget, unavailable] }
+        readBy: { type: string, enum: [model, rules], description: 'rules: the model gave no answer, so the reader in code read alone, with the same checks. No meaning when nothing was read (off)' }
         values:
           type: array
           items:

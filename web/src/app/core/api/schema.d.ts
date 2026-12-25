@@ -3474,6 +3474,13 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** @description What the voice entry panel may offer (ADR 0048) */
+                            voice: {
+                                /** @description Ai:VoiceMicrophone, off by default: some browsers send the sound to their maker */
+                                microphone: boolean;
+                                /** @description Example sentences; only where answers are replayed (the demo) */
+                                examples: string[];
+                            };
                             features: {
                                 feature: string;
                                 enabled: boolean;
@@ -3615,7 +3622,7 @@ export interface paths {
         put?: never;
         /**
          * Vital signs from the text of what a nurse said: only values that code has checked against the words (ADR 0048)
-         * @description Site staff. Neither the text nor a value is stored, so no Idempotency-Key. A nurse confirms each value before it goes into the triage form. Every outcome is a 200; `off`, `over_budget`, `unavailable` and `nothing` mean: type the values by hand. Audio is never sent to this server.
+         * @description Site staff. Neither the text nor a value is stored, so no Idempotency-Key. A nurse confirms each value before it goes into the triage form. Every outcome is a 200; without an answer of the model the reader in code reads alone (`readBy: rules`). `off`, `over_budget`, `unavailable` and `nothing` mean: no value passed, type the values by hand. Audio is never sent to this server.
          */
         post: {
             parameters: {
@@ -6844,11 +6851,16 @@ export interface components {
         VoiceReply: {
             /**
              * Format: uuid
-             * @description For /ai/calls/{callId}/reviews; all zeros when the server itself failed, then there is nothing to review
+             * @description For /ai/calls/{callId}/reviews; all zeros when readBy is rules, then there is nothing to review
              */
             callId: string;
             /** @enum {string} */
             outcome: "read" | "nothing" | "off" | "over_budget" | "unavailable";
+            /**
+             * @description rules: the model gave no answer, so the reader in code read alone, with the same checks. No meaning when nothing was read (off)
+             * @enum {string}
+             */
+            readBy: "model" | "rules";
             values: {
                 sign: components["schemas"]["VoiceSign"];
                 /** @description A number with a decimal point, or the AVPU word */

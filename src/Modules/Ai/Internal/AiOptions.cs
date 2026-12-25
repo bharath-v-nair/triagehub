@@ -57,6 +57,12 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
     /// <summary>A feature with no switch row at a site is on (true) or off.</summary>
     public bool FeaturesOnByDefault { get; init; }
 
+    /// <summary>
+    /// The browser's microphone in voice entry (ADR 0048), off by default. Some browsers send the sound to their maker, so it
+    /// is for demo data until the hospital approves a provider. Typing or pasting the sentence works without it.
+    /// </summary>
+    public bool VoiceMicrophone { get; init; }
+
     /// <summary>Daily token cap per person per feature at a site (IST day).</summary>
     public long UserTokensPerDay { get; init; } = 20_000;
 
@@ -100,6 +106,7 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
         {
             MaxInputChars = section.GetValue("MaxInputChars", 4000),
             FeaturesOnByDefault = section.GetValue("FeaturesOnByDefault", false),
+            VoiceMicrophone = section.GetValue("VoiceMicrophone", false),
             UserTokensPerDay = section.GetValue("Budget:UserTokensPerDay", 20_000L),
             FeatureTokensPerDay = section.GetValue("Budget:FeatureTokensPerDay", 200_000L),
             InputUsdPerMillion = section.GetValue("Pricing:InputUsdPerMillion", 0.30m),

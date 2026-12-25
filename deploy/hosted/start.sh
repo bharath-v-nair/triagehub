@@ -103,6 +103,7 @@ env ASPNETCORE_URLS=http://127.0.0.1:5000 \
   Demo__Enabled=true \
   Ai__Mode=Replay \
   Ai__FeaturesOnByDefault=true \
+  Ai__VoiceMicrophone=true \
   ConnectionStrings__Live="$app_cs" \
   ConnectionStrings__System="$system_cs" \
   ConnectionStrings__Analyst="$analyst_cs" \
