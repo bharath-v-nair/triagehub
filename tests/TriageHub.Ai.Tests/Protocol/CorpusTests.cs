@@ -7,9 +7,9 @@ public class CorpusTests
     private static readonly ProtocolCorpus Corpus = ProtocolCorpus.Embedded;
 
     [Fact]
-    public void The_corpus_holds_the_order_five_sample_procedures_and_the_app_guide()
+    public void The_corpus_holds_the_order_five_sample_procedures_the_app_guide_and_two_government_releases()
     {
-        Assert.Equal(["go998", "sop01", "sop02", "sop03", "sop04", "sop05", "guide"], Corpus.Documents.Select(d => d.Id));
+        Assert.Equal(["go998", "sop01", "sop02", "sop03", "sop04", "sop05", "guide", "samaritan", "rahat"], Corpus.Documents.Select(d => d.Id));
         Assert.All(Corpus.Documents.Where(d => d.Kind == "procedure"), d =>
         {
             Assert.True(d.Sample);
@@ -17,6 +17,12 @@ public class CorpusTests
             Assert.Contains("SAMPLE document written for the simulated pilot", d.Text, StringComparison.Ordinal);
         });
         Assert.False(Corpus.Documents.Single(d => d.Id == "go998").Sample);
+        Assert.All(Corpus.Documents.Where(d => d.Kind == "release"), d =>
+        {
+            Assert.False(d.Sample);
+            Assert.Contains("Source: Press Information Bureau, Government of India", d.Text, StringComparison.Ordinal); // reuse is free if the source is named
+            Assert.DoesNotMatch("(?i)\\b(red|yellow|green|black)\\b", d.Text); // zones come from G.O. 998 alone
+        });
     }
 
     [Fact]

@@ -46,6 +46,8 @@ internal static partial class ZoneGuard
         return !StandsIn(question, sources);
     }
 
+    public static bool AsksHowUrgent(string text) => HowUrgent().IsMatch(text);
+
     public static bool HasZoneWord(string text) => ZoneWord().IsMatch(text);
 
     /// <summary>Somebody is described: by a word for a person, by a reading, or by signs with no question in front ("Grey, sweaty. What now?").</summary>
@@ -69,6 +71,9 @@ internal static partial class ZoneGuard
 
     [GeneratedRegex(@"\b(zone|colou?r|category|red|yellow|green|black|priority)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ZoneWord();
+
+    [GeneratedRegex(@"\bhow\s+(urgent|serious|soon)\b|\bis\s+(it|this|that)\s+(urgent|serious)\b|\bcan\s+(he|she|they|it)\s+wait\b", RegexOptions.IgnoreCase)]
+    private static partial Regex HowUrgent();
 
     [GeneratedRegex($@"\b{AnyColour}\b", RegexOptions.IgnoreCase)]
     private static partial Regex Colour();
@@ -119,6 +124,6 @@ internal static partial class ZoneGuard
     private static partial Regex Word();
 
     // Words of any question, and the vital signs, which the texts write in their short forms (a reading is caught above).
-    [GeneratedRegex(@"^(two|three|four|five|what|when|which|where|does|have|this|that|these|those|with|from|than|then|they|them|there|their|should|would|could|will|must|need\w*|puts?|make\w*|mean\w*|count\w*|happen\w*|done|each|every|next|fewer|less|more|patients?|zones?|categor\w+|colou?rs?|yellow|green|black|triage\w*|list\w*|forms?|often|long|before|after|into|only|also|about|under|over|above|below|oxygen|saturation|respiratory|rate|blood|pressure|pulse|temperature|heart|sats)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(two|three|four|five|what|when|which|where|does|have|this|that|these|those|with|from|than|then|they|them|there|their|should|would|could|will|must|need\w*|puts?|gets|make\w*|mean\w*|count\w*|happen\w*|done|each|every|next|fewer|less|more|patients?|zones?|categor\w+|colou?rs?|yellow|green|black|triage\w*|list\w*|forms?|often|long|before|after|into|only|also|about|under|over|above|below|oxygen|saturation|respiratory|rate|blood|pressure|pulse|temperature|heart|sats)$", RegexOptions.IgnoreCase)]
     private static partial Regex Common();
 }

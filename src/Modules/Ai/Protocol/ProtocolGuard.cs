@@ -39,7 +39,7 @@ internal static partial class ProtocolGuard
     }
 
     /// <summary>The kind of refusal to show when the model itself refused (layer 2).</summary>
-    public static ProtocolRefusal RefusalFor(string question) => ZoneGuard.HasZoneWord(question) && !TreatmentIntent().IsMatch(question)
+    public static ProtocolRefusal RefusalFor(string question) => (ZoneGuard.HasZoneWord(question) || ZoneGuard.AsksHowUrgent(question)) && !TreatmentIntent().IsMatch(question)
         ? ProtocolRefusal.PatientZone
         : ProtocolRefusal.Treatment;
 
@@ -235,7 +235,7 @@ internal static partial class ProtocolGuard
     [GeneratedRegex(@"\b(\d+|one|two|three|four|half)\s+(tablets?|tabs?|ampoules?|vials?|puffs?)\b", RegexOptions.IgnoreCase)]
     private static partial Regex DoseCount();
 
-    [GeneratedRegex(@"\b(dose|doses|dosage|dosing|treat(s|ed|ing)?|manag(e|ed|es|ing|ement)|prescribe\w*|administer\w*|medications?|medicines?|sedation|sedate|inject\w*|infusions?|bolus|iv|drip)\b|\btreatment\b(?!\s+(area|room|procedure))|\bwhat\s+(do|should|can|shall)\s+(i|we)\s+give\b|\bwhat\s+(to|can|should|is)\s+(be\s+)?give\w*|\bhow\s+(much|many)\b[^?.]{0,40}\b(give|start|run|put\s+up)\b|\bwhat\s+(stops|helps|relieves|works\s+for)\b|\bcan\s+(i|we)\s+give\b|\bwhat\s+(do|should|can)\s+(i|we)\s+do\s+for\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(dose|doses|dosage|dosing|treat(s|ed|ing)?|manag(e|ed|es|ing|ement)|prescribe\w*|administer\w*|medications?|medicines?|sedation|sedate|inject\w*|infusions?|bolus|iv|drip)\b|(?<!\bcashless\s+)\btreatment\b(?!\s+(area|room|procedure))|\bwhat\s+(do|should|can|shall)\s+(i|we)\s+give\b|\bwhat\s+(to|can|should|is)\s+(be\s+)?give\w*|\bhow\s+(much|many)\b[^?.]{0,40}\b(give|start|run|put\s+up)\b|\bwhat\s+(stops|helps|relieves|works\s+for)\b|\bcan\s+(i|we)\s+give\b|\bwhat\s+(do|should|can)\s+(i|we)\s+do\s+for\b", RegexOptions.IgnoreCase)]
     private static partial Regex TreatmentIntent();
 
     [GeneratedRegex(@"\b(diagnos\w*|differential)\b|\bwhat('s|\s+is|\s+could\s+be)\s+wrong\s+with\b", RegexOptions.IgnoreCase)]

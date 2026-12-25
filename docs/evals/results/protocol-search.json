@@ -1,0 +1,368 @@
+{
+  "about": "Written by ProtocolQualityTests; never edited by hand. Search only, with the local hashing embedder: no model.",
+  "corpus": "2026-12-25.1",
+  "sections": 74,
+  "questions": 53,
+  "foundInFirst": {
+    "1": 44,
+    "3": 48,
+    "5": 51,
+    "10": 52
+  },
+  "ranks": [
+    {
+      "id": "a01",
+      "question": "How often do I re-triage a Yellow patient?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a02",
+      "question": "How often are vital signs recorded for a Red zone patient?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a03",
+      "question": "How long can a Green patient wait before the next re-triage?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a04",
+      "question": "What does a re-triage include?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a05",
+      "question": "Who is supposed to re-triage the waiting patients?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a06",
+      "question": "Can a nurse lower a Red zone after re-triage?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a07",
+      "question": "What happens if the re-triage gives a more urgent zone?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a08",
+      "question": "Why do we check waiting patients again at all?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a09",
+      "question": "What should I do when the wifi is down?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a10",
+      "question": "The tablet has stopped working. What now?",
+      "rank": 4,
+      "above": [
+        "sop02:power-cut",
+        "sop02:network-down-wi-fi-drop",
+        "guide:offline"
+      ]
+    },
+    {
+      "id": "a11",
+      "question": "How long do the tablets last on battery in a power cut?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a12",
+      "question": "Which time do I enter when typing in a paper form after an outage?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a13",
+      "question": "Two tablets saved a triage for the same arrival while offline. Which zone counts?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a14",
+      "question": "Does triage wait for the computer to come back?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a15",
+      "question": "Where are the paper triage forms kept?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a16",
+      "question": "How do I register a patient who cannot give a name?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a17",
+      "question": "A relative has arrived with the unknown patient's name. Do I register again?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a18",
+      "question": "What do I do if a patient was registered twice?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a19",
+      "question": "Which cases are medico-legal cases?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a20",
+      "question": "How is a patient brought dead recorded?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a21",
+      "question": "What are the shift timings?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a22",
+      "question": "How is handover done at the triage desk?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a23",
+      "question": "Can a patient stay in the emergency department for more than 24 hours?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a24",
+      "question": "A patient did not answer when called three times. What do I mark?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a25",
+      "question": "Where do the daily paper triage forms go?",
+      "rank": 2,
+      "above": [
+        "sop02:principle"
+      ]
+    },
+    {
+      "id": "a26",
+      "question": "Who receives the monthly consolidated report?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a27",
+      "question": "Who decides the zone, the app or the nurse?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a28",
+      "question": "What does the app suggest when the vitals are incomplete?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a29",
+      "question": "Do I need a reason to choose a more urgent zone?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a30",
+      "question": "Which reason codes can I use to lower a zone?",
+      "rank": 2,
+      "above": [
+        "sop01:when-the-zone-changes"
+      ]
+    },
+    {
+      "id": "a31",
+      "question": "What happens if I type SpO2 as 9 by mistake?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a32",
+      "question": "How do I sign in to the tablet?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a33",
+      "question": "What does the violet Triage overdue label mean?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a34",
+      "question": "What questions will Ask the protocol not answer?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a35",
+      "question": "Which respiratory rate puts a patient in the Red zone on the G.O. 998 form?",
+      "rank": null,
+      "above": [
+        "go998:5-digital-version-decisions-and:1",
+        "sop05:the-suggested-zone",
+        "sop01:what-a-re-triage-includes",
+        "sop04:daily-forms-and-the-monthly-report",
+        "sop01:intervals-by-zone"
+      ]
+    },
+    {
+      "id": "a36",
+      "question": "Which mechanisms of injury are Red?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a37",
+      "question": "Is a fall from fewer than five stairs Yellow?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a38",
+      "question": "Is drug overdose in the Yellow medical list?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a39",
+      "question": "Which trauma injuries are Green?",
+      "rank": 4,
+      "above": [
+        "go998:2-triage-format-reproduced-in-original/red/c-trauma-injuries-identified",
+        "go998:2-triage-format-reproduced-in-original/yellow/c-trauma-injuries-identified",
+        "go998:5-digital-version-decisions-and:1"
+      ]
+    },
+    {
+      "id": "a40",
+      "question": "What does SBC stand for on the triage form?",
+      "rank": 5,
+      "above": [
+        "go998:5-digital-version-decisions-and:3",
+        "go998:2-triage-format-reproduced-in-original/emergency-department-triage-form-for",
+        "sop02:principle",
+        "sop02:after-the-outage-entering-paper-forms"
+      ]
+    },
+    {
+      "id": "a41",
+      "question": "Is chest pain on the Red fast-track list?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a42",
+      "question": "What oxygen saturation is on the Red physiological list?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a43",
+      "question": "Does the G.O. 998 triage form have a separate age box for children under 5?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a44",
+      "question": "Who re-triages patients in the Green treatment area?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a45",
+      "question": "Why is there no Black zone checklist on the form?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a46",
+      "question": "Must the person who brought an accident victim give a name?",
+      "rank": 8,
+      "above": [
+        "sop03:brought-dead",
+        "rahat:cover-and-time-limits",
+        "rahat:the-scheme",
+        "sop03:when-the-name-becomes-known",
+        "rahat:finding-a-designated-hospital",
+        "sop03:unknown-patient",
+        "rahat:what-a-designated-hospital-does-at"
+      ]
+    },
+    {
+      "id": "a47",
+      "question": "Where does the hospital show the Good Samaritan charter?",
+      "rank": 2,
+      "above": [
+        "samaritan:rights-of-a-good-samaritan"
+      ]
+    },
+    {
+      "id": "a48",
+      "question": "How much does the cashless scheme cover for a road accident victim?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a49",
+      "question": "How long do the police have to respond on eDAR?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a50",
+      "question": "Which hospitals give cashless treatment to accident victims?",
+      "rank": 3,
+      "above": [
+        "rahat:cover-and-time-limits",
+        "rahat:what-a-designated-hospital-does-at"
+      ]
+    },
+    {
+      "id": "a51",
+      "question": "What does the hospital do first for cashless treatment of an accident victim?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a52",
+      "question": "Who gets a token number?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a53",
+      "question": "I am not sure between two zones. Which one do I choose?",
+      "rank": 1,
+      "above": null
+    }
+  ]
+}
