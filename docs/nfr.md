@@ -118,11 +118,13 @@ Read these with two limits. Everything runs on one laptop, k6 too, and the load 
 
 Timeline and actions: `docs/incidents/2026-12-24-database-restart.md`.
 
-**N5, soak: 40 minutes on 24 Dec** (25 iterations/s, about 170 open patients, load average 2.7): 67,101 requests, none failed, p95 the same in the first and last 10 minutes (reads 12 ms, writes 49 and 48 ms). API memory grew 3% (276 → 284 MB), the database's 24% (198 → 246 MB, most of it early). The 2-hour run of the next night is below.
+**N5, soak: 40 minutes on 24 Dec** (25 iterations/s, about 170 open patients, load average 2.7): 67,101 requests, none failed, p95 the same in the first and last 10 minutes (reads 12 ms, writes 49 and 48 ms). API memory grew 3% (276 → 284 MB), the database's 24% (198 → 246 MB, most of it early). The two 2-hour runs of 25 Dec are below: the first did not meet N5, the second did.
 
 **The board's time follows the open patients, not the history.** With about 380 more open patients on one board (left over from the crash test) the same single request took 43 ms at p95 instead of 14 ms.
 
-### 25 Dec 2026: the 2-hour soak (N5)
+### 25 Dec 2026, night: the first 2-hour soak (N5)
+
+The later run of the same day met N5; see the next section.
 
 00:09 to 02:09 IST, commit `233bea1`, same machine and data as on 24 Dec, 25 iterations/s, `close.sh` running. **201,052 requests, 0 failed, 302 iterations not started.** N5 is **not met as measured**: a jam near the end spoiled the p95, and the API's memory grew more than 10%.
 
@@ -148,9 +150,37 @@ The other work had not taken the lock that keeps heavy runs apart. Outside the t
 - 33,646 requests, 0 failed. p95 first against last 5 minutes: reads 46 → 44 ms, writes 137 → 120 ms, stable.
 - During the refresh (23 s, 168,647 rows) the slowest save waited 102 ms.
 - The refresh lifts the database's memory from 388 to 459 MB. About 5 minutes later, when its connections close, it is back at 372 MB.
-- **Live heap of the API after a forced full collection: 20.8, 23.5 and 22.2 MB** after 6, 15 and 20 minutes, while the container stood at 175 to 188 MB. No steady growth in that time. 14 minutes are too short to rule out a slow leak, so a clean 2-hour run with heap readings is still open.
+- **Live heap of the API after a forced full collection: 20.8, 23.5 and 22.2 MB** after 6, 15 and 20 minutes, while the container stood at 175 to 188 MB. No steady growth in that time. 14 minutes are too short to rule out a slow leak, so a clean 2-hour run with heap readings was still open. The run in the next section has .NET's own heap counters all the time and one heap reading at the end.
 
 **N16 again, with the 503 answer.** Database stopped without warning at 25 requests/s: serving again after 0.9 s; 20 of 3,377 requests failed within 1 s, **all with 503, none with 500**; 371 of 371 confirmed arrivals and triages in the database. Then the database was stopped for two minutes: the alert (runbook § 1) came 61 s after the stop and the all-clear 15 s after the start, both to a local test receiver.
+
+### 25 Dec 2026, midday: the clean 2-hour soak (N5 met)
+
+12:34 to 14:34 IST, commit `c64ecfa6`, same machine, 25 iterations/s, `close.sh` running. Fresh database with 134,989 arrivals loaded, then a freshly started API. No other test or build of this project ran. **201,490 requests, 0 failed, 42 iterations not started** (302 in the first run; the profile allows fewer than 100). N5 is **met in this run**. The memory result is close to its limit.
+
+| N5 asks for | Measured (first against last 15 minutes) | Result |
+|---|---|---|
+| p95 stable | reads 16 → 15 ms, writes 58 → 55 ms; slowest single answers 2.7 s and 2.3 s | met |
+| No connection leak | app and jobs together rose and fell several times; the highest was 41, between 13:23 and 13:33, and it was 6 again at 13:39. The last rise, to 27 at 14:28, was back at 6 at the end | met |
+| Memory growth under 10%, API | 189 → 205 MB, **+9%** (means; by medians, as in the first run, 193 → 206 MB, +7%) | met, but close |
+| Memory growth under 10%, database | 263 → 243 MB, −8%; highest 15-minute mean 304 MB | met |
+
+**What grew in the API.** The first 15 minutes contain the start-up: the first sample is 94 MB. This explains a part of the +9%. Without those 15 minutes the growth is 197 → 206 MB, +5% (means of 30 samples at each end).
+
+| Part of the API's memory | First → last 15 minutes |
+|---|---|
+| Private memory of the process | 108 → 123 MB, +14%; it reached 124 MB after one hour and then stayed between 120 and 123 MB (15-minute means) |
+| File memory | flat, 90 MB |
+| .NET heap, long-lived objects (gen 2) | flat, about 24 MB |
+| .NET heap, large objects | flat, about 10 MB |
+| .NET memory committed | 63 → 58 MB |
+
+The flat heap counters show no sign of a leak in .NET objects in these two hours. One forced full collection after the run left 22.5 MB of live objects, in the range of the short run in the night (20.8 to 23.5 MB). The growth is outside the .NET heap, and its cause is not known.
+
+**Limits.**
+- One run on one laptop, with the load tool on the same machine. Two hours do not rule out a slow leak that needs days.
+- The nightly refresh of the reporting copy did not run in these two hours. It lifted the database's memory in both runs of the night.
+- The Mac's load average was 4.6 (mean), with one peak of 27.6 at 13:02 while macOS storage and indexing services were busy.
 
 ## To confirm with the clinical team
 Real arrivals/day and peak hour per site; re-triage interval per zone; retention period for records and audit; device counts; whether the TV is smart.
