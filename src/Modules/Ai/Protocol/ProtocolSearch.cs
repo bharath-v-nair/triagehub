@@ -146,9 +146,10 @@ internal sealed class ProtocolSearch(AiStore store, IAiGateway gateway, Protocol
                 from terms t left join chunks c on c.search @@ t.term
                group by t.term
             ),
+            -- rounded: the last decimal of a sum depends on the order of adding, and it decided between equal sections
             fts as (
               select chunk_id, row_number() over (order by score desc, chunk_id) as r
-                from (select c.chunk_id, sum(i.weight * ts_rank({WordWeights}::real[], c.search, i.term)) as score
+                from (select c.chunk_id, round(sum(i.weight * ts_rank({WordWeights}::real[], c.search, i.term))::numeric, 6) as score
                         from chunks c join idf i on c.search @@ i.term
                        group by c.chunk_id) as scored
                order by r limit {Candidates}

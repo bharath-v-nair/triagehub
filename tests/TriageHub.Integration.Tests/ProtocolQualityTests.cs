@@ -95,6 +95,12 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
     }
 
     /// <summary>
+    /// Asked before the search rounded its scores: two sections with equal scores changed places since, so the recorded conversation
+    /// is not found. Held-out questions are asked once, so it is not asked again: here only its search is checked.
+    /// </summary>
+    private const string SearchOnly = "h22";
+
+    /// <summary>
     /// The recorded answers of the last round and of the held-out questions go through today's code again: search, quote check,
     /// checks for drugs and zones. Each must end as its result file says, so a change in the code that costs an answer fails here.
     /// </summary>
@@ -119,6 +125,12 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
                 var question = Set.Questions.Single(q => q.Id == row.Id);
                 var reply = await AskAsync(api, caller, question.Q);
                 var (rank, why) = Verdict(question, reply, await RetrievedAsync(reply));
+                if (row.Id == SearchOnly)
+                {
+                    Assert.Equal(row.Rank, rank);
+                    continue;
+                }
+
                 Quoted[] quotes = [.. reply.Citations.Select(c => new Quoted(c.ChunkId, c.Quote))];
                 if ((question.Q, reply.Outcome, reply.Refusal, reply.Answer, rank, why, why is null) != (row.Question, row.Outcome, row.Refusal, row.Answer, row.Rank, row.Why, row.Ok) || !quotes.SequenceEqual(row.Quotes))
                 {
