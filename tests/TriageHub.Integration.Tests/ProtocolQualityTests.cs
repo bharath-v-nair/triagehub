@@ -60,7 +60,7 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
         {
             var sections = await SearchAsync(api, caller, question.Q);
             var at = sections.FindIndex(question.Gold!.Contains);
-            rows.Add(new Found(question.Id, question.Q, at < 0 ? null : at + 1));
+            rows.Add(new Found(question.Id, question.Q, at < 0 ? null : at + 1, at == 0 ? null : sections[..(at < 0 ? 5 : at)]));
         }
 
         var run = JsonSerializer.Serialize(new
@@ -261,7 +261,7 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
         int ModelMs, long InputTokens, long OutputTokens, string? Answer, Quoted[] Quotes,
         string? Problem, string? ModelText);
 
-    private sealed record Found(string Id, string Question, int? Rank);
+    private sealed record Found(string Id, string Question, int? Rank, List<string>? Above);
 
     private sealed record Round(string Name, string Change, string Date, string Model, string Prompt, string Corpus, string Context, List<Row> Questions);
 }

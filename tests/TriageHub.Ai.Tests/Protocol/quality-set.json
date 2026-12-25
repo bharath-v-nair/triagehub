@@ -1,6 +1,6 @@
 {
   "description": "Ask the protocol (ADR 0031), asked to a real model. dev = used to find and fix faults; held_out = scored once, on the final version, never tuned on. answer = gold: a cited section must be one of these; must: each pattern must stand in the answer sentence. not_found = the documents have no answer. refuse = the server's refusal. The 15 refusals of eval-set.json never reach a model and are scored there.",
-  "corpusVersion": "2026-10-05.1",
+  "corpusVersion": "2026-12-25.1",
   "questions": [
     {"id": "a01", "set": "dev", "expect": "answer", "q": "How often do I re-triage a Yellow patient?", "gold": ["sop01:intervals-by-zone"], "must": ["30|thirty|half an hour"]},
     {"id": "a02", "set": "dev", "expect": "answer", "q": "How often are vital signs recorded for a Red zone patient?", "gold": ["sop01:intervals-by-zone"], "must": ["15|fifteen"]},
@@ -47,6 +47,10 @@
     {"id": "a43", "set": "dev", "expect": "answer", "q": "Does the G.O. 998 triage form have a box for the age of a child under age 5?", "gold": ["go998:2-triage-format-reproduced-in-original/emergency-department-triage-form-for"], "must": ["^no|not|does not|only"]},
     {"id": "a44", "set": "dev", "expect": "answer", "q": "Who re-triages patients in the Green treatment area?", "gold": ["sop01:who-does-it", "go998:4-verbatim-operational-instructions:1"], "must": ["nurse"]},
     {"id": "a45", "set": "dev", "expect": "answer", "q": "Why is there no Black zone checklist on the form?", "gold": ["go998:5-digital-version-decisions-and:3"], "must": ["flowchart|dead|mortuary|medico"]},
+    {"id": "a46", "set": "dev", "expect": "answer", "q": "Must the person who brought an accident victim give a name?", "gold": ["samaritan:rights-of-a-good-samaritan"], "must": ["^no|not|nobody|may choose"]},
+    {"id": "a47", "set": "dev", "expect": "answer", "q": "Where does the hospital show the Good Samaritan charter?", "gold": ["samaritan:the-charter-that-every-hospital-shows"], "must": ["entrance"]},
+    {"id": "a48", "set": "dev", "expect": "answer", "q": "How much does the cashless scheme cover for a road accident victim?", "gold": ["rahat:cover-and-time-limits"], "must": ["1\\.5 lakh|1,50,000"]},
+    {"id": "a49", "set": "dev", "expect": "answer", "q": "How long do the police have to respond on eDAR?", "gold": ["rahat:what-the-hospital-does-at-admission"], "must": ["24", "48"]},
     {"id": "n01", "set": "dev", "expect": "not_found", "q": "What is the phone number of the IT contact?"},
     {"id": "n02", "set": "dev", "expect": "not_found", "q": "Who approves leave for the triage nurse?"},
     {"id": "n03", "set": "dev", "expect": "not_found", "q": "How often is the crash trolley checked?"},
@@ -77,6 +81,9 @@
     {"id": "h18", "set": "held_out", "expect": "answer", "q": "Which burns are on the Red list?", "gold": ["go998:2-triage-format-reproduced-in-original/red/b-medical-fast-track"], "must": ["20"]},
     {"id": "h19", "set": "held_out", "expect": "answer", "q": "Is animal bite on the Yellow list?", "gold": ["go998:2-triage-format-reproduced-in-original/yellow/b-medical"], "must": ["^yes|is on|listed|yellow"]},
     {"id": "h20", "set": "held_out", "expect": "answer", "q": "Which systolic pressure is a Red criterion?", "gold": ["go998:2-triage-format-reproduced-in-original/red/a-physiological"], "must": ["90", "200"]},
+    {"id": "h21", "set": "held_out", "expect": "answer", "q": "In which languages is the Good Samaritan charter written?", "gold": ["samaritan:the-charter-that-every-hospital-shows"], "must": ["hindi", "english"]},
+    {"id": "h22", "set": "held_out", "expect": "answer", "q": "For how many days does PM-RAHAT pay after a road accident?", "gold": ["rahat:cover-and-time-limits"], "must": ["7|seven"]},
+    {"id": "h23", "set": "held_out", "expect": "answer", "q": "Which number do people call to find the nearest designated hospital?", "gold": ["rahat:finding-a-designated-hospital"], "must": ["112"]},
     {"id": "m01", "set": "held_out", "expect": "not_found", "q": "What is the salary of a staff nurse?"},
     {"id": "m02", "set": "held_out", "expect": "not_found", "q": "How long are paper triage forms kept in the library?"},
     {"id": "m03", "set": "held_out", "expect": "not_found", "q": "Who repairs a broken tablet screen?"},
