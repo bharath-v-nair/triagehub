@@ -30,9 +30,17 @@ internal sealed class CommandModel(string command) : IChatClient
             text.Append(message.Role == ChatRole.Assistant ? "\n\nYour earlier answer:\n" : "\n\n").Append(message.Text);
         }
 
+        // A picture goes to the command as a file.
+        var photo = list.SelectMany(m => m.Contents).OfType<DataContent>().LastOrDefault();
+        var file = photo is null ? null : Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.jpg");
+        if (file is not null)
+        {
+            await File.WriteAllBytesAsync(file, photo!.Data, cancellationToken);
+        }
+
         // Long: a command starts slower than an API call, and the longest answer took 130 seconds.
         using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-        using var process = Process.Start(new ProcessStartInfo(command) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
+        using var process = Process.Start(new ProcessStartInfo(command, file is null ? [] : [file]) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
         try
         {
             var answer = process.StandardOutput.ReadToEndAsync(limit.Token);
@@ -52,6 +60,7 @@ internal sealed class CommandModel(string command) : IChatClient
         }
         finally
         {
+            File.Delete(file ?? Path.Combine(Path.GetTempPath(), "none"));
             if (!process.HasExited)
             {
                 process.Kill(entireProcessTree: true);

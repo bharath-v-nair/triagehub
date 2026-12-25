@@ -30,7 +30,7 @@ function html({ truth: t, unreadable = [], wrong = {}, note, zone, look = {} }) 
   const [y, m, d] = (t.day ?? '--').split('-');
   const box = (id) => {
     const on = (t.ticked ?? []).includes(id);
-    return `<li><b class="box">${on ? '<i class="tick">✓</i>' : (wrong.ticked ?? []).includes(id) ? '<i class="tick">✓</i><i class="strike">—</i>' : ''}</b>${esc(label(id))}</li>`;
+    return `<li><b class="box">${on ? '<i class="tick">✓</i>' : (wrong.ticked ?? []).includes(id) ? '<i class="tick">✓</i><svg class="strike" viewBox="0 0 34 22"><path d="M1 13 33 6 3 19 32 12" /></svg>' : ''}</b>${esc(label(id))}</li>`;
   };
   const vital = ([name, field, unit]) => {
     const v = field === 'avpu' ? AVPU[t.avpu] : field === 'temperature' && t.temperature !== undefined ? `${t.temperature} °${t.temperatureUnit ?? ''}` : t[field];
@@ -46,7 +46,7 @@ function html({ truth: t, unreadable = [], wrong = {}, note, zone, look = {} }) 
     table { border-collapse: collapse; width: 100%; margin: 14px 0 } td { border: 1px solid #555; padding: 5px 7px; vertical-align: top; height: 52px } small { color: #555; margin-left: 4px }
     .band { border: 2px solid; margin-top: 10px; padding: 6px 10px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px }
     h2 { font-size: 17px; margin: 0 } h3 { font-size: 15px; margin: 0 0 3px } ul { list-style: none; margin: 0; padding: 0; font-size: 13.5px } li { display: flex; gap: 6px; margin: 1px 0 }
-    .box { position: relative; flex: none; width: 13px; height: 13px; border: 1.5px solid #222; margin-top: 2px } .tick { position: absolute; left: 0; top: -13px; font-size: 30px } .strike { position: absolute; left: -7px; top: -6px; font-size: 30px }
+    .box { position: relative; flex: none; width: 13px; height: 13px; border: 1.5px solid #222; margin-top: 2px } .tick { position: absolute; left: 0; top: -13px; font-size: 30px } .strike { position: absolute; left: -10px; top: -10px; width: 34px; height: 22px; fill: none; stroke: #1a2f8a; stroke-width: 2.5 }
     .smudge { width: 74px; height: 30px; vertical-align: middle; fill: none; stroke: #1a2f8a; stroke-width: 3 }
   </style><div class="photo"><div class="paper"><h1>Emergency Department Triage Form For District / General Hospital</h1>
     Name: <span class="cover"></span> &nbsp; Age: ${hand('age', t.age === undefined ? undefined : `${t.age} ${t.ageUnit === 'months' ? 'months' : 'y'}`)}
@@ -65,4 +65,5 @@ for (const form of sets[set]) {
   await page.setContent(html(form));
   await writeFile(path.join(folder, `${form.id}.jpg`), plain(await page.screenshot({ type: 'jpeg', quality: 72 })));
 }
+await writeFile(path.join(folder, 'forms.json'), `${JSON.stringify(sets[set], null, 1)}\n`); // what the evaluation compares with
 await browser.close();
