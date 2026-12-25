@@ -17,6 +17,11 @@ for (const file of files) {
   const text = readFileSync(join(root, file), 'utf8');
   for (const [what, pattern] of banned) if (pattern.test(text)) failures.push(`${file} contains ${what}`);
 }
+// The hosted demo's own image (HOSTED_DEMO=1) must carry the mark that turns its start screen and demo bar on; no other build may.
+const marked = files.includes('index.html') && /name="?triagehub-demo/.test(readFileSync(join(root, 'index.html'), 'utf8'));
+const hosted = process.env.HOSTED_DEMO === '1';
+if (marked && !hosted) failures.push('index.html has the hosted demo mark');
+if (!marked && hosted) failures.push('index.html lacks the hosted demo mark');
 if (!files.length) failures.push(`no built files under ${root}`);
 if (failures.length) {
   console.error(`Demo check failed:\n- ${failures.join('\n- ')}`);

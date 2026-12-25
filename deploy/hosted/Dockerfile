@@ -13,7 +13,8 @@ COPY design/src/board.css /repo/design/src/board.css
 COPY rules/package.json /repo/rules/package.json
 COPY rules/src/ /repo/rules/src/
 COPY web/ ./
-RUN npm run build
+# The demo's mark: the app then has the start screen and the demo bar, and never locks (ADR 0052). No other image has it.
+RUN sed -i 's|<title>|<meta name="triagehub-demo" content="on" />\n    <title>|' src/index.html && HOSTED_DEMO=1 npm run build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS dotnet
 WORKDIR /source

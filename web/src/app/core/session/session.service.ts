@@ -53,6 +53,11 @@ export class SessionService {
     await this.#db.setMeta(ROSTER_KEY, [...others, { session, signedInAt: now }]);
   }
 
+  /** For the page load that follows at once: it opens as this person. This page does not change any more. */
+  async leaveFor(session: Session): Promise<void> {
+    await this.#db.setMeta(CACHE_KEY, session);
+  }
+
   /** Staff signed in on this device whose shift has not ended. */
   async roster(now = Date.now()): Promise<RosterEntry[]> {
     const all = (await this.#db.getMeta<RosterEntry[]>(ROSTER_KEY)) ?? [];
@@ -74,16 +79,22 @@ export class SessionService {
     void this.refresh();
   }
 
-  /** 401 clears the session; no response keeps the cached one (offline). */
-  async refresh(): Promise<void> {
+  /** Nobody is signed in here any more. */
+  async forget(): Promise<void> {
+    this.session.set(null);
+    await this.#db.meta.delete(CACHE_KEY);
+  }
+
+  /** 401 clears the session; no response keeps the cached one (offline). True when the server answered who is signed in. */
+  async refresh(): Promise<boolean> {
     try {
-      await this.#refresh();
+      return await this.#refresh();
     } finally {
       this.#markChecked();
     }
   }
 
-  async #refresh(): Promise<void> {
+  async #refresh(): Promise<boolean> {
     try {
       const fresh = await firstValueFrom(this.#http.get<Session>(`${API_BASE}/session`));
       this.#unknownDevice.set(false);
@@ -94,14 +105,16 @@ export class SessionService {
       const roster = await this.roster();
       if (fresh.staffId && !roster.some((r) => r.session.staffId === fresh.staffId))
         await this.#db.setMeta(ROSTER_KEY, [...roster, { session: fresh, signedInAt: Date.now() }]);
+      return true;
     } catch (e) {
       if (e instanceof HttpErrorResponse && e.status === 401) {
         const problem = e.error as { deviceKind?: string } | null;
         this.#signedOutKind.set(problem?.deviceKind ?? null);
         if (!this.noteRefusal(e)) this.#unknownDevice.set(false);
-        this.session.set(null);
-        await this.#db.meta.delete(CACHE_KEY);
+        await this.forget();
+        return true;
       }
+      return false;
     }
   }
 }

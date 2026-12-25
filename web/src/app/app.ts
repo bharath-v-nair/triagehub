@@ -11,6 +11,7 @@ import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { DEMO_BAR_PX, demoOn } from './core/demo/demo-mode';
 import { LiveConnection } from './core/live/live-connection';
 import { LockService } from './core/lock/lock.service';
 import { DeviceReport } from './core/platform/device-report';
@@ -26,6 +27,7 @@ import {
 } from './core/session/roles';
 import { SessionService } from './core/session/session.service';
 import { SyncWorker } from './core/sync/sync-worker';
+import { DemoBar } from './features/demo/demo-bar';
 import { DeviceCode } from './features/sign-in/device-code';
 import { LockScreen } from './features/sign-in/lock-screen';
 import { Icon } from './ui/icon';
@@ -47,6 +49,7 @@ import { LiveStatus } from './ui/live-status';
     DatePipe,
     LiveStatus,
     TipButton,
+    DemoBar,
     DeviceCode,
     LockScreen,
     Icon,
@@ -60,6 +63,7 @@ export class App {
   protected readonly sync = inject(SyncWorker);
   protected readonly live = inject(LiveConnection);
   protected readonly lock = inject(LockService);
+  protected readonly demo = demoOn();
   readonly #report = inject(DeviceReport);
   protected readonly storage = this.#report.storage;
   protected readonly now = signal(Date.now());
@@ -140,6 +144,8 @@ export class App {
       minute: '2-digit',
     });
   });
+  /** The hosted demo's bar, on every screen but the start screen, which offers the same roles itself. */
+  protected readonly demoBar = computed(() => this.demo && !this.#routeSignIn());
   protected readonly title = computed(() => (this.locked() ? 'Locked' : this.#routeTitle()));
   /** A TV route shows no patient data to a staff session, so it is never hidden behind the lock. */
   protected readonly locked = computed(() => this.lock.locked() && !this.kiosk());
@@ -182,6 +188,14 @@ export class App {
       document.documentElement.dataset['density'] =
         kind === 'tablet' ? 'comfortable' : kind === 'display' ? 'display' : 'compact';
     });
+
+    // The sticky bars, the rail and the TVs start below the demo bar.
+    effect(() =>
+      document.documentElement.style.setProperty(
+        '--demo-h',
+        `${this.demoBar() ? DEMO_BAR_PX : 0}px`,
+      ),
+    );
 
     // A different person on this device (sign-in or resume): leave a screen that is not theirs.
     const router = this.#router;

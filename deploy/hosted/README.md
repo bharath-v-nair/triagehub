@@ -37,8 +37,7 @@ Never paste a password or connection string into a chat: it goes only into the p
 7. Click **Deploy Blueprint**. The first build takes ~15–20 minutes (it builds the app and the API).
 8. When the service shows **Live**, click it; its address is at the top, e.g. `https://triagehub-demo.onrender.com`
    (Render adds letters if the name is taken). Send that address to the build session, not the password.
-9. Open the address + `/api/v1/try`: the demo sign-in page (banner "Demo · synthetic patients", seven buttons). There is no password:
-   every patient is made up. (To shut the site behind one shared password again, add the variable `DEMO_GATE_PASSWORD` under **Environment**; user name `demo`.)
+9. Open the address: the demo start screen, one tap per role. There is no password and no PIN: every patient is made up. (To shut the site behind one shared password again, add the variable `DEMO_GATE_PASSWORD` under **Environment**; user name `demo`.)
 10. Check the free hours: workspace menu (top left) → **Billing** → the **Free instance hours** line. If his other free
    service (AIPhysioTracker) is kept awake by its own pinger, both share the 750 hours: pause that pinger until December.
 
@@ -66,7 +65,7 @@ Force a cold start: Render → `triagehub-demo` → **Manual Deploy** → **Rest
 deploy/hosted/smoke.sh https://triagehub-demo.onrender.com
 ```
 
-It waits for the wake-up, then checks the app shell and headers, the eHealth stand-in, the demo sign-in page, a doctor sign-in through its routes and that the S01 board has a patient who arrived in the last 90 minutes. It prints counts and times only.
+It waits for the wake-up, then checks the app shell and headers, the eHealth stand-in, the demo start screen, a doctor sign-in through its routes and that the S01 board has a patient who arrived in the last 90 minutes. It prints counts and times only.
 
 ## How it starts (`start.sh`)
 1. Creates or updates the roles `triagehub_owner`, `triagehub_app`, `triagehub_system` with SQL (`roles.sql`; ADR 0006: none bypasses RLS).
@@ -93,16 +92,19 @@ Measured with the cold-start test on 24 December 2026, on a laptop: the pilot's 
 docker build -f deploy/hosted/Dockerfile -t th-hosted .
 docker run --rm -p 10000:10000 -e DB_SSL_MODE=Disable -e DATABASE_URL=postgresql://admin:admin@host.docker.internal:5433/demo \
   -e TRIAGEHUB_OWNER_PASSWORD=o -e TRIAGEHUB_APP_PASSWORD=a -e TRIAGEHUB_SYSTEM_PASSWORD=s -e TRIAGEHUB_ANALYST_PASSWORD=n th-hosted
-# then http://localhost:10000/api/v1/try (no gate unless DEMO_GATE_PASSWORD is set)
+# then http://localhost:10000 (no gate unless DEMO_GATE_PASSWORD is set)
 ```
 
 `DATABASE_URL` must be a role that can create roles and owns the database (Neon's `neondb_owner` is one), not a superuser.
 
 ## Demo sign-in and what is switched on
-The container runs as **Production** with `Demo__Enabled=true` (`start.sh`). That one setting maps four routes: the page
-`/api/v1/try`, `/api/v1/try/info`, `/api/v1/try/device` and `/api/v1/try/session` (`HostedDemoEndpoints.cs`). The page signs a
-visitor in as Desk, Nurse, Doctor or Coordinator, or pairs a TV (wall board, waiting room), with the one demo PIN. Admin and the
-hospital manager are not offered. The setting is off by default, so any other deployment answers 404 on all four. The dev
+The container runs as **Production** with `Demo__Enabled=true` (`start.sh`). That one setting maps four routes:
+`/api/v1/try`, `/api/v1/try/info`, `/api/v1/try/device` and `/api/v1/try/session` (`HostedDemoEndpoints.cs`). The app's start
+screen uses the last two: one tap signs a visitor in as Desk, Nurse, Doctor, Coordinator or Analyst, or registers a TV (staff
+board, waiting room). Nobody types the PIN, and the screens never lock (ADR 0052). Admin and the hospital manager are not offered.
+The start screen and the role bar are in the web app only when the page carries the mark `triagehub-demo`. This Dockerfile writes
+it before the web build, and `web/scripts/check-no-demo.mjs` fails any other build that has it. **A browser that is stuck** on
+an old copy: open the address + `/api/v1/try`. It empties what the browser kept and goes to the start screen. The setting is off by default, so any other deployment answers 404 on all four. The dev
 routes (`/api/v1/dev…`) stay Development-only and are absent here, and the test logins file is not loaded, so no password or
 device code of the repo works on the live link. `HostedDemoSignInTests` proves each of these.
 

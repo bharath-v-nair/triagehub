@@ -24,7 +24,7 @@
 /* ---------- Top bar ---------- */
 .bar {
   position: sticky;
-  top: 0;
+  top: var(--demo-h, 0px);
   z-index: 20;
   display: flex;
   align-items: center;
@@ -219,8 +219,8 @@
 /* ---------- Rail ---------- */
 .rail {
   position: sticky;
-  top: var(--bar-h);
-  height: calc(100dvh - var(--bar-h));
+  top: calc(var(--bar-h) + var(--demo-h, 0px));
+  height: calc(100dvh - var(--bar-h) - var(--demo-h, 0px));
   flex: none;
   width: 80px;
   padding: 12px 8px;

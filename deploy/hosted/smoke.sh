@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cold-start smoke for the hosted demo (step 1.14). Usage: deploy/hosted/smoke.sh https://<service>.onrender.com
 # Run it after a forced sleep (deploy/hosted/README.md, "Cold-start smoke"): it waits for the service to wake, then checks
-# the app shell, security headers, the eHealth stand-in, the demo sign-in page, a doctor sign-in through its routes and a live board
+# the app shell, security headers, the eHealth stand-in, the demo start screen, a doctor sign-in through its routes and a live board
 # (patients at site S01, the latest arrival within the last 90 minutes, as nights are quiet). Exits non-zero on the first failure.
 # Needs curl and jq. Prints no patient data: counts and times only. With the demo gate on, pass its password in
 # SMOKE_GATE_PASSWORD (user name demo); it then also checks that the app refuses a visitor without it.
@@ -57,14 +57,14 @@ ok "app shell and $bundle"
 curl -sf "$base/ehealth/" | grep -q 'href="/ehealth/' || fail "/ehealth/ page missing or links not rewritten"
 ok "eHealth stand-in"
 
-# 4. The demo sign-in page (banner, seven buttons), the dev routes absent, then sign in as the S01 doctor through the page's
+# 4. The demo's mark in the app shell, the old start address, the dev routes absent, then sign in as the S01 doctor through the demo's
 # routes (double-submit XSRF cookie first) and read the board.
-curl -sf "$base/api/v1/try" > /tmp/smoke-try.$$ || fail "the demo sign-in page is not served (Demo__Enabled?)"
-grep -q 'Demo · synthetic patients' /tmp/smoke-try.$$ || fail "the demo sign-in page has no banner"
-[[ "$(grep -c 'data-screen=' /tmp/smoke-try.$$)" == "7" ]] || fail "the demo sign-in page does not have seven buttons"
-rm -f /tmp/smoke-try.$$
+grep -q 'name="triagehub-demo"' <<<"$(curl -sf "$base/start")" || fail "the app shell does not have the demo's mark"
+try="$(curl -s -D - -o /dev/null "$base/api/v1/try")"
+grep -qi '^location: /start' <<<"$try" || fail "/api/v1/try does not open the start screen (Demo__Enabled?)"
+grep -qi '^clear-site-data: "storage"' <<<"$try" || fail "/api/v1/try does not clear what an older visit left"
 [[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/dev")" == "404" ]] || fail "the dev sign-in answers on the hosted demo"
-ok "demo sign-in page: banner, seven buttons; dev routes absent"
+ok "demo start screen; dev routes absent"
 curl -s -c "$jar" -b "$jar" -o /dev/null -X POST -H 'Content-Type: application/json' -d '{}' "$base/api/v1/try/device" || true
 xsrf="$(awk '$6 == "__Host-th_xsrf" { print $7 }' "$jar")"
 [[ -n "$xsrf" ]] || fail "no XSRF cookie"

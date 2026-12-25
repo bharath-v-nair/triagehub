@@ -4,7 +4,7 @@
    "waiting to see a nurse" panel is grey, never black (black means dead in Kerala EDs, ADR 0017). */
 :host {
   position: fixed;
-  inset: 0;
+  inset: var(--demo-h, 0px) 0 0;
   display: flex;
   flex-direction: column;
   gap: 1.8vh;

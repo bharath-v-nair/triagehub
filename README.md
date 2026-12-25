@@ -1,5 +1,7 @@
 # TriageHub
 
+**[Open the live demo](https://triagehub-demo.onrender.com)**: one tap, no sign-in, made-up patients. The free server sleeps when nobody uses it and wakes in about a minute.
+
 Emergency-department triage for a seven-site trial at Kerala government medical colleges, built on Kerala G.O.(Rt) 998/2020 (Red / Yellow / Green / Black). Offline-first tablets, live zone board, waiting-room display, trial and research dashboards. All data is synthetic.
 
 Stack: .NET 10 (modular monolith) · Angular 22 PWA · PostgreSQL 18 (row-level security per site).

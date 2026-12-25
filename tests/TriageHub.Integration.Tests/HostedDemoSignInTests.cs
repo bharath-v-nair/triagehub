@@ -64,29 +64,43 @@ public sealed class HostedDemoSignInTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task The_page_has_the_banner_and_one_button_per_screen_and_says_the_pin()
+    public async Task The_old_start_address_opens_the_start_screen_and_clears_what_an_older_visit_left()
     {
         var (api, clock, _) = await StartAsync(On);
         await using var _ = api;
 
-        var page = await NewBrowser(api, clock).GetAsync("/api/v1/try");
+        var answer = await NewBrowser(api, clock).GetAsync("/api/v1/try");
 
-        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
-        Assert.Equal("text/html", page.Content.Headers.ContentType?.MediaType);
-        var html = await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        Assert.Contains("Demo · synthetic patients", html);
-        Assert.Contains(Pin, html);
-        foreach (var (screen, device, role) in new[]
+        Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
+        Assert.Equal("/start", answer.Headers.Location?.ToString());
+        Assert.Equal("\"storage\"", Assert.Single(answer.Headers.GetValues("Clear-Site-Data")));
+    }
+
+    /// <summary>
+    /// Why the old demo said "no open shift" to the right PIN: a tap on another role makes the browser a new device, and a shift
+    /// belongs to the device it began on. So the names of the last role are of no use after a tap, and the app drops them.
+    /// </summary>
+    [Fact]
+    public async Task A_tap_on_the_doctor_makes_a_new_device_where_the_nurse_has_no_shift_and_a_tap_on_the_nurse_works_again()
+    {
+        var (api, clock, _) = await StartAsync(On);
+        await using var _ = api;
+        var browser = NewBrowser(api, clock);
+        async Task<Guid> TapAsync(string kind, string role)
         {
-            ("desk", "desk", "DEO"), ("nurse", "tablet", "Nurse"), ("doctor", "laptop", "Doctor"),
-            ("coordinator", "laptop", "Coordinator"), ("analyst", "laptop", "Analyst"), ("wall", "wall_board", ""), ("tv", "display", ""),
-        })
-        {
-            Assert.Matches($"data-screen=\"{screen}\"[^>]*data-device=\"{device}\"[^>]*data-role=\"{role}\"", html);
+            Assert.Equal(HttpStatusCode.Created, (await browser.PostAsync("/api/v1/try/device", new { kind })).StatusCode);
+            Assert.Equal(HttpStatusCode.Created, (await browser.PostAsync("/api/v1/try/session", new { role })).StatusCode);
+            return (await Browser.JsonAsync(await browser.GetAsync("/api/v1/session"))).GetProperty("staffId").GetGuid();
         }
 
-        Assert.DoesNotContain("HospitalManager", html);
-        Assert.DoesNotContain("dev-only-pass", html);
+        var nurse = await TapAsync("tablet", "Nurse");
+        var doctor = await TapAsync("laptop", "Doctor");
+        var refused = await browser.PostAsync("/api/v1/session/resume", new { staffId = nurse, pin = Pin });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        Assert.Equal("no_shift", (await Browser.JsonAsync(refused)).GetProperty("code").GetString());
+        Assert.NotEqual(nurse, doctor);
+        Assert.Equal(nurse, await TapAsync("tablet", "Nurse"));
     }
 
     [Fact]
@@ -108,6 +122,7 @@ public sealed class HostedDemoSignInTests(PostgresFixture postgres)
     [InlineData("tablet", "Nurse")]
     [InlineData("laptop", "Doctor")]
     [InlineData("laptop", "Coordinator")]
+    [InlineData("laptop", "Analyst")]
     public async Task One_tap_enrols_the_browser_and_signs_in_each_staff_role_and_the_pin_unlocks_it(string kind, string role)
     {
         var (api, clock, _) = await StartAsync(On);
@@ -122,7 +137,7 @@ public sealed class HostedDemoSignInTests(PostgresFixture postgres)
         var session = await Browser.JsonAsync(await browser.GetAsync("/api/v1/session"));
         Assert.Equal(role, session.GetProperty("roles")[0].GetString());
         Assert.Equal(kind, session.GetProperty("deviceKind").GetString());
-        if (role != "Coordinator")
+        if (role is not ("Coordinator" or "Analyst"))
         {
             var staffId = session.GetProperty("staffId").GetGuid();
             Assert.Equal(HttpStatusCode.Unauthorized, (await browser.PostAsync("/api/v1/session/resume", new { staffId, pin = "0001" })).StatusCode);
@@ -170,11 +185,26 @@ public sealed class HostedDemoSignInTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Unauthorized, (await NewBrowser(api, clock).PostAsync("/api/v1/try/session", new { role = "Nurse" })).StatusCode);
     }
 
+    /// <summary>The start screen and the demo bar follow a mark in index.html: only the hosted demo's Dockerfile writes it.</summary>
+    [Fact]
+    public void Only_the_hosted_demo_image_has_the_demo_mark()
+    {
+        Assert.Contains("triagehub-demo", File.ReadAllText(Repository.Path("deploy", "hosted", "Dockerfile")));
+        Assert.DoesNotContain("triagehub-demo", File.ReadAllText(Repository.Path("web", "src", "index.html")));
+        Assert.DoesNotContain("triagehub-demo", File.ReadAllText(Repository.Path("deploy", "web", "Dockerfile")));
+        Assert.DoesNotContain("triagehub-demo", File.ReadAllText(Repository.Path("compose.yaml")));
+    }
+
     [Fact]
     public void The_hosted_image_runs_as_Production_with_the_demo_switch_and_loads_no_test_logins()
     {
         var start = File.ReadAllText(Repository.Path("deploy", "hosted", "start.sh"));
         Assert.Contains("Demo__Enabled=true", start);
+        foreach (var kind in new[] { "tablet", "desk", "laptop" })
+        {
+            Assert.Contains($"Auth__IdleHideSeconds__{kind}=0", start);
+        }
+
         Assert.Matches("HOSTED_ENVIRONMENT:-Production", start);
         Assert.DoesNotContain("dev-logins.sql", string.Join('\n', start.Split('\n').Where(l => !l.TrimStart().StartsWith('#'))));
         Assert.DoesNotContain("dev-logins.sql", File.ReadAllText(Repository.Path("deploy", "hosted", "Dockerfile")));
