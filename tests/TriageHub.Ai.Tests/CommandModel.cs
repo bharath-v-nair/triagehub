@@ -60,7 +60,11 @@ internal sealed class CommandModel(string command) : IChatClient
         }
         finally
         {
-            File.Delete(file ?? Path.Combine(Path.GetTempPath(), "none"));
+            if (file is not null)
+            {
+                File.Delete(file);
+            }
+
             if (!process.HasExited)
             {
                 process.Kill(entireProcessTree: true);

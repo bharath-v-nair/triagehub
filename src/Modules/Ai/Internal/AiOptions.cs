@@ -64,6 +64,12 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
     public bool VoiceMicrophone { get; init; }
 
     /// <summary>
+    /// A model as second reader of voice entry (ADR 0048), off by default: on typed sentences the rules in code alone gave no
+    /// wrong value either and left fewer readings empty (docs/evals/voice-vitals.md).
+    /// </summary>
+    public bool VoiceModel { get; init; }
+
+    /// <summary>
     /// Photos of paper forms may go to the model (ADR 0051), off by default and beside the switch per hospital: code cannot mask
     /// a picture, so this is for made-up forms until the hospital approves a provider.
     /// </summary>
@@ -120,6 +126,7 @@ internal sealed record AiOptions(AiMode Mode, string Provider, Uri Endpoint, str
             MaxInputChars = section.GetValue("MaxInputChars", 4000),
             FeaturesOnByDefault = section.GetValue("FeaturesOnByDefault", false),
             VoiceMicrophone = section.GetValue("VoiceMicrophone", false),
+            VoiceModel = section.GetValue("VoiceModel", false),
             PaperPhotos = section.GetValue("PaperPhotos", false),
             PhotoTokensPerDay = (section.GetValue("Budget:PhotoUserTokensPerDay", 200_000L), section.GetValue("Budget:PhotoFeatureTokensPerDay", 1_000_000L)),
             UserTokensPerDay = section.GetValue("Budget:UserTokensPerDay", 20_000L),

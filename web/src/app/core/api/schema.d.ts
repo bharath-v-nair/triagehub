@@ -3681,7 +3681,7 @@ export interface paths {
         put?: never;
         /**
          * Vital signs from the text of what a nurse said: only values that code has checked against the words (ADR 0048)
-         * @description Site staff. Neither the text nor a value is stored, so no Idempotency-Key. A nurse confirms each value before it goes into the triage form. Every outcome is a 200; without an answer of the model the reader in code reads alone (`readBy: rules`). `off`, `over_budget`, `unavailable` and `nothing` mean: no value passed, type the values by hand. Audio is never sent to this server.
+         * @description Site staff. Neither the text nor a value is stored, so no Idempotency-Key. A nurse confirms each value before it goes into the triage form. Every outcome is a 200; the reader in code reads (`readBy: rules`), and a second reader with a model only where the server switches it on. `off`, `over_budget`, `unavailable` and `nothing` mean: no value passed, type the values by hand. Audio is never sent to this server.
          */
         post: {
             parameters: {
@@ -6995,16 +6995,16 @@ export interface components {
         VoiceReply: {
             /**
              * Format: uuid
-             * @description For /ai/calls/{callId}/reviews; all zeros when readBy is rules, then there is nothing to review
+             * @description For /ai/calls/{callId}/reviews; all zeros when readBy is not model, then there is nothing to review
              */
             callId: string;
             /** @enum {string} */
             outcome: "read" | "nothing" | "off" | "over_budget" | "unavailable";
             /**
-             * @description rules: the model gave no answer, so the reader in code read alone, with the same checks. No meaning when nothing was read (off)
+             * @description rules: the reader in code, the default. model: a model proposed and code checked. rules_fallback: the model was asked and gave no answer, so the reader in code read alone, with the same checks. No meaning when nothing was read (off)
              * @enum {string}
              */
-            readBy: "model" | "rules";
+            readBy: "model" | "rules" | "rules_fallback";
             values: {
                 sign: components["schemas"]["VoiceSign"];
                 /** @description A number with a decimal point, or the AVPU word */
