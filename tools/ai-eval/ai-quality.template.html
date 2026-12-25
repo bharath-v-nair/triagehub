@@ -11,7 +11,7 @@
 :root[data-theme=dark]{color-scheme:dark;--bg:#111214;--ink:#E8E6E1;--card:#1B1C1F;--soft:#ABA79F;--line:#34353A;--fill:#25262A;--mark:#7FB8D6;--on:#0B1B33;--floor:#E0954F}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:1080px;margin:0 auto;padding:40px 24px 96px}
+main{max-width:1160px;margin:0 auto;padding:40px 24px 96px}
 h1{font-size:34px;line-height:1.15;margin:0 0 12px;letter-spacing:-.01em}
 h2{font-size:22px;line-height:1.25;margin:64px 0 8px}
 h3{font-size:16px;margin:28px 0 6px}
@@ -27,12 +27,12 @@ code{font:14px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 .theme label:has(:focus-visible){outline:2px solid var(--mark);outline-offset:-4px}
 .wide{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;margin:16px 0}
 table{border-collapse:collapse;width:100%;font-size:15px}
-th,td{text-align:left;vertical-align:top;padding:10px 14px;border-top:1px solid var(--line)}
+th,td{text-align:left;vertical-align:top;padding:10px 11px;border-top:1px solid var(--line)}
 thead th{border-top:0;font-size:13px;font-weight:600;color:var(--soft);vertical-align:bottom}
 tbody th{white-space:nowrap}
-td.change{min-width:220px}
+td.change{min-width:200px}
 td.n,th.n{text-align:right;white-space:nowrap}
-.meter{position:relative;height:6px;border-radius:3px;background:var(--fill);margin-top:6px;min-width:96px}
+.meter{position:relative;height:6px;border-radius:3px;background:var(--fill);margin-top:6px;min-width:84px}
 .meter i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--mark)}
 .meter b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--floor)}
 .grid{padding:16px;display:grid;gap:14px}
@@ -41,7 +41,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .cell{width:22px;height:22px;border-radius:4px;display:grid;place-items:center;font-size:14px;line-height:1;background:var(--mark);color:var(--on)}
 .cell.miss{background:var(--card);color:var(--ink);border:2px solid var(--ink);font-weight:700}
 .cell.none{background:none;border:1px dashed var(--soft)}
-.key{display:flex;gap:20px;flex-wrap:wrap;font-size:14px;color:var(--soft);align-items:center}
+.key{margin-bottom:12px;display:flex;gap:20px;flex-wrap:wrap;font-size:14px;color:var(--soft);align-items:center}
 .key span{display:inline-flex;gap:8px;align-items:center}
 .key .tick{width:2px;height:14px;background:var(--floor)}
 details{border-top:1px solid var(--line);padding:12px 0;max-width:none}
@@ -86,13 +86,13 @@ ol.trace h3{margin:3px 0 6px}
 
 <section>
 <h2>Questions kept back until the end</h2>
-<p>These questions were written before the first round. They are asked once, on the final version, and nothing is changed afterwards. This is the fairest number on the page.</p>
+<p>These questions were written before the first round. They are asked once, on the final version, and no change is made because of their answers. This is the fairest number on the page.</p>
 {{heldout}}
 </section>
 
 <section>
 <h2>Is the search needed at all?</h2>
-<p>The documents are short enough to give the model all of them with every question. This compares that with the search, which gives it five sections.</p>
+<p>The documents are short enough to give the model all of them with every question. This compares that with the search, which gives it five sections. At this size the two answer about equally well. The search stays because the documents of a real hospital will be longer, and because the nurse sees a short list of sources.</p>
 {{all}}
 </section>
 

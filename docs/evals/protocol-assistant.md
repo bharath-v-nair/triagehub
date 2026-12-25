@@ -2,7 +2,7 @@
 
 25 December 2026. The feature: [ADR 0031](../adr/0031-protocol-assistant.md). A nurse asks a question about procedure, a search picks five sections, a model answers from them, and code checks every quote before the answer is shown.
 
-**What the numbers are.** Measured, one run per question and version, with the model `deepseek/deepseek-v4.1-flash`. The page [AI quality](../../web/public/ai-quality.html) shows every question and is written by a program from [`results/`](results/); the table below is copied from the same files.
+**What the numbers are.** Measured, one run per question and version, with the model `deepseek/deepseek-v4.1-flash`. The page [AI quality](../../web/public/ai-quality.html) shows every development question, the held-out scores and the attacks. It is written by a program from [`results/`](results/); the table below is copied from the same files.
 
 ## Scores
 53 development questions have an answer in the documents, 10 do not, and 16 must be refused (treatment, or the zone of a patient). Every round got the 10 and the 16 right.

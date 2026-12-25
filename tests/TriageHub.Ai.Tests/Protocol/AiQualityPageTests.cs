@@ -185,7 +185,7 @@ public partial class AiQualityPageTests
             html.Append(CultureInfo.InvariantCulture, $"<tr><th>{name}</th><td>{Meter(score.Right, null)}</td><td>{Meter(score.DeclinedOfThose, null)}</td>{TimeAndTokens(score)}</tr>");
         }
 
-        return html.Append(CultureInfo.InvariantCulture, $"</tbody></table></div><p class=\"soft\">The same {ids.Count} questions on both sides. Prompt {E(search.Prompt)} and {E(all.Prompt)}, documents {E(search.Corpus)} and {E(all.Corpus)}.</p>").ToString();
+        return html.Append(CultureInfo.InvariantCulture, $"</tbody></table></div><p class=\"soft\">The same {ids.Count} questions on both sides. {(search.Prompt == all.Prompt ? $"Prompt {E(all.Prompt)} on both sides." : $"The prompts differ: {E(search.Prompt)} with the search, {E(all.Prompt)} with all sections.")}</p>").ToString();
     }
 
     private static string Search(SearchRun run, Floors floors)
