@@ -1,0 +1,253 @@
+/* The public page (ADR 0050): read on phones first, so one column, big type and one colour. No zone colours: those mean urgency. */
+:host {
+  display: block;
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
+}
+.page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 24px clamp(16px, 5vw, 40px) 48px;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: clamp(32px, 8vw, 64px);
+  font-size: 1rem;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.mark {
+  width: 28px;
+  height: 28px;
+  color: var(--primary);
+}
+.study {
+  color: var(--muted-foreground);
+}
+.demo {
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--foreground);
+  border-radius: 6px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+h1 {
+  max-width: 18ch;
+  margin: 0;
+  font-size: clamp(2rem, 7vw, 3.25rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.lead {
+  max-width: 56ch;
+  margin: 16px 0 0;
+  font-size: 1.1875rem;
+}
+h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+section {
+  margin-top: clamp(40px, 8vw, 64px);
+}
+.hint {
+  margin: 4px 0 0;
+  color: var(--muted-foreground);
+}
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+.readout {
+  min-width: 0;
+  margin: 0;
+}
+.step {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  font-size: 1.5rem;
+}
+.step:last-child {
+  margin-left: auto;
+}
+.readout b {
+  font-size: 1.25rem;
+}
+
+/* The chart is the week picker: the whole column is the target, not only the bar. */
+.chart {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.column {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.plot {
+  display: flex;
+  align-items: flex-end;
+  height: clamp(160px, 34vw, 240px);
+  padding: 0 clamp(2px, 0.6vw, 6px);
+  border-bottom: 1px solid var(--border-strong, var(--muted-foreground));
+}
+.bar {
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in oklab, var(--primary) 68%, var(--background));
+}
+.column:hover .bar {
+  background: color-mix(in oklab, var(--primary) 85%, var(--background));
+}
+.column[aria-pressed='true'] .bar {
+  background: var(--primary);
+}
+.column:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.tick {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+/* The picked week is marked by more than its colour. */
+.column[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -4px;
+  height: 3px;
+  background: var(--foreground);
+}
+.column[aria-pressed='true'] .tick {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+thead th {
+  padding-block: 8px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  vertical-align: bottom;
+}
+tbody th {
+  overflow-wrap: break-word;
+  line-height: 1.3;
+  font-weight: 500;
+}
+td.n {
+  white-space: nowrap;
+}
+.n {
+  padding-left: 16px;
+  text-align: right;
+}
+.strong {
+  font-weight: 600;
+}
+.trend {
+  width: 34%;
+}
+.spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 32px;
+}
+.spark i {
+  flex: 1;
+  border-radius: 1px 1px 0 0;
+  background: color-mix(in oklab, var(--primary) 68%, var(--background));
+}
+.spark i.on {
+  background: var(--primary);
+}
+.note {
+  margin: 12px 0 0;
+  font-size: 0.9375rem;
+  color: var(--muted-foreground);
+}
+.how ul {
+  max-width: 62ch;
+  margin: 12px 0 0;
+  padding-left: 1.2em;
+  list-style: disc;
+}
+.how li + li {
+  margin-top: 8px;
+}
+.foot {
+  margin-top: 56px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.foot a {
+  display: inline-block;
+  padding: 8px 0;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .demo {
+    margin-left: 0;
+  }
+  /* Every third week keeps its date; the picked week is named above the chart and has a line under its column. */
+  .tick {
+    white-space: nowrap;
+    visibility: hidden;
+  }
+  .column:nth-child(3n + 1) .tick {
+    visibility: visible;
+  }
+  .plot {
+    padding-inline: 2px;
+  }
+  .n {
+    padding-left: 12px;
+  }
+  .trend {
+    display: none;
+  }
+}

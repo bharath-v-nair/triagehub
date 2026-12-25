@@ -15,6 +15,7 @@ public static class TrialModule
         services.AddModuleDbContext<TrialDbContext>(TrialDbContext.Schema)
             .AddScoped<Contracts.ISiteDirectory, SiteDirectory>()
             .AddScoped<Contracts.IPaperPeriods, PaperPeriods>()
+            .AddSingleton<PublicFigures>()
             .AddSingleton<DailyTotals>();
         if (configuration.GetValue("DailyTotals:Enabled", true))
         {
@@ -27,6 +28,9 @@ public static class TrialModule
 
         return services;
     }
+
+    /// <param name="app">The application itself, not the <c>/api/v1</c> group.</param>
+    public static void MapPublicFigures(this IEndpointRouteBuilder app) => PublicFigures.Map(app);
 
     /// <param name="api">The <c>/api/v1</c> route group.</param>
     public static IEndpointRouteBuilder MapTrialModule(this IEndpointRouteBuilder api)

@@ -72,6 +72,12 @@ public static class Access
     public static TBuilder RequireToolToken<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(Marker.ToolToken, Marker.ReadsOnly);
 
+    /// <summary>The one kind of answer that browsers and proxies may keep: public totals, the same for everyone (ADR 0050).</summary>
+    public static TBuilder MayBeKept<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(Marker.Kept);
+
+    public static bool IsKept(HttpContext context) => Has(context, Marker.Kept);
+
     /// <summary>What the rate limits and the request figures call a write.</summary>
     public static bool IsWrite(HttpContext context) =>
         !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) && !Has(context, Marker.ReadsOnly);
@@ -95,6 +101,7 @@ public static class Access
         public static readonly Marker SessionRequired = new("session");
         public static readonly Marker DeviceOnly = new("device");
         public static readonly Marker Anonymous = new("anonymous");
+        public static readonly Marker Kept = new("kept");
         public static readonly Marker Display = new("display");
         public static readonly Marker SiteDevice = new("site-device");
         public static readonly Marker HubFrames = new("hub-frames");
