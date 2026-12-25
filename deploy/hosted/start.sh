@@ -101,6 +101,7 @@ services+=($!)
 env ASPNETCORE_URLS=http://127.0.0.1:5000 \
   ASPNETCORE_ENVIRONMENT="${HOSTED_ENVIRONMENT:-Production}" \
   Demo__Enabled=true \
+  PublicFigures__Enabled=true \
   Ai__Mode=Replay \
   Ai__FeaturesOnByDefault=true \
   Ai__VoiceMicrophone=true \

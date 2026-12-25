@@ -1472,6 +1472,27 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /public/figures:
+    get:
+      tags: [Trial]
+      summary: Totals for the public page (ADR 0050); no sign-in, no input, cached for an hour
+      description: >
+        The last 12 whole weeks (Monday to Sunday, IST) that ended at least 7 days ago. A hospital's week under 10 arrivals
+        has no figure, and neither has a week without data; the others are rounded to 10, and every total is the sum of the
+        figures shown. No waiting time: it would show the study's result early. 404 unless the server publishes figures; 60 calls a
+        minute per address.
+      security: []
+      responses:
+        '200':
+          description: The figures
+          headers:
+            Cache-Control: { schema: { type: string, example: 'public, max-age=3600' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicFigures' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /overview/sites:
     get:
       tags: [Trial]
@@ -3401,6 +3422,36 @@ components:
       required: [active]
       properties:
         active: { type: boolean }
+    PublicFigures:
+      type: object
+      required: [isDemo, computedAt, from, to, hiddenBelow, roundedTo, arrivals, weeks, sites]
+      properties:
+        isDemo: { type: boolean, description: Some of the rows behind the figures are generated }
+        computedAt: { type: string, format: date-time }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        hiddenBelow: { type: integer }
+        roundedTo: { type: integer }
+        arrivals: { type: integer, nullable: true }
+        weeks:
+          type: array
+          items:
+            type: object
+            required: [startsOn, arrivals, hospitals]
+            properties:
+              startsOn: { type: string, format: date }
+              arrivals: { type: integer, nullable: true }
+              hospitals: { type: integer, description: Hospitals with a figure in this week }
+        sites:
+          type: array
+          items:
+            type: object
+            required: [code, name, arrivals, weeks]
+            properties:
+              code: { type: string }
+              name: { type: string }
+              arrivals: { type: integer, nullable: true }
+              weeks: { type: array, items: { type: integer, nullable: true } }
     SetupStaff:
       type: object
       required: [id, userName, displayName, isActive, hasPassword, hasTotp, roles, siteId, lastShiftAt, self, canChange]
