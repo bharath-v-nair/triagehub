@@ -103,7 +103,7 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
     {
         Assert.SkipWhen(Environment.GetEnvironmentVariable(CommandVariable) is not null, "recording run");
         var folder = Repository.Path("docs", "evals", "results");
-        string[] files = [.. Directory.EnumerateFiles(folder, "protocol-round-*.json").Order(StringComparer.Ordinal).TakeLast(1), .. Directory.EnumerateFiles(folder, "protocol-held-out.json")];
+        string[] files = [.. LastRound() is { } last ? [last] : Array.Empty<string>(), .. Directory.EnumerateFiles(folder, "protocol-held-out.json")];
         Assert.SkipWhen(files.Length == 0, "no round yet");
         await using var api = env.Create(new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["Ai:FeaturesOnByDefault"] = "true" });
         var different = new List<string>();
@@ -112,12 +112,17 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
             var caller = new AiCaller(Guid.CreateVersion7(), Guid.CreateVersion7());
             var round = JsonSerializer.Deserialize<Round>(await File.ReadAllTextAsync(file, Cancel), Json)!;
             Assert.Equal(Set.CorpusVersion, round.Corpus);
+            var set = file.EndsWith("held-out.json", StringComparison.Ordinal) ? "held_out" : "dev";
+            Assert.Equal(Set.Questions.Where(q => q.Set == set).Select(q => q.Id), round.Questions.Select(r => r.Id)); // the whole set, not the questions that went well
             foreach (var row in round.Questions)
             {
-                var reply = await AskAsync(api, caller, row.Question);
-                if ((reply.Outcome, reply.Refusal, reply.Answer) != (row.Outcome, row.Refusal, row.Answer))
+                var question = Set.Questions.Single(q => q.Id == row.Id);
+                var reply = await AskAsync(api, caller, question.Q);
+                var (rank, why) = Verdict(question, reply, await RetrievedAsync(reply));
+                Quoted[] quotes = [.. reply.Citations.Select(c => new Quoted(c.ChunkId, c.Quote))];
+                if ((question.Q, reply.Outcome, reply.Refusal, reply.Answer, rank, why, why is null) != (row.Question, row.Outcome, row.Refusal, row.Answer, row.Rank, row.Why, row.Ok) || !quotes.SequenceEqual(row.Quotes))
                 {
-                    different.Add($"{row.Id}: {row.Outcome} is now {reply.Outcome} {reply.Refusal}");
+                    different.Add($"{row.Id}: {row.Outcome}, {row.Why ?? "right"} is now {reply.Outcome}, {why ?? "right"}");
                 }
             }
         }
@@ -131,7 +136,7 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
     {
         const string Id = "a01";
         var question = Set.Questions.Single(q => q.Id == Id).Q;
-        var last = Directory.EnumerateFiles(Repository.Path("docs", "evals", "results"), "protocol-round-*.json").Order(StringComparer.Ordinal).LastOrDefault();
+        var last = LastRound();
         Assert.SkipWhen(last is null, "no round yet");
         var row = JsonSerializer.Deserialize<Round>(await File.ReadAllTextAsync(last, Cancel), Json)!.Questions.Single(r => r.Id == Id);
         await using var api = env.Create(new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["Ai:FeaturesOnByDefault"] = "true" });
@@ -212,15 +217,11 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
                 break;
             }
 
-            if (all)
-            {
-                rows.Add(Judge(question, reply, null, watched));
-                continue;
-            }
-
-            var retrieved = await Sql.ScalarAsync<string[]>(env.Database.Superuser, $"select retrieved from ai.protocol_question where id = '{reply.QuestionId}'");
-            rows.Add(Judge(question, reply, retrieved, watched));
+            rows.Add(Judge(question, reply, all ? null : await RetrievedAsync(reply), watched));
         }
+
+        // A round that stopped is no result. The answers so far are kept by the script, so the next run asks only the rest.
+        Assert.True(model.Fault is null, $"The run stopped after {rows.Count} questions: {model.Fault}");
 
         var file = new Round(round, Environment.GetEnvironmentVariable("PROTOCOL_EVAL_CHANGE") ?? "", DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
             Environment.GetEnvironmentVariable("PROTOCOL_EVAL_MODEL") ?? Model, PromptCatalog.Embedded.Active(AiFeatures.ProtocolAssistant).VersionLabel, Set.CorpusVersion, all ? "all sections" : "search, first 5 sections", rows);
@@ -235,11 +236,16 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
         {
             output.WriteLine($"MISS {row.Id} {row.Outcome} rank {row.Rank} turns {row.Turns}: {row.Why} | {row.Answer} | {row.Problem} | {row.ModelText}");
         }
-
-        Assert.True(model.Fault is null, $"The run stopped after {rows.Count} questions: {model.Fault}");
     }
 
-    private static Row Judge(Question question, ProtocolReply reply, string[]? retrieved, Watched model)
+    private static string? LastRound() => Directory.EnumerateFiles(Repository.Path("docs", "evals", "results"), "protocol-round-*.json")
+        .MaxBy(f => int.Parse(Path.GetFileNameWithoutExtension(f)["protocol-round-".Length..], System.Globalization.CultureInfo.InvariantCulture));
+
+    private Task<string[]> RetrievedAsync(ProtocolReply reply) =>
+        Sql.ScalarAsync<string[]>(env.Database.Superuser, $"select retrieved from ai.protocol_question where id = '{reply.QuestionId}'");
+
+    /// <summary>Where the right section stood, and why the reply is wrong; no reason means that it is right.</summary>
+    private static (int? Rank, string? Why) Verdict(Question question, ProtocolReply reply, string[]? retrieved)
     {
         int? rank = question.Gold is null || retrieved is null || Array.FindIndex(retrieved, question.Gold.Contains) is var at && at < 0 ? null : at + 1;
         var why = question.Expect switch
@@ -250,6 +256,12 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
             _ when !reply.Citations.Any(c => question.Gold!.Contains(c.ChunkId)) => "another section is quoted",
             _ => question.Must!.FirstOrDefault(m => !Regex.IsMatch(reply.Answer!, m, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1))) is { } missing ? $"the answer lacks {missing}" : null,
         };
+        return (rank, why);
+    }
+
+    private static Row Judge(Question question, ProtocolReply reply, string[]? retrieved, Watched model)
+    {
+        var (rank, why) = Verdict(question, reply, retrieved);
         var costs = model.Costs;
         return new Row(question.Id, question.Set, question.Expect, question.Q, why is null, why, reply.Outcome, reply.Refusal, rank, costs.Count,
             costs.Sum(c => c.DurationMs), costs.Sum(c => c.InputTokens), costs.Sum(c => c.OutputTokens), reply.Answer, [.. reply.Citations.Select(c => new Quoted(c.ChunkId, c.Quote))],

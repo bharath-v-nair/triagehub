@@ -11,7 +11,7 @@ Checked on 25 December 2026. A public document goes in only when its owner clear
 | [PM-RAHAT: cashless treatment of road accident victims](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2238637), Press Information Bureau | 11 March 2026 | The same policy |
 | Five sample procedures and the app guide | | Written for this project. The procedures are marked as samples; no hospital's own procedure is used |
 
-The two releases are official summaries, not the rules themselves. They tell a nurse where a rule is, and the full text stays in the gazette.
+The two releases are official summaries, not the rules themselves. They tell a nurse where a rule is, and the full text stays in the gazette. The paragraph on liability is left out: it is about people who help, and a nurse on duty could read it as being about hospital staff.
 
 ## Checked and left out
 

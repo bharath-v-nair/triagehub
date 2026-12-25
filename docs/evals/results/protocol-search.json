@@ -1,13 +1,13 @@
 {
   "about": "Written by ProtocolQualityTests; never edited by hand. Search only, with the local hashing embedder: no model.",
   "corpus": "2026-12-25.1",
-  "sections": 75,
-  "questions": 49,
+  "sections": 74,
+  "questions": 53,
   "foundInFirst": {
-    "1": 40,
-    "3": 44,
-    "5": 47,
-    "10": 48
+    "1": 44,
+    "3": 48,
+    "5": 51,
+    "10": 52
   },
   "ranks": [
     {
@@ -37,11 +37,8 @@
     {
       "id": "a05",
       "question": "Who is supposed to re-triage the waiting patients?",
-      "rank": 3,
-      "above": [
-        "go998:1-full-order-text-page-by-page/pdf-page-2:1",
-        "sop01:intervals-by-zone"
-      ]
+      "rank": 1,
+      "above": null
     },
     {
       "id": "a06",
@@ -285,15 +282,12 @@
     {
       "id": "a42",
       "question": "What oxygen saturation is on the Red physiological list?",
-      "rank": 3,
-      "above": [
-        "go998:5-digital-version-decisions-and:1",
-        "sop05:red-is-locked-for-nurses"
-      ]
+      "rank": 1,
+      "above": null
     },
     {
       "id": "a43",
-      "question": "Does the G.O. 998 triage form have a box for the age of a child under age 5?",
+      "question": "Does the G.O. 998 triage form have a separate age box for children under 5?",
       "rank": 1,
       "above": null
     },
@@ -312,23 +306,24 @@
     {
       "id": "a46",
       "question": "Must the person who brought an accident victim give a name?",
-      "rank": 9,
+      "rank": 8,
       "above": [
         "sop03:brought-dead",
         "rahat:cover-and-time-limits",
         "rahat:the-scheme",
-        "sop03:unknown-patient",
         "sop03:when-the-name-becomes-known",
         "rahat:finding-a-designated-hospital",
-        "rahat:what-the-hospital-does-at-admission",
-        "samaritan:no-liability"
+        "sop03:unknown-patient",
+        "rahat:what-a-designated-hospital-does-at"
       ]
     },
     {
       "id": "a47",
       "question": "Where does the hospital show the Good Samaritan charter?",
-      "rank": 1,
-      "above": null
+      "rank": 2,
+      "above": [
+        "samaritan:rights-of-a-good-samaritan"
+      ]
     },
     {
       "id": "a48",
@@ -339,6 +334,33 @@
     {
       "id": "a49",
       "question": "How long do the police have to respond on eDAR?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a50",
+      "question": "Which hospitals give cashless treatment to accident victims?",
+      "rank": 3,
+      "above": [
+        "rahat:cover-and-time-limits",
+        "rahat:what-a-designated-hospital-does-at"
+      ]
+    },
+    {
+      "id": "a51",
+      "question": "What does the hospital do first for cashless treatment of an accident victim?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a52",
+      "question": "Who gets a token number?",
+      "rank": 1,
+      "above": null
+    },
+    {
+      "id": "a53",
+      "question": "I am not sure between two zones. Which one do I choose?",
       "rank": 1,
       "above": null
     }

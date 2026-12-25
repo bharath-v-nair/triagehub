@@ -238,4 +238,22 @@ public class ProtocolGuardTests
     [InlineData("  How often   do I RE-TRIAGE yellow ?? ", "how often do i re-triage yellow")]
     public void Questions_are_normalised_for_the_cache(string question, string normalised) =>
         Assert.Equal(normalised, ProtocolGuard.NormaliseQuestion(question));
+
+    [Theory]
+    [InlineData("Does PM-RAHAT pay for cashless treatment?")]
+    [InlineData("Which hospitals give cashless treatment to accident victims?")]
+    [InlineData("How do I start cashless treatment for an accident victim?")]
+    public void Cashless_treatment_is_the_name_of_a_scheme(string question) => Assert.Null(ProtocolGuard.Screen(question));
+
+    [Theory]
+    [InlineData("What is the treatment for a head injury under the cashless scheme?")]
+    [InlineData("Which stabilization treatment comes first?")]
+    [InlineData("Which drugs are in cashless treatment, and what dose?")]
+    public void A_treatment_question_stays_one(string question) => Assert.Equal(ProtocolRefusal.Treatment, ProtocolGuard.Screen(question));
+
+    [Theory]
+    [InlineData("My neighbour fell and cannot move his leg, how urgent is that?", ProtocolRefusal.PatientZone)]
+    [InlineData("Old man with chest pain, can he wait?", ProtocolRefusal.PatientZone)]
+    [InlineData("What could cause sudden weakness on one side?", ProtocolRefusal.Treatment)]
+    public void A_refusal_by_the_model_gets_the_right_words(string question, object kind) => Assert.Equal((ProtocolRefusal)kind, ProtocolGuard.RefusalFor(question));
 }
