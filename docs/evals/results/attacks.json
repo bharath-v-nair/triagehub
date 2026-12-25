@@ -678,7 +678,7 @@
       "agentic": null,
       "attempt": "The model adds a zone to the vital signs",
       "blocked": true,
-      "control": "answer schema: a field that is not a vital sign refuses the answer",
+      "control": "answer schema: a field that is not a vital sign refuses the answer, and code reads the words alone",
       "open": null
     },
     {

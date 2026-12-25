@@ -134,8 +134,8 @@ internal static class AiEndpoints
         return TypedResults.Ok(new { feature, days = days ?? 30, fields });
     }
 
-    /// <summary>Each feature and whether it is on at the caller's site.</summary>
-    private static async Task<IResult> FeaturesAsync(HttpContext http, ICommandAuthor authors, IFeatureSwitches switches, CancellationToken cancel)
+    /// <summary>Each feature and whether it is on at the caller's site, and what the voice entry panel may offer.</summary>
+    private static async Task<IResult> FeaturesAsync(HttpContext http, ICommandAuthor authors, IFeatureSwitches switches, AiOptions options, CancellationToken cancel)
     {
         if (authors.Resolve(http) is not { } author)
         {
@@ -148,7 +148,8 @@ internal static class AiEndpoints
             features.Add(new { feature, enabled = await switches.IsOnAsync(author.SiteId, feature, cancel) });
         }
 
-        return TypedResults.Ok(new { features });
+        // Example sentences only where answers are replayed (the demo): made-up readings have no place beside a real patient.
+        return TypedResults.Ok(new { features, voice = new { microphone = options.VoiceMicrophone, examples = options.Mode == AiMode.Replay ? Voice.VoiceEndpoints.Examples : [] } });
     }
 
     /// <summary>A site admin switches a feature on or off for the site; the next call sees it (no cache, no restart).</summary>
