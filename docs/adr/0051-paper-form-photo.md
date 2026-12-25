@@ -38,4 +38,4 @@ Paper forms of the control period are keyed in by hand: up to 22 fields and 76 b
 - The hosted demo shows made-up example forms with recorded answers. They show the flow and prove nothing about quality.
 
 ## Evaluation
-Made-up forms, drawn by a script and called demo data: clean, tilted, dark, blurred, crossed out, empty fields, and a form with instructions written on it. A development set and a held-out set. Counted per field: right, wrong, left empty although it can be read. A wrong value counts most. Drawn handwriting is easier than real handwriting, and the results page says so. Not measured yet.
+[docs/evals/paper-photo.md](../evals/paper-photo.md): 14 made-up forms, drawn by a script and called demo data, read once by one model on 25 December 2026. 127 of 134 values were right. The 7 wrong ones came from one strongly blurred form, look normal and carry no mark, so a person must answer every reading. The set was planned in two halves; it is one, because the prompt was not changed after a result. Drawn handwriting is easier than real handwriting.

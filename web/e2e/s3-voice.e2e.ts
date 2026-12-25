@@ -192,11 +192,20 @@ test('a value that waits stops the save and the change of patient', async ({ pag
   expect(await outbox(page)).toHaveLength(0);
 });
 
-test('without the model the panel says that fixed rules read the words, and reviews nothing', async ({
+test('with the rules as the only reader the panel says nothing about AI', async ({ page }) => {
+  await start(page, {
+    reply: { ...READ, readBy: 'rules', callId: '00000000-0000-0000-0000-000000000000' },
+  });
+  await paste(page);
+  await expect(panel(page)).toContainText('Check each value.');
+  await expect(panel(page)).not.toContainText('AI');
+});
+
+test('when the model does not answer the panel says that fixed rules read the words, and reviews nothing', async ({
   page,
 }) => {
   const api = await start(page, {
-    reply: { ...READ, readBy: 'rules', callId: '00000000-0000-0000-0000-000000000000' },
+    reply: { ...READ, readBy: 'rules_fallback', callId: '00000000-0000-0000-0000-000000000000' },
   });
   await paste(page);
   await expect(panel(page)).toContainText('The AI did not answer.');

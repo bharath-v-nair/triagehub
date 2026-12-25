@@ -162,7 +162,7 @@
       </div>
 
       @if (reply(); as r) {
-        @if (r.readBy === 'rules' && r.values.length + r.refused.length > 0) {
+        @if (r.readBy === 'rules_fallback' && r.values.length + r.refused.length > 0) {
           <div class="alert" data-tone="warning">
             <svg thIcon="alert"></svg>
             <p>{{ noAi }}</p>
