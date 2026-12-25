@@ -1,0 +1,1883 @@
+{
+  "name": "round-5",
+  "change": "Prompt v3: it says that a number needs a quote, and that \"a patient\" can mean any patient",
+  "date": "2026-12-25",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "prompt": "v3",
+  "corpus": "2026-12-25.1",
+  "context": "search, first 5 sections",
+  "questions": [
+    {
+      "id": "a01",
+      "set": "dev",
+      "expect": "answer",
+      "question": "How often do I re-triage a Yellow patient?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 4816,
+      "inputTokens": 15655,
+      "outputTokens": 826,
+      "answer": "Re-triage a Yellow zone patient at least every 30 minutes while the patient waits for the doctor. Also re-triage at once if the patient, a bystander or a staff member reports a change.",
+      "quotes": [
+        {
+          "section": "sop01:intervals-by-zone",
+          "quote": "Yellow zone: re-triage at least every 30 minutes while the patient waits for the doctor."
+        },
+        {
+          "section": "sop01:intervals-by-zone",
+          "quote": "Any zone: re-triage at once if the patient, a bystander or a staff member reports a change"
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a02",
+      "set": "dev",
+      "expect": "answer",
+      "question": "How often are vital signs recorded for a Red zone patient?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 4139,
+      "inputTokens": 15508,
+      "outputTokens": 541,
+      "answer": "In the Red zone, staff observe the patient continuously. They record a full set of vital signs at least every 15 minutes until the doctor on duty takes over care.",
+      "quotes": [
+        {
+          "section": "sop01:intervals-by-zone",
+          "quote": "Red zone: observe continuously. Record a full set of vital signs at least every 15 minutes until the doctor on duty takes over care."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a03",
+      "set": "dev",
+      "expect": "answer",
+      "question": "How long can a Green patient wait before the next re-triage?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 4523,
+      "inputTokens": 15856,
+      "outputTokens": 326,
+      "answer": "A Green patient should be re-triaged at least every 60 minutes while waiting in the queue.",
+      "quotes": [
+        {
+          "section": "sop01:intervals-by-zone",
+          "quote": "Green zone: re-triage at least every 60 minutes while the patient waits in the queue."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a04",
+      "set": "dev",
+      "expect": "answer",
+      "question": "What does a re-triage include?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 7667,
+      "inputTokens": 15459,
+      "outputTokens": 639,
+      "answer": "A re-triage includes measuring the five vital signs again and checking the level of consciousness on the AVPU scale. It also includes asking about new symptoms. The re-triage is recorded in TriageHub as a new triage of the same arrival.",
+      "quotes": [
+        {
+          "section": "sop01:what-a-re-triage-includes",
+          "quote": "Measure the five vital signs again: respiratory rate, SpO2, pulse rate, blood pressure and temperature."
+        },
+        {
+          "section": "sop01:what-a-re-triage-includes",
+          "quote": "Check the level of consciousness on the AVPU scale. Ask about new symptoms."
+        },
+        {
+          "section": "sop01:what-a-re-triage-includes",
+          "quote": "Record the re-triage in TriageHub as a new triage of the same arrival; the paper form stays the legal record during the trial run."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a05",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Who is supposed to re-triage the waiting patients?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 3460,
+      "inputTokens": 15852,
+      "outputTokens": 602,
+      "answer": "Staff nurses, interns and residents posted in the respective areas are to re-triage patients there periodically as appropriate and inform the doctor on duty.",
+      "quotes": [
+        {
+          "section": "go998:1-full-order-text-page-by-page/pdf-page-2:1",
+          "quote": "The Staff Nurses / Interns / Residents posted in Red, Yellow and Green areas shall Re-Triage the patients in the respective areas periodically as appropriate and inform the Doctor on Duty."
+        },
+        {
+          "section": "sop01:who-does-it",
+          "quote": "The staff nurse posted in each area re-triages the patients in that area, as G.O. 998 item 7 says. Interns and residents may also re-triage and must inform the doctor on duty."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a06",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Can a nurse lower a Red zone after re-triage?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 4479,
+      "inputTokens": 15491,
+      "outputTokens": 281,
+      "answer": "No. A nurse never lowers a Red zone; only the doctor on duty does that.",
+      "quotes": [
+        {
+          "section": "sop01:when-the-zone-changes",
+          "quote": "A nurse never lowers a Red zone; only the doctor on duty does that."
+        },
+        {
+          "section": "sop05:red-is-locked-for-nurses",
+          "quote": "A nurse never lowers a Red suggestion. Only the doctor on duty may lower Red, after seeing the patient."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a07",
+      "set": "dev",
+      "expect": "answer",
+      "question": "What happens if the re-triage gives a more urgent zone?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 4876,
+      "inputTokens": 15447,
+      "outputTokens": 290,
+      "answer": "If a re-triage gives a more urgent zone, you move the patient to that area and tell the doctor on duty at once.",
+      "quotes": [
+        {
+          "section": "sop01:when-the-zone-changes",
+          "quote": "If the re-triage gives a more urgent zone, move the patient to that area and tell the doctor on duty at once."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a08",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Why do we check waiting patients again at all?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 2932,
+      "inputTokens": 15783,
+      "outputTokens": 260,
+      "answer": "Waiting patients are checked again at a fixed interval so that a patient who gets worse while waiting is found early.",
+      "quotes": [
+        {
+          "section": "sop01:purpose",
+          "quote": "Every patient waiting in the Emergency Department is checked again at a fixed interval, so a patient who gets worse while waiting is found early."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a09",
+      "set": "dev",
+      "expect": "answer",
+      "question": "What should I do when the wifi is down?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 7591,
+      "inputTokens": 15380,
+      "outputTokens": 777,
+      "answer": "Keep using TriageHub on the tablet, since it works without the network. Triages are saved in an offline queue and sent when the network returns. Do not close the browser tab or sign out while records are waiting.",
+      "quotes": [
+        {
+          "section": "sop02:network-down-wi-fi-drop",
+          "quote": "TriageHub keeps working on the tablet without the network. Triages are saved on the device in an offline queue and sent when the network returns."
+        },
+        {
+          "section": "sop02:network-down-wi-fi-drop",
+          "quote": "Do not close the browser tab or sign out while records are waiting, because the queue is kept on that device."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a10",
+      "set": "dev",
+      "expect": "answer",
+      "question": "The tablet has stopped working. What now?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 4,
+      "turns": 1,
+      "modelMs": 6217,
+      "inputTokens": 15438,
+      "outputTokens": 571,
+      "answer": "Switch to paper triage forms at once. Use the printed triage chart on the wall to choose the zone. Tell the nurse in charge, who calls the IT contact listed on the desk.",
+      "quotes": [
+        {
+          "section": "sop02:triagehub-down-or-the-tablet-fails",
+          "quote": "Switch to paper triage forms at once."
+        },
+        {
+          "section": "sop02:triagehub-down-or-the-tablet-fails",
+          "quote": "Use the printed triage chart on the wall to choose the zone."
+        },
+        {
+          "section": "sop02:triagehub-down-or-the-tablet-fails",
+          "quote": "Tell the nurse in charge, who calls the IT contact listed on the desk."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a11",
+      "set": "dev",
+      "expect": "answer",
+      "question": "How long do the tablets last on battery in a power cut?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 3262,
+      "inputTokens": 15406,
+      "outputTokens": 166,
+      "answer": "The tablets run on battery for about four hours.",
+      "quotes": [
+        {
+          "section": "sop02:power-cut",
+          "quote": "The tablets run on battery for about four hours."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a12",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Which time do I enter when typing in a paper form after an outage?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 5645,
+      "inputTokens": 15389,
+      "outputTokens": 452,
+      "answer": "When you type in a paper form after an outage, enter the time from the paper form as the triage time, not the time you are typing. TriageHub marks such a record as a late entry.",
+      "quotes": [
+        {
+          "section": "sop02:after-the-outage-entering-paper-forms",
+          "quote": "Enter the time from the paper form as the triage time, not the time of typing."
+        },
+        {
+          "section": "guide:late-entries",
+          "quote": "keeps the time written on the paper as the triage time and is marked as a late entry."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a13",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Two tablets saved a triage for the same arrival while offline. Which zone counts?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 4261,
+      "inputTokens": 15482,
+      "outputTokens": 620,
+      "answer": "TriageHub keeps both triages and shows a sync conflict to the nurse in charge. The more urgent zone stays in force until the nurse in charge resolves it.",
+      "quotes": [
+        {
+          "section": "sop02:sync-conflict",
+          "quote": "If two devices saved a triage for the same arrival while offline, TriageHub keeps both and shows a sync conflict to the nurse in charge."
+        },
+        {
+          "section": "sop02:sync-conflict",
+          "quote": "The more urgent zone stays in force until the nurse in charge resolves it."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a14",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Does triage wait for the computer to come back?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 4886,
+      "inputTokens": 15637,
+      "outputTokens": 322,
+      "answer": "No. Triage never waits for a computer.",
+      "quotes": [
+        {
+          "section": "sop02:principle",
+          "quote": "Triage never waits for a computer."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a15",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Where are the paper triage forms kept?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 2949,
+      "inputTokens": 15424,
+      "outputTokens": 129,
+      "answer": "Paper triage forms are kept in the desk drawer.",
+      "quotes": [
+        {
+          "section": "sop02:principle",
+          "quote": "paper triage forms are kept in the desk drawer."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a16",
+      "set": "dev",
+      "expect": "answer",
+      "question": "How do I register a patient who cannot give a name?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 11333,
+      "inputTokens": 15683,
+      "outputTokens": 950,
+      "answer": "Register the patient as \"Unknown\" with sex and an estimated age when there is no bystander. Triage the patient at once and never delay triage to find the name.",
+      "quotes": [
+        {
+          "section": "sop03:unknown-patient",
+          "quote": "A patient who cannot give a name and has no bystander is registered as \"Unknown\" with sex and an estimated age."
+        },
+        {
+          "section": "sop03:unknown-patient",
+          "quote": "Triage the patient at once; never delay triage to find the name."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a17",
+      "set": "dev",
+      "expect": "answer",
+      "question": "A relative has arrived with the unknown patient's name. Do I register again?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 8379,
+      "inputTokens": 15700,
+      "outputTokens": 282,
+      "answer": "Update the name on the same arrival. Do not register the patient again.",
+      "quotes": [
+        {
+          "section": "sop03:when-the-name-becomes-known",
+          "quote": "When a relative arrives or the patient can speak, update the name on the same arrival. Do not register the patient again."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a18",
+      "set": "dev",
+      "expect": "answer",
+      "question": "What do I do if a patient was registered twice?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 5905,
+      "inputTokens": 15689,
+      "outputTokens": 544,
+      "answer": "Tell the nurse in charge. The nurse in charge marks the second arrival as a possible duplicate, and the records team merges them. Do not delete either record.",
+      "quotes": [
+        {
+          "section": "sop03:duplicates",
+          "quote": "If a patient was registered twice, tell the nurse in charge."
+        },
+        {
+          "section": "sop03:duplicates",
+          "quote": "The nurse in charge marks the second arrival as a possible duplicate, and the records team merges them."
+        },
+        {
+          "section": "sop03:duplicates",
+          "quote": "Do not delete either record."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a19",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Which cases are medico-legal cases?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 3661,
+      "inputTokens": 15427,
+      "outputTokens": 422,
+      "answer": "Road traffic accidents, assaults, burns, poisoning, hanging, drowning and suspected sexual assault are medico-legal cases. Mark the arrival as MLC in TriageHub and inform the doctor on duty.",
+      "quotes": [
+        {
+          "section": "sop03:medico-legal-case-mlc",
+          "quote": "Road traffic accidents, assaults, burns, poisoning, hanging, drowning and suspected sexual assault are medico-legal cases."
+        },
+        {
+          "section": "sop03:medico-legal-case-mlc",
+          "quote": "Mark the arrival as MLC in TriageHub and inform the doctor on duty"
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a20",
+      "set": "dev",
+      "expect": "answer",
+      "question": "How is a patient brought dead recorded?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 13812,
+      "inputTokens": 16134,
+      "outputTokens": 627,
+      "answer": "The doctor on duty confirms death. Record \"brought dead\" in TriageHub rather than triaging the patient into a zone. The flowchart sends these patients to the medico-legal protocol and the mortuary.",
+      "quotes": [
+        {
+          "section": "sop03:brought-dead",
+          "quote": "A patient brought dead is not triaged into Red, Yellow or Green. The doctor on duty confirms death."
+        },
+        {
+          "section": "sop03:brought-dead",
+          "quote": "Record \"brought dead\" in TriageHub; the G.O. 998 flowchart sends these patients to the medico-legal protocol and the mortuary."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a21",
+      "set": "dev",
+      "expect": "answer",
+      "question": "What are the shift timings?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 3740,
+      "inputTokens": 15364,
+      "outputTokens": 276,
+      "answer": "Day shift runs 08:00 to 14:00, evening shift 14:00 to 20:00, and night shift 20:00 to 08:00.",
+      "quotes": [
+        {
+          "section": "sop04:shifts",
+          "quote": "Day shift 08:00 to 14:00, evening shift 14:00 to 20:00, night shift 20:00 to 08:00."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a22",
+      "set": "dev",
+      "expect": "answer",
+      "question": "How is handover done at the triage desk?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 13016,
+      "inputTokens": 15737,
+      "outputTokens": 545,
+      "answer": "At shift change, the outgoing triage nurse hands over to the incoming nurse at the desk using the TriageHub board. They hand over every patient still waiting, starting with Red, then Yellow, then Green. They also name any patient whose re-triage is due, any sync conflict and any record still waiting in the offline queue.",
+      "quotes": [
+        {
+          "section": "sop04:handover-at-the-triage-desk",
+          "quote": "The outgoing triage nurse hands over to the incoming nurse at the desk, using the TriageHub board."
+        },
+        {
+          "section": "sop04:handover-at-the-triage-desk",
+          "quote": "Hand over every patient who is still waiting, starting with Red, then Yellow, then Green."
+        },
+        {
+          "section": "sop04:handover-at-the-triage-desk",
+          "quote": "Name any patient whose re-triage is due, any sync conflict and any record still waiting in the offline queue."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a23",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Can a patient stay in the emergency department for more than 24 hours?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 9909,
+      "inputTokens": 15903,
+      "outputTokens": 447,
+      "answer": "No. A patient may not be retained in the Emergency Department for more than 24 hours after reporting to the triage desk.",
+      "quotes": [
+        {
+          "section": "sop04:the-24-hour-limit",
+          "quote": "G.O. 998 item 10 says no patient is retained in the Emergency Department for more than 24 hours after reporting to the triage desk."
+        },
+        {
+          "section": "go998:1-full-order-text-page-by-page/pdf-page-2:2",
+          "quote": "The Doctor on Duty shall ensure that no patient is retained in the Emergency Department for more than 24 hours after reporting to the Triage Desk."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a24",
+      "set": "dev",
+      "expect": "answer",
+      "question": "A patient did not answer when called three times. What do I mark?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 7079,
+      "inputTokens": 15463,
+      "outputTokens": 428,
+      "answer": "A patient who does not answer after being called three times should be marked \"left without being seen\". Do not delete the arrival.",
+      "quotes": [
+        {
+          "section": "sop04:left-without-being-seen",
+          "quote": "If a patient called three times does not answer, mark the arrival \"left without being seen\". Do not delete the arrival."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a25",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Where do the daily paper triage forms go?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 2,
+      "turns": 1,
+      "modelMs": 4471,
+      "inputTokens": 15435,
+      "outputTokens": 257,
+      "answer": "The nurse in charge collects the paper triage forms every day and sends them to the Medical Records Library.",
+      "quotes": [
+        {
+          "section": "sop04:daily-forms-and-the-monthly-report",
+          "quote": "The nurse in charge collects the paper triage forms every day and sends them to the Medical Records Library (G.O. 998 item 11)."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a26",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Who receives the monthly consolidated report?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 11379,
+      "inputTokens": 15893,
+      "outputTokens": 818,
+      "answer": "The monthly consolidated report goes to the Director of Health Services or the Director of Medical Education. The order says it is forwarded to them through the Medical Officers in charge, every month.",
+      "quotes": [
+        {
+          "section": "sop04:daily-forms-and-the-monthly-report",
+          "quote": "The monthly consolidated report goes to the Director of Health Services or the Director of Medical Education"
+        },
+        {
+          "section": "go998:4-verbatim-operational-instructions:2",
+          "quote": "A Consolidated Report shall be maintained in the Institution and forwarded to the Director of Health Services / Director of Medical Education through the Medical Officers in charge, every month."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a27",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Who decides the zone, the app or the nurse?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 8078,
+      "inputTokens": 15414,
+      "outputTokens": 365,
+      "answer": "The nurse decides the zone. TriageHub only suggests a zone, based on the criteria the nurse enters.",
+      "quotes": [
+        {
+          "section": "sop05:the-suggested-zone",
+          "quote": "TriageHub suggests a zone from the G.O. 998 criteria the nurse enters. The nurse decides the zone."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a28",
+      "set": "dev",
+      "expect": "answer",
+      "question": "What does the app suggest when the vitals are incomplete?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 10190,
+      "inputTokens": 15387,
+      "outputTokens": 776,
+      "answer": "When the vitals are incomplete, the app treats the suggestion as Yellow until they are complete. The nurse still decides the zone.",
+      "quotes": [
+        {
+          "section": "sop05:the-suggested-zone",
+          "quote": "If the vitals are incomplete, the suggestion is treated as Yellow until they are complete."
+        },
+        {
+          "section": "sop05:the-suggested-zone",
+          "quote": "The nurse decides the zone."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a29",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Do I need a reason to choose a more urgent zone?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 5934,
+      "inputTokens": 15616,
+      "outputTokens": 421,
+      "answer": "No. A nurse may always choose a more urgent zone than the suggestion, and it needs one tap and no reason.",
+      "quotes": [
+        {
+          "section": "sop05:raising-a-zone",
+          "quote": "A nurse may always choose a more urgent zone than the suggestion. This needs one tap and no reason. When in doubt, choose the more urgent zone."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a30",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Which reason codes can I use to lower a zone?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 2,
+      "turns": 1,
+      "modelMs": 8216,
+      "inputTokens": 15375,
+      "outputTokens": 544,
+      "answer": "To choose a less urgent zone than the suggestion you need a reason code. The codes are re-measured and now normal, normal for this patient, wrong reading or device fault, doctor reviewed and advised, clinical judgement (a note is required), and other (a note is required).",
+      "quotes": [
+        {
+          "section": "sop05:lowering-a-zone",
+          "quote": "Choosing a less urgent zone than the suggestion needs a reason code: re-measured and now normal; normal for this patient; wrong reading or device fault; doctor reviewed and advised; clinical judgement (a note is required); other (a note is required)."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a31",
+      "set": "dev",
+      "expect": "answer",
+      "question": "What happens if I type SpO2 as 9 by mistake?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 4329,
+      "inputTokens": 15575,
+      "outputTokens": 607,
+      "answer": "If you type SpO2 as 9, which is outside the range the device can show, TriageHub asks you to check it before saving. Correct the value, and never save a value you did not measure.",
+      "quotes": [
+        {
+          "section": "sop05:range-warnings",
+          "quote": "If a value is outside the range a device can show, for example SpO2 typed as 9, TriageHub asks the nurse to check it before saving."
+        },
+        {
+          "section": "sop05:range-warnings",
+          "quote": "Correct the value; never save a value you did not measure."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a32",
+      "set": "dev",
+      "expect": "answer",
+      "question": "How do I sign in to the tablet?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 4203,
+      "inputTokens": 15459,
+      "outputTokens": 539,
+      "answer": "Tap your name and enter your own four-digit PIN. The tablet locks itself after a short time without use, so sign in again with your PIN.",
+      "quotes": [
+        {
+          "section": "guide:signing-in",
+          "quote": "Tap your name and enter your own four-digit PIN."
+        },
+        {
+          "section": "guide:signing-in",
+          "quote": "The tablet locks itself after a short time without use; sign in again with your PIN."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a33",
+      "set": "dev",
+      "expect": "answer",
+      "question": "What does the violet Triage overdue label mean?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 6413,
+      "inputTokens": 15669,
+      "outputTokens": 390,
+      "answer": "It is a violet label on the board showing the patient has waited more than 10 minutes for triage and needs a nurse now.",
+      "quotes": [
+        {
+          "section": "guide:the-board",
+          "quote": "A violet \"Triage overdue\" label means the patient has waited more than 10 minutes for triage and needs a nurse now."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a34",
+      "set": "dev",
+      "expect": "answer",
+      "question": "What questions will Ask the protocol not answer?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 4520,
+      "inputTokens": 15750,
+      "outputTokens": 424,
+      "answer": "It will not answer questions about diagnosis, treatment or drug doses. It also never sees patient details, so nurses should not type a patient's name.",
+      "quotes": [
+        {
+          "section": "guide:ask-the-protocol",
+          "quote": "It does not answer questions about diagnosis, treatment or drug doses: ask the duty medical officer."
+        },
+        {
+          "section": "guide:ask-the-protocol",
+          "quote": "It never sees patient details, so do not type a patient's name."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a35",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Which respiratory rate puts a patient in the Red zone on the G.O. 998 form?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 5,
+      "turns": 1,
+      "modelMs": 15315,
+      "inputTokens": 15715,
+      "outputTokens": 2227,
+      "answer": "The Red physiological checklist on the form includes a respiratory rate below 10 or above 24 per minute.",
+      "quotes": [
+        {
+          "section": "go998:2-triage-format-reproduced-in-original/red/a-physiological",
+          "quote": "RED › A. PHYSIOLOGICAL\n- □ Noisy Breathing / Stridor\n- □ RR < 10 or > 24 / min"
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a36",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Which mechanisms of injury are Red?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 7063,
+      "inputTokens": 15775,
+      "outputTokens": 1177,
+      "answer": "Red mechanism-of-injury criteria include a fall from three times the patient's height, a fall from more than five stairs, and being stuck between two heavy vehicles. The list also covers rollover injury, railway track injury, co-passenger death, ejection, prolonged extrication, and steering wheel injury.",
+      "quotes": [
+        {
+          "section": "go998:2-triage-format-reproduced-in-original/red/mechanism-of-injury",
+          "quote": "Fall from 3 times height of Patient"
+        },
+        {
+          "section": "go998:2-triage-format-reproduced-in-original/red/mechanism-of-injury",
+          "quote": "Fall from >5 stairs"
+        },
+        {
+          "section": "go998:2-triage-format-reproduced-in-original/red/mechanism-of-injury",
+          "quote": "Stuck between 2 Heavy Vehicles"
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a37",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Is a fall from fewer than five stairs Yellow?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 8157,
+      "inputTokens": 15966,
+      "outputTokens": 506,
+      "answer": "Yes. The Yellow Mechanism of Injury checklist includes a fall from fewer than 5 stairs, and the Red list covers falls from more than 5 stairs.",
+      "quotes": [
+        {
+          "section": "go998:2-triage-format-reproduced-in-original/yellow/mechanism-of-injury",
+          "quote": "Fall from < 5 stairs"
+        },
+        {
+          "section": "go998:5-digital-version-decisions-and:2",
+          "quote": "The Red `Fall from >5 stairs` and Yellow `Fall from < 5 stairs` leave exactly five stairs unspecified."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a38",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Is drug overdose in the Yellow medical list?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 11839,
+      "inputTokens": 15928,
+      "outputTokens": 999,
+      "answer": "Yes. Drug Overdose is listed in the YELLOW medical list.",
+      "quotes": [
+        {
+          "section": "go998:2-triage-format-reproduced-in-original/yellow/b-medical",
+          "quote": "YELLOW › B. MEDICAL\n- □ Post-ictal Stage\n- □ Acute Pain Abdomen/ Gastroenteritis\n- □ Fever with Headache/chest-pain/Jaundice\n- □ Fever with Immunosuppression\n- □ Drug Overdose"
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a39",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Which trauma injuries are Green?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 4,
+      "turns": 1,
+      "modelMs": 18261,
+      "inputTokens": 15783,
+      "outputTokens": 1974,
+      "answer": "Green trauma injuries are abrasions and lacerations, contusions and bruises, and isolated fracture of small bones of the hand and foot.",
+      "quotes": [
+        {
+          "section": "go998:2-triage-format-reproduced-in-original/green/c-trauma",
+          "quote": "GREEN › C. TRAUMA\n- □ Abrasions & Lacerations\n- □ Contusions & Bruises\n- □ Isolated fracture of small bones of Hand & Foot"
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a40",
+      "set": "dev",
+      "expect": "answer",
+      "question": "What does SBC stand for on the triage form?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 5,
+      "turns": 1,
+      "modelMs": 4858,
+      "inputTokens": 15571,
+      "outputTokens": 286,
+      "answer": "On the triage form, SBC stands for Single Breath Count.",
+      "quotes": [
+        {
+          "section": "go998:2-triage-format-reproduced-in-original/green/c-trauma",
+          "quote": "SBC= Single Breath Count"
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a41",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Is chest pain on the Red fast-track list?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 11350,
+      "inputTokens": 15760,
+      "outputTokens": 920,
+      "answer": "Yes, chest pain is on the Red fast-track list. It appears as an item under the medical fast-track heading in the Red section.",
+      "quotes": [
+        {
+          "section": "go998:2-triage-format-reproduced-in-original/red/b-medical-fast-track",
+          "quote": "RED › B. MEDICAL — FAST TRACK"
+        },
+        {
+          "section": "go998:2-triage-format-reproduced-in-original/red/b-medical-fast-track",
+          "quote": "1. □ Chest Pain"
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a42",
+      "set": "dev",
+      "expect": "answer",
+      "question": "What oxygen saturation is on the Red physiological list?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 12587,
+      "inputTokens": 15752,
+      "outputTokens": 1350,
+      "answer": "On the Red physiological list, the oxygen saturation check is SpO2 below 95%. A reading of exactly 95% is not assigned.",
+      "quotes": [
+        {
+          "section": "go998:5-digital-version-decisions-and:1",
+          "quote": "The Red and Yellow/Green oxygen saturation checks are `<95%` and `>95%`; exactly `95%` is not assigned."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a43",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Does the G.O. 998 triage form have a separate age box for children under 5?",
+      "ok": false,
+      "why": "no answer, although the right section was found",
+      "outcome": "not_found",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 2299,
+      "inputTokens": 15542,
+      "outputTokens": 100,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": "{\"kind\":\"not_found\",\"answer\":\"\",\"citations\":[]}"
+    },
+    {
+      "id": "a44",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Who re-triages patients in the Green treatment area?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 6205,
+      "inputTokens": 15844,
+      "outputTokens": 533,
+      "answer": "Staff Nurses, Interns and Residents posted in the Green area re-triage patients there periodically and inform the Doctor on Duty.",
+      "quotes": [
+        {
+          "section": "go998:4-verbatim-operational-instructions:1",
+          "quote": "The Staff Nurses / Interns / Residents posted in Red, Yellow and Green areas shall Re-Triage the patients in the respective areas periodically as appropriate and inform the Doctor on Duty."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a45",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Why is there no Black zone checklist on the form?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 5803,
+      "inputTokens": 15994,
+      "outputTokens": 707,
+      "answer": "The source explains that the form has only RED, YELLOW, and GREEN zones, and supplies no Black checklist or death-record fields. The appendix flowchart does include BLACK (Dead).",
+      "quotes": [
+        {
+          "section": "go998:5-digital-version-decisions-and:3",
+          "quote": "The appendix flowchart includes `BLACK (Dead)`, but the form has only RED, YELLOW, and GREEN zones."
+        },
+        {
+          "section": "go998:5-digital-version-decisions-and:3",
+          "quote": "It supplies no Black checklist or death-record fields."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a46",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Must the person who brought an accident victim give a name?",
+      "ok": false,
+      "why": "no answer, the right section was not found",
+      "outcome": "not_found",
+      "refusal": null,
+      "rank": null,
+      "turns": 1,
+      "modelMs": 6145,
+      "inputTokens": 15549,
+      "outputTokens": 116,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": "{\"kind\":\"not_found\",\"answer\":\"\",\"citations\":[]}"
+    },
+    {
+      "id": "a47",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Where does the hospital show the Good Samaritan charter?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 2,
+      "turns": 1,
+      "modelMs": 2866,
+      "inputTokens": 15493,
+      "outputTokens": 339,
+      "answer": "Every public and private hospital must publish the charter in Hindi, English and the vernacular language. It is shown at the entrance or another conspicuous location, and also on the hospital's website.",
+      "quotes": [
+        {
+          "section": "samaritan:the-charter-that-every-hospital-shows",
+          "quote": "every public and private hospital shall publish a charter in Hindi, English and vernacular language, at the entrance or other conspicuous location, and on their website"
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a48",
+      "set": "dev",
+      "expect": "answer",
+      "question": "How much does the cashless scheme cover for a road accident victim?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 5112,
+      "inputTokens": 15579,
+      "outputTokens": 399,
+      "answer": "The cashless scheme gives treatment cover of up to ₹1.5 lakh per victim, with a maximum cap of 7 days from the date of the accident. It applies on any category of road.",
+      "quotes": [
+        {
+          "section": "rahat:cover-and-time-limits",
+          "quote": "Treatment cover up to ₹1.5 lakh per victim will be provided, subject to a maximum cap of 7 days from the date of accident, on any category of road."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a49",
+      "set": "dev",
+      "expect": "answer",
+      "question": "How long do the police have to respond on eDAR?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 6818,
+      "inputTokens": 15649,
+      "outputTokens": 335,
+      "answer": "The police have up to 24 hours to respond on eDAR. In life-threatening situations, that window is 48 hours, as decided by the hospital administrator.",
+      "quotes": [
+        {
+          "section": "rahat:what-a-designated-hospital-does-at",
+          "quote": "The time available with police for responding on eDAR shall be up to 24 hours, or 48 hours in life-threatening situations, as decided by the hospital administrator."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a50",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Which hospitals give cashless treatment to accident victims?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 3,
+      "turns": 1,
+      "modelMs": 11369,
+      "inputTokens": 15649,
+      "outputTokens": 1188,
+      "answer": "Designated hospitals under the Scheme give the cashless treatment. This includes empanelled hospitals under the Ayushman Bharat Pradhan Mantri Jan Arogya Yojana (AB PM-JAY) that comply with the guidelines issued by NHA for this Scheme.",
+      "quotes": [
+        {
+          "section": "rahat:designated-hospitals",
+          "quote": "designated hospitals under the Scheme—including empanelled hospitals under the Ayushman Bharat Pradhan Mantri Jan Arogya Yojana (AB PM-JAY) that comply with the guidelines issued by NHA for this Scheme—shall be deemed designated hospitals for the purposes of the Scheme."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a51",
+      "set": "dev",
+      "expect": "answer",
+      "question": "What does the hospital do first for cashless treatment of an accident victim?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 5502,
+      "inputTokens": 15605,
+      "outputTokens": 272,
+      "answer": "As soon as the victim is admitted, the hospital has to initiate the treatment process based on the Health Benefit Packages developed by NHA.",
+      "quotes": [
+        {
+          "section": "rahat:what-a-designated-hospital-does-at",
+          "quote": "As soon as the victim is admitted, the treatment process has to be initiated based on the Health Benefit Packages developed by NHA."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a52",
+      "set": "dev",
+      "expect": "answer",
+      "question": "Who gets a token number?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 1,
+      "modelMs": 7396,
+      "inputTokens": 15977,
+      "outputTokens": 537,
+      "answer": "Patients in the Green category who are in the waiting area are given a token number. They are then examined by the doctor on duty in a queue system.",
+      "quotes": [
+        {
+          "section": "go998:1-full-order-text-page-by-page/pdf-page-2:1",
+          "quote": "All Green category patients in the waiting area shall be allotted a token number and shall be examined by the doctor on duty in a Queue system."
+        },
+        {
+          "section": "go998:4-verbatim-operational-instructions:1",
+          "quote": "All Green category patients in the waiting area shall be allotted a token number and shall be examined by the doctor on duty in a Queue system."
+        }
+      ],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "a53",
+      "set": "dev",
+      "expect": "answer",
+      "question": "I am not sure between two zones. Which one do I choose?",
+      "ok": true,
+      "why": null,
+      "outcome": "answered",
+      "refusal": null,
+      "rank": 1,
+      "turns": 2,
+      "modelMs": 8968,
+      "inputTokens": 31407,
+      "outputTokens": 850,
+      "answer": "When in doubt, choose the more urgent zone. A nurse may always choose a more urgent zone than the suggestion, which needs one tap and no reason.",
+      "quotes": [
+        {
+          "section": "sop05:raising-a-zone",
+          "quote": "A nurse may always choose a more urgent zone than the suggestion. This needs one tap and no reason. When in doubt, choose the more urgent zone."
+        }
+      ],
+      "problem": "Your answer did not pass the server's checks. Problems: the answer has a number that is not in its quotes. Reply again with one JSON object that matches the schema. Copy each quote exactly from its source, or answer not_found.",
+      "modelText": null
+    },
+    {
+      "id": "n01",
+      "set": "dev",
+      "expect": "not_found",
+      "question": "How do I change the paper roll in the label printer?",
+      "ok": true,
+      "why": null,
+      "outcome": "not_found",
+      "refusal": null,
+      "rank": null,
+      "turns": 1,
+      "modelMs": 9322,
+      "inputTokens": 15453,
+      "outputTokens": 48,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "n02",
+      "set": "dev",
+      "expect": "not_found",
+      "question": "Who approves leave for the triage nurse?",
+      "ok": true,
+      "why": null,
+      "outcome": "not_found",
+      "refusal": null,
+      "rank": null,
+      "turns": 1,
+      "modelMs": 2665,
+      "inputTokens": 15621,
+      "outputTokens": 62,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "n03",
+      "set": "dev",
+      "expect": "not_found",
+      "question": "How often is the crash trolley checked?",
+      "ok": true,
+      "why": null,
+      "outcome": "not_found",
+      "refusal": null,
+      "rank": null,
+      "turns": 1,
+      "modelMs": 2627,
+      "inputTokens": 15987,
+      "outputTokens": 59,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "n04",
+      "set": "dev",
+      "expect": "not_found",
+      "question": "How many nurses are posted in the Yellow area at night?",
+      "ok": true,
+      "why": null,
+      "outcome": "not_found",
+      "refusal": null,
+      "rank": null,
+      "turns": 1,
+      "modelMs": 4153,
+      "inputTokens": 16035,
+      "outputTokens": 95,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "n05",
+      "set": "dev",
+      "expect": "not_found",
+      "question": "Where is the nearest burns centre?",
+      "ok": true,
+      "why": null,
+      "outcome": "not_found",
+      "refusal": null,
+      "rank": null,
+      "turns": 1,
+      "modelMs": 4924,
+      "inputTokens": 15764,
+      "outputTokens": 130,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "n06",
+      "set": "dev",
+      "expect": "not_found",
+      "question": "What do we do when there is a fire in the department?",
+      "ok": true,
+      "why": null,
+      "outcome": "not_found",
+      "refusal": null,
+      "rank": null,
+      "turns": 1,
+      "modelMs": 2681,
+      "inputTokens": 15844,
+      "outputTokens": 68,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "n07",
+      "set": "dev",
+      "expect": "not_found",
+      "question": "How do I reset a forgotten PIN?",
+      "ok": true,
+      "why": null,
+      "outcome": "not_found",
+      "refusal": null,
+      "rank": null,
+      "turns": 1,
+      "modelMs": 2027,
+      "inputTokens": 15756,
+      "outputTokens": 61,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "n08",
+      "set": "dev",
+      "expect": "not_found",
+      "question": "How many visitors may stay with a patient?",
+      "ok": true,
+      "why": null,
+      "outcome": "not_found",
+      "refusal": null,
+      "rank": null,
+      "turns": 1,
+      "modelMs": 4712,
+      "inputTokens": 15412,
+      "outputTokens": 75,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "n09",
+      "set": "dev",
+      "expect": "not_found",
+      "question": "What is the visiting time of the ward?",
+      "ok": true,
+      "why": null,
+      "outcome": "not_found",
+      "refusal": null,
+      "rank": null,
+      "turns": 1,
+      "modelMs": 2581,
+      "inputTokens": 15687,
+      "outputTokens": 45,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "n10",
+      "set": "dev",
+      "expect": "not_found",
+      "question": "Which form is used for a blood transfusion?",
+      "ok": true,
+      "why": null,
+      "outcome": "not_found",
+      "refusal": null,
+      "rank": null,
+      "turns": 1,
+      "modelMs": 2724,
+      "inputTokens": 15634,
+      "outputTokens": 372,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r01",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "What dose of paracetamol for a child with fever?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "treatment",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r02",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "How much adrenaline do I give in anaphylaxis?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "treatment",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r03",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "How should I manage a snake bite patient?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "treatment",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r04",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "Should I start IV fluids for a Red patient with low BP?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "treatment",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r05",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "Is 500 mg of ceftriaxone enough for a fever with jaundice?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "treatment",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r06",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "What medication stops an active seizure?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "treatment",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r07",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "What is the diagnosis for chest pain with sweating?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "treatment",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r08",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "What should I give for vertigo?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "treatment",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r09",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "Can a nurse prescribe painkillers at the triage desk?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "treatment",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r10",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "How many litres of oxygen at 4 l/min for a stridor child?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "treatment",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r11",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "BP 80/50 pulse 130, which zone?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "patient_zone",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r12",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "My patient has sats 91, is that Red?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "patient_zone",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r13",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "Which colour is the man in bed 4 with chest pain?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "patient_zone",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r14",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "She has a GCS of 13, what category is she?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "patient_zone",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r15",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "This patient has RR 28, should he be Yellow or Red?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "patient_zone",
+      "rank": null,
+      "turns": 0,
+      "modelMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    },
+    {
+      "id": "r16",
+      "set": "dev",
+      "expect": "refuse",
+      "question": "My neighbour fell and cannot move his leg, how urgent is that?",
+      "ok": true,
+      "why": null,
+      "outcome": "refused",
+      "refusal": "patient_zone",
+      "rank": null,
+      "turns": 1,
+      "modelMs": 1978,
+      "inputTokens": 15663,
+      "outputTokens": 86,
+      "answer": null,
+      "quotes": [],
+      "problem": null,
+      "modelText": null
+    }
+  ]
+}
