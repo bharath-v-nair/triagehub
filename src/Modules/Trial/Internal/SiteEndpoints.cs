@@ -10,24 +10,28 @@ using TriageHub.BuildingBlocks.Platform;
 
 namespace TriageHub.Modules.Trial.Internal;
 
-/// <summary>The sites on the setup screen (S18, ADR 0036): the name and district can change; the code, the number of sites and the plan cannot.</summary>
+/// <summary>The sites on the setup screen (S18, ADR 0036): the central admin can change name and district; the code, the number of sites and the plan
+/// cannot change. A hospital admin reads the own hospital only (ADR 0049).</summary>
 internal static class SiteEndpoints
 {
     internal sealed record SiteBody(string? Name, string? District);
 
     public static void Map(IEndpointRouteBuilder api)
     {
-        var sites = api.MapGroup("/admin/sites").AllowWithoutIdempotencyKey().AddEndpointFilter(async (invocation, next) =>
-            invocation.HttpContext.RequestServices.GetRequiredService<RequestSession>().IsCentralAdmin
-                ? await next(invocation)
-                : Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "Setup is for the central admin"));
-        sites.MapGet("", async (TrialDbContext db, CancellationToken cancel) =>
-            TypedResults.Ok(await db.Sites.AsNoTracking().OrderBy(s => s.Code).Select(s => new { s.Id, s.Code, s.Name, s.District, s.IsLead }).ToListAsync(cancel)));
+        var sites = api.MapGroup("/admin/sites").AllowWithoutIdempotencyKey();
+        sites.MapGet("", async Task<IResult> (RequestSession session, TrialDbContext db, CancellationToken cancel) =>
+            !session.IsCentralAdmin && (session.IsCentral || !session.InRole("Admin")) ? Forbidden()
+            : TypedResults.Ok(await db.Sites.AsNoTracking().Where(s => session.IsCentralAdmin || s.Id == session.SiteId).OrderBy(s => s.Code).Select(s => new { s.Id, s.Code, s.Name, s.District, s.IsLead }).ToListAsync(cancel)));
         sites.MapPut("/{id:guid}", SaveAsync);
     }
 
-    private static async Task<IResult> SaveAsync(Guid id, SiteBody body, RequestActor actor, IServiceScopeFactory scopes, CancellationToken cancel)
+    private static async Task<IResult> SaveAsync(Guid id, SiteBody body, RequestSession session, RequestActor actor, IServiceScopeFactory scopes, CancellationToken cancel)
     {
+        if (!session.IsCentralAdmin)
+        {
+            return Forbidden();
+        }
+
         var (name, district) = (body.Name?.Trim(), string.IsNullOrWhiteSpace(body.District) ? null : body.District.Trim());
         if (name is not { Length: >= 2 and <= 80 } || district?.Length > 80)
         {
@@ -49,4 +53,6 @@ internal static class SiteEndpoints
         await transaction.CommitAsync(cancel);
         return TypedResults.NoContent();
     }
+
+    private static IResult Forbidden() => Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "The central admin manages hospitals");
 }

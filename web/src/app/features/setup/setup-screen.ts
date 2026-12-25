@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../../core/api/api';
+import { SessionService } from '../../core/session/session.service';
 import { Icon } from '../../ui/icon';
 import {
   CENTRAL_ROLES,
@@ -26,13 +27,15 @@ import {
   goodUserName,
   isScreen,
   roleName,
+  toggled,
   trouble,
 } from './setup-view';
 
 type Tab = 'people' | 'devices' | 'hospitals';
 
 /**
- * S18 setup (ADR 0036): people, devices and hospitals, for the central admin. A password, a device code and an authenticator
+ * S18 setup (ADR 0036): people, devices and hospitals, for the central admin; people and devices of the own hospital for a
+ * hospital admin (ADR 0049). A password, a device code and an authenticator
  * key are shown once and kept only until the admin closes them.
  */
 @Component({
@@ -47,12 +50,16 @@ export class SetupScreen {
   readonly #injector = inject(Injector);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  protected readonly tabs: { id: Tab; label: string }[] = [
+  readonly #session = inject(SessionService);
+  protected readonly central = computed(() => !!this.#session.session()?.central);
+  protected readonly tabs = computed((): { id: Tab; label: string }[] => [
     { id: 'people', label: 'People' },
     { id: 'devices', label: 'Devices' },
-    { id: 'hospitals', label: 'Hospitals' },
-  ];
-  protected readonly hospitalRoles = HOSPITAL_ROLES;
+    ...(this.central() ? [{ id: 'hospitals' as const, label: 'Hospitals' }] : []),
+  ]);
+  protected readonly hospitalRoles = computed(() =>
+    HOSPITAL_ROLES.filter((r) => this.central() || r.role !== 'Admin'),
+  );
   protected readonly centralRoles = CENTRAL_ROLES;
   protected readonly kinds = Object.entries(KINDS) as [Device['kind'], string][];
   protected readonly kindName = KINDS;
@@ -164,7 +171,7 @@ export class SetupScreen {
   }
 
   protected add(): void {
-    this.#start('new', { where: this.place() });
+    this.#start('new', { where: this.central() ? this.place() : this.sites()[0].id });
   }
 
   protected edit(row: Person | Site): void {
@@ -193,7 +200,8 @@ export class SetupScreen {
   }
 
   protected toggle(role: Role): void {
-    this.roles.update((r) => (r.includes(role) ? r.filter((x) => x !== role) : [...r, role]));
+    const siteId = this.where() === 'central' ? null : this.where();
+    this.roles.update((r) => toggled(r, role, siteId));
   }
 
   protected async save(e: Event): Promise<void> {
