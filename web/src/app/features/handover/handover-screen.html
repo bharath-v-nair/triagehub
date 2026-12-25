@@ -141,7 +141,7 @@
         [patient]="p"
         [entry]="entryOf(p.arrivalId)"
         [changed]="changed().has(p.arrivalId)"
-        (entryChange)="setEntry(p.arrivalId, $event)"
+        (entryChange)="change(p.arrivalId, $event)"
       />
     } @empty {
       <p class="empty">

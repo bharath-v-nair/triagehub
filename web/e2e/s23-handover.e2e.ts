@@ -338,6 +338,38 @@ test('leaving asks first when something was typed, and never when nothing was', 
   await expect(card(page, 'Lakshmi').getByLabel('Note', { exact: true })).toHaveValue('x');
 });
 
+test('ticks and words that come before the screen is drawn again are all kept and all sent', async ({
+  page,
+}) => {
+  const api = await open(page);
+  await pick(page).click();
+  const lakshmi = card(page, 'Lakshmi');
+  const troponin = lakshmi.getByRole('checkbox', { name: /Repeat troponin/ });
+  const cardiology = lakshmi.getByRole('checkbox', { name: /Cardiology informed/ });
+  const note = lakshmi.getByLabel('Note', { exact: true });
+  await expect(troponin).not.toBeChecked();
+  // One task: Angular cannot draw between these events. A busy tablet does the same to a quick nurse.
+  await troponin.evaluate(
+    (box: HTMLInputElement, [other, text]) => {
+      box.click();
+      (other as HTMLInputElement).click();
+      (text as HTMLTextAreaElement).value = 'Son waits outside.';
+      text!.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    [await cardiology.elementHandle(), await note.elementHandle()] as const,
+  );
+  await expect(note).toHaveValue('Son waits outside.');
+  // The button stands only beside a sentence that is really kept; the box alone can look ticked.
+  await expect(lakshmi.getByRole('button', { name: /^Edit: Repeat troponin/ })).toBeVisible();
+  await expect(lakshmi.getByRole('button', { name: /^Edit: Cardiology informed/ })).toBeVisible();
+  await expect(troponin).toBeChecked();
+  await page.getByRole('button', { name: 'Approve handover' }).click();
+  await expect(page.getByText('Handover approved.')).toBeVisible();
+  const sent = JSON.stringify(api.sent('POST', '/handover/approve')[0].body);
+  for (const words of ['Repeat troponin', 'Cardiology informed', 'Son waits outside.'])
+    expect(sent).toContain(words);
+});
+
 test('after a lock and the PIN the same person finds the work again', async ({ page }) => {
   await open(page);
   await pick(page).click();
