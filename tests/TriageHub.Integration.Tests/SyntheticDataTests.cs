@@ -101,6 +101,55 @@ public class SyntheticDataTests(PostgresFixture postgres)
         Assert.Equal(0L, await Sql.CountAsync(database.System, $"registration.arrival where arrived_at > '{later:O}'", System));
     }
 
+    [Fact]
+    public async Task Visits_left_open_by_a_long_sleep_are_closed()
+    {
+        var database = await postgres.CreateDatabaseAsync("livefeedsleep", migrateAndSeed: true);
+        var slept = At(10);
+        var pool = new VitalsPool(Outputs.DefaultSeed, entriesPerCategory: 2);
+        var cancel = TestContext.Current.CancellationToken;
+        await using var connection = new Npgsql.NpgsqlConnection(database.System);
+        await connection.OpenAsync(cancel);
+        var feed = new LiveFeed(Parameters.Load(), pool, Outputs.DefaultSeed, slept - LiveFeed.Backfill);
+        await LiveFeed.WriteAsync(connection, feed.TakeDue(slept), cancel);
+
+        // Asleep for eight days: further back than a restart goes, so the feed alone ends none of these stays.
+        var woke = slept.AddDays(8);
+        var restarted = new LiveFeed(Parameters.Load(), pool, Outputs.DefaultSeed, LiveFeed.BackfillFrom(woke, slept));
+        await LiveFeed.WriteAsync(connection, restarted.TakeDue(woke), cancel);
+        const string Open = "registration.arrival a left join triage.arrival_state s on s.arrival_id = a.id where coalesce(s.status, '') <> 'closed'";
+        var old = $"{Open} and a.arrived_at < '{woke.AddHours(-24):O}'";
+        var stuck = await Sql.CountAsync(database.System, old, System);
+        var today = await Sql.CountAsync(database.System, $"{Open} and a.arrived_at >= '{woke.AddHours(-24):O}'", System);
+        Assert.True(stuck > 20, $"only {stuck} stuck visits");
+        Assert.True(await Sql.CountAsync(database.System, $"{old} and s.arrival_id is null", System) > 0, "no stuck visit without a triage");
+
+        // The feed's own closes can hold planted late entries: only the visits closed here are checked below.
+        var closedHere = $"s.arrival_id = any('{{{await Sql.ScalarAsync<string>(database.System, $"select string_agg(a.id::text, ',') from {old}", System)}}}'::uuid[])";
+        Assert.Equal((int)stuck, await LiveFeed.CloseOldVisitsAsync(connection, woke, cancel));
+
+        Assert.Equal(0L, await Sql.CountAsync(database.System, old, System));
+        Assert.Equal(today, await Sql.CountAsync(database.System, Open, System));
+        // Each closed visit has a decision and an exit, after its last triage and never in the future.
+        Assert.Equal(0L, await Sql.CountAsync(database.System, $"""
+            triage.arrival_state s left join triage.disposition d on d.arrival_id = s.arrival_id left join triage.ed_exit e on e.arrival_id = s.arrival_id
+             where {closedHere} and (d.at is null or e.at is null or e.at < d.at or e.at > '{woke:O}' or s.next_retriage_due_at is not null
+               or exists (select 1 from triage.triage t where t.arrival_id = s.arrival_id and t.performed_at > d.at))
+            """, System));
+        // Black only with a doctor's death decision, as in the app.
+        Assert.Equal(0L, await Sql.CountAsync(database.System,
+            "triage.arrival_state s join triage.disposition d on d.arrival_id = s.arrival_id where (d.kind in ('brought_dead', 'died_in_ed')) <> (s.current_zone is not distinct from 'black')", System));
+        // The boards and the waiting-room screens hear of each one.
+        Assert.Equal(0L, await Sql.CountAsync(database.System, $"""
+            triage.arrival_state s where {closedHere} and
+              (not exists (select 1 from platform.outbox o where o.entity_id = s.arrival_id::text and o.type = 'DispositionRecorded')
+               or not exists (select 1 from platform.outbox o where o.entity_id = s.arrival_id::text and o.type = 'DisplayTokenChanged' and o.payload->>'state' = 'removed'))
+            """, System));
+
+        // A second run finds nothing to do.
+        Assert.Equal(0, await LiveFeed.CloseOldVisitsAsync(connection, woke, cancel));
+    }
+
     // Every hour around each shift change (08, 14, 20 IST) and the end of each doctor's sign-in (Doctors.Handover later).
     [Theory]
     [InlineData(0)]

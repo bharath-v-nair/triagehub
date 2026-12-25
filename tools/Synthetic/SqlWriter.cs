@@ -126,6 +126,57 @@ public static class SqlWriter
         return sql.Append(Commit).ToString();
     }
 
+    /// <summary>
+    /// Closes every visit that arrived before $2 and is still open at $1, and returns how many. Practice patients stay as they are.
+    /// The open ones are found by index, as the board finds them. A decision that is already there is kept.
+    /// </summary>
+    public const string CloseOldVisits = """
+        with old as materialized (
+            select a.id, a.site_id, a.token, s.first_doctor_at, d.kind as decided,
+                   coalesce(d.kind, case when a.brought_dead_flag then 'brought_dead'
+                                         when s.first_doctor_at is null then 'absconded'
+                                         when s.current_zone = 'red' then 'admitted_ward'
+                                         else 'discharged' end) as kind,
+                   least($1, greatest(a.arrived_at, s.first_doctor_at, d.at,
+                       (select max(t.performed_at) from triage.triage t where t.arrival_id = a.id)) + interval '30 minutes') as at,
+                   coalesce(s.responsible_doctor_id,
+                       (select r.staff_id from identity.staff_role r where r.site_id = a.site_id and r.role = 'Doctor' order by r.staff_id limit 1)) as doctor_id
+              from (select arrival_id from triage.arrival_state where status <> 'closed'
+                    union
+                    select arrival_id from triage.arrival_without_state) o
+              join registration.arrival a on a.id = o.arrival_id
+              left join triage.arrival_state s on s.arrival_id = a.id
+              left join triage.disposition d on d.arrival_id = a.id
+             where a.arrived_at < $2 and not a.is_training),
+        decision as (
+            insert into triage.disposition (arrival_id, site_id, kind, at, received_at, doctor_id, first_doctor_at, validation_flags)
+            select id, site_id, kind, at, at, doctor_id, case when kind = 'brought_dead' then coalesce(first_doctor_at, at) else first_doctor_at end, '{}'
+              from old where decided is null
+            on conflict (arrival_id) do nothing),
+        exit as (
+            insert into triage.ed_exit (arrival_id, site_id, at, received_at, recorded_by, recorded_by_role, validation_flags)
+            select id, site_id, at, at, doctor_id, 'Doctor', '{}' from old
+            on conflict (arrival_id) do nothing),
+        state as (
+            insert into triage.arrival_state (arrival_id, site_id, current_zone, current_zone_at, stage, status, mlc_status, is_pregnant, has_drug_allergy, first_doctor_at)
+            select id, site_id, case when kind = 'brought_dead' then 'black' end, case when kind = 'brought_dead' then at end,
+                   'closed', 'closed', 'none', false, false, case when kind = 'brought_dead' then at end
+              from old
+            on conflict (arrival_id) do update set stage = 'closed', status = 'closed', next_retriage_due_at = null,
+                current_zone = coalesce(excluded.current_zone, arrival_state.current_zone),
+                current_zone_at = coalesce(excluded.current_zone_at, arrival_state.current_zone_at),
+                first_doctor_at = coalesce(arrival_state.first_doctor_at, excluded.first_doctor_at)
+            returning arrival_id, current_zone),
+        events as (
+            insert into platform.outbox (id, site_id, type, entity, entity_id, payload, occurred_at)
+            select gen_random_uuid(), o.site_id, e.type, e.entity, o.id::text, e.payload, now()
+              from old o join state s on s.arrival_id = o.id
+             cross join lateral (values
+                ('DispositionRecorded', 'arrival', jsonb_build_object('arrivalId', o.id, 'kind', o.kind, 'zone', s.current_zone)),
+                ('DisplayTokenChanged', 'display', jsonb_build_object('token', o.token, 'zone', null, 'state', 'removed'))) e(type, entity, payload))
+        select count(*) from old
+        """;
+
     private static void Register(StringBuilder sql, SyntheticArrival a)
     {
         var p = a.Patient;

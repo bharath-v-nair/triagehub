@@ -52,12 +52,13 @@ hosted database can sleep between sessions (review S22). Each session gets a fre
 ## Live feed (the hosted demo)
 
 ```bash
-dotnet run --project tools/Synthetic -- live [--connection "..."]
+dotnet run --project tools/Synthetic -- live [--connection "..."] [--close-old true]
 ```
 
 Runs until stopped (SIGTERM or Ctrl+C): patients keep arriving at all seven sites at the real hourly pattern, each stay played
 to its end in real time, with the outbox events the boards and displays read, and the seeded devices keep reporting (S7).
-Each start backfills the last 12 hours. Every IST hour comes from the seed and the hour alone, and every write skips rows
+Each start backfills the last 12 hours. `--close-old true` also closes every visit open for more than a day; only the hosted
+demo uses it, never real data. Every IST hour comes from the seed and the hour alone, and every write skips rows
 already there, so a restart (a hosted container waking up) fills in what it missed and writes nothing twice. The hosted
 container runs it (`deploy/hosted/`, ADR 0021); it stops when the container sleeps, so the database sleeps too.
 

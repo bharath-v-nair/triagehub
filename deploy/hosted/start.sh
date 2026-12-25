@@ -127,7 +127,7 @@ env ASPNETCORE_URLS=http://127.0.0.1:5000 \
 services+=($!)
 
 # The live ED: all seven sites, real time; nice, so a visitor's request comes first on 0.1 CPU.
-nice -n 10 env DOTNET_GCHeapHardLimit=0x6000000 dotnet synthetic/TriageHub.Synthetic.dll live --connection "$system_cs" &
+nice -n 10 env DOTNET_GCHeapHardLimit=0x6000000 dotnet synthetic/TriageHub.Synthetic.dll live --close-old true --connection "$system_cs" &
 services+=($!)
 
 # The pilot's rows (ADR 0030), once, into a database of their own: their trial weeks clash with the study's at the same site.

@@ -19,6 +19,9 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
     /// open when the container slept is played on to its end.</summary>
     public static readonly TimeSpan Backfill = TimeSpan.FromHours(12);
 
+    /// <summary>A visit open for longer than this is closed (<see cref="CloseOldVisitsAsync"/>): no generated stay lasts a day.</summary>
+    public static readonly TimeSpan LongestVisit = TimeSpan.FromHours(24);
+
     /// <summary>The furthest back a start goes, however long the container slept (CPU on a 0.1-CPU instance).</summary>
     public static readonly TimeSpan MaxBackfill = TimeSpan.FromHours(48);
 
@@ -27,6 +30,8 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
     private const int EventsPerTransaction = 400;
 
     private static readonly TimeSpan DeviceRefresh = TimeSpan.FromMinutes(5);
+
+    private static readonly TimeSpan CloseOldEvery = TimeSpan.FromHours(1);
 
     private readonly PriorityQueue<ReplayEvent, (DateTimeOffset At, long Order)> _pending = new();
     private DateTimeOffset _nextHour = HourStart(from);
@@ -87,7 +92,7 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
     /// ops view (S7) looks alive. A database error (Neon waking, a dropped connection) starts it over after a short pause;
     /// the writes are idempotent, so starting over is safe.
     /// </summary>
-    public static async Task RunAsync(Parameters parameters, ulong seed, string connectionString, TimeProvider time, Action<string> log, CancellationToken cancel)
+    public static async Task RunAsync(Parameters parameters, ulong seed, string connectionString, TimeProvider time, Action<string> log, CancellationToken cancel, bool closeOld = false)
     {
         var pool = new VitalsPool(seed);
         var failures = 0;
@@ -96,7 +101,7 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
             var started = time.GetUtcNow();
             try
             {
-                await RunOnceAsync(parameters, pool, seed, connectionString, time, log, cancel);
+                await RunOnceAsync(parameters, pool, seed, connectionString, time, log, closeOld, cancel);
             }
             catch (Exception ex) when (!cancel.IsCancellationRequested && ex is NpgsqlException or TimeoutException or IOException)
             {
@@ -125,7 +130,7 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
         return from > latest ? latest : from < earliest ? earliest : from;
     }
 
-    private static async Task RunOnceAsync(Parameters parameters, VitalsPool pool, ulong seed, string connectionString, TimeProvider time, Action<string> log, CancellationToken cancel)
+    private static async Task RunOnceAsync(Parameters parameters, VitalsPool pool, ulong seed, string connectionString, TimeProvider time, Action<string> log, bool closeOld, CancellationToken cancel)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancel);
@@ -133,6 +138,7 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
         var feed = new LiveFeed(parameters, pool, seed, BackfillFrom(start, await LastArrivalAsync(connection, cancel)));
         var today = DateOnly.MinValue;
         var devicesAt = DateTimeOffset.MinValue;
+        var closedAt = DateTimeOffset.MinValue;
         var backfilled = false;
         await ExecuteAsync(connection, Doctors.StaffSql(), cancel);
         while (!cancel.IsCancellationRequested)
@@ -155,6 +161,17 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
                 backfilled = true;
             }
 
+            // After the backfill, so a stay that the feed can still play on ends at its own time.
+            if (closeOld && now - closedAt >= CloseOldEvery)
+            {
+                if (await CloseOldVisitsAsync(connection, now, cancel) is > 0 and var closed)
+                {
+                    log($"Live feed: closed {closed} visits open for more than a day");
+                }
+
+                closedAt = now;
+            }
+
             if (now - devicesAt >= DeviceRefresh)
             {
                 await ExecuteAsync(connection, SqlWriter.DeviceState(now), cancel);
@@ -168,6 +185,29 @@ public sealed class LiveFeed(Parameters parameters, VitalsPool pool, ulong seed,
                 await Task.Delay(wait < TimeSpan.FromMinutes(1) ? wait : TimeSpan.FromMinutes(1), time, cancel);
             }
         }
+    }
+
+    /// <summary>
+    /// Ends every visit open for longer than <see cref="LongestVisit"/>, half an hour after the last thing recorded in it, with the
+    /// rows and events of a normal close. For the hosted demo only (<c>--close-old true</c>): when its server sleeps for longer than
+    /// <see cref="MaxBackfill"/>, nobody plays the open stays on, and nobody closes a visitor's own patient. Never for real data:
+    /// there a person checks who has left (ADR 0024).
+    /// </summary>
+    /// <returns>How many visits were closed.</returns>
+    public static async Task<int> CloseOldVisitsAsync(NpgsqlConnection connection, DateTimeOffset now, CancellationToken cancel)
+    {
+        await using var tx = await connection.BeginTransactionAsync(cancel);
+        await using (var scope = new NpgsqlCommand("select set_config('app.scope', 'system', true)", connection, tx))
+        {
+            await scope.ExecuteNonQueryAsync(cancel);
+        }
+
+        await using var close = new NpgsqlCommand(SqlWriter.CloseOldVisits, connection, tx) { CommandTimeout = 120 };
+        close.Parameters.AddWithValue(now.ToUniversalTime());
+        close.Parameters.AddWithValue((now - LongestVisit).ToUniversalTime());
+        var closed = Convert.ToInt32(await close.ExecuteScalarAsync(cancel), System.Globalization.CultureInfo.InvariantCulture);
+        await tx.CommitAsync(cancel);
+        return closed;
     }
 
     private static async Task<DateTimeOffset?> LastArrivalAsync(NpgsqlConnection connection, CancellationToken cancel)
