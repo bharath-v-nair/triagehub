@@ -1,0 +1,254 @@
+@if (!open()) {
+  <button id="ve-open" type="button" class="btn btn-outline btn-block" (click)="show()">
+    <svg thIcon="mic"></svg>Say or paste the readings
+  </button>
+} @else {
+  <section class="ve" aria-labelledby="ve-title">
+    <header class="ve-head">
+      <h3 id="ve-title" tabindex="-1">Say or paste the readings</h3>
+      <button
+        type="button"
+        class="btn btn-ghost ve-x"
+        aria-label="Close voice entry"
+        (click)="close()"
+      >
+        <svg thIcon="close"></svg>
+      </button>
+    </header>
+
+    @if (blocked(); as b) {
+      <div class="alert" data-tone="warning" role="status">
+        <svg thIcon="alert"></svg>
+        <p>{{ b }}</p>
+      </div>
+      <button type="button" class="btn btn-outline ve-again" (click)="load()">Try again</button>
+    } @else {
+      @if (compact()) {
+        <div class="ve-said">
+          <p>“{{ text() }}”</p>
+          <button type="button" class="btn btn-outline" (click)="changeWords()">
+            Change the words
+          </button>
+        </div>
+      } @else {
+        @if (microphone() && speechWorks()) {
+          <div class="ve-mic">
+            <button
+              type="button"
+              class="btn ve-talk"
+              [class.btn-primary]="!listening()"
+              [class.ve-on]="listening()"
+              [disabled]="busy()"
+              (click)="talk()"
+            >
+              <svg [thIcon]="listening() ? 'stop' : 'mic'"></svg>
+              {{ listening() ? 'Listening. Tap to stop' : 'Tap and speak' }}
+            </button>
+            <div class="seg" role="radiogroup" aria-label="Language you speak">
+              @for (
+                l of [
+                  ['en-IN', 'English'],
+                  ['ml-IN', 'മലയാളം'],
+                ];
+                track l[0]
+              ) {
+                <button
+                  type="button"
+                  class="seg-b"
+                  role="radio"
+                  [attr.lang]="l[0]"
+                  [attr.aria-checked]="lang() === l[0]"
+                  [disabled]="listening()"
+                  (click)="pickLang($any(l[0]))"
+                >
+                  {{ l[1] }}
+                </button>
+              }
+            </div>
+          </div>
+          <p class="ve-small">
+            Demo patients only: your browser may send the sound to the company that makes it.
+            TriageHub keeps no sound.
+          </p>
+        } @else if (microphone()) {
+          <p class="ve-small">
+            This browser cannot turn speech into text. Type or paste the sentence.
+          </p>
+        }
+
+        <label class="label" for="ve-text">What you said, or type here</label>
+        <textarea
+          id="ve-text"
+          class="input ve-text"
+          rows="2"
+          placeholder="Pulse 98, BP 140 over 90, SpO2 94"
+          [value]="text()"
+          [readOnly]="listening()"
+          [attr.aria-invalid]="tooLong() ? 'true' : null"
+          aria-describedby="ve-count"
+          (input)="edit($event)"
+        ></textarea>
+        <div class="ve-bar">
+          <span id="ve-count" class="ve-small num">
+            @if (tooLong()) {
+              {{ length() }} characters. Shorten it to {{ max }}.
+            }
+          </span>
+          @if (busy()) {
+            <button type="button" class="btn btn-outline" (click)="cancel()">Cancel</button>
+          } @else {
+            <button type="button" class="btn btn-outline" [disabled]="!canRead()" (click)="read()">
+              Find the readings
+            </button>
+          }
+        </div>
+
+        @if (examples().length > 0 && !reply() && !busy() && !listening()) {
+          <div class="ve-ex">
+            <p class="label">Demo sentences</p>
+            @for (x of examples(); track x) {
+              <button type="button" class="ve-exb" (click)="example(x)">{{ x }}</button>
+            }
+          </div>
+        }
+      }
+
+      @if (reminded() && holds()) {
+        <div id="ve-remind" class="alert" data-tone="warning" role="alert" tabindex="-1">
+          <svg thIcon="alert"></svg>
+          <p class="alert-title">
+            @if (listening()) {
+              The microphone is still on. Tap to stop first.
+            } @else if (busy()) {
+              The words are being read. Wait, or cancel.
+            } @else {
+              Answer each value first: use it or not. {{ undecided() }} left.
+            }
+          </p>
+        </div>
+      }
+
+      <div aria-live="polite" [attr.aria-busy]="busy()">
+        @if (listening()) {
+          <p class="ve-small">Listening. Say the name and the number, for example “pulse 98”.</p>
+        } @else if (busy()) {
+          <p class="ve-small">Reading the words…</p>
+        } @else if (message(); as m) {
+          <div class="alert" data-tone="warning">
+            <svg thIcon="alert"></svg>
+            <p>{{ m }}</p>
+          </div>
+        } @else if (emptyText()) {
+          <div class="alert" data-tone="info">
+            <svg thIcon="info"></svg>
+            <p>{{ emptyText() }}</p>
+          </div>
+        } @else if (rows().length > 0) {
+          <p id="ve-done" class="label" tabindex="-1">
+            {{
+              undecided() > 0
+                ? 'Check each value. Nothing goes into the form until you tap it.'
+                : 'Done here. Check the values in the form, then save. Nothing is saved yet.'
+            }}
+          </p>
+        }
+      </div>
+
+      @if (reply(); as r) {
+        @if (r.readBy === 'rules' && r.values.length > 0) {
+          <div class="alert" data-tone="warning">
+            <svg thIcon="alert"></svg>
+            <p>{{ noAi }}</p>
+          </div>
+        }
+        @if (rows().length > 0) {
+          <ul class="ve-rows">
+            @for (v of rows(); track v.sign) {
+              <li
+                class="ve-row"
+                [class.ve-tall]="v.note || (v.current && state(v) !== 'same')"
+                [attr.data-state]="state(v)"
+                [attr.data-sign]="v.sign"
+              >
+                <div class="ve-val" [id]="'ve-v-' + v.sign">
+                  <span class="ve-name">{{ v.name }}</span>
+                  <strong class="num">{{ v.shown }}</strong>
+                  <span class="ve-heard">“{{ v.heard }}”</span>
+                </div>
+                @if (v.note) {
+                  <p class="alert ve-note" data-tone="warning" [id]="'ve-n-' + v.sign">
+                    <svg thIcon="alert"></svg>
+                    @if (v.note === 'sounds_alike') {
+                      {{ v.value }} or {{ v.soundsLike }}? They sound alike.
+                    } @else {
+                      The unit was not said. Is it {{ v.shown }}?
+                    }
+                  </p>
+                }
+                <div class="ve-acts">
+                  @switch (state(v)) {
+                    @case ('open') {
+                      <button
+                        type="button"
+                        class="btn"
+                        [class.btn-primary]="!v.note"
+                        [class.btn-outline]="v.note"
+                        [attr.aria-describedby]="'ve-v-' + v.sign + ' ve-n-' + v.sign"
+                        (click)="take(v)"
+                      >
+                        {{ v.current ? 'Replace ' + v.current + ' with ' : 'Use ' }}{{ v.shown }}
+                        <span class="sr-only"> for {{ v.name }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-outline"
+                        [attr.aria-describedby]="'ve-v-' + v.sign + ' ve-n-' + v.sign"
+                        (click)="refuse(v)"
+                      >
+                        {{ v.current ? 'Keep ' + v.current : 'Do not use' }}
+                        <span class="sr-only"> for {{ v.name }}</span>
+                      </button>
+                    }
+                    @case ('same') {
+                      <p class="ve-state"><svg thIcon="check"></svg>Already in the form</p>
+                    }
+                    @default {
+                      <p class="ve-state">
+                        @if (state(v) === 'used') {
+                          <svg thIcon="check"></svg>In the form
+                        } @else if (state(v) === 'changed') {
+                          {{
+                            v.current ? 'Now ' + v.current + ' in the form' : 'Cleared in the form'
+                          }}
+                        } @else {
+                          Not used
+                        }
+                      </p>
+                      @if (state(v) !== 'changed') {
+                        <button type="button" class="btn btn-ghost" (click)="undo(v)">
+                          Undo<span class="sr-only"> for {{ v.name }}</span>
+                        </button>
+                      }
+                    }
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        }
+        @if (leftEmpty().length > 0) {
+          <div class="ve-left">
+            <p class="label">Left empty</p>
+            <ul>
+              @for (l of leftEmpty(); track l.sign) {
+                <li>
+                  <strong>{{ l.name }}:</strong> {{ l.why }}
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      }
+    }
+  </section>
+}

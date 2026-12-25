@@ -79,6 +79,14 @@
         </div>
       </div>
     }
+    @if (!practice()) {
+      <th-voice-entry
+        [patientKey]="p"
+        [form]="f"
+        (use)="fromVoice($event)"
+        (restore)="undoVoice($event)"
+      />
+    }
     @if (tickedItems().length > 0) {
       <ul class="ticked" aria-label="Ticked items">
         @for (i of tickedItems(); track i.list + i.id) {

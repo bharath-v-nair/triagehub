@@ -12,6 +12,7 @@ import {
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from './api/api';
+import { BrowserSpeech, Speech } from './speech/speech';
 import { LiveConnection } from './live/live-connection';
 import { LockService, type OnlineResume } from './lock/lock.service';
 import { rerouteAfterRefresh } from './session/roles';
@@ -86,6 +87,7 @@ const services: Provider[] = [
       );
     },
   },
+  { provide: Speech, useFactory: () => new BrowserSpeech() },
   { provide: LiveConnection, useFactory: () => new LiveConnection() },
 ];
 
