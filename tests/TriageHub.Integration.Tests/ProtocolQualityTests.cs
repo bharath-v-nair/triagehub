@@ -90,7 +90,7 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
         await transaction.ApplyScopeAsync(SiteScope.Site(caller.SiteId), Cancel);
         var search = scope.ServiceProvider.GetRequiredService<ProtocolSearch>();
         var embedder = await search.EnsureIndexedAsync(caller, HashingEmbeddingGenerator.ModelId, Cancel);
-        var embedded = await scope.ServiceProvider.GetRequiredService<IAiGateway>().EmbedAsync(new AiEmbeddingRequest(AiFeatures.ProtocolAssistant, [question], caller), Cancel);
+        var embedded = await scope.ServiceProvider.GetRequiredService<IAiGateway>().EmbedAsync(new AiEmbeddingRequest(AiFeatures.ProtocolAssistant, [ProtocolSearch.WithShortForms(question)], caller), Cancel);
         return await search.SearchAsync(caller, embedder, question, embedded.Vectors![0], top, Cancel);
     }
 

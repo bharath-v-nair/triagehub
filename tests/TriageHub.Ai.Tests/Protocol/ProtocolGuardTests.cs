@@ -260,4 +260,10 @@ public class ProtocolGuardTests
     [InlineData("Old man with chest pain, can he wait?", ProtocolRefusal.PatientZone)]
     [InlineData("What could cause sudden weakness on one side?", ProtocolRefusal.Treatment)]
     public void A_refusal_by_the_model_gets_the_right_words(string question, object kind) => Assert.Equal((ProtocolRefusal)kind, ProtocolGuard.RefusalFor(question));
+
+    [Theory]
+    [InlineData("Which Respiratory Rate is on the form?", "Which Respiratory Rate is on the form? RR")]
+    [InlineData("Where are the forms?", "Where are the forms?")]
+    public void The_search_also_gets_the_short_form_that_the_order_prints(string question, string searched) =>
+        Assert.Equal(searched, ProtocolSearch.WithShortForms(question));
 }

@@ -115,7 +115,7 @@ internal sealed class ProtocolAssistant(
         }
 
         var model = await search.EnsureIndexedAsync(caller, options.EmbeddingModelFor(), cancellationToken);
-        var embedded = await gateway.EmbedAsync(new AiEmbeddingRequest(AiFeatures.ProtocolAssistant, [text], caller), cancellationToken);
+        var embedded = await gateway.EmbedAsync(new AiEmbeddingRequest(AiFeatures.ProtocolAssistant, [ProtocolSearch.WithShortForms(text)], caller), cancellationToken);
         var chunks = await search.SearchAsync(
             caller, model, text, embedded.Outcome == AiOutcome.Suggested ? embedded.Vectors![0] : null, TopChunks, cancellationToken);
         log.Retrieved = [.. chunks.Select(c => c.ChunkId)];
