@@ -24,6 +24,12 @@ h3 {
   align-items: center;
   gap: 8px 12px;
 }
+.own {
+  margin: 0;
+  width: 100%;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
 .tabs {
   display: flex;
   margin-right: auto;

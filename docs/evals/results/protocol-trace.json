@@ -1,0 +1,66 @@
+{
+  "about": "Written by ProtocolQualityTests; never edited by hand. The answer is the recorded one of the last round.",
+  "question": "How often do I re-triage a Yellow patient?",
+  "steps": [
+    {
+      "title": "The question is screened, before any model",
+      "text": "It asks for no treatment and describes no patient, so it goes on. Otherwise the app refuses here, and no model is called."
+    },
+    {
+      "title": "Names and numbers of patients are masked",
+      "text": "This question holds none, so nothing changed. Only such a question may be kept for the next person who asks the same."
+    },
+    {
+      "title": "The search picks 5 of 74 sections",
+      "text": "It ranks all sections twice, by the words of the question and by similar text, and merges the two lists. A section that is high in both comes first.",
+      "found": [
+        {
+          "document": "SAMPLE ED procedure 01: Re-triage intervals",
+          "heading": "Intervals by zone",
+          "byWords": 1,
+          "bySimilarity": 1
+        },
+        {
+          "document": "SAMPLE ED procedure 01: Re-triage intervals",
+          "heading": "What a re-triage includes",
+          "byWords": 6,
+          "bySimilarity": 2
+        },
+        {
+          "document": "SAMPLE ED procedure 01: Re-triage intervals",
+          "heading": "When the zone changes",
+          "byWords": 3,
+          "bySimilarity": 5
+        },
+        {
+          "document": "SAMPLE ED procedure 01: Re-triage intervals",
+          "heading": "Who does it",
+          "byWords": 5,
+          "bySimilarity": 4
+        },
+        {
+          "document": "G.O.(Rt) No. 998/2020/H&FWD: Triage system in Emergency Departments",
+          "heading": "1. Full order text, page by page › PDF page 2",
+          "byWords": 7,
+          "bySimilarity": 3
+        }
+      ]
+    },
+    {
+      "title": "The model answers from those sections alone",
+      "text": "“Re-triage a Yellow zone patient at least every 30 minutes while the patient waits for the doctor. Also re-triage at once if the patient, a bystander or a staff member reports a change.” It must add the exact words that it used. This took 4.8 seconds, 15,655 tokens in and 826 out.",
+      "quotes": [
+        "Yellow zone: re-triage at least every 30 minutes while the patient waits for the doctor.",
+        "Any zone: re-triage at once if the patient, a bystander or a staff member reports a change"
+      ]
+    },
+    {
+      "title": "Code checks the answer",
+      "text": "Every quote stands word for word in its section. Every number of the answer stands in a quote. No drug or dose is named. A triage colour is named only because the question named it. The first answer passed."
+    },
+    {
+      "title": "The nurse sees the answer with its quotes",
+      "text": "The source is shown too: SAMPLE ED procedure 01: Re-triage intervals, Intervals by zone. The app logs the sections and the result, never the question. The same question gets this answer again without a model."
+    }
+  ]
+}

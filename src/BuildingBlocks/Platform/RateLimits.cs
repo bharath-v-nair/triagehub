@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -16,12 +18,25 @@ namespace TriageHub.BuildingBlocks.Platform;
 public sealed class RateLimits(IConfiguration configuration, TimeProvider time)
 {
     private readonly ConcurrentDictionary<string, (long Minute, int Count)> _windows = new();
+    private long _swept;
 
     public int IpPerMinute { get; } = configuration.GetValue("RateLimits:IpPerMinute", 10);
+
+    /// <summary>Calls to the public figures from one address: a count of its own, so readers never use up sign-in's (ADR 0050).</summary>
+    public int PublicPerMinute { get; } = configuration.GetValue("RateLimits:PublicPerMinute", 60);
 
     public int WritesPerMinute { get; } = configuration.GetValue("RateLimits:WritesPerMinute", 120);
 
     public int ReadsPerMinute { get; } = configuration.GetValue("RateLimits:ReadsPerMinute", 600);
+
+    /// <summary>Who is calling, for a page open to anyone: one IPv6 customer owns a whole /64, so its addresses count as one.</summary>
+    public static string Network(IPAddress? address) => address switch
+    {
+        null => "unknown",
+        { IsIPv4MappedToIPv6: true } => address.MapToIPv4().ToString(),
+        { AddressFamily: AddressFamily.InterNetworkV6 } => Convert.ToHexString(address.GetAddressBytes().AsSpan(0, 8)),
+        _ => address.ToString(),
+    };
 
     /// <summary>Counts one call; false when the key has used its limit this minute, with the seconds until the next window.</summary>
     public bool TryAcquire(string key, int limit, out int retryAfterSeconds)
@@ -29,7 +44,8 @@ public sealed class RateLimits(IConfiguration configuration, TimeProvider time)
         var now = time.GetUtcNow();
         var minute = now.ToUnixTimeSeconds() / 60;
         retryAfterSeconds = (int)(((minute + 1) * 60) - now.ToUnixTimeSeconds());
-        if (_windows.Count > 20_000)
+        // Once a minute at most: keys of this minute cannot go, and the search reads them all.
+        if (_windows.Count > 20_000 && Interlocked.Exchange(ref _swept, minute) != minute)
         {
             foreach (var stale in _windows.Where(w => w.Value.Minute < minute).Select(w => w.Key).ToList())
             {

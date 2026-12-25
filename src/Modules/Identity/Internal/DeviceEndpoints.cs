@@ -73,7 +73,7 @@ internal static class DeviceEndpoints
             await sp.GetRequiredService<AuditWriter>().WriteAsync(
                 [new AuditEntry("device.care_areas_changed", "identity.device", id.ToString(), site, null, new JsonObject { ["careAreas"] = new JsonArray([.. body.CareAreas!.Select(a => JsonValue.Create(a))]) })], cancel);
             return StatusCodes.Status204NoContent;
-        }, actor, cancel);
+        }, actor, cancel, Reach(session));
         return outcome switch
         {
             StatusCodes.Status404NotFound => Problems.Result(outcome, "not_found", "No such device at this site"),
@@ -104,7 +104,7 @@ internal static class DeviceEndpoints
             await end.ExecuteNonQueryAsync(cancel);
             await sp.GetRequiredService<AuditWriter>().WriteAsync([new AuditEntry("device.revoked", "identity.device", id.ToString(), site, null, null)], cancel);
             return site;
-        }, actor, cancel);
+        }, actor, cancel, Reach(session));
         if (siteId is null)
         {
             return Problems.Result(StatusCodes.Status404NotFound, "not_found", "No such device at this site");
@@ -144,7 +144,7 @@ internal static class DeviceEndpoints
             await sp.GetRequiredService<AuditWriter>().WriteAsync(
                 [new AuditEntry("device.enrolment_code_created", "identity.device_enrolment", id.ToString(), body.SiteId, null, new JsonObject { ["kind"] = body.Kind })], cancel);
             return 0;
-        }, actor, cancel);
+        }, actor, cancel, Reach(session));
         return TypedResults.Created($"/api/v1/admin/enrolment-codes/{id}", new { code, expiresAt = now + rules.CodeLifetime });
     }
 
@@ -206,7 +206,7 @@ internal static class DeviceEndpoints
     }
 
     private static async Task<IResult> BindPairingAsync(
-        BindPairingRequest body, RequestSession session, RequestActor actor, SystemWork work, TimeProvider time, CancellationToken cancel)
+        BindPairingRequest body, RequestSession session, RequestActor actor, SystemWork work, WrongCodes wrong, TimeProvider time, CancellationToken cancel)
     {
         if (!session.IsCentralAdmin && body.SiteId != session.SiteId)
         {
@@ -221,6 +221,11 @@ internal static class DeviceEndpoints
         if (body.Kind is null || !DeviceKinds.IsScreen(body.Kind))
         {
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "kind is display or wall_board");
+        }
+
+        if (!wrong.TryStart(session.StaffId!.Value))
+        {
+            return Problems.Result(StatusCodes.Status429TooManyRequests, "too_many_codes", "Too many wrong codes. Wait 15 minutes, then type the code that the screen shows");
         }
 
         var now = time.GetUtcNow();
@@ -244,7 +249,12 @@ internal static class DeviceEndpoints
             await sp.GetRequiredService<AuditWriter>().WriteAsync(
                 [new AuditEntry("device.pairing_bound", "identity.device_enrolment", id.ToString(), body.SiteId, null, new JsonObject { ["kind"] = body.Kind })], cancel);
             return null;
-        }, actor, cancel);
+        }, actor, cancel, Reach(session));
+        if (bound is null)
+        {
+            wrong.Right(session.StaffId!.Value);
+        }
+
         return bound switch
         {
             null => TypedResults.NoContent(),
@@ -276,7 +286,10 @@ internal static class DeviceEndpoints
             : TypedResults.NotFound();
     }
 
-    private static IResult OtherSite() => Problems.Result(StatusCodes.Status403Forbidden, "other_site", "An admin of one site sets up devices of that site only");
+    /// <summary>All hospitals for the central admin, else only the admin's own (ADR 0049).</summary>
+    internal static SiteScope Reach(RequestSession session) => session.IsCentralAdmin ? SiteScope.System : SiteScope.Site(session.SiteId!.Value);
+
+    internal static IResult OtherSite() => Problems.Result(StatusCodes.Status403Forbidden, "other_site", "An admin of one hospital manages that hospital only");
 
     internal sealed record EnrolledDevice(Guid DeviceId, Guid SiteId, string Kind, string Label, string Credential);
 
@@ -341,7 +354,7 @@ internal static class DeviceEndpoints
 
         var secret = Secrets.NewTotpSecret();
         var userName = "";
-        return await SetupEndpoints.ChangeAsync(work, actor, time, id, "staff.totp_enrolled", null, async (t, now) =>
+        return await SetupEndpoints.ChangeAsync(work, session, actor, time, id, "staff.totp_enrolled", null, async (t, now) =>
         {
             var staff = await Lookups.FindStaffByIdAsync(t, id, now, cancel);
             if (staff is null || !staff.Roles.Any(r => r.SiteId is null))

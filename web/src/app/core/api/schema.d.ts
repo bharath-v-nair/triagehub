@@ -520,7 +520,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every staff member and device, for the setup screen (S18, ADR 0036); central admin only */
+        /** Every staff member and device, for the setup screen (S18, ADR 0036); a hospital admin gets the own hospital only (ADR 0049) */
         get: {
             parameters: {
                 query?: never;
@@ -559,7 +559,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add a person; the answer carries the password, which is shown once */
+        /** Add a person; the answer carries the password, which is shown once. A hospital admin adds hospital roles of the own hospital only (codes: other_site, central_only) */
         post: {
             parameters: {
                 query?: never;
@@ -601,7 +601,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Replace the roles of a person; their open shifts end */
+        /** Replace the roles of a person; their open shifts end. For a hospital admin a person of another hospital is not found */
         put: {
             parameters: {
                 query?: never;
@@ -732,7 +732,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The hospitals with their name and district; central admin only */
+        /** The hospitals with their name and district; a hospital admin gets the own one */
         get: {
             parameters: {
                 query?: never;
@@ -770,7 +770,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change the name and district of a hospital; the code and the trial plan stay */
+        /** Change the name and district of a hospital; the code and the trial plan stay; central admin only */
         put: {
             parameters: {
                 query?: never;
@@ -896,6 +896,15 @@ export interface paths {
                 };
                 400: components["responses"]["Problem"];
                 403: components["responses"]["Problem"];
+                /** @description too_many_codes: 10 wrong codes in 15 minutes by this person */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -3250,6 +3259,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/figures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Totals for the public page (ADR 0050); no sign-in, no input, cached for an hour
+         * @description The last 12 whole weeks (Monday to Sunday, IST) that ended at least 7 days ago. A hospital's week under 10 arrivals has no figure, and neither has a week without data; the others are rounded to 10, and every total is the sum of the figures shown. No waiting time: it would show the study's result early. 404 unless the server publishes figures; 60 calls a minute per address.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The figures */
+                200: {
+                    headers: {
+                        "Cache-Control"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicFigures"];
+                    };
+                };
+                404: components["responses"]["Problem"];
+                429: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/overview/sites": {
         parameters: {
             query?: never;
@@ -3409,7 +3461,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant" | "shift-handover";
+                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant" | "shift-handover" | "paper-photo";
                     days?: number;
                 };
                 header?: never;
@@ -3474,6 +3526,13 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** @description What the photo reader of paper forms may do (ADR 0051) */
+                            paperPhoto: {
+                                /** @description Ai:PaperPhotos, off by default: code cannot mask a picture */
+                                allowed: boolean;
+                                /** @description Example forms; only where answers are replayed (the demo) */
+                                examples: boolean;
+                            };
                             /** @description What the voice entry panel may offer (ADR 0048) */
                             voice: {
                                 /** @description Ai:VoiceMicrophone, off by default: some browsers send the sound to their maker */
@@ -3521,7 +3580,7 @@ export interface paths {
                     "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
                 };
                 path: {
-                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant" | "shift-handover";
+                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant" | "shift-handover" | "paper-photo";
                 };
                 cookie?: never;
             };
@@ -5064,6 +5123,11 @@ export interface paths {
                         /** @description Written on the paper */
                         formNo: string;
                         values: components["schemas"]["PaperValues"];
+                        /**
+                         * Format: uuid
+                         * @description The photo reader call when the entry began with one (ADR 0051)
+                         */
+                        photoCallId?: string | null;
                         /** @default false */
                         otherPatient?: boolean;
                     };
@@ -5088,6 +5152,60 @@ export interface paths {
                 400: components["responses"]["Problem"];
                 403: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/paper/photo/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a photo of a made-up paper form into proposals (ADR 0051)
+         * @description Data entry operator and hospital manager. Nothing is stored, neither the photo nor a value, so no Idempotency-Key. A person confirms each proposal. The written zone is never read. 400 invalid_photo: no JPEG, over 700 KB, or it still holds the camera's data.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: byte
+                         * @description A JPEG, base64. The person has covered the name.
+                         */
+                        photo: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description What was read, or why nothing was */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaperPhotoReply"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
             };
         };
         delete?: never;
@@ -6640,6 +6758,32 @@ export interface components {
         StaffActive: {
             active: boolean;
         };
+        PublicFigures: {
+            /** @description Some of the rows behind the figures are generated */
+            isDemo: boolean;
+            /** Format: date-time */
+            computedAt: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            hiddenBelow: number;
+            roundedTo: number;
+            arrivals: number | null;
+            weeks: {
+                /** Format: date */
+                startsOn: string;
+                arrivals: number | null;
+                /** @description Hospitals with a figure in this week */
+                hospitals: number;
+            }[];
+            sites: {
+                code: string;
+                name: string;
+                arrivals: number | null;
+                weeks: (number | null)[];
+            }[];
+        };
         SetupStaff: {
             /** Format: uuid */
             id: string;
@@ -6655,6 +6799,8 @@ export interface components {
             /** Format: date-time */
             lastShiftAt: string | null;
             self: boolean;
+            /** @description False for yourself, and for a hospital admin also for other admins and for people who also work elsewhere (ADR 0049) */
+            canChange: boolean;
         };
         SetupDevice: {
             /** Format: uuid */
@@ -7801,6 +7947,24 @@ export interface components {
                     closedLeft: string[];
                 };
             }[];
+        };
+        PaperPhotoReply: {
+            /** Format: uuid */
+            callId: string;
+            /** @enum {string} */
+            outcome: "read" | "nothing" | "off" | "over_budget" | "unavailable";
+            proposals: {
+                field: string;
+                /** @description As written on the paper */
+                value: string;
+                /** @description Age: years or months. Temperature: C or F. */
+                unit: string | null;
+            }[];
+            /** @description Boxes that look ticked */
+            boxes: string[];
+            /** @description Fields with writing that was not read; they stay empty */
+            unreadable: string[];
+            unsureBoxes: string[];
         };
         PaperFormList: {
             /** @description The days this hospital worked on paper, by trial control; null when it has none */

@@ -247,7 +247,7 @@ paths:
   /admin/setup:
     get:
       tags: [Setup]
-      summary: 'Every staff member and device, for the setup screen (S18, ADR 0036); central admin only'
+      summary: 'Every staff member and device, for the setup screen (S18, ADR 0036); a hospital admin gets the own hospital only (ADR 0049)'
       responses:
         '200':
           content:
@@ -258,7 +258,7 @@ paths:
   /admin/staff:
     post:
       tags: [Setup]
-      summary: 'Add a person; the answer carries the password, which is shown once'
+      summary: 'Add a person; the answer carries the password, which is shown once. A hospital admin adds hospital roles of the own hospital only (codes: other_site, central_only)'
       requestBody:
         required: true
         content:
@@ -276,7 +276,7 @@ paths:
   /admin/staff/{id}/roles:
     put:
       tags: [Setup]
-      summary: 'Replace the roles of a person; their open shifts end'
+      summary: 'Replace the roles of a person; their open shifts end. For a hospital admin a person of another hospital is not found'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -327,7 +327,7 @@ paths:
   /admin/sites:
     get:
       tags: [Setup]
-      summary: 'The hospitals with their name and district; central admin only'
+      summary: 'The hospitals with their name and district; a hospital admin gets the own one'
       responses:
         '200':
           content:
@@ -338,7 +338,7 @@ paths:
   /admin/sites/{id}:
     put:
       tags: [Setup]
-      summary: 'Change the name and district of a hospital; the code and the trial plan stay'
+      summary: 'Change the name and district of a hospital; the code and the trial plan stay; central admin only'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -399,6 +399,7 @@ paths:
         '204': { description: Bound }
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+        '429': { description: 'too_many_codes: 10 wrong codes in 15 minutes by this person', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /admin/devices/{id}/revoke:
     post:
       tags: [Session]
@@ -1472,6 +1473,27 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /public/figures:
+    get:
+      tags: [Trial]
+      summary: Totals for the public page (ADR 0050); no sign-in, no input, cached for an hour
+      description: >
+        The last 12 whole weeks (Monday to Sunday, IST) that ended at least 7 days ago. A hospital's week under 10 arrivals
+        has no figure, and neither has a week without data; the others are rounded to 10, and every total is the sum of the
+        figures shown. No waiting time: it would show the study's result early. 404 unless the server publishes figures; 60 calls a
+        minute per address.
+      security: []
+      responses:
+        '200':
+          description: The figures
+          headers:
+            Cache-Control: { schema: { type: string, example: 'public, max-age=3600' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicFigures' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /overview/sites:
     get:
       tags: [Trial]
@@ -1556,7 +1578,7 @@ paths:
       summary: Acceptance rate per suggested field (accepted ÷ reviewed; edited counts as not accepted)
       description: Admin, HospitalManager, ClinicalArchitect, PI, Coordinator or Analyst. Central roles see every site; site roles their own.
       parameters:
-        - { name: feature, in: query, required: true, schema: { type: string, enum: [voice-vitals, protocol-assistant, data-assistant, shift-handover] } }
+        - { name: feature, in: query, required: true, schema: { type: string, enum: [voice-vitals, protocol-assistant, data-assistant, shift-handover, paper-photo] } }
         - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 366, default: 30 } }
       responses:
         '200':
@@ -1592,8 +1614,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [features, voice]
+                required: [features, voice, paperPhoto]
                 properties:
+                  paperPhoto:
+                    type: object
+                    description: What the photo reader of paper forms may do (ADR 0051)
+                    required: [allowed, examples]
+                    properties:
+                      allowed: { type: boolean, description: 'Ai:PaperPhotos, off by default: code cannot mask a picture' }
+                      examples: { type: boolean, description: 'Example forms; only where answers are replayed (the demo)' }
                   voice:
                     type: object
                     description: What the voice entry panel may offer (ADR 0048)
@@ -1617,7 +1646,7 @@ paths:
       summary: 'Kill switch: a site admin turns an AI feature on or off for the site, effective on the next call'
       description: Site admin with a site scope only. With no switch row a feature is off (Ai:FeaturesOnByDefault, default false).
       parameters:
-        - { name: feature, in: path, required: true, schema: { type: string, enum: [voice-vitals, protocol-assistant, data-assistant, shift-handover] } }
+        - { name: feature, in: path, required: true, schema: { type: string, enum: [voice-vitals, protocol-assistant, data-assistant, shift-handover, paper-photo] } }
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Xsrf'
       requestBody:
@@ -2274,6 +2303,7 @@ paths:
               properties:
                 formNo: { type: string, maxLength: 20, description: Written on the paper }
                 values: { $ref: '#/components/schemas/PaperValues' }
+                photoCallId: { type: string, format: uuid, nullable: true, description: 'The photo reader call when the entry began with one (ADR 0051)' }
                 otherPatient: { type: boolean, default: false }
       responses:
         '201':
@@ -2290,6 +2320,32 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /paper/photo/read:
+    post:
+      tags: [Trial]
+      summary: 'Read a photo of a made-up paper form into proposals (ADR 0051)'
+      description: >
+        Data entry operator and hospital manager. Nothing is stored, neither the photo nor a value, so no Idempotency-Key. A person
+        confirms each proposal. The written zone is never read. 400 invalid_photo: no JPEG, over 700 KB, or it still holds the camera's data.
+      parameters:
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, format: byte, description: 'A JPEG, base64. The person has covered the name.' }
+      responses:
+        '200':
+          description: What was read, or why nothing was
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaperPhotoReply' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /paper/forms/{id}:
     get:
       tags: [Trial]
@@ -3367,9 +3423,39 @@ components:
       required: [active]
       properties:
         active: { type: boolean }
+    PublicFigures:
+      type: object
+      required: [isDemo, computedAt, from, to, hiddenBelow, roundedTo, arrivals, weeks, sites]
+      properties:
+        isDemo: { type: boolean, description: Some of the rows behind the figures are generated }
+        computedAt: { type: string, format: date-time }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        hiddenBelow: { type: integer }
+        roundedTo: { type: integer }
+        arrivals: { type: integer, nullable: true }
+        weeks:
+          type: array
+          items:
+            type: object
+            required: [startsOn, arrivals, hospitals]
+            properties:
+              startsOn: { type: string, format: date }
+              arrivals: { type: integer, nullable: true }
+              hospitals: { type: integer, description: Hospitals with a figure in this week }
+        sites:
+          type: array
+          items:
+            type: object
+            required: [code, name, arrivals, weeks]
+            properties:
+              code: { type: string }
+              name: { type: string }
+              arrivals: { type: integer, nullable: true }
+              weeks: { type: array, items: { type: integer, nullable: true } }
     SetupStaff:
       type: object
-      required: [id, userName, displayName, isActive, hasPassword, hasTotp, roles, siteId, lastShiftAt, self]
+      required: [id, userName, displayName, isActive, hasPassword, hasTotp, roles, siteId, lastShiftAt, self, canChange]
       properties:
         id: { type: string, format: uuid }
         userName: { type: string }
@@ -3381,6 +3467,7 @@ components:
         siteId: { type: string, format: uuid, nullable: true }
         lastShiftAt: { type: string, format: date-time, nullable: true }
         self: { type: boolean }
+        canChange: { type: boolean, description: 'False for yourself, and for a hospital admin also for other admins and for people who also work elsewhere (ADR 0049)' }
     SetupDevice:
       type: object
       required: [id, siteId, kind, label, enrolledAt, lastSeenAt, revokedAt, careAreas]
@@ -4413,6 +4500,24 @@ components:
                             closedItems: { type: array, items: { type: string } }
                   left: { type: array, items: { $ref: '#/components/schemas/HandoverLeftItem' } }
                   closedLeft: { type: array, items: { type: string } }
+    PaperPhotoReply:
+      type: object
+      required: [callId, outcome, proposals, boxes, unreadable, unsureBoxes]
+      properties:
+        callId: { type: string, format: uuid }
+        outcome: { type: string, enum: [read, nothing, off, over_budget, unavailable] }
+        proposals:
+          type: array
+          items:
+            type: object
+            required: [field, value, unit]
+            properties:
+              field: { type: string }
+              value: { type: string, description: As written on the paper }
+              unit: { type: string, nullable: true, description: 'Age: years or months. Temperature: C or F.' }
+        boxes: { type: array, items: { type: string }, description: Boxes that look ticked }
+        unreadable: { type: array, items: { type: string }, description: Fields with writing that was not read; they stay empty }
+        unsureBoxes: { type: array, items: { type: string } }
     PaperFormList:
       type: object
       required: [period, counts, forms]

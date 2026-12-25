@@ -19,7 +19,10 @@ public class SiteIsolationTests(PostgresFixture postgres)
                                              or (r = 'triagehub_analyst' and p.polname = 'analyst_read' and p.polcmd = 'r')
                                              -- ADR 0038: the audit chain's functions run as the owner and read the log
                                              or (r = 'triagehub_owner' and p.polname = 'audit_chain_read' and p.polcmd = 'r'
-                                                 and c.oid = 'audit.audit_log'::regclass)), false)
+                                                 and c.oid = 'audit.audit_log'::regclass)
+                                             -- ADR 0049: "has this person a role elsewhere" is answered with the owner's eyes
+                                             or (r = 'triagehub_owner' and p.polname = 'owner_read' and p.polcmd = 'r'
+                                                 and c.oid = 'identity.staff_role'::regclass)), false)
                       from pg_policy p, unnest(p.polroles) as role_oid, lateral (select coalesce(pg_get_userbyid(role_oid), 'public') as r) as roles
                      where p.polrelid = c.oid and role_oid <> 0) as runtime_roles_only,
                    (select count(*) from pg_policy p where p.polrelid = c.oid and 0 = any (p.polroles)) as public_policies
@@ -50,6 +53,9 @@ public class SiteIsolationTests(PostgresFixture postgres)
             {
                 "audit.audit_log" => ["audit_chain_read", "audit_insert"],
                 _ when name.StartsWith("audit.", StringComparison.Ordinal) => ["audit_insert"],
+                // ADR 0049: what a hospital admin's change may not do, and a TV that waits for its code and has no hospital yet.
+                "identity.staff_role" => ["hospital_deletes_none", "hospital_ends", "hospital_gives", "owner_read", "site_read", "site_write"],
+                Device + "_enrolment" => ["site_read", "site_write", "waiting_screen", "waiting_screen_taken"],
                 _ => ["site_read", "site_write"],
             };
             Assert.Equal(expected, reader.GetFieldValue<string[]>(4));

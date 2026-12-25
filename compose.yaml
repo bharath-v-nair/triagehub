@@ -87,6 +87,8 @@ services:
       Auth__IdleHideSeconds__laptop: ${IDLE_HIDE_SECONDS:-0}
       # Every browser reaches the API from the web container's address, so all devices share one per-IP bucket.
       RateLimits__IpPerMinute: "60"
+      # The public page with totals only (ADR 0050); off unless somebody decides to publish.
+      PublicFigures__Enabled: "true"
       # eHealth through the HTTP adapter and the stand-in below (ADR 0012); Ehealth__Adapter: Fake uses the in-process fakes.
       # The public URL is what "Open in eHealth" opens in a browser; for the phone, set EHEALTH_PUBLIC_URL=http://<LAN_IP>:8090.
       Ehealth__Adapter: ${EHEALTH_ADAPTER:-Http}
@@ -97,6 +99,8 @@ services:
       Ai__FeaturesOnByDefault: ${AI_FEATURES_ON:-true}
       # The microphone of voice entry: some browsers send the sound to their maker, so demo data only (ADR 0048).
       Ai__VoiceMicrophone: ${AI_VOICE_MICROPHONE:-false}
+      # Photos of paper forms go to the model: made-up forms only (ADR 0051).
+      Ai__PaperPhotos: ${AI_PAPER_PHOTOS:-false}
       Ai__Endpoint: ${AI_ENDPOINT:-https://generativelanguage.googleapis.com/v1beta/openai/}
       Ai__Model: ${AI_MODEL:-gemini-3.6-flash}
       Ai__Embedding__Model: ${AI_EMBEDDING_MODEL:-gemini-embedding-001}

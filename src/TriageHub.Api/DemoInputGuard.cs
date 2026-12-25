@@ -7,12 +7,14 @@ namespace TriageHub.Api;
 /// Only with <c>Demo:Enabled</c> (the open hosted demo, ADR 0028). Anyone can type into the app, and what they type shows on the
 /// boards and the waiting-room TV, so a written JSON request may carry only short plain text: no string over
 /// <c>Demo:MaxTextLength</c> (default 120) characters, none with markup characters or control characters, and a body of at most
-/// 16 KB. Otherwise 422 (413 for the size). Reads are never touched. Not a content filter: short rude words pass; the boards
+/// 16 KB. Otherwise 422 (413 for the size). One exception: the photo of a paper form (ADR 0051), whose endpoint takes a JPEG and
+/// nothing else, has its own size limit, and shows nothing that was typed. Reads are never touched. Not a content filter: short rude words pass; the boards
 /// drop a patient after 24 h and the runbook has the purge.
 /// </summary>
 internal static class DemoInputGuard
 {
     private const int MaxBodyBytes = 16 * 1024;
+    private const string Photo = "/api/v1/paper/photo/read";
 
     public static IApplicationBuilder UseDemoInputGuard(this WebApplication app)
     {
@@ -26,7 +28,7 @@ internal static class DemoInputGuard
         {
             var request = context.Request;
             var writes = HttpMethods.IsPost(request.Method) || HttpMethods.IsPut(request.Method) || HttpMethods.IsPatch(request.Method);
-            if (!writes || !request.Path.StartsWithSegments("/api") || request.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) != true)
+            if (!writes || request.Path.Equals(Photo, StringComparison.OrdinalIgnoreCase) || !request.Path.StartsWithSegments("/api") || request.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) != true)
             {
                 await next();
                 return;

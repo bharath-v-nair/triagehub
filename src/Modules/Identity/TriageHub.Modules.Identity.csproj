@@ -2,4 +2,8 @@
   <ItemGroup>
     <ProjectReference Include="../../BuildingBlocks/TriageHub.BuildingBlocks.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TriageHub.Integration.Tests" />
+  </ItemGroup>
+
 </Project>
