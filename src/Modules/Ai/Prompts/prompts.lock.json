@@ -2,6 +2,7 @@
   "voice-vitals/v1": "39f24e8e8348007d5afa4f56583a6b0e482c1ec9e4614ed7a875b136e71baf79",
   "voice-vitals/v2": "87f57f4b882a6be1c8cf007520f848d60830b6d41f657a57702c3c8c51fe5c99",
   "protocol-assistant/v1": "38cad4f687597e8c1e268f96e8cb37346f798349a36bde8c37133e441a94ba27",
+  "protocol-assistant/v2": "51449577c6772eb69fee5c5ca1f05d655b93a8730ceb9b7629225b8500864e6c",
   "data-assistant/v1": "c08b1b14d9235fc928b6fedc93cab28a0ede4211b32cd044fc7ef3fac5c5aaff",
   "data-assistant/v2": "3fb19b5ce4350e4bcf64c1b91d989d73bed3a235ea4519d8789e0f35d8316faa",
   "shift-handover/v1": "0d7e683013f3d25f88c5ed64399ae238a85efe74ae2df96b69b495b2a59c8a02"

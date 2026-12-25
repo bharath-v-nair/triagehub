@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "protocol-assistant v2",
+  "description": "An answer from the given sources with word-for-word quotes, or not_found, or refused. The server checks every quote and writes every refusal.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "answer",
+    "citations"
+  ],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "answer",
+        "not_found",
+        "refused"
+      ]
+    },
+    "answer": {
+      "type": "string",
+      "maxLength": 600
+    },
+    "citations": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "quote"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "S1",
+              "S2",
+              "S3",
+              "S4",
+              "S5"
+            ]
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 300
+          }
+        }
+      }
+    }
+  }
+}
