@@ -100,12 +100,16 @@ const spo2 = (page: Page) => page.getByLabel('SpO2 (%)', { exact: true });
 const say = (page: Page, text: string) =>
   page.evaluate((t) => (window as unknown as { mic: { say(x: string): void } }).mic.say(t), text);
 
+/** Taps closer than 400 ms to the last change are taken as slips. */
+const settle = (page: Page) => page.waitForTimeout(450);
+
 async function paste(page: Page) {
   await panel(page)
     .getByLabel('What you said, or type here')
     .fill('pulse ninety eight, saturation 88');
   await panel(page).getByRole('button', { name: 'Find the readings' }).click();
   await expect(panel(page).getByText('Check each value.')).toBeVisible();
+  await settle(page);
 }
 
 test('tap, speak, tap: the values wait for the nurse, one by one', async ({ page }) => {
@@ -124,19 +128,21 @@ test('tap, speak, tap: the values wait for the nurse, one by one', async ({ page
   await expect(panel(page)).toContainText('Pain score: no number was said clearly');
   await expect(pulse(page)).toHaveValue('');
 
+  await settle(page);
   await panel(page).getByRole('button', { name: 'Use 98 /min for Pulse' }).click();
   await expect(pulse(page)).toHaveValue('98');
   await expect(spo2(page)).toHaveValue('');
   // The second tap of a double tap does not take the next value.
+  await settle(page);
   await panel(page).getByRole('button', { name: 'Undo for Pulse' }).click();
   await expect(pulse(page)).toHaveValue('');
-  await page.waitForTimeout(500);
+  await settle(page);
   await panel(page).getByRole('button', { name: 'Use 88 % for SpO₂' }).click();
   await panel(page).getByRole('button', { name: 'Use 98 /min for Pulse' }).dispatchEvent('click');
   await expect(spo2(page)).toHaveValue('88');
   await expect(pulse(page)).toHaveValue('');
   for (const name of ['Pulse', 'Systolic BP', 'Temperature']) {
-    await page.waitForTimeout(500);
+    await settle(page);
     await panel(page)
       .getByRole('button', { name: `Do not use for ${name}` })
       .click();
@@ -150,7 +156,7 @@ test('tap, speak, tap: the values wait for the nurse, one by one', async ({ page
     .toEqual([
       {
         fields: [
-          { field: 'spo2', decision: 'accepted' },
+          { field: 'spo2', decision: 'edited' },
           { field: 'heartRate', decision: 'rejected' },
           { field: 'systolicBp', decision: 'rejected' },
           { field: 'temperature', decision: 'rejected' },
@@ -166,7 +172,7 @@ test('a value in the form is never replaced without its number on the button', a
   await paste(page);
   await panel(page).getByRole('button', { name: 'Keep 92 for SpO₂' }).click();
   await expect(spo2(page)).toHaveValue('92');
-  await page.waitForTimeout(500);
+  await settle(page);
   await panel(page).getByRole('button', { name: 'Replace 62 with 98 /min' }).click();
   await expect(pulse(page)).toHaveValue('98');
 });
@@ -195,6 +201,14 @@ test('without the model the panel says that fixed rules read the words, and revi
   await paste(page);
   await expect(panel(page)).toContainText('The AI did not answer.');
   await panel(page).getByRole('button', { name: 'Use 88 % for SpO₂' }).click();
+  for (const name of ['Pulse', 'Systolic BP', 'Temperature']) {
+    await settle(page);
+    await panel(page)
+      .getByRole('button', { name: `Do not use for ${name}` })
+      .click();
+  }
+  await panel(page).getByRole('button', { name: 'Close voice entry' }).click();
+  await expect(panel(page)).toHaveCount(0);
   await expect(spo2(page)).toHaveValue('88');
   expect(api.received.filter((r) => r.path.endsWith('/reviews'))).toHaveLength(0);
 });
@@ -212,8 +226,57 @@ test('switched off, no connection, or no microphone: one sentence, and typing wo
   await expect(pulse(page)).toHaveValue('84');
 });
 
+test('words that could not be read are asked about, and dropping them lets the nurse go on', async ({
+  page,
+}) => {
+  const api = await start(page);
+  api.answers.set('POST /ai/voice/read', () => ({ status: 0 }));
+  await panel(page).getByRole('button', { name: 'Tap and speak' }).click();
+  await say(page, 'saturation 88');
+  await panel(page).getByRole('button', { name: 'Listening. Tap to stop' }).click();
+  await expect(panel(page)).toContainText('No connection');
+  await panel(page).getByRole('button', { name: 'Close voice entry' }).click();
+  await expect(page.locator('#ve-remind')).toContainText('saturation 88');
+  await panel(page).getByRole('button', { name: 'Drop the words' }).click();
+  await panel(page).getByRole('button', { name: 'Close voice entry' }).click();
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test('a late failure of the feature list does not hide values that wait', async ({ page }) => {
+  await start(page);
+  await panel(page).getByRole('button', { name: 'Close voice entry' }).click();
+  let fail: () => void = () => undefined;
+  await page.route('**/ai/features', async (route) => {
+    await new Promise<void>((done) => (fail = done));
+    await route.abort();
+  });
+  await page.getByRole('button', { name: 'Say or paste the readings' }).click();
+  await paste(page);
+  const failed = page.waitForEvent('requestfailed');
+  fail();
+  await failed;
+  await expect(panel(page).getByRole('button', { name: 'Use 88 % for SpO₂' })).toBeVisible();
+});
+
+test('a change of patient stops the microphone and carries nothing over', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await start(page);
+  await panel(page).getByRole('button', { name: 'Tap and speak' }).click();
+  await say(page, 'saturation 88');
+  await page.getByTestId('retriage-row').filter({ hasText: '062' }).click();
+  await page.getByRole('button', { name: 'Leave without saving' }).click();
+  await page.getByTestId('retriage-row').filter({ hasText: '062' }).click();
+  expect(await page.evaluate(() => (window as unknown as { aborted?: boolean }).aborted)).toBe(
+    true,
+  );
+  await page.getByRole('button', { name: 'Say or paste the readings' }).click();
+  await expect(panel(page).getByLabel('What you said, or type here')).toHaveValue('');
+});
+
 test('the microphone stays away where the hospital has not allowed it', async ({ page }) => {
+  const answered = page.waitForResponse('**/ai/features');
   await start(page, { microphone: false });
+  await answered;
   await expect(panel(page).getByLabel('What you said, or type here')).toBeVisible();
   await expect(panel(page).getByRole('button', { name: 'Tap and speak' })).toHaveCount(0);
 });

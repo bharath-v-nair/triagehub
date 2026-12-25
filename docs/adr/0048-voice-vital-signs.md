@@ -56,7 +56,7 @@ The first version listed the dangerous words ("was", "around", "or"). A review g
 - **Changed on 25 December 2026, before the evaluation:** the first version let a number pass with a mark when code did not know its sign ("satting 97"). The same path let "gave Dolo 650" pass as a blood sugar. A mark is not enough for that, and a list of medicines is never complete. So the path is closed. The cost: a new way to say a sign gives nothing until it is in the word list.
 - **Known weak spot:** when a medicine is named only after a comma ("sugar 500, metformin"), code stops the number only if that name is on a short word list. With a name that is not on the list, the number is offered as a blood sugar. The nurse, who compares each value with the monitor, is the last check.
 - A value that was heard but not answered stops the save step and a change of patient. An SpO2 of 88 that was said and never tapped must not be lost quietly.
-- The microphone stops, and the words are thrown away, when the tablet locks, the page goes to the background or the patient changes.
+- The microphone stops when the tablet locks, the page goes to the background or the patient changes, and the words of that moment are thrown away. Words that were heard but could not be read are asked about once, with a button that drops them, so triage goes on without a connection.
 - The word lists need care: a new way to say a sign is a change in code with a test.
 - A run of vital signs that looks like a phone number is masked (ADR 0029), so those values stay empty.
 - The ranges here are for plausibility of speech only. They are no clinical limits, and the nurse can type a value outside them.

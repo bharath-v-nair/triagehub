@@ -61,6 +61,7 @@ function failure(err: unknown): string {
   selector: 'th-voice-entry',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Icon],
+  host: { '(keydown.enter)': 'once($event)' },
   templateUrl: './voice-entry.html',
   styleUrl: './voice-entry.css',
 })
@@ -111,12 +112,17 @@ export class VoiceEntry {
     () => this.rows().filter((r) => !r.same && !this.decided().has(r.sign)).length,
   );
   /** Something heard here is neither in the form nor refused yet: a save now would lose it without a word. */
-  readonly holds = computed(() => this.listening() || this.busy() || this.undecided() > 0);
+  readonly holds = computed(
+    () => this.listening() || this.busy() || this.undecided() > 0 || this.unread(),
+  );
+  /** Words that nobody has read yet: they may name a reading that is not in the form. */
+  protected readonly unread = computed(() => this.length() > 0 && !this.reply());
+  readonly #edited = new Set<string>();
 
   /** With values on screen the words shrink to one line, so the values are in sight. */
   protected readonly compact = computed(() => this.rows().length > 0);
   readonly #before = new Map<string, Partial<TriageForm>>();
-  #decidedAt = 0;
+  #tappedAt = 0;
   #listening: Listening | null = null;
   #request: Subscription | null = null;
   #features: Subscription | null = null;
@@ -125,6 +131,13 @@ export class VoiceEntry {
     effect(() => {
       this.patientKey();
       untracked(() => this.#reset());
+    });
+    // A used value that the nurse changed later counts as edited, not as right. Noted here, before a new patient blanks the form.
+    effect(() => {
+      for (const r of this.rows()) {
+        if (this.state(r) === 'changed') this.#edited.add(r.sign);
+        else this.#edited.delete(r.sign);
+      }
     });
     // A locked tablet does not listen. The words so far are thrown away.
     effect(() => {
@@ -244,6 +257,7 @@ export class VoiceEntry {
         next: (r) => {
           this.busy.set(false);
           this.reply.set(r);
+          this.#tappedAt = performance.now();
           if (r.values.length > 0) this.#focus('#ve-done');
         },
         error: (err) => {
@@ -254,7 +268,19 @@ export class VoiceEntry {
   }
 
   protected cancel(): void {
+    this.#silence();
     this.#drop();
+  }
+
+  /** The way on when the words cannot be read: the nurse says that they are not needed. */
+  protected dropWords(): void {
+    this.#clear();
+    this.#focus('#ve-title');
+  }
+
+  /** A held Enter key answers one value, not the next ones too. */
+  protected once(e: Event): void {
+    if ((e as KeyboardEvent).repeat && e.target instanceof HTMLButtonElement) e.preventDefault();
   }
 
   /** Back to the text box. An open value is asked about first. */
@@ -279,6 +305,8 @@ export class VoiceEntry {
   }
 
   protected undo(row: VoiceRow): void {
+    if (this.#slip()) return;
+    this.#tappedAt = performance.now();
     const before = this.#before.get(row.sign);
     if (before) this.restore.emit(before);
     this.#before.delete(row.sign);
@@ -300,11 +328,11 @@ export class VoiceEntry {
   }
 
   #slip(): boolean {
-    return performance.now() - this.#decidedAt < DOUBLE_TAP;
+    return performance.now() - this.#tappedAt < DOUBLE_TAP;
   }
 
   #decide(row: VoiceRow, decision: 'used' | 'refused'): void {
-    this.#decidedAt = performance.now();
+    this.#tappedAt = performance.now();
     this.decided.update((d) => new Map(d).set(row.sign, decision));
     if (this.undecided() === 0) this.reminded.set(false);
     // The button that was tapped is gone: go to the next open value, or to the line that says all is done.
@@ -316,7 +344,7 @@ export class VoiceEntry {
     const callId = this.reply()?.callId;
     const fields = [...this.decided()].map(([field, d]) => ({
       field,
-      decision: d === 'used' ? 'accepted' : 'rejected',
+      decision: d === 'refused' ? 'rejected' : this.#edited.has(field) ? 'edited' : 'accepted',
     }));
     if (!callId || callId === NO_CALL || fields.length === 0) return;
     // The ledger only counts how good the proposals are: a lost row never disturbs the triage.
@@ -359,6 +387,7 @@ export class VoiceEntry {
   #drop(): void {
     this.#review();
     this.#before.clear();
+    this.#edited.clear();
     this.#request?.unsubscribe();
     this.#request = null;
     this.busy.set(false);

@@ -1,12 +1,13 @@
 import { Injectable } from '@angular/core';
 
 export type SpeechLang = 'en-IN' | 'ml-IN';
-export type SpeechProblem = 'blocked' | 'no_microphone' | 'no_service' | 'language' | 'failed';
+export type SpeechProblem =
+  'blocked' | 'no_microphone' | 'no_service' | 'language' | 'cut_off' | 'failed';
 
 export interface SpeechHandlers {
   /** The words so far, also the ones that may still change: for the screen only. */
   heard(text: string): void;
-  /** Listening is over. `text` holds only finished words; with a problem it may be cut off, so it is not read by itself. */
+  /** Listening is over. With a problem the text may be cut off, so it is not read by itself. */
   ended(text: string, problem: SpeechProblem | null): void;
 }
 
@@ -16,6 +17,9 @@ export interface Listening {
   /** Throw the words away: no handler is called again. */
   cancel(): void;
 }
+
+/** A recogniser that does not finish within this time after `stop` is ended here, so that nobody waits for it. */
+const STOP_LIMIT = 3000;
 
 /** Turns speech into text (ADR 0048). Behind a class of its own, so another recogniser can take the place of the browser's. */
 export abstract class Speech {
@@ -87,7 +91,10 @@ export class BrowserSpeech extends Speech {
     const end = () => {
       if (over) return;
       over = true;
-      handlers.ended(joinSegments(results, true), problem);
+      const all = joinSegments(results, false);
+      // "One" of "one twelve" is a wrong number: a last part that was not finished is shown, never read by itself.
+      if (all !== joinSegments(results, true)) problem ??= 'cut_off';
+      handlers.ended(all, problem);
     };
     if (!rec) {
       problem = 'failed';
@@ -111,7 +118,14 @@ export class BrowserSpeech extends Speech {
       queueMicrotask(end);
     }
     return {
-      stop: () => rec.stop(),
+      stop: () => {
+        rec.stop();
+        setTimeout(() => {
+          if (over) return;
+          end();
+          rec.abort();
+        }, STOP_LIMIT);
+      },
       cancel: () => {
         over = true;
         rec.abort();

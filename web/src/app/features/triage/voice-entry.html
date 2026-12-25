@@ -16,7 +16,29 @@
       </button>
     </header>
 
-    @if (blocked(); as b) {
+    @if (reminded() && holds()) {
+      <div id="ve-remind" class="alert" data-tone="warning" role="alert" tabindex="-1">
+        <svg thIcon="alert"></svg>
+        <p class="alert-title">
+          @if (listening()) {
+            The microphone is still on. Tap to stop first.
+          } @else if (busy()) {
+            The words are being read. Wait, or cancel.
+          } @else if (unread()) {
+            These words are not read: “{{ text() }}”. Find the readings, or drop the words.
+          } @else {
+            Answer each value first: use it or not. {{ undecided() }} left.
+          }
+        </p>
+        @if (unread() && !busy() && !listening()) {
+          <button type="button" class="btn btn-outline" (click)="dropWords()">
+            Drop the words
+          </button>
+        }
+      </div>
+    }
+
+    @if (!reply() && !busy() && !listening() && blocked(); as b) {
       <div class="alert" data-tone="warning" role="status">
         <svg thIcon="alert"></svg>
         <p>{{ b }}</p>
@@ -94,7 +116,7 @@
               {{ length() }} characters. Shorten it to {{ max }}.
             }
           </span>
-          @if (busy()) {
+          @if (busy() || listening()) {
             <button type="button" class="btn btn-outline" (click)="cancel()">Cancel</button>
           } @else {
             <button type="button" class="btn btn-outline" [disabled]="!canRead()" (click)="read()">
@@ -111,21 +133,6 @@
             }
           </div>
         }
-      }
-
-      @if (reminded() && holds()) {
-        <div id="ve-remind" class="alert" data-tone="warning" role="alert" tabindex="-1">
-          <svg thIcon="alert"></svg>
-          <p class="alert-title">
-            @if (listening()) {
-              The microphone is still on. Tap to stop first.
-            } @else if (busy()) {
-              The words are being read. Wait, or cancel.
-            } @else {
-              Answer each value first: use it or not. {{ undecided() }} left.
-            }
-          </p>
-        </div>
       }
 
       <div aria-live="polite" [attr.aria-busy]="busy()">
@@ -155,7 +162,7 @@
       </div>
 
       @if (reply(); as r) {
-        @if (r.readBy === 'rules' && r.values.length > 0) {
+        @if (r.readBy === 'rules' && r.values.length + r.refused.length > 0) {
           <div class="alert" data-tone="warning">
             <svg thIcon="alert"></svg>
             <p>{{ noAi }}</p>

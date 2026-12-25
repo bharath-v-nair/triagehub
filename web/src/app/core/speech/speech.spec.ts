@@ -64,6 +64,26 @@ describe('speech to text', () => {
     expect(ended).toHaveBeenCalledWith('', problem);
   });
 
+  it('shows a last part that was not finished, and says that it was cut off', () => {
+    const speech = new FakeSpeech();
+    const ended = vi.fn();
+    speech.listen('en-IN', { heard: vi.fn(), ended });
+    speech.rec.onresult?.({ results: [seg('pulse 98'), seg('SpO2 8', false)] });
+    speech.rec.onend?.();
+    expect(ended).toHaveBeenCalledWith('pulse 98 SpO2 8', 'cut_off');
+  });
+
+  it('does not wait for ever for a recogniser that never ends', () => {
+    vi.useFakeTimers();
+    const speech = new FakeSpeech();
+    const ended = vi.fn();
+    speech.listen('en-IN', { heard: vi.fn(), ended }).stop();
+    vi.advanceTimersByTime(3001);
+    vi.useRealTimers();
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(speech.rec.abort).toHaveBeenCalled();
+  });
+
   it('says nothing more after a cancel', () => {
     const speech = new FakeSpeech();
     const ended = vi.fn();

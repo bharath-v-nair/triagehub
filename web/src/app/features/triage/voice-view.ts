@@ -47,6 +47,7 @@ export const MICROPHONE: Record<SpeechProblem, string> = {
   no_service:
     'The speech service did not answer. Type the sentence here, or the readings in the form.',
   language: 'This browser cannot hear this language. Try the other one, or type.',
+  cut_off: 'The last words were not finished. Check the words, then tap “Find the readings”.',
   failed: 'The microphone stopped. Check the words below, or type.',
 };
 
@@ -126,6 +127,8 @@ export function useValue(f: TriageForm, v: VoiceValue): TriageForm {
 export function emptyText(reply: VoiceReply): string {
   if (reply.outcome === 'off')
     return 'Voice entry is switched off here. Type the readings in the form.';
+  if (reply.outcome === 'unavailable' && reply.refused.length === 0)
+    return 'Voice entry found no reading, and the AI did not answer. Type the readings in the form.';
   return reply.refused.length > 0
     ? 'No value was clear enough. Say it again, or type the readings in the form.'
     : 'No reading was found in the words. Say the name and the number, for example “pulse 98”.';
