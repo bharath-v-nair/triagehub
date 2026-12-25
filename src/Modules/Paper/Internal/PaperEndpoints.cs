@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using TriageHub.BuildingBlocks.Auditing;
 using TriageHub.BuildingBlocks.Platform;
+using TriageHub.Modules.Ai.Contracts;
 using TriageHub.Modules.Trial.Contracts;
 
 namespace TriageHub.Modules.Paper.Internal;
@@ -18,7 +19,8 @@ internal static partial class PaperEndpoints
     private static readonly string[] Statuses = ["entered", "waiting", "matched", "differs", "settled"];
 
     /// <param name="OtherPatient">The person has checked that a form with the same content is another patient.</param>
-    internal sealed record NewForm(string? FormNo, PaperValues? Values, bool OtherPatient);
+    /// <param name="PhotoCallId">The photo reader's call when the entry began with one (ADR 0051).</param>
+    internal sealed record NewForm(string? FormNo, PaperValues? Values, bool OtherPatient, Guid? PhotoCallId = null);
 
     internal sealed record SecondEntry(PaperValues? Values);
 
@@ -26,6 +28,7 @@ internal static partial class PaperEndpoints
 
     public static void Map(IEndpointRouteBuilder api)
     {
+        PaperPhoto.Map(api);
         var forms = api.MapGroup("/paper/forms");
         forms.MapGet("", ListAsync);
         forms.MapGet("/{id:guid}", FormAsync);
@@ -90,7 +93,7 @@ internal static partial class PaperEndpoints
     }
 
     private static async Task<IResult> AddAsync(NewForm body, HttpContext http, ICommandAuthor authors, RequestSession session, PaperStore store, PaperRules rules,
-        IPaperPeriods periods, AuditWriter audit, IIdGenerator ids, TimeProvider time, CancellationToken cancel)
+        IPaperPeriods periods, IAiCalls calls, AuditWriter audit, IIdGenerator ids, TimeProvider time, CancellationToken cancel)
     {
         if (Author(http, authors) is not { } author)
         {
@@ -122,6 +125,13 @@ internal static partial class PaperEndpoints
             return AlreadyEntered(formNo);
         }
 
+        // After the lock of LockAndCountAsync: two forms cannot take one photo at the same time.
+        if (body.PhotoCallId is { } call
+            && (!await calls.AnsweredAsync(call, AiFeatures.PaperPhoto, new AiCaller(author.StaffId, author.SiteId), cancel) || await store.HasPhotoAsync(call, cancel)))
+        {
+            return Invalid("This photo was not read by you, or belongs to another form");
+        }
+
         if (!body.OtherPatient && await store.SameContentAsync(author.SiteId, values.Hash(), cancel) is { } twin)
         {
             await audit.WriteAsync([new AuditEntry("paper.same_content", "paper.form", formNo, author.SiteId, null, null)], cancel);
@@ -136,8 +146,8 @@ internal static partial class PaperEndpoints
             return AlreadyEntered(formNo);
         }
 
-        await store.AddEntryAsync(id, author.SiteId, "first", values, ruled!, [], null, author.StaffId, session.DisplayName, now, cancel);
-        await audit.WriteAsync([Entry("paper.form_entered", id, author.SiteId, new JsonObject { ["day"] = values.Day!.Value.ToString("O"), ["secondEntry"] = secondEntry, ["otherPatient"] = body.OtherPatient })], cancel);
+        await store.AddEntryAsync(id, author.SiteId, "first", values, ruled!, [], null, author.StaffId, session.DisplayName, now, cancel, body.PhotoCallId);
+        await audit.WriteAsync([Entry("paper.form_entered", id, author.SiteId, new JsonObject { ["day"] = values.Day!.Value.ToString("O"), ["secondEntry"] = secondEntry, ["otherPatient"] = body.OtherPatient, ["photo"] = body.PhotoCallId is not null })], cancel);
         return TypedResults.Created($"/api/v1/paper/forms/{id}", new { id, status = secondEntry ? "waiting" : "entered", writtenZone = values.Zone, ruleZone = ruled!.Zone });
     }
 
@@ -246,7 +256,7 @@ internal static partial class PaperEndpoints
             : (null, null, Problems.Result(StatusCodes.Status409Conflict, "no_rule_version", "This hospital has no rule version yet"));
     }
 
-    private static CommandAuthor? Author(HttpContext http, ICommandAuthor authors) => authors.Resolve(http) is { } author && author.InRole(Roles) ? author : null;
+    internal static CommandAuthor? Author(HttpContext http, ICommandAuthor authors) => authors.Resolve(http) is { } author && author.InRole(Roles) ? author : null;
 
     private static string Clean(string formNo) => formNo.Trim().ToUpperInvariant();
 
@@ -254,7 +264,7 @@ internal static partial class PaperEndpoints
 
     private static AuditEntry Entry(string action, Guid id, Guid site, JsonObject after) => new(action, "paper.form", id.ToString(), site, null, after);
 
-    private static IResult Forbidden() => Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "The data entry operator and the hospital manager key in the paper forms of their site");
+    internal static IResult Forbidden() => Problems.Result(StatusCodes.Status403Forbidden, "forbidden", "The data entry operator and the hospital manager key in the paper forms of their site");
 
     private static IResult NotFound() => Problems.Result(StatusCodes.Status404NotFound, "not_found", "No paper form with this id at this site");
 

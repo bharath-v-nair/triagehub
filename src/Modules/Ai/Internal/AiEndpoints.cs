@@ -149,7 +149,7 @@ internal static class AiEndpoints
         }
 
         // Example sentences only where answers are replayed (the demo): made-up readings have no place beside a real patient.
-        return TypedResults.Ok(new { features, voice = new { microphone = options.VoiceMicrophone, examples = options.Mode == AiMode.Replay ? Voice.VoiceEndpoints.Examples : [] } });
+        return TypedResults.Ok(new { features, voice = new { microphone = options.VoiceMicrophone, examples = options.Mode == AiMode.Replay ? Voice.VoiceEndpoints.Examples : [] }, paperPhoto = new { allowed = options.PaperPhotos, examples = options.Mode == AiMode.Replay } });
     }
 
     /// <summary>A site admin switches a feature on or off for the site; the next call sees it (no cache, no restart).</summary>

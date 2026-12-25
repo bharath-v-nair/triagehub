@@ -139,6 +139,7 @@ public sealed class HospitalAdminTests(SessionEnvironment env) : IClassFixture<S
     [InlineData("update identity.staff_role set valid_to = now() where staff_id = '{own}'", "1")]
     [InlineData("update identity.device_enrolment set site_id = '{site2}' where code_hash = 'waiting-{own}'", "42501")]
     [InlineData("update identity.device_enrolment set site_id = '{site1}' where code_hash = 'waiting-{own}'", "1")]
+    [InlineData("update identity.device_enrolment set site_id = '{site1}' where code_hash = 'taken-{own}'", "0")] // another hospital has it already
     [InlineData("update identity.device set revoked_at = now() where site_id = '{site2}'", "0")]
     [InlineData("update identity.staff set is_active = false where id = '{own}'", "1")]
     public async Task The_database_refuses_it_by_itself(string sql, string expected)
@@ -149,7 +150,8 @@ public sealed class HospitalAdminTests(SessionEnvironment env) : IClassFixture<S
             $"insert into identity.staff_role (id, staff_id, role, site_id, valid_from) values ('{Guid.NewGuid()}', '{shared}', 'Nurse', '{Site2}', now() - interval '1 year')");
 
         await Sql.ExecuteAsync(env.Database.Superuser,
-            $"insert into identity.device_enrolment (id, kind, code_hash, secret_hash, expires_at) values ('{Guid.NewGuid()}', 'display', 'waiting-{own}', 'x', now())");
+            $"insert into identity.device_enrolment (id, kind, code_hash, secret_hash, expires_at) values ('{Guid.NewGuid()}', 'display', 'waiting-{own}', 'x', now()), ('{Guid.NewGuid()}', 'display', 'taken-{own}', 'x', now())");
+        await Sql.ExecuteAsync(env.Database.Superuser, $"update identity.device_enrolment set site_id = '{Site2}' where code_hash = 'taken-{own}'");
         await using var connection = new NpgsqlConnection(env.Database.System);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);

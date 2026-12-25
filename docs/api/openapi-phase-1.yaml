@@ -399,6 +399,7 @@ paths:
         '204': { description: Bound }
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+        '429': { description: 'too_many_codes: 10 wrong codes in 15 minutes by this person', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /admin/devices/{id}/revoke:
     post:
       tags: [Session]
@@ -1577,7 +1578,7 @@ paths:
       summary: Acceptance rate per suggested field (accepted ÷ reviewed; edited counts as not accepted)
       description: Admin, HospitalManager, ClinicalArchitect, PI, Coordinator or Analyst. Central roles see every site; site roles their own.
       parameters:
-        - { name: feature, in: query, required: true, schema: { type: string, enum: [voice-vitals, protocol-assistant, data-assistant, shift-handover] } }
+        - { name: feature, in: query, required: true, schema: { type: string, enum: [voice-vitals, protocol-assistant, data-assistant, shift-handover, paper-photo] } }
         - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 366, default: 30 } }
       responses:
         '200':
@@ -1613,8 +1614,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [features, voice]
+                required: [features, voice, paperPhoto]
                 properties:
+                  paperPhoto:
+                    type: object
+                    description: What the photo reader of paper forms may do (ADR 0051)
+                    required: [allowed, examples]
+                    properties:
+                      allowed: { type: boolean, description: 'Ai:PaperPhotos, off by default: code cannot mask a picture' }
+                      examples: { type: boolean, description: 'Example forms; only where answers are replayed (the demo)' }
                   voice:
                     type: object
                     description: What the voice entry panel may offer (ADR 0048)
@@ -1638,7 +1646,7 @@ paths:
       summary: 'Kill switch: a site admin turns an AI feature on or off for the site, effective on the next call'
       description: Site admin with a site scope only. With no switch row a feature is off (Ai:FeaturesOnByDefault, default false).
       parameters:
-        - { name: feature, in: path, required: true, schema: { type: string, enum: [voice-vitals, protocol-assistant, data-assistant, shift-handover] } }
+        - { name: feature, in: path, required: true, schema: { type: string, enum: [voice-vitals, protocol-assistant, data-assistant, shift-handover, paper-photo] } }
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Xsrf'
       requestBody:
@@ -2295,6 +2303,7 @@ paths:
               properties:
                 formNo: { type: string, maxLength: 20, description: Written on the paper }
                 values: { $ref: '#/components/schemas/PaperValues' }
+                photoCallId: { type: string, format: uuid, nullable: true, description: 'The photo reader call when the entry began with one (ADR 0051)' }
                 otherPatient: { type: boolean, default: false }
       responses:
         '201':
@@ -2311,6 +2320,32 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /paper/photo/read:
+    post:
+      tags: [Trial]
+      summary: 'Read a photo of a made-up paper form into proposals (ADR 0051)'
+      description: >
+        Data entry operator and hospital manager. Nothing is stored, neither the photo nor a value, so no Idempotency-Key. A person
+        confirms each proposal. The written zone is never read. 400 invalid_photo: no JPEG, over 700 KB, or it still holds the camera's data.
+      parameters:
+        - $ref: '#/components/parameters/Xsrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, format: byte, description: 'A JPEG, base64. The person has covered the name.' }
+      responses:
+        '200':
+          description: What was read, or why nothing was
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaperPhotoReply' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /paper/forms/{id}:
     get:
       tags: [Trial]
@@ -4465,6 +4500,24 @@ components:
                             closedItems: { type: array, items: { type: string } }
                   left: { type: array, items: { $ref: '#/components/schemas/HandoverLeftItem' } }
                   closedLeft: { type: array, items: { type: string } }
+    PaperPhotoReply:
+      type: object
+      required: [callId, outcome, proposals, boxes, unreadable, unsureBoxes]
+      properties:
+        callId: { type: string, format: uuid }
+        outcome: { type: string, enum: [read, nothing, off, over_budget, unavailable] }
+        proposals:
+          type: array
+          items:
+            type: object
+            required: [field, value, unit]
+            properties:
+              field: { type: string }
+              value: { type: string, description: As written on the paper }
+              unit: { type: string, nullable: true, description: 'Age: years or months. Temperature: C or F.' }
+        boxes: { type: array, items: { type: string }, description: Boxes that look ticked }
+        unreadable: { type: array, items: { type: string }, description: Fields with writing that was not read; they stay empty }
+        unsureBoxes: { type: array, items: { type: string } }
     PaperFormList:
       type: object
       required: [period, counts, forms]

@@ -206,7 +206,7 @@ internal static class DeviceEndpoints
     }
 
     private static async Task<IResult> BindPairingAsync(
-        BindPairingRequest body, RequestSession session, RequestActor actor, SystemWork work, TimeProvider time, CancellationToken cancel)
+        BindPairingRequest body, RequestSession session, RequestActor actor, SystemWork work, WrongCodes wrong, TimeProvider time, CancellationToken cancel)
     {
         if (!session.IsCentralAdmin && body.SiteId != session.SiteId)
         {
@@ -221,6 +221,11 @@ internal static class DeviceEndpoints
         if (body.Kind is null || !DeviceKinds.IsScreen(body.Kind))
         {
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_request", "kind is display or wall_board");
+        }
+
+        if (!wrong.TryStart(session.StaffId!.Value))
+        {
+            return Problems.Result(StatusCodes.Status429TooManyRequests, "too_many_codes", "Too many wrong codes. Wait 15 minutes, then type the code that the screen shows");
         }
 
         var now = time.GetUtcNow();
@@ -245,6 +250,11 @@ internal static class DeviceEndpoints
                 [new AuditEntry("device.pairing_bound", "identity.device_enrolment", id.ToString(), body.SiteId, null, new JsonObject { ["kind"] = body.Kind })], cancel);
             return null;
         }, actor, cancel, Reach(session));
+        if (bound is null)
+        {
+            wrong.Right(session.StaffId!.Value);
+        }
+
         return bound switch
         {
             null => TypedResults.NoContent(),

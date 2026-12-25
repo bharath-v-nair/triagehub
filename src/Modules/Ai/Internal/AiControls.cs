@@ -53,6 +53,13 @@ internal sealed class AiStore(IServiceScopeFactory scopes, RequestActor actor)
     }
 }
 
+internal sealed class AiCalls(AiStore store) : IAiCalls
+{
+    public Task<bool> AnsweredAsync(Guid callId, string feature, AiCaller caller, CancellationToken cancellationToken) =>
+        store.RunAsync(caller.SiteId, db => db.Calls.AsNoTracking().AnyAsync(
+            c => c.Id == callId && c.Feature == feature && c.SiteId == caller.SiteId && c.StaffId == caller.StaffId && c.Outcome == "suggested", cancellationToken), cancellationToken);
+}
+
 internal sealed class AiCallLog(AiStore store) : IAiCallLog
 {
     public Task<TokensToday> TokensTodayAsync(AiCaller caller, string feature, DateTimeOffset dayStart, CancellationToken cancellationToken) =>

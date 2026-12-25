@@ -896,6 +896,15 @@ export interface paths {
                 };
                 400: components["responses"]["Problem"];
                 403: components["responses"]["Problem"];
+                /** @description too_many_codes: 10 wrong codes in 15 minutes by this person */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -3452,7 +3461,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant" | "shift-handover";
+                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant" | "shift-handover" | "paper-photo";
                     days?: number;
                 };
                 header?: never;
@@ -3517,6 +3526,13 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** @description What the photo reader of paper forms may do (ADR 0051) */
+                            paperPhoto: {
+                                /** @description Ai:PaperPhotos, off by default: code cannot mask a picture */
+                                allowed: boolean;
+                                /** @description Example forms; only where answers are replayed (the demo) */
+                                examples: boolean;
+                            };
                             /** @description What the voice entry panel may offer (ADR 0048) */
                             voice: {
                                 /** @description Ai:VoiceMicrophone, off by default: some browsers send the sound to their maker */
@@ -3564,7 +3580,7 @@ export interface paths {
                     "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
                 };
                 path: {
-                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant" | "shift-handover";
+                    feature: "voice-vitals" | "protocol-assistant" | "data-assistant" | "shift-handover" | "paper-photo";
                 };
                 cookie?: never;
             };
@@ -5107,6 +5123,11 @@ export interface paths {
                         /** @description Written on the paper */
                         formNo: string;
                         values: components["schemas"]["PaperValues"];
+                        /**
+                         * Format: uuid
+                         * @description The photo reader call when the entry began with one (ADR 0051)
+                         */
+                        photoCallId?: string | null;
                         /** @default false */
                         otherPatient?: boolean;
                     };
@@ -5131,6 +5152,60 @@ export interface paths {
                 400: components["responses"]["Problem"];
                 403: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/paper/photo/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a photo of a made-up paper form into proposals (ADR 0051)
+         * @description Data entry operator and hospital manager. Nothing is stored, neither the photo nor a value, so no Idempotency-Key. A person confirms each proposal. The written zone is never read. 400 invalid_photo: no JPEG, over 700 KB, or it still holds the camera's data.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Double-submit anti-forgery token on every POST/DELETE, sign-in included. The server sets the cookie `__Host-th_xsrf` (Secure, SameSite=Strict, readable by script) on the first API response; the client copies it into this header (Angular: `withXsrfConfiguration({ cookieName: '__Host-th_xsrf', headerName: 'X-XSRF-TOKEN' })`). 403 `csrf` if it is missing or differs. A write with a body must be `application/json` (415 otherwise). */
+                    "X-XSRF-TOKEN": components["parameters"]["Xsrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: byte
+                         * @description A JPEG, base64. The person has covered the name.
+                         */
+                        photo: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description What was read, or why nothing was */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaperPhotoReply"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                403: components["responses"]["Problem"];
             };
         };
         delete?: never;
@@ -7872,6 +7947,24 @@ export interface components {
                     closedLeft: string[];
                 };
             }[];
+        };
+        PaperPhotoReply: {
+            /** Format: uuid */
+            callId: string;
+            /** @enum {string} */
+            outcome: "read" | "nothing" | "off" | "over_budget" | "unavailable";
+            proposals: {
+                field: string;
+                /** @description As written on the paper */
+                value: string;
+                /** @description Age: years or months. Temperature: C or F. */
+                unit: string | null;
+            }[];
+            /** @description Boxes that look ticked */
+            boxes: string[];
+            /** @description Fields with writing that was not read; they stay empty */
+            unreadable: string[];
+            unsureBoxes: string[];
         };
         PaperFormList: {
             /** @description The days this hospital worked on paper, by trial control; null when it has none */

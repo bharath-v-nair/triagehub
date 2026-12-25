@@ -1,4 +1,5 @@
 using System.Net;
+using TriageHub.Modules.Identity.Internal;
 
 namespace TriageHub.Integration.Tests;
 
@@ -170,6 +171,49 @@ public sealed class DeviceEnrolmentTests(SessionEnvironment env) : IClassFixture
         var response = await admin.PostAsync("/api/v1/admin/display-pairings", new { code = "000000", siteId = SessionEnvironment.Site1, kind = "display", label = "x" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task After_ten_wrong_codes_a_person_waits_and_another_admin_does_not()
+    {
+        async Task<Browser> NewAdminAsync()
+        {
+            var staff = await env.NewStaffAsync("Admin", SessionEnvironment.Site1);
+            var (browser, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "desk");
+            Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync(SessionEnvironment.UserName(staff))).StatusCode);
+            return browser;
+        }
+
+        var (guesser, other) = (await NewAdminAsync(), await NewAdminAsync());
+        var (_, code, _) = await StartPairingAsync(env.NewBrowser());
+        Task<HttpResponseMessage> TypeAsync(Browser admin, string typed) =>
+            admin.PostAsync("/api/v1/admin/display-pairings", new { code = typed, siteId = SessionEnvironment.Site1, kind = "display", label = "x" });
+        for (var i = 0; i < 10; i++)
+        {
+            Assert.Equal("code_invalid", await Browser.CodeAsync(await TypeAsync(guesser, $"wrong{i}")));
+        }
+
+        // Also the right code: the answer must not tell a guesser that it was one.
+        var stopped = await TypeAsync(guesser, code);
+        Assert.Equal((HttpStatusCode.TooManyRequests, "too_many_codes"), (stopped.StatusCode, await Browser.CodeAsync(stopped)));
+        Assert.Equal(HttpStatusCode.NoContent, (await TypeAsync(other, code)).StatusCode);
+    }
+
+    [Fact]
+    public void A_wrong_code_counts_for_fifteen_minutes_and_a_right_one_does_not_count()
+    {
+        var clock = new TestClock();
+        var (codes, person) = (new WrongCodes(clock), Guid.NewGuid());
+        for (var i = 0; i < 30; i++)
+        {
+            Assert.True(codes.TryStart(person));
+            codes.Right(person);
+        }
+
+        Assert.All(Enumerable.Range(0, 10), _ => Assert.True(codes.TryStart(person)));
+        Assert.False(codes.TryStart(person));
+        clock.Now += TimeSpan.FromMinutes(15);
+        Assert.True(codes.TryStart(person));
     }
 
     private static async Task<(Guid Id, string Code, Action<HttpRequestMessage> Secret)> StartPairingAsync(Browser tv)
