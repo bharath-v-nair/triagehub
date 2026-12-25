@@ -12,9 +12,9 @@ public sealed class VoiceReadTests(SessionEnvironment env) : IClassFixture<Sessi
     private static async Task<HttpResponseMessage> ReadAsync(Browser browser, string? transcript) =>
         await browser.SendAsync(HttpMethod.Post, "/api/v1/ai/voice/read", new { transcript });
 
-    private async Task<Browser> NurseAsync(string mode = "Replay", bool on = true)
+    private async Task<Browser> NurseAsync(string mode = "Replay", bool on = true, bool microphone = false)
     {
-        var api = env.Create(new Dictionary<string, string> { ["Ai:Mode"] = mode, ["Ai:FeaturesOnByDefault"] = on ? "true" : "false" });
+        var api = env.Create(new Dictionary<string, string> { ["Ai:Mode"] = mode, ["Ai:FeaturesOnByDefault"] = on ? "true" : "false", ["Ai:VoiceMicrophone"] = microphone ? "true" : "false" });
         var (browser, _) = await env.DeviceBrowserAsync(SessionEnvironment.Site1, "desk", api);
         var staff = await env.NewStaffAsync("Nurse", SessionEnvironment.Site1);
         Assert.Equal(HttpStatusCode.Created, (await browser.SignInAsync(SessionEnvironment.UserName(staff))).StatusCode);
@@ -69,6 +69,8 @@ public sealed class VoiceReadTests(SessionEnvironment env) : IClassFixture<Sessi
         var reply = await Browser.JsonAsync(await ReadAsync(await NurseAsync(), text));
 
         Assert.Equal((outcome, "rules", Guid.Empty), (reply.GetProperty("outcome").GetString(), reply.GetProperty("readBy").GetString(), reply.GetProperty("callId").GetGuid()));
+        Assert.All(reply.GetProperty("values").EnumerateArray().Where(v => v.GetProperty("sign").GetString() == "systolicBp"),
+            v => Assert.Equal(("sounds_alike", "115"), (v.GetProperty("note").GetString(), v.GetProperty("soundsLike").GetString())));
         Assert.Equal(shown, string.Join(' ', Show(reply).Split(' ').Order(StringComparer.Ordinal)));
     }
 
@@ -84,8 +86,15 @@ public sealed class VoiceReadTests(SessionEnvironment env) : IClassFixture<Sessi
         Assert.Equal(4, examples.Count);
         foreach (var example in examples)
         {
-            Assert.Equal("model", (await Browser.JsonAsync(await ReadAsync(nurse, example))).GetProperty("readBy").GetString());
+            var reply = await Browser.JsonAsync(await ReadAsync(nurse, example));
+            Assert.Equal(("model", "read"), (reply.GetProperty("readBy").GetString(), reply.GetProperty("outcome").GetString()));
         }
+
+        // No recorded answers, no made-up sentences; and the microphone follows its setting.
+        var off = await NurseAsync("Off", microphone: true);
+        voice = (await Browser.JsonAsync(await off.GetAsync("/api/v1/ai/features"))).GetProperty("voice");
+        Assert.True(voice.GetProperty("microphone").GetBoolean());
+        Assert.Empty(voice.GetProperty("examples").EnumerateArray());
     }
 
     [Fact]

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using TriageHub.BuildingBlocks.Platform;
 using TriageHub.Modules.Ai.Contracts;
+using TriageHub.Modules.Ai.Internal;
 
 namespace TriageHub.Modules.Ai.Voice;
 
@@ -38,7 +39,7 @@ internal static class VoiceEndpoints
 
     public static void Map(IEndpointRouteBuilder api) => api.MapPost("/ai/voice/read", ReadAsync).AllowWithoutIdempotencyKey();
 
-    private static async Task<IResult> ReadAsync(ReadBody body, HttpContext http, ICommandAuthor authors, IAiGateway gateway, CancellationToken cancel)
+    private static async Task<IResult> ReadAsync(ReadBody body, HttpContext http, ICommandAuthor authors, IAiGateway gateway, IFeatureSwitches switches, AiOptions options, CancellationToken cancel)
     {
         if (authors.Resolve(http) is not { } author)
         {
@@ -51,24 +52,43 @@ internal static class VoiceEndpoints
             return Problems.Result(StatusCodes.Status400BadRequest, "invalid_transcript", $"Say or type up to {MaxChars} characters");
         }
 
+        var caller = new AiCaller(author.StaffId, author.SiteId);
+        return TypedResults.Ok(await AnswerAsync(transcript,
+            async () => options.Mode != AiMode.Off && await switches.IsOnAsync(caller.SiteId, AiFeatures.VoiceVitals, cancel),
+            () => gateway.SuggestAsync(new AiRequest(AiFeatures.VoiceVitals, transcript, caller), cancel), cancel));
+    }
+
+    /// <summary>
+    /// Never a 500: triage goes on. The rules read alone only when the switch was seen to be on: a fault while it is off, or
+    /// while nobody knows, gives no value.
+    /// </summary>
+    internal static async Task<VoiceReply> AnswerAsync(string transcript, Func<Task<bool>> isOn, Func<Task<AiResult>> ask, CancellationToken cancel)
+    {
+        bool? on = null;
         try
         {
-            var result = await gateway.SuggestAsync(new AiRequest(AiFeatures.VoiceVitals, transcript, new AiCaller(author.StaffId, author.SiteId)), cancel);
-            return TypedResults.Ok(Reply(transcript, result));
+            on = await isOn();
+            return Reply(transcript, await ask());
         }
         catch (Exception) when (!cancel.IsCancellationRequested)
         {
-            // Never a 500: the rules read the words, or the nurse types the values, and triage goes on.
-            return TypedResults.Ok(ByRules(transcript, "unavailable"));
+            return on switch
+            {
+                true => ByRules(transcript, "unavailable"),
+                false => Off(Guid.Empty),
+                null => new VoiceReply(Guid.Empty, "unavailable", "rules", [], []),
+            };
         }
     }
+
+    private static VoiceReply Off(Guid callId) => new(callId, "off", "rules", [], []);
 
     internal static VoiceReply Reply(string transcript, AiResult result)
     {
         if (result.Outcome == AiOutcome.Off)
         {
             // Off is off: a hospital that stopped voice entry gets no values from the rules either.
-            return new VoiceReply(result.CallId, "off", "model", [], []);
+            return Off(result.CallId);
         }
 
         if (result.Outcome != AiOutcome.Suggested)

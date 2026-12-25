@@ -6849,13 +6849,13 @@ export interface components {
         VoiceReply: {
             /**
              * Format: uuid
-             * @description For /ai/calls/{callId}/reviews; all zeros when the server itself failed, then there is nothing to review
+             * @description For /ai/calls/{callId}/reviews; all zeros when readBy is rules, then there is nothing to review
              */
             callId: string;
             /** @enum {string} */
             outcome: "read" | "nothing" | "off" | "over_budget" | "unavailable";
             /**
-             * @description rules: the model gave no answer, so the reader in code read alone, with the same checks
+             * @description rules: the model gave no answer, so the reader in code read alone, with the same checks. No meaning when nothing was read (off)
              * @enum {string}
              */
             readBy: "model" | "rules";

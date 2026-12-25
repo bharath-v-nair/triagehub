@@ -3549,9 +3549,9 @@ components:
       type: object
       required: [callId, outcome, readBy, values, refused]
       properties:
-        callId: { type: string, format: uuid, description: 'For /ai/calls/{callId}/reviews; all zeros when the server itself failed, then there is nothing to review' }
+        callId: { type: string, format: uuid, description: 'For /ai/calls/{callId}/reviews; all zeros when readBy is rules, then there is nothing to review' }
         outcome: { type: string, enum: [read, nothing, off, over_budget, unavailable] }
-        readBy: { type: string, enum: [model, rules], description: 'rules: the model gave no answer, so the reader in code read alone, with the same checks' }
+        readBy: { type: string, enum: [model, rules], description: 'rules: the model gave no answer, so the reader in code read alone, with the same checks. No meaning when nothing was read (off)' }
         values:
           type: array
           items:
