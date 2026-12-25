@@ -135,7 +135,8 @@ internal static class VitalsCheck
                 : read.Signs.Values.Any(r => r.Values.Contains(value)) ? VitalProblems.OtherSign : VitalProblems.SignNotNamed);
         }
 
-        if (reading.Values[heard.Sign == "diastolicBp" && part == VitalWords.BloodPressure ? 1 : 0] != value || !Within(reading.Start, reading.End))
+        var spoken = reading.Numbers[heard.Sign == "diastolicBp" && part == VitalWords.BloodPressure ? 1 : 0];
+        if (spoken.Value != value || !Within(reading.Start, reading.End))
         {
             return Refuse(VitalProblems.OtherNumber);
         }
@@ -163,7 +164,7 @@ internal static class VitalsCheck
         {
             unit = null;
             // The Malayalam number words do not sound alike.
-            if (Twin((int)value) is { } other && other >= range.Min && other <= range.Max && !transcript[reading.Start..reading.End].Any(c => c is >= '\u0D00' and <= '\u0D7F'))
+            if (Twin((int)value) is { } other && other >= range.Min && other <= range.Max && !transcript[spoken.Start..spoken.End].Any(c => c is >= '\u0D00' and <= '\u0D7F'))
             {
                 (note, twin) = ("sounds_alike", other.ToString(CultureInfo.InvariantCulture));
             }
