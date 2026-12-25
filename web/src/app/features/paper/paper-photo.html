@@ -1,0 +1,180 @@
+@if (allowed()) {
+  <section class="panel" aria-labelledby="pp-title">
+    <div class="panel-head">
+      <h3 id="pp-title" class="panel-title" tabindex="-1">
+        @if (reply()) {
+          Check each reading against the paper
+        } @else if (photo()) {
+          Cover the name, then send
+        } @else {
+          Start from a photo
+        }
+      </h3>
+      @if (photo()) {
+        <button type="button" class="btn btn-ghost" [disabled]="reading()" (click)="reset()">
+          Remove the photo
+        </button>
+      }
+    </div>
+
+    <p class="told" role="status">{{ told() }}</p>
+
+    @if (!photo()) {
+      <div class="start">
+        <p>
+          An AI model reads the photo, and you check every field. <b>Made-up forms only:</b> the
+          photo leaves this server.
+        </p>
+        <div class="buttons">
+          <label class="btn btn-outline file">
+            <input
+              type="file"
+              class="sr-only"
+              accept="image/jpeg,image/png,image/webp"
+              (change)="choose($event)"
+            />
+            Choose a photo
+          </label>
+          @if (examples()) {
+            <button type="button" class="btn btn-outline" (click)="tryExample(1)">
+              Example form 1
+            </button>
+            <button type="button" class="btn btn-outline" (click)="tryExample(2)">
+              Example form 2
+            </button>
+          }
+        </div>
+      </div>
+    } @else {
+      <div class="body">
+        <div class="photo" [class.large]="large()" tabindex="0" role="group" aria-label="The photo">
+          <canvas
+            #picture
+            role="img"
+            [attr.aria-label]="
+              example()
+                ? 'Photo of a made-up form. The name is covered.'
+                : 'Photo of the form with a black cover'
+            "
+            [class.covering]="!example() && !reply()"
+            (pointerdown)="press($event)"
+            (pointermove)="drag($event)"
+            (pointerup)="release()"
+            (pointercancel)="release()"
+          ></canvas>
+        </div>
+
+        <div class="side">
+          <button
+            type="button"
+            class="btn btn-ghost zoom"
+            [attr.aria-pressed]="large()"
+            (click)="large.set(!large())"
+          >
+            {{ large() ? 'Whole form' : 'Larger' }}
+          </button>
+
+          @if (reply(); as r) {
+            <p id="pp-review" class="left" tabindex="-1">
+              @if (open()) {
+                <b class="num">{{ open() }}</b> of {{ items().length }} to check
+              } @else if (items().length) {
+                All checked. The right ones are in the form below.
+              } @else {
+                No field was read for certain.
+              }
+            </p>
+            <ul class="items">
+              @for (item of items(); track item.id) {
+                @let said = answer(item);
+                <li [class.answered]="said !== undefined">
+                  <span class="what">
+                    <small>{{ item.label }}</small>
+                    <b class="num">{{ item.text }}</b>
+                  </span>
+                  @if (said === undefined) {
+                    <span class="buttons">
+                      <button
+                        type="button"
+                        class="btn btn-outline"
+                        [id]="'pp-yes-' + item.id"
+                        [attr.aria-label]="'Right: ' + item.label + ', ' + item.text"
+                        (click)="say(item, true)"
+                      >
+                        Right
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-ghost"
+                        [attr.aria-label]="'Wrong: ' + item.label + ', ' + item.text"
+                        (click)="say(item, false)"
+                      >
+                        Wrong
+                      </button>
+                    </span>
+                  } @else if (said) {
+                    <span class="said"><svg thIcon="check"></svg> In the form</span>
+                  } @else {
+                    <span class="said">Left out. Type it below.</span>
+                  }
+                </li>
+              }
+            </ul>
+            <div class="look">
+              <h4>Look at the paper for</h4>
+              <ul>
+                <li><b>The zone.</b> The photo reader never reads it.</li>
+                @for (name of lookUp(); track name) {
+                  <li>
+                    <b>{{ name }}.</b> Not read for certain, left empty.
+                  </li>
+                }
+                <li>Every other field that is empty below: nothing was found there.</li>
+              </ul>
+            </div>
+          } @else {
+            @if (example()) {
+              <p>A made-up form. The name is covered already.</p>
+            } @else {
+              <p>
+                Draw over the name with a finger or the mouse, from one corner to the other. Cover
+                also a phone number, an address or a signature that names the patient.
+              </p>
+              <details>
+                <summary>Move the cover with the keyboard</summary>
+                @for (side of sides; track side[0]) {
+                  <label class="slider">
+                    {{ side[1] }}
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      [value]="cover()[side[0]]"
+                      (input)="move(side[0], $event)"
+                    />
+                  </label>
+                }
+              </details>
+            }
+            <p class="hint">Exactly this picture is sent. It is not stored.</p>
+            <button
+              id="pp-send"
+              type="button"
+              class="btn btn-primary"
+              [disabled]="reading()"
+              (click)="send()"
+            >
+              {{
+                reading()
+                  ? 'Reading…'
+                  : example()
+                    ? 'Read this form'
+                    : 'The name is covered: read it'
+              }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </section>
+}

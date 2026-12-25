@@ -15,6 +15,7 @@ import { ZoneChip, zoneWord } from '../../ui/zone-chip';
 import { keepFocus } from '../research/focus';
 import { dayTime } from '../research/research-view';
 import { PaperForm } from './paper-form';
+import { PaperPhoto } from './paper-photo';
 import {
   FIELD_LABELS,
   type Draft,
@@ -31,6 +32,7 @@ import {
   toValues,
   written,
 } from './paper-view';
+import { type Item, formField, put } from './photo-view';
 
 type FormList = Schemas['PaperFormList'];
 type FormRow = FormList['forms'][number];
@@ -48,7 +50,7 @@ const EMPTY = toValues(blank());
 @Component({
   selector: 'th-paper-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, PaperForm, ZoneChip],
+  imports: [Icon, PaperForm, PaperPhoto, ZoneChip],
   templateUrl: './paper-screen.html',
   styleUrl: './paper-screen.css',
 })
@@ -58,6 +60,7 @@ export class PaperScreen {
   /** Counts what was opened, so a late answer cannot replace a newer form. */
   #asked = 0;
   protected readonly form = viewChild(PaperForm);
+  protected readonly photo = viewChild(PaperPhoto);
 
   protected readonly dayText = dayText;
   protected readonly dayTime = dayTime;
@@ -196,6 +199,16 @@ export class PaperScreen {
     return entry === both.first ? both.second : both.first;
   }
 
+  /** A reading of the photo that the person has confirmed (ADR 0051). */
+  protected fill(item: Item): void {
+    this.form()?.draft.update((d) => put(d, item));
+  }
+
+  /** A wrong reading leaves the field as it is; what the person typed there stays. */
+  protected leave(item: Item): void {
+    this.done.set(`${this.fieldLabel(formField(item.field))}: type it from the paper.`);
+  }
+
   protected again(): void {
     this.problem.set(null);
     void this.#load();
@@ -224,6 +237,14 @@ export class PaperScreen {
     if (work.kind === 'new' && !this.formNo().trim()) {
       this.problem.set('Type the number of the form.');
       this.#focus.to('#pf-no');
+      return;
+    }
+    const unread = this.photo()?.open() ?? 0;
+    if (unread) {
+      this.problem.set(
+        `${unread} ${unread === 1 ? 'reading' : 'readings'} of the photo still ${unread === 1 ? 'needs' : 'need'} your answer: right or wrong.`,
+      );
+      this.photo()?.remind();
       return;
     }
     const open = (this.readings()?.asked ?? []).filter((f) => {
@@ -266,14 +287,21 @@ export class PaperScreen {
     const url = `${API_BASE}/paper/forms`;
     if (work.kind === 'new') {
       const formNo = this.formNo().trim().toUpperCase();
+      const photoCallId = this.photo()?.callId();
       const saved = await firstValueFrom(
-        this.#http.post<{ status: PaperStatus }>(url, { formNo, values, otherPatient }),
+        this.#http.post<{ status: PaperStatus }>(url, {
+          formNo,
+          values,
+          otherPatient,
+          ...(photoCallId ? { photoCallId } : {}),
+        }),
       );
       this.done.set(
         `Form ${formNo} saved.${saved.status === 'waiting' ? ' Another person keys it again.' : ''}`,
       );
       // The next form of the pile: same day, empty, and the hand is on the number.
       this.formNo.set('');
+      this.photo()?.reset();
       this.start.set(blank(values.day));
       // A busy form takes no focus.
       this.busy.set(false);

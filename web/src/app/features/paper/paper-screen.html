@@ -39,6 +39,9 @@
       </p>
     }
   </div>
+  @if (w.kind === 'new' && list()?.period) {
+    <th-paper-photo (confirmed)="fill($event)" (refused)="leave($event)" />
+  }
   <th-paper-form
     [start]="start()"
     [period]="w.kind === 'new' ? (list()?.period ?? null) : null"
