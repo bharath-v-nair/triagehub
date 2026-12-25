@@ -12,6 +12,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { uuidv7 } from '../../core/ids/uuidv7';
 import { LABELS } from '../../core/labels';
@@ -22,6 +23,8 @@ import { CommandService } from '../../core/sync/command.service';
 import { Icon } from '../../ui/icon';
 import { ZoneChip, zoneWord } from '../../ui/zone-chip';
 import { Scale } from '../kit/scale';
+import { VoiceEntry } from './voice-entry';
+import { type VoiceValue, useValue } from './voice-view';
 import { Stepper } from '../kit/stepper';
 import { TriageConfirm } from './triage-confirm';
 import { type TempUnit, checkTemperature, TEMP_RANGE } from './temperature';
@@ -214,7 +217,7 @@ function vars(node: unknown, out: Set<string>): Set<string> {
 @Component({
   selector: 'th-triage-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, Icon, ZoneChip, Stepper, Scale, TriageConfirm],
+  imports: [NgTemplateOutlet, Icon, ZoneChip, Stepper, Scale, TriageConfirm, VoiceEntry],
   templateUrl: './triage-form.html',
   styleUrl: './triage-form.css',
 })
@@ -254,6 +257,7 @@ export class TriageForm {
   protected readonly saveError = signal<string | null>(null);
   /** "Back to list" with readings entered asks first (a glove brush must never drop them silently). */
   protected readonly leaving = signal(false);
+  private readonly voice = viewChild(VoiceEntry);
   /** The form as it opened, to tell whether anything was entered since. */
   readonly #opened = signal<Form | null>(null);
   /** Something was entered that is not saved yet. */
@@ -262,6 +266,7 @@ export class TriageForm {
       this.chosenZone() !== null ||
       this.reason() !== null ||
       this.note() !== '' ||
+      !!this.voice()?.holds() ||
       JSON.stringify(this.form()) !== JSON.stringify(this.#opened()),
   );
 
@@ -477,6 +482,14 @@ export class TriageForm {
     this.set(key, this.value(e));
   }
 
+  protected fromVoice(v: VoiceValue): void {
+    this.form.update((f) => useValue(f, v));
+  }
+
+  protected undoVoice(before: Partial<Form>): void {
+    this.form.update((f) => ({ ...f, ...before }));
+  }
+
   /** Ticking "No pulse" clears any typed pulse, so the record never holds both. */
   protected toggleNoPulse(): void {
     this.form.update((f) => ({
@@ -669,6 +682,11 @@ export class TriageForm {
   protected review(): void {
     const version = this.ruleVersion();
     if (!version || this.busy()) return;
+    // A value that was heard but not answered must not be lost quietly: SpO2 88 said, never tapped, never saved.
+    if (this.voice()?.holds()) {
+      this.voice()!.remind();
+      return;
+    }
     const p = this.patient();
     const f = this.form();
     const { errors, body } = buildTriage(
