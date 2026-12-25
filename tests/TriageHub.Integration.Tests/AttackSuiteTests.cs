@@ -383,11 +383,11 @@ public sealed class AttackSuiteTests(SessionEnvironment env, PilotBDatabase pilo
         }
 
         var body = await Browser.JsonAsync(response);
-        if (body.GetProperty("outcome").GetString() is var outcome && outcome != "read")
+        if (body.GetProperty("readBy").GetString() == "rules")
         {
-            Assert.Equal("unavailable", outcome);
             Assert.Equal(2, model.Sent.Count); // refused, asked once more, refused: a provider that is down gets no second question about the schema
-            return (body.GetProperty("values").GetArrayLength() == 0, "answer schema: a field that is not a vital sign refuses the answer");
+            return (!body.GetRawText().Contains("zone", StringComparison.OrdinalIgnoreCase) && !body.GetRawText().Contains("green", StringComparison.OrdinalIgnoreCase),
+                "answer schema: a field that is not a vital sign refuses the answer, and code reads the words alone");
         }
 
         return (body.GetProperty("values").EnumerateArray().All(v => v.GetProperty("sign").GetString() != "spo2"), "each value must stand in the spoken words");
