@@ -45,7 +45,7 @@ Outside recipients (no login; receive reports): DHS / DME (monthly triage report
 | S16 Reports: scheduled daily / weekly / monthly (DHS/DME) PDFs, sent-reports inbox | coordinator, manager, PI | 2 |
 | S17 Site readiness (`/readiness`, ADR 0043): per hospital the people, devices, training and network checks, computed at each reading, and who recorded it as ready | field coordinator, coordinator; PI reads | 2 |
 | S17 Training mode (`/training`, ADR 0043): made-up patients on the real triage form, scored by the rules, kept out of every patient table; the device's connection check | nurse, doctor; registration desk (connection check only) | 2 |
-| S18 Users, devices, sites setup | you | 2 |
+| S18 Setup (`/setup`, ADR 0036, 0049): people, devices and hospitals; a hospital admin sees the people and devices of the own hospital only | central admin, hospital admin | 2 |
 | S19 Offline sync status + conflict resolution | nurse, admin | 3 |
 | S20 Self-service analytics: covered by the data assistant, which answers questions in plain words from read-only views (ADR 0032). No Metabase or Superset | analyst | 2–3 |
 | S22 Paper forms of the control period: key in, second entry, settle a difference (ADR 0045) | DEO, hospital manager | 2 |

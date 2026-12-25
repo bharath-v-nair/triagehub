@@ -1,6 +1,6 @@
 # 0036: Setup screen: one central admin role, passwords made by the server, every access change ends the shift
 
-**Status:** Accepted, 24 Dec 2026
+**Status:** Accepted, 24 Dec 2026. ADR 0049 changes one point: an admin of one hospital now manages the people of that hospital too.
 
 ## Context
 Staff, devices and hospital names came from a seed script, and a lost password needed a developer. Whoever manages access can also break every rule that needs a second person, so the limits on the admin matter more than the forms.
