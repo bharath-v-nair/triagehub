@@ -136,8 +136,8 @@ export class HandoverScreen {
     return this.entries().get(id) ?? EMPTY;
   }
 
-  protected setEntry(id: string, entry: Entry): void {
-    this.entries.update((all) => new Map(all).set(id, entry));
+  protected change(id: string, apply: (entry: Entry) => Entry): void {
+    this.entries.update((all) => new Map(all).set(id, apply(all.get(id) ?? EMPTY)));
   }
 
   protected toggleLeft(id: string): void {
@@ -256,7 +256,7 @@ export class HandoverScreen {
         );
         break;
       }
-      this.setEntry(p.arrivalId, withRun(this.entryOf(p.arrivalId), run));
+      this.change(p.arrivalId, (entry) => withRun(entry, run));
     }
     this.picking.set(null);
     this.#focus.ifLost('#ho-title');

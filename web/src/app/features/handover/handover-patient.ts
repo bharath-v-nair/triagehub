@@ -33,7 +33,11 @@ export class HandoverPatient {
   readonly stored = input(false);
   /** A record changed after the person first saw this patient. */
   readonly changed = input(false);
-  readonly entryChange = output<Entry>();
+  /**
+   * A change, for the parent to apply to its newest entry. Never the whole entry: the input here is old until the screen is drawn
+   * again, so a tick followed at once by a word would be overwritten.
+   */
+  readonly entryChange = output<(entry: Entry) => Entry>();
 
   protected readonly shortTime = shortTime;
   protected readonly toDoText = toDoText;
@@ -68,7 +72,7 @@ export class HandoverPatient {
   }
 
   protected patch(change: Partial<Entry>): void {
-    this.entryChange.emit({ ...this.entry(), ...change });
+    this.entryChange.emit((entry) => ({ ...entry, ...change }));
   }
 
   protected edit(id: string | null): void {
@@ -77,14 +81,17 @@ export class HandoverPatient {
     this.#focus.to(id ? `[data-edit="${id}"]` : `[data-open="${was}"]`);
   }
 
-  protected close(id: string): void {
-    const closed = this.entry().closed;
-    this.patch({ closed: closed.includes(id) ? closed.filter((c) => c !== id) : [...closed, id] });
+  protected close(id: string, done: boolean): void {
+    this.entryChange.emit((entry) => {
+      const others = entry.closed.filter((c) => c !== id);
+      return { ...entry, closed: done ? [...others, id] : others };
+    });
   }
 
   protected line(id: string, change: Partial<Line>): void {
-    this.patch({
-      lines: this.entry().lines.map((l) => (l.id === id ? { ...l, ...change } : l)),
-    });
+    this.entryChange.emit((entry) => ({
+      ...entry,
+      lines: entry.lines.map((l) => (l.id === id ? { ...l, ...change } : l)),
+    }));
   }
 }
