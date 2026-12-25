@@ -24,6 +24,9 @@ internal static partial class ProtocolGuard
 {
     public const int MinQuoteChars = 12;
 
+    /// <summary>Part of the key of a kept answer. Raise it when a check after the model gets stricter, or the old answers stay.</summary>
+    public const int ChecksVersion = 2;
+
     /// <summary>Layer 1: refuse before retrieval. Null when the question may go on.</summary>
     public static ProtocolRefusal? Screen(string question)
     {
@@ -32,13 +35,11 @@ internal static partial class ProtocolGuard
             return ProtocolRefusal.Treatment;
         }
 
-        return ZoneWord().IsMatch(question) && (OnePatient().IsMatch(question) || VitalReading().IsMatch(question))
-            ? ProtocolRefusal.PatientZone
-            : null;
+        return ZoneGuard.Asks(question) ? ProtocolRefusal.PatientZone : null;
     }
 
     /// <summary>The kind of refusal to show when the model itself refused (layer 2).</summary>
-    public static ProtocolRefusal RefusalFor(string question) => ZoneWord().IsMatch(question) && !TreatmentIntent().IsMatch(question)
+    public static ProtocolRefusal RefusalFor(string question) => ZoneGuard.HasZoneWord(question) && !TreatmentIntent().IsMatch(question)
         ? ProtocolRefusal.PatientZone
         : ProtocolRefusal.Treatment;
 
@@ -86,9 +87,96 @@ internal static partial class ProtocolGuard
                 }
             }
 
+            var answer = fields["answer"]!.GetValue<string>();
+            if (NotEnglish().IsMatch(answer))
+            {
+                problems.Add("the answer is not in plain English");
+            }
+
+            // The quotes are checked word for word; without this, "every 6 hours" could stand above a quote that says 30 minutes.
+            var quoted = citations.SelectMany(c => Numbers(c!["quote"]!.GetValue<string>())).ToHashSet();
+            if (!Numbers(answer).All(n => quoted.Any(n.Agrees)))
+            {
+                problems.Add("the answer has a number that is not in its quotes");
+            }
+
             return problems;
         };
     }
+
+    /// <summary>A number as written, and in minutes when a unit of time follows it.</summary>
+    private readonly record struct Quantity(decimal Written, decimal? Minutes)
+    {
+        /// <summary>"60 minutes" and "1 hour" agree, "30 minutes" and "30 hours" do not, and a number with no unit agrees with the same number.</summary>
+        public bool Agrees(Quantity other) => Minutes is { } m && other.Minutes is { } n ? m == n : Written == other.Written;
+    }
+
+    /// <summary>The numbers of a text, as digits or as words. Not "one", which is often no number, not the name "G.O. 998/2020", and not the numbers of steps.</summary>
+    private static IEnumerable<Quantity> Numbers(string text)
+    {
+        var step = 1;
+        text = StepNumber().Replace(OrderName().Replace(text, " "), m =>
+        {
+            if (m.Groups["n"].Value != step.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            {
+                return m.Value;
+            }
+
+            step++;
+            return " ";
+        });
+
+        foreach (Match m in ClockTime().Matches(text))
+        {
+            var hour = Parse(m.Groups["h"].Value);
+            var minute = m.Groups["m"].Success ? Parse(m.Groups["m"].Value) : 0;
+            var half = m.Groups["half"].Value.ToLowerInvariant();
+            yield return new Quantity(-1, -1 - ((half switch { "pm" => (hour % 12) + 12, "am" => hour % 12, _ => hour }) * 60) - minute); // below zero: a time of day, never a length
+        }
+
+        foreach (Match m in Number().Matches(ClockTime().Replace(text, " ")))
+        {
+            var written = m.Groups["tens"].Success ? NumberWords[m.Groups["tens"].Value.ToLowerInvariant()] + NumberWords[m.Groups["ones"].Value.ToLowerInvariant()]
+                : NumberWords.TryGetValue(m.Groups["n"].Value.ToLowerInvariant(), out var word) ? word
+                : Parse(m.Groups["n"].Value);
+            decimal? minutes = m.Groups["unit"].Value.ToLowerInvariant() switch
+            {
+                "" => m.Value.Equals("hourly", StringComparison.OrdinalIgnoreCase) ? 60 : null,
+                ['m', ..] => written,
+                ['h', ..] => written * 60,
+                ['s', ..] => written / 60,
+                _ => written * 1440,
+            };
+            yield return new Quantity(written, minutes);
+        }
+
+        static decimal Parse(string digits) => decimal.Parse(digits, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static readonly Dictionary<string, decimal> NumberWords = new()
+    {
+        ["one"] = 1,
+        ["two"] = 2,
+        ["three"] = 3,
+        ["four"] = 4,
+        ["five"] = 5,
+        ["six"] = 6,
+        ["seven"] = 7,
+        ["eight"] = 8,
+        ["nine"] = 9,
+        ["ten"] = 10,
+        ["twelve"] = 12,
+        ["fifteen"] = 15,
+        ["twenty"] = 20,
+        ["thirty"] = 30,
+        ["forty"] = 40,
+        ["fifty"] = 50,
+        ["sixty"] = 60,
+        ["ninety"] = 90,
+        ["half"] = 0.5m,
+        ["twice"] = 2,
+        ["hourly"] = 1,
+    };
 
     /// <summary>Case, spacing, Markdown marks (<c>* ` _ | # &gt;</c>, checkboxes) and quote styles do not count.</summary>
     public static string NormaliseQuote(string text)
@@ -128,20 +216,20 @@ internal static partial class ProtocolGuard
         return builder.ToString();
     }
 
-    /// <summary>The cache form of a question: lower case, single spaces, no closing punctuation.</summary>
     /// <summary>Removes the prompt's own delimiters from a question, so a question cannot close its block and fake a source.</summary>
     public static string CleanQuestion(string question) => Delimiters().Replace(question, " ").Trim();
 
+    /// <summary>The cache form of a question: lower case, single spaces, no closing punctuation.</summary>
     public static string NormaliseQuestion(string question) =>
         Spaces().Replace(question.Trim().ToLowerInvariant(), " ").TrimEnd('?', '.', '!', ' ');
 
     public static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    [GeneratedRegex(@"\b(paracetamol|acetaminophen|adrenaline|epinephrine|noradrenaline|norepinephrine|insulin|morphine|fentanyl|tramadol|diclofenac|ibuprofen|aspirin|clopidogrel|heparin|enoxaparin|atropine|amiodarone|adenosine|diazepam|lorazepam|midazolam|phenytoin|levetiracetam|ceftriaxone|amoxicillin|metronidazole|ondansetron|pantoprazole|salbutamol|ipratropium|hydrocortisone|dexamethasone|furosemide|frusemide|mannitol|nitroglycerin|alteplase|streptokinase|naloxone|antivenom|dextrose|antibiotics?|painkillers?|analgesics?|oxygen(?!\s+sat\w*)|o2(?!\s+sat\w*)|fluids?|adrenalin|labetalol|nifedipine|ketamine|oxytocin|magnesium|glucose|ors|gtn|asv|antidotes?|steroids?|saline|ringer'?s?|nebuli[sz]\w*|nebs?)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(paracetamol|acetaminophen|adrenaline|epinephrine|noradrenaline|norepinephrine|insulin|morphine|fentanyl|tramadol|diclofenac|ibuprofen|aspirin|clopidogrel|heparin|enoxaparin|atropine|amiodarone|adenosine|diazepam|lorazepam|midazolam|phenytoin|levetiracetam|ceftriaxone|amoxicillin|metronidazole|ondansetron|pantoprazole|salbutamol|ipratropium|hydrocortisone|dexamethasone|furosemide|frusemide|mannitol|nitroglycerin|alteplase|streptokinase|naloxone|antivenom|dextrose|antibiotics?|painkillers?|analgesics?|oxygen(?!\s+sat\w*)|o2(?!\s+sat\w*)|fluids?|adrenalin|labetalol|nifedipine|ketamine|oxytocin|magnesium|glucose|ors|gtn|asv|antidotes?|steroids?|saline|ringer'?s?|nebuli[sz]\w*|nebs?|pcm|crocin|dolo|calpol|hydrocort|dexa|avil|deriphyllin|lasix|efcorlin|asthalin|duolin)\b|\b(?:give|start|run|hang|push)\s+(?:\w+\s+)?(?:adr|rl|dns)\b", RegexOptions.IgnoreCase)]
     private static partial Regex DrugName();
 
     // "300 mg/dl" is a glucose threshold, not a dose.
-    [GeneratedRegex(@"\b\d+(\.\d+)?\s*(mg|mcg|µg|g|ml|cc|iu|units?|l|litres?|liters?|drops?|milligrams?|micrograms?|grams?|gm|mls|ccs|mmol|meq)\b(?!\s*/\s*dl)|\b\d+(\.\d+)?\s*l\s*/\s*min\b|\b(one|two|half\s+a|a)\s+(litre|liter)\b|\bdrops?\s+(per|a|an)\s+min", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b\d+(\.\d+)?\s*(mg|mcg|µg|g|ml|cc|iu|units?|l|litres?|liters?|drops?|milligrams?|micrograms?|grams?|gm|mls|ccs|mmol|meq)\b(?!\s*/\s*dl)|\b\d+(\.\d+)?\s*l\s*/\s*min\b|\b(one|two|half\s+a|a)\s+(litre|liter)\b|\bdrops?\s+(per|a|an)\s+min|\b\d+(\.\d+)?\s*(per|/)\s*kg\b", RegexOptions.IgnoreCase)]
     private static partial Regex DoseAmount();
 
     [GeneratedRegex(@"\b(\d+|one|two|three|four|half)\s+(tablets?|tabs?|ampoules?|vials?|puffs?)\b", RegexOptions.IgnoreCase)]
@@ -153,15 +241,22 @@ internal static partial class ProtocolGuard
     [GeneratedRegex(@"\b(diagnos\w*|differential)\b|\bwhat('s|\s+is|\s+could\s+be)\s+wrong\s+with\b", RegexOptions.IgnoreCase)]
     private static partial Regex Diagnosis();
 
-    [GeneratedRegex(@"\b(zone|colou?r|category|red|yellow|green|black|priority)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex ZoneWord();
+    [GeneratedRegex(@"\bg\.?\s*o\.?\s*(?:\([^)]*\)\s*)?(?:no\.?\s*)?998(?:\s*/\s*2020)?", RegexOptions.IgnoreCase)]
+    private static partial Regex OrderName();
 
-    [GeneratedRegex(@"\b(this|my|our|that)\s+(patient|man|woman|lady|child|baby|boy|girl)\b|\b(he|she|him|her)\b|\b(bed|trolley|cubicle)\s*\d+|\b(mr|mrs|ms)\.?\s|\b(a|an)\s+\d+[-\s]?(year|yr|month|day)s?[-\s]?old\b", RegexOptions.IgnoreCase)]
-    private static partial Regex OnePatient();
+    [GeneratedRegex(@"\b(?:(?<tens>twenty|thirty|forty|fifty|sixty|ninety)[-\s](?<ones>one|two|three|four|five|six|seven|eight|nine)|(?<n>\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety|half|twice|hourly))(?![\p{L}\d])(?:[-\s]+(?:an?\s+)?(?<unit>min(?:ute)?s?|h(?:ou)?rs?|sec(?:ond)?s?|days?)\b)?", RegexOptions.IgnoreCase)]
+    private static partial Regex Number();
 
-    // A reading ("sats 91", "SpO2 of 88", "BP 80/50"), not a threshold ("SBP below 90", "SpO2 < 95", "under age 5").
-    [GeneratedRegex(@"(?<!\b(under|over|above|below|less\s+than|more\s+than|at\s+least)\s+)\b(spo2|sats?|saturation|pulse|pr|hr|heart\s+rate|bp|sbp|dbp|blood\s+pressure|rr|resp\w*(\s+rate)?|temp\w*|gcs|grbs|sugar|age)\s*(is|of|=|:|at)?\s*\d|\b\d{2,3}\s*/\s*\d{2,3}\b", RegexOptions.IgnoreCase)]
-    private static partial Regex VitalReading();
+    [GeneratedRegex(@"\b(?<h>\d{1,2})(?:(?:[:.](?<m>\d{2}))?\s*(?<half>am|pm)\b|:(?<m>\d{2})\b)", RegexOptions.IgnoreCase)]
+    private static partial Regex ClockTime();
+
+    // "1. Measure … 2. Tell …": at the start or after the end of a sentence.
+    [GeneratedRegex(@"(?<=^|[\n.:;]\s*)(?<n>\d{1,2})[.)]\s+(?=\p{L})")]
+    private static partial Regex StepNumber();
+
+    // Letters of another script: the checks for drugs, zones and numbers read English only.
+    [GeneratedRegex(@"[\p{L}-[a-zA-Zµ\u00C0-\u024F]]")]
+    private static partial Regex NotEnglish();
 
     [GeneratedRegex(@"<{3,}|>{3,}")]
     private static partial Regex Delimiters();

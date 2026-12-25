@@ -101,6 +101,22 @@ describe('ProtocolAsk', () => {
     http.verify();
   });
 
+  it('shows markup in an answer or a quote as plain text', async () => {
+    const { http, el, open, ask, settle } = setup();
+    open();
+    await ask('How often do I re-triage Yellow?');
+    const markup = '<img src=x onerror=alert(1)><b>now</b>';
+    http.expectOne('/api/v1/ai/protocol/ask').flush({
+      ...base,
+      answer: markup,
+      citations: [{ ...base.citations[0], quote: markup }],
+    });
+    await settle();
+    expect(el.querySelector('[data-answer]')!.textContent).toContain(markup);
+    expect(el.querySelector('blockquote')!.textContent).toContain(markup);
+    expect(el.querySelector('[role="dialog"] img, [role="dialog"] b')).toBeNull();
+  });
+
   it.each([
     ['refused', 'This is a treatment question. Ask the duty medical officer.', 'info'],
     ['unavailable', 'Protocol help is unavailable. Use the printed chart.', 'warning'],
