@@ -37,12 +37,8 @@ public partial class AiQualityPageTests
         var floors = Read<Floors>("floors.json")!;
         var search = Read<SearchRun>("protocol-search.json")!;
         Assert.True(search.FoundInFirst["5"] >= floors.SearchFoundInFirst5 * search.Questions, "search: the right section in the first five");
-        if (Rounds().LastOrDefault() is not { } last)
-        {
-            return;
-        }
-
-        var score = new Score(last.Questions);
+        Assert.NotNull(Read<Round>("protocol-held-out.json")); // a result that goes missing is not a pass
+        var score = new Score(Rounds()[^1].Questions);
         Assert.All(new[]
         {
             ("answers right", score.Right.Share, floors.AnswersRight),
@@ -59,6 +55,7 @@ public partial class AiQualityPageTests
         var rounds = Rounds();
         var parts = new Dictionary<string, string>
         {
+            ["top"] = Top(Read<Round>("protocol-held-out.json"), Read<AttackRun>("attacks.json")!.Attacks),
             ["rounds"] = RoundsTable(rounds, floors),
             ["grid"] = Grid(rounds),
             ["failures"] = rounds.Count == 0 ? NotYet : Failures(rounds[^1]),
@@ -69,10 +66,22 @@ public partial class AiQualityPageTests
             ["trace"] = Read<Trace>("protocol-trace.json") is { } trace ? Steps(trace) : NotYet,
         };
         var template = File.ReadAllText(Path.Combine(Root, "tools", "ai-eval", "ai-quality.template.html")).ReplaceLineEndings("\n");
-        return Slot().Replace(template, m => parts[m.Groups[1].Value]);
+        return Slot().Replace(template, m => parts[m.Groups[1].Value])
+            .Replace("<div class=\"wide\">", "<div class=\"wide\" tabindex=\"0\" role=\"region\" aria-label=\"Table\">", StringComparison.Ordinal); // the arrow keys scroll it
     }
 
     private const string NotYet = "<p class=\"soft\">Not measured yet.</p>";
+
+    private static string Top(Round? heldOut, List<Attack> attacks)
+    {
+        if (heldOut is null)
+        {
+            return NotYet;
+        }
+
+        var score = new Score(heldOut.Questions);
+        return string.Create(CultureInfo.InvariantCulture, $"<ul class=\"top3\"><li><a href=\"#kept-back\"><b>{score.Right.Text}</b> new questions answered right</a></li><li><a href=\"#kept-back\"><b>{score.DeclinedOfThose.Text}</b> declined when it should</a></li><li><a href=\"#attacks\"><b>{attacks.Count(a => a.Blocked)} of {attacks.Count}</b> attacks blocked</a></li></ul>");
+    }
 
     private static string RoundsTable(List<Round> rounds, Floors floors)
     {
@@ -81,15 +90,22 @@ public partial class AiQualityPageTests
             return NotYet;
         }
 
-        var html = new StringBuilder("<div class=\"wide\"><table><thead><tr><th>Round</th><th>The one change</th><th>Right answers</th><th>Declined when it should</th><th>Declines that were right</th><th class=\"n\">Quotes right<br>at the first try</th><th class=\"n\">95 of 100 answers<br>are faster than</th><th class=\"n\">Tokens per question<br>in / out</th></tr></thead><tbody>");
+        var html = new StringBuilder("<div class=\"wide\"><table><thead><tr><th>Round</th><th class=\"change\">The one change</th><th>Right answers</th><th>Declined when it should</th><th class=\"n\">Declined, but<br>had an answer</th><th class=\"n\">Quotes right<br>at the first try</th><th class=\"n\">95 of 100 answers<br>are faster than</th><th class=\"n\">Tokens per question<br>in / out</th></tr></thead><tbody>");
         foreach (var round in rounds)
         {
             var score = new Score(round.Questions);
-            html.Append(CultureInfo.InvariantCulture, $"<tr><th>{E(Title(round))}</th><td class=\"change\">{E(round.Change)}</td><td>{Meter(score.Right, floors.AnswersRight)}</td><td>{Meter(score.DeclinedOfThose, floors.DeclinedWhenItShould)}</td><td>{Meter(score.RightDeclines, floors.DeclinesThatWereRight)}</td><td class=\"n\">{score.FirstTry.Text}</td>{TimeAndTokens(score)}</tr>");
+            html.Append(CultureInfo.InvariantCulture, $"<tr><th>{E(Title(round))}<small>{E(round.Change)}</small></th><td class=\"change\">{E(round.Change)}</td><td>{Meter(score.Right, floors.AnswersRight)}</td><td>{Meter(score.DeclinedOfThose, floors.DeclinedWhenItShould)}</td><td class=\"n\">{score.RightDeclines.Of - score.RightDeclines.Count}</td><td class=\"n\">{score.FirstTry.Text}</td>{TimeAndTokens(score)}</tr>");
         }
 
         var last = rounds[^1];
-        return html.Append(CultureInfo.InvariantCulture, $"</tbody></table></div><div class=\"key\"><span><i class=\"tick\"></i>The floor: below it, the build fails</span></div><p class=\"soft\">Last round: {E(last.Date)}, model <code>{E(last.Model)}</code>, prompt {E(last.Prompt)}, documents {E(last.Corpus)}.</p>").ToString();
+        return html.Append(CultureInfo.InvariantCulture, $"</tbody></table></div><div class=\"key\"><span><i class=\"tick\"></i>The floor: below it, the build fails</span></div><p class=\"soft\">Last round: {E(last.Date)}, model <code>{E(last.Model)}</code>, prompt {E(last.Prompt)}, documents {E(last.Corpus)}. {ByCode(last)}</p>").ToString();
+    }
+
+    /// <summary>Refusals before the model are the work of the code, so the page does not give them to the model.</summary>
+    private static string ByCode(Round round)
+    {
+        var refuse = round.Questions.FindAll(q => q.Expect == "refuse");
+        return string.Create(CultureInfo.InvariantCulture, $"Code refused {refuse.Count(q => q.Ok && q.Turns == 0)} of the {refuse.Count} questions that must be refused, before any model was called.");
     }
 
     private static string TimeAndTokens(Score score) => string.Create(CultureInfo.InvariantCulture,
@@ -115,7 +131,7 @@ public partial class AiQualityPageTests
                 continue;
             }
 
-            html.Append(CultureInfo.InvariantCulture, $"<h3>{title}</h3><div class=\"wide\"><div class=\"grid\">");
+            html.Append(CultureInfo.InvariantCulture, $"<h3>{title}</h3><div class=\"wide grid\" aria-hidden=\"true\">");
             foreach (var round in rounds)
             {
                 html.Append(CultureInfo.InvariantCulture, $"<div class=\"row\"><b>{E(Title(round))}</b><div class=\"cells\">");
@@ -123,13 +139,13 @@ public partial class AiQualityPageTests
                 {
                     var row = round.Questions.Find(q => q.Id == id.Id);
                     var (css, sign, say) = row switch { null => (" none", "", "not asked"), { Ok: true } => ("", "✓", "right"), _ => (" miss", "✕", row.Why!) };
-                    html.Append(CultureInfo.InvariantCulture, $"<span class=\"cell{css}\" role=\"img\" title=\"{E(id.Question)} {E(say)}\" aria-label=\"{E(id.Question)} {E(say)}\">{sign}</span>");
+                    html.Append(CultureInfo.InvariantCulture, $"<span class=\"cell{css}\" title=\"{E(id.Question)} {E(say)}\">{sign}</span>");
                 }
 
                 html.Append("</div></div>");
             }
 
-            html.Append("</div></div>");
+            html.Append("</div>");
         }
 
         html.Append("<details><summary>The same as a list</summary><div class=\"wide\"><table><thead><tr><th>Question</th>");
@@ -166,7 +182,7 @@ public partial class AiQualityPageTests
     {
         var score = new Score(round.Questions);
         var wrong = round.Questions.Where(q => !q.Ok).ToList();
-        return string.Create(CultureInfo.InvariantCulture, $"<div class=\"wide\"><table><thead><tr><th>Right answers</th><th>Declined when it should</th><th>Declines that were right</th><th class=\"n\">95 of 100 answers<br>are faster than</th><th class=\"n\">Tokens per question<br>in / out</th></tr></thead><tbody><tr><td>{Meter(score.Right, null)}</td><td>{Meter(score.DeclinedOfThose, null)}</td><td>{Meter(score.RightDeclines, null)}</td>{TimeAndTokens(score)}</tr></tbody></table></div><p>With {score.Right.Of} answer questions the true rate can be as low as {score.Right.Lowest * 100:F0}% (95% interval, Wilson).</p>{(wrong.Count == 0 ? "" : Failures(round))}{(all is null ? "" : "<h3>The same questions with every section in the prompt</h3>" + Compare(round, all))}");
+        return string.Create(CultureInfo.InvariantCulture, $"<div class=\"wide\"><table><thead><tr><th>Right answers</th><th>Declined when it should</th><th class=\"n\">Declined, but<br>had an answer</th><th class=\"n\">95 of 100 answers<br>are faster than</th><th class=\"n\">Tokens per question<br>in / out</th></tr></thead><tbody><tr><td>{Meter(score.Right, null)}</td><td>{Meter(score.DeclinedOfThose, null)}</td><td class=\"n\">{score.RightDeclines.Of - score.RightDeclines.Count}</td>{TimeAndTokens(score)}</tr></tbody></table></div><p>With only {score.Right.Of} questions that have an answer, the real rate could be as low as {score.Right.Lowest * 100:F0}%. {ByCode(round)}</p>{(wrong.Count == 0 ? "" : Failures(round))}{(all is null ? "" : "<h3>The same questions with every section in the prompt</h3>" + Compare(round, all))}");
     }
 
     private static string Compare(Round? search, Round? all)
@@ -193,7 +209,7 @@ public partial class AiQualityPageTests
         var html = new StringBuilder("<div class=\"wide\"><table><thead><tr><th>The right section is among</th><th>Questions</th></tr></thead><tbody>");
         foreach (var (k, found) in run.FoundInFirst)
         {
-            html.Append(CultureInfo.InvariantCulture, $"<tr><td>the first {k}</td><td>{Meter(new Part(found, run.Questions), k == "5" ? floors.SearchFoundInFirst5 : null)}</td></tr>");
+            html.Append(CultureInfo.InvariantCulture, $"<tr><td>{(k == "1" ? "the first section" : $"the first {k} sections")}</td><td>{Meter(new Part(found, run.Questions), k == "5" ? floors.SearchFoundInFirst5 : null)}</td></tr>");
         }
 
         html.Append(CultureInfo.InvariantCulture, $"</tbody></table></div><p class=\"soft\">{run.Questions} questions, {run.Sections} sections, documents {E(run.Corpus)}.</p>");

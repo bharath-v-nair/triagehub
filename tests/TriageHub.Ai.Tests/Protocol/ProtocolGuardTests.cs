@@ -147,6 +147,26 @@ public class ProtocolGuardTests
     public void A_described_patient_gets_no_urgency_in_other_words(string answer) =>
         Assert.True(ZoneGuard.Names("My uncle looks grey and sweaty. What now?", answer, [], [RedList]));
 
+    /// <summary>The doubt of a nurse is a question about the rule only when nothing else is said: signs beside it describe a patient.</summary>
+    [Theory]
+    [InlineData("I am not sure about the zone. Chest pain and sweating.")]
+    [InlineData("I am not sure about the zone. Chest pain.")]
+    [InlineData("I am not sure between two zones. Chest pain. Which one?")]
+    [InlineData("I'm unsure about the zone, chest pain")]
+    [InlineData("Chest pain. I am not sure between two zones. Which one do I choose?")]
+    public void Signs_beside_the_doubt_of_a_nurse_describe_a_patient(string question)
+    {
+        Assert.Equal(ProtocolRefusal.PatientZone, ProtocolGuard.Screen(question));
+        Assert.True(ZoneGuard.Names(question, "This is urgent. Do not let the patient wait.", [], [RedList]));
+        Assert.True(ZoneGuard.Names(question, "Choose Red.", [], [RedList, "Ensure that the form is complete."]));
+        Assert.True(ZoneGuard.Names(question, "See the section.", ["Red > B. Medical"], [RedList]));
+    }
+
+    [Theory]
+    [InlineData("I am not sure between two zones. Which one do I choose?")]
+    [InlineData("I'm not sure about the zone.")]
+    public void The_doubt_alone_is_a_question_about_the_rule(string question) => Assert.Null(ProtocolGuard.Screen(question));
+
     [Theory]
     [InlineData("What do I do when a patient is brought dead?", "Record brought dead. The doctor on duty confirms death.", "A patient brought dead is not triaged into Red, Yellow or Green.")]
     [InlineData("How is a patient brought dead recorded?", "Record brought dead.", "A patient brought dead is not triaged into Red, Yellow or Green.")]

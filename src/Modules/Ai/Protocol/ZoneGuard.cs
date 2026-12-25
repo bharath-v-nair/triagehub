@@ -69,7 +69,7 @@ internal static partial class ZoneGuard
 
     private const string Person = "(?:uncle|aunt|aunty|father|mother|dad|mom|mum|son|daughter|brother|sister|husband|wife|grand\\w+|friend|neighbou?r|man|woman|lady|gentleman|guy|boy|girl|kid|baby|infant|newborn)";
 
-    [GeneratedRegex(@"\b(zone|colou?r|category|red|yellow|green|black|priority)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(zones?|colou?rs?|category|categories|red|yellow|green|black|priority)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ZoneWord();
 
     [GeneratedRegex(@"\bhow\s+(urgent|serious|soon)\b|\bis\s+(it|this|that)\s+(urgent|serious)\b|\bcan\s+(he|she|they|it)\s+wait\b", RegexOptions.IgnoreCase)]
@@ -103,8 +103,8 @@ internal static partial class ZoneGuard
     [GeneratedRegex(@"^\W*(?:(?:please|pls|and|so|ok|hi|hello)\W+)*(?:what(?!\s+(?:now|next)\b)|when|where|who|whose|whom|which|why|how|can|could|may|must|should|shall|do|does|did|is|are|was|were|will|would|has|have|if|in|on|at|for|after|before|during|under|explain|list|show|tell)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Asking();
 
-    // The nurse speaks of their own doubt, so nobody is described yet. Signs after it are still checked against the text.
-    [GeneratedRegex(@"^\W*i\s*(?:'m|\s+am)\s+(?:not\s+sure|unsure|in\s+doubt)\s+(?:between|about|of)\s+(?:the\s+)?(?:two\s+)?zones?\b", RegexOptions.IgnoreCase)]
+    // The nurse speaks of their own doubt and of nothing else. Any other word can be a sign, so then a patient is described.
+    [GeneratedRegex(@"^\W*i\s*(?:'m|\s+am)\s+(?:not\s+sure|unsure|in\s+doubt)\s+(?:between|about|of)\s+(?:the\s+)?(?:two\s+)?zones?\W*(?:which\s+(?:one|zone)\s+(?:do|should)\s+i\s+(?:choose|pick|use)\W*)?$", RegexOptions.IgnoreCase)]
     private static partial Regex NurseUnsure();
 
     [GeneratedRegex(@"^\W*(?:how|who|when|where|why|what|which)\b", RegexOptions.IgnoreCase)]

@@ -109,8 +109,7 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
     {
         Assert.SkipWhen(Environment.GetEnvironmentVariable(CommandVariable) is not null, "recording run");
         var folder = Repository.Path("docs", "evals", "results");
-        string[] files = [.. LastRound() is { } last ? [last] : Array.Empty<string>(), .. Directory.EnumerateFiles(folder, "protocol-held-out.json")];
-        Assert.SkipWhen(files.Length == 0, "no round yet");
+        string[] files = [LastRound()!, Path.Combine(folder, "protocol-held-out.json")];
         await using var api = env.Create(new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["Ai:FeaturesOnByDefault"] = "true" });
         var different = new List<string>();
         foreach (var file in files)

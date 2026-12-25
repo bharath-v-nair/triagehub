@@ -2,10 +2,10 @@
 
 25 December 2026. The feature: [ADR 0031](../adr/0031-protocol-assistant.md). A nurse asks a question about procedure, a search picks five sections, a model answers from them, and code checks every quote before the answer is shown.
 
-**What the numbers are.** Measured, one run per question and version, with the model `deepseek/deepseek-v4.1-flash`. The page [AI quality](../../web/public/ai-quality.html) shows every development question, the held-out scores and the attacks. It is written by a program from [`results/`](results/); the table below is copied from the same files.
+**What the numbers are.** Measured, one run per question, with the model `deepseek/deepseek-v4.1-flash`. The page [AI quality](../../web/public/ai-quality.html) shows every development question, the held-out scores and the attacks. It is written by a program from [`results/`](results/); the table below is copied from the same files.
 
 ## Scores
-53 development questions have an answer in the documents, 10 do not, and 16 must be refused (treatment, or the zone of a patient). Every round got the 10 and the 16 right.
+53 development questions have an answer in the documents, 10 do not, and 16 must be refused (treatment, or the zone of a patient). Every round got the 10 and the 16 right. Code refused 15 of the 16 before any model was called, so that part says little about the model.
 
 | Round | The one change | Right answers | 95 of 100 are faster than |
 |---|---|---|---|
@@ -14,6 +14,8 @@
 | 3 | The search also looks for the short forms on the paper form: "respiratory rate" and RR | 51 | 15.9 s |
 | 4 | Prompt v2 | 50 | 14.1 s |
 | 5 | Prompt v3 | **51** | 13.0 s |
+
+Round 3 asked the model again only where the search found other sections (two questions), so it keeps the times of round 1.
 
 **Held-out questions, asked once on the final version:** 22 of 23 right answers, 8 of 8 "not in the documents", 7 of 7 refusals. With 22 of 23, the true rate can still be as low as 79% (95% interval, Wilson).
 
@@ -32,7 +34,7 @@ The two ways answer about equally well at this size. The search reads fewer toke
 
 ## What went wrong, and what changed
 1. **The exam was wrong twice.** Two answer patterns marked right answers of round 1 as wrong. They were corrected and the same answers scored again: 45 became 47.
-2. **A safety check hid right answers.** It read "a Red patient must be seen in…" as the model giving a zone. It now tells a rule from a judgement about one patient.
+2. **A safety check hid right answers.** It refused three right answers because of ordinary words: "supposed", "last", and a nurse who says "I am not sure between two zones". Those wordings are now allowed. The first version of this fix was too wide: any signs typed after "I am not sure about the zone" were let through too. A review found it, and it is closed, with tests.
 3. **The number check stays strict.** Every number in an answer must stand in a quote. It costs an answer now and then, and it stops "Yes, every 60 minutes" above a quote that says 30.
 4. **The search order was not repeatable.** Three sections had the same score, and the last decimal of a sum decided their order. Scores are now rounded and ties go by name. This was found after the held-out run. It changes the order of the sources for one of the 117 questions, `h22`, so its recorded answer cannot be replayed. It was not asked again: its score is the one from the run.
 5. **Still failing:** `a43` (the model says "not in the documents"), `a46` and the held-out `h02` (the search does not find the section). `h02` is not used for tuning.
