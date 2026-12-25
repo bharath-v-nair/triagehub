@@ -58,7 +58,7 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
         var rows = new List<Found>();
         foreach (var question in Set.Questions.Where(q => q is { Set: "dev", Expect: "answer" }))
         {
-            var sections = await SearchAsync(api, caller, question.Q);
+            var sections = (await SearchAsync(api, caller, question.Q, 10)).ConvertAll(c => c.ChunkId);
             var at = sections.FindIndex(question.Gold!.Contains);
             rows.Add(new Found(question.Id, question.Q, at < 0 ? null : at + 1, at == 0 ? null : sections[..(at < 0 ? 5 : at)]));
         }
@@ -82,7 +82,7 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
         Assert.True(rows.Count(r => r.Rank <= 5) >= 0.95 * rows.Count, "The right section must be among the five that the model gets, for 95 of 100 questions.");
     }
 
-    private static async Task<List<string>> SearchAsync(ApiFactory api, AiCaller caller, string question)
+    private static async Task<List<RetrievedChunk>> SearchAsync(ApiFactory api, AiCaller caller, string question, int top)
     {
         await using var scope = api.Services.CreateAsyncScope();
         var transaction = scope.ServiceProvider.GetRequiredService<RequestTransaction>();
@@ -91,7 +91,90 @@ public sealed class ProtocolQualityTests(SessionEnvironment env, ITestOutputHelp
         var search = scope.ServiceProvider.GetRequiredService<ProtocolSearch>();
         var embedder = await search.EnsureIndexedAsync(caller, HashingEmbeddingGenerator.ModelId, Cancel);
         var embedded = await scope.ServiceProvider.GetRequiredService<IAiGateway>().EmbedAsync(new AiEmbeddingRequest(AiFeatures.ProtocolAssistant, [question], caller), Cancel);
-        return [.. (await search.SearchAsync(caller, embedder, question, embedded.Vectors![0], 10, Cancel)).Select(c => c.ChunkId)];
+        return await search.SearchAsync(caller, embedder, question, embedded.Vectors![0], top, Cancel);
+    }
+
+    /// <summary>
+    /// The recorded answers of the last round and of the held-out questions go through today's code again: search, quote check,
+    /// checks for drugs and zones. Each must end as its result file says, so a change in the code that costs an answer fails here.
+    /// </summary>
+    [Fact]
+    public async Task The_recorded_answers_end_as_the_result_files_say()
+    {
+        Assert.SkipWhen(Environment.GetEnvironmentVariable(CommandVariable) is not null, "recording run");
+        var folder = Repository.Path("docs", "evals", "results");
+        string[] files = [.. Directory.EnumerateFiles(folder, "protocol-round-*.json").Order(StringComparer.Ordinal).TakeLast(1), .. Directory.EnumerateFiles(folder, "protocol-held-out.json")];
+        Assert.NotEmpty(files);
+        await using var api = env.Create(new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["Ai:FeaturesOnByDefault"] = "true" });
+        var different = new List<string>();
+        foreach (var file in files)
+        {
+            var caller = new AiCaller(Guid.CreateVersion7(), Guid.CreateVersion7());
+            var round = JsonSerializer.Deserialize<Round>(await File.ReadAllTextAsync(file, Cancel), Json)!;
+            Assert.Equal(Set.CorpusVersion, round.Corpus);
+            foreach (var row in round.Questions)
+            {
+                var reply = await AskAsync(api, caller, row.Question);
+                if ((reply.Outcome, reply.Refusal, reply.Answer) != (row.Outcome, row.Refusal, row.Answer))
+                {
+                    different.Add($"{row.Id}: {row.Outcome} is now {reply.Outcome} {reply.Refusal}");
+                }
+            }
+        }
+
+        Assert.True(different.Count == 0, string.Join("; ", different));
+    }
+
+    /// <summary>One recorded question, step by step, for the page "AI quality": what the search found, what the model said, what was checked.</summary>
+    [Fact]
+    public async Task One_question_step_by_step_equals_its_file()
+    {
+        const string Id = "a01";
+        var question = Set.Questions.Single(q => q.Id == Id).Q;
+        var last = Directory.EnumerateFiles(Repository.Path("docs", "evals", "results"), "protocol-round-*.json").Order(StringComparer.Ordinal).LastOrDefault();
+        Assert.SkipWhen(last is null, "no round yet");
+        var row = JsonSerializer.Deserialize<Round>(await File.ReadAllTextAsync(last, Cancel), Json)!.Questions.Single(r => r.Id == Id);
+        await using var api = env.Create(new Dictionary<string, string> { ["Ai:Mode"] = "Replay", ["Ai:FeaturesOnByDefault"] = "true" });
+        var caller = new AiCaller(Guid.CreateVersion7(), Guid.CreateVersion7());
+        var found = await SearchAsync(api, caller, question, ProtocolAssistant.TopChunks);
+        var reply = await AskAsync(api, caller, question);
+        Assert.Equal(ProtocolOutcomes.Answered, reply.Outcome);
+        Assert.Null(ProtocolGuard.Screen(question));
+        Assert.Equal(question, PiiMasker.Mask(question, KnownIdentifiers.None).Text);
+        var again = await AskAsync(api, caller, question);
+        Assert.True(again.CacheHit);
+
+        var run = JsonSerializer.Serialize(new
+        {
+            about = "Written by ProtocolQualityTests; never edited by hand. The answer is the recorded one of the last round.",
+            question,
+            steps = new object[]
+            {
+                new { title = "The question is screened, before any model", text = "It asks for no treatment and describes no patient, so it goes on. Otherwise the app refuses here, and no model is called." },
+                new { title = "Names and numbers of patients are masked", text = "This question holds none, so nothing changed. Only such a question may be kept for the next person who asks the same." },
+                new
+                {
+                    title = $"The search picks {found.Count} of {ProtocolCorpus.Embedded.Chunks.Count} sections",
+                    text = "It ranks all sections twice, by the words of the question and by similar text, and merges the two lists. A section that is high in both comes first.",
+                    found = found.Select(c => new { document = c.DocTitle, heading = c.Heading, byWords = c.TextRank, bySimilarity = c.VectorRank }),
+                },
+                new
+                {
+                    title = "The model answers from those sections alone",
+                    text = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"“{reply.Answer}” It must add the exact words that it used. This took {row.ModelMs / 1000.0:F1} seconds, {row.InputTokens:N0} tokens in and {row.OutputTokens:N0} out."),
+                    quotes = reply.Citations.Select(c => c.Quote),
+                },
+                new { title = "Code checks the answer", text = $"Every quote stands word for word in its section. Every number of the answer stands in a quote. No drug or dose is named. A triage colour is named only because the question named it. {(row.Turns > 1 ? "The first answer failed a check, so the model was asked once more." : "The first answer passed.")}" },
+                new { title = "The nurse sees the answer with its quotes", text = $"The source is shown too: {string.Join("; ", reply.Citations.Select(c => $"{c.Document}, {c.Section}").Distinct())}. The app logs the sections and the result, never the question. The same question gets this answer again without a model." },
+            },
+        }, Json) + "\n";
+        var path = Repository.Path("docs", "evals", "results", "protocol-trace.json");
+        if (Environment.GetEnvironmentVariable("EVAL_RESULTS_WRITE") is not null)
+        {
+            await File.WriteAllTextAsync(path, run, Cancel);
+        }
+
+        Assert.Equal(await File.ReadAllTextAsync(path, Cancel), run);
     }
 
     /// <summary>Asks the real model and writes the round. It costs calls on the plan behind the command, so it runs only by hand.</summary>
