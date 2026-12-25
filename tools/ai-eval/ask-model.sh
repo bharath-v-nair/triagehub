@@ -39,4 +39,6 @@ if [[ ! -s "$answer" ]]; then
     exit 75
   fi
 fi
+# Time and tokens of the call, also when the answer comes from the cache. The tokens hold the CLI's own system text.
+jq -c '{durationMs, inputTokens: .usage.inputTokens, outputTokens: .usage.outputTokens}' "$answer" >&2
 jq -r .finalText "$answer"

@@ -27,6 +27,10 @@ internal sealed class ProtocolSearch(AiStore store, IAiGateway gateway, Protocol
     public const int Candidates = 20;
     public const int RrfK = 60;
 
+    // Of a word in: the body, (not used), the title, the heading. Postgres counts a body word a tenth of a heading word, which let a
+    // section with one word in its heading beat the section that holds the answer (measured on the development questions).
+    private static readonly float[] WordWeights = [0.5f, 0.2f, 0.4f, 1f];
+
     public ProtocolCorpus Corpus => corpus;
 
     /// <summary>
@@ -131,7 +135,7 @@ internal sealed class ProtocolSearch(AiStore store, IAiGateway gateway, Protocol
             ),
             fts as (
               select chunk_id, row_number() over (order by score desc, chunk_id) as r
-                from (select c.chunk_id, sum(i.weight * ts_rank(c.search, i.term, 1)) as score
+                from (select c.chunk_id, sum(i.weight * ts_rank({WordWeights}::real[], c.search, i.term)) as score
                         from chunks c join idf i on c.search @@ i.term
                        group by c.chunk_id) as scored
                order by r limit {Candidates}
