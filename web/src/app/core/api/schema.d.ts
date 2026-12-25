@@ -3259,7 +3259,7 @@ export interface paths {
         };
         /**
          * Totals for the public page (ADR 0050); no sign-in, no input, cached for an hour
-         * @description The last 12 whole weeks (Monday to Sunday, IST) that ended at least 7 days ago. A hospital's week under 10 arrivals has no figure, and neither has a week without data; the others are rounded to 10, and every total is the sum of the figures shown. The waiting time is for all hospitals together. 404 unless the server publishes figures; 60 calls a minute per address.
+         * @description The last 12 whole weeks (Monday to Sunday, IST) that ended at least 7 days ago. A hospital's week under 10 arrivals has no figure, and neither has a week without data; the others are rounded to 10, and every total is the sum of the figures shown. No waiting time: it would show the study's result early. 404 unless the server publishes figures; 60 calls a minute per address.
          */
         get: {
             parameters: {
@@ -3281,6 +3281,7 @@ export interface paths {
                 };
                 404: components["responses"]["Problem"];
                 429: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
             };
         };
         put?: never;
@@ -6693,8 +6694,6 @@ export interface components {
             hiddenBelow: number;
             roundedTo: number;
             arrivals: number | null;
-            /** @description Null under 100 triaged patients */
-            medianMinutesToTriage: number | null;
             weeks: {
                 /** Format: date */
                 startsOn: string;

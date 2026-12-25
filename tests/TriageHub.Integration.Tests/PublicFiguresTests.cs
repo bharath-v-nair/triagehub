@@ -31,10 +31,10 @@ public sealed class PublicFiguresTests(PostgresFixture postgres) : IAsyncLifetim
 
     private static HttpClient Anyone(ApiFactory api) => api.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
 
-    /// <summary>One day of one hospital; everyone waited the same number of minutes.</summary>
-    private Task DayAsync(string site, string day, int arrivals, int wait = 5, bool synthetic = true) => Sql.ExecuteAsync(_database.Superuser, $"""
+    /// <summary>One day of one hospital.</summary>
+    private Task DayAsync(string site, string day, int arrivals, bool synthetic = true) => Sql.ExecuteAsync(_database.Superuser, $"""
         insert into trial.site_day_summary (site_id, day, site_mode, arrivals, triaged, complete, retriage_due, retriage_on_time, door_to_triage_minutes, is_synthetic, is_counted, created_at)
-        select id, '{day}', 'control', {arrivals}, {arrivals}, 0, 0, 0, (select array_agg(case when g = {wait} then {arrivals} else 0 end order by g) from generate_series(0, 240) g), {synthetic}, false, now()
+        select id, '{day}', 'control', {arrivals}, {arrivals}, 0, 0, 0, (select array_agg(case when g = 5 then {arrivals} else 0 end order by g) from generate_series(0, 240) g), {synthetic}, false, now()
           from trial.site where code = '{site}'
         """);
 
@@ -99,25 +99,55 @@ public sealed class PublicFiguresTests(PostgresFixture postgres) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task The_waiting_time_is_for_all_hospitals_together_and_only_from_what_is_shown()
+    public async Task No_waiting_time_and_no_study_phase_is_in_the_answer()
     {
-        await DayAsync("S01", "2026-12-07", 99, wait: 7);
-        await DayAsync("S02", "2026-12-07", 9, wait: 200);
-        await using (var api = Api())
-        {
-            // 99 patients in the weeks shown are too few; the hidden nine do not fill them up.
-            Assert.Equal(JsonValueKind.Null, (await ReadAsync(Anyone(api))).GetProperty("medianMinutesToTriage").ValueKind);
-        }
-
-        await DayAsync("S03", "2026-12-07", 60, wait: 12);
-        await using var second = Api();
-        var body = await ReadAsync(Anyone(second));
-        Assert.Equal(7, body.GetProperty("medianMinutesToTriage").GetInt32());
-        // Nothing by hospital but the arrivals, nothing by study phase.
-        Assert.Equal(["arrivals", "code", "name", "weeks"], Site(body, "S01").EnumerateObject().Select(p => p.Name).Order());
-        Assert.DoesNotContain("control", body.GetRawText(), StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("mode", body.GetRawText(), StringComparison.OrdinalIgnoreCase);
+        // Even one waiting time for all hospitals, saved before and after the start dates, is the result of the trial.
+        await DayAsync("S01", "2026-12-07", 990);
+        await using var api = Api();
+        var body = await ReadAsync(Anyone(api));
+        Assert.Equal(["arrivals", "computedAt", "from", "hiddenBelow", "isDemo", "roundedTo", "sites", "to", "weeks"], body.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["arrivals", "hospitals", "startsOn"], body.GetProperty("weeks")[0].EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["arrivals", "code", "name", "weeks"], Site(body, "S01").EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
     }
+
+    [Fact]
+    public async Task It_takes_no_connection_from_the_pool_of_the_staff()
+    {
+        await DayAsync("S01", "2026-12-07", 50);
+        await using var api = new ApiFactory(ApiFactory.UnreachableDatabase, _database.System, _clock, new Dictionary<string, string> { ["PublicFigures:Enabled"] = "true" });
+        Assert.Equal(50, (await ReadAsync(Anyone(api))).GetProperty("arrivals").GetInt32());
+    }
+
+    [Fact]
+    public async Task When_it_fails_the_last_answer_stays_for_a_day_and_the_next_try_waits()
+    {
+        await DayAsync("S01", "2026-12-07", 50);
+        await using var api = Api();
+        var anyone = Anyone(api);
+        await ReadAsync(anyone);
+        await DayAsync("S02", "2026-12-07", 50);
+        await Sql.ExecuteAsync(_database.Superuser, "alter table trial.site_day_summary rename to away");
+        _clock.Now += TimeSpan.FromMinutes(61);
+        Assert.Equal(50, (await ReadAsync(anyone)).GetProperty("arrivals").GetInt32());
+
+        await Sql.ExecuteAsync(_database.Superuser, "alter table trial.away rename to site_day_summary");
+        Assert.Equal(50, (await ReadAsync(anyone)).GetProperty("arrivals").GetInt32());
+        _clock.Now += TimeSpan.FromSeconds(31);
+        Assert.Equal(100, (await ReadAsync(anyone)).GetProperty("arrivals").GetInt32());
+
+        await Sql.ExecuteAsync(_database.Superuser, "alter table trial.site_day_summary rename to away");
+        _clock.Now += TimeSpan.FromHours(25);
+        using var none = await anyone.GetAsync(Url, Cancel);
+        Assert.Equal((HttpStatusCode.ServiceUnavailable, "no-store"), (none.StatusCode, none.Headers.CacheControl?.ToString()));
+    }
+
+    [Theory]
+    [InlineData("2001:db8:1:2::1", "2001:db8:1:2:ffff::9", true)]
+    [InlineData("2001:db8:1:2::1", "2001:db8:1:3::1", false)]
+    [InlineData("203.0.113.7", "::ffff:203.0.113.7", true)]
+    [InlineData("203.0.113.7", "203.0.113.8", false)]
+    public void Addresses_of_one_customer_count_as_one(string one, string other, bool same) =>
+        Assert.Equal(same, TriageHub.BuildingBlocks.Platform.RateLimits.Network(IPAddress.Parse(one)) == TriageHub.BuildingBlocks.Platform.RateLimits.Network(IPAddress.Parse(other)));
 
     [Fact]
     public async Task Without_any_data_it_answers_with_empty_weeks()

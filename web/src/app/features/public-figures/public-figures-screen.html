@@ -36,26 +36,48 @@
   @if (state() === 'ok' && data(); as d) {
     <h1>{{ head() }}</h1>
     <p class="lead">
-      {{ range() }}, in the {{ d.sites.length }} hospitals of the study.
-      @if (d.medianMinutesToTriage !== null) {
-        Half of the patients who were triaged had waited no longer than
-        <b class="num">{{ d.medianMinutesToTriage }} min</b>.
+      {{ range() }}.
+      @if (coverage(); as c) {
+        @if (c.hospitals > 0) {
+          Figures from {{ c.hospitals }} of the study's {{ d.sites.length }} hospitals.
+        }
       }
     </p>
 
     <section aria-labelledby="weeks-title">
       <h2 id="weeks-title">Visits per week, all hospitals</h2>
-      <p class="readout" aria-live="polite">
-        @if (week(); as w) {
-          Week from {{ weekName(w.startsOn) }}:
-          @if (w.arrivals === null) {
-            <span>no figure</span>
-          } @else {
-            <b class="num">{{ count(w.arrivals) }}</b> visits, from {{ w.hospitals }} of
-            {{ d.sites.length }} hospitals
+      <p class="hint">Tap a week to see it for each hospital.</p>
+      <div class="pick">
+        <button
+          type="button"
+          class="btn btn-outline step"
+          aria-label="Previous week"
+          [disabled]="picked() === 0"
+          (click)="picked.set(picked() - 1)"
+        >
+          ‹
+        </button>
+        <p class="readout" aria-live="polite">
+          @if (week(); as w) {
+            {{ weekName(w.startsOn) }}:
+            @if (w.arrivals === null) {
+              <span>no figure</span>
+            } @else {
+              <b class="num">{{ count(w.arrivals) }}</b> visits, from {{ w.hospitals }} of
+              {{ d.sites.length }} hospitals
+            }
           }
-        }
-      </p>
+        </p>
+        <button
+          type="button"
+          class="btn btn-outline step"
+          aria-label="Next week"
+          [disabled]="picked() >= d.weeks.length - 1"
+          (click)="picked.set(picked() + 1)"
+        >
+          ›
+        </button>
+      </div>
       <div class="chart" role="group" aria-label="Pick a week">
         @for (c of columns(); track c.startsOn; let i = $index) {
           <button
@@ -63,8 +85,9 @@
             class="column"
             [attr.aria-pressed]="picked() === i"
             [attr.aria-label]="
-              'Week from ' +
-              c.name +
+              c.monday +
+              ' to ' +
+              c.sunday +
               ': ' +
               (c.arrivals === null ? 'no figure' : count(c.arrivals) + ' visits')
             "
@@ -75,10 +98,16 @@
                 <span class="bar" [style.height.%]="c.height"></span>
               }
             </span>
-            <span class="tick num">{{ c.name }}</span>
+            <span class="tick num">{{ c.monday }}</span>
           </button>
         }
       </div>
+      @if (coverage()?.varies) {
+        <p class="note">
+          Not every hospital has a figure in every week. A higher bar can mean more hospitals, not
+          more patients.
+        </p>
+      }
     </section>
 
     <section aria-labelledby="hospitals-title">
@@ -88,8 +117,8 @@
           <tr>
             <th scope="col">Hospital</th>
             <th scope="col" class="trend">Week by week</th>
-            <th scope="col" class="n">Week from {{ week() ? weekName(week()!.startsOn) : '' }}</th>
-            <th scope="col" class="n">{{ d.weeks.length }} weeks</th>
+            <th scope="col" class="n">{{ week() ? weekName(week()!.startsOn) : '' }}</th>
+            <th scope="col" class="n">All {{ d.weeks.length }} weeks</th>
           </tr>
         </thead>
         <tbody>
@@ -109,7 +138,9 @@
           }
         </tbody>
       </table>
-      <p class="note">– means fewer than {{ d.hiddenBelow }} visits that week, or no data.</p>
+      <p class="note">
+        – means fewer than {{ d.hiddenBelow }} visits, or no data. Such weeks are not in the totals.
+      </p>
     </section>
 
     <section class="how" aria-labelledby="how-title">
@@ -121,8 +152,7 @@
         </li>
         <li>A week appears seven days after it ends.</li>
         <li>
-          Waiting times are for all hospitals together. By hospital, they would show a result of the
-          study before it is finished.
+          Waiting times are not here: they would show a result of the study before it is finished.
         </li>
         <li>The page is made from daily counts. It never reads a patient's record.</li>
       </ul>

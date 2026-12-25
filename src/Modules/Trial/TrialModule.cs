@@ -29,13 +29,15 @@ public static class TrialModule
         return services;
     }
 
+    /// <param name="app">The application itself, not the <c>/api/v1</c> group.</param>
+    public static void MapPublicFigures(this IEndpointRouteBuilder app) => PublicFigures.Map(app);
+
     /// <param name="api">The <c>/api/v1</c> route group.</param>
     public static IEndpointRouteBuilder MapTrialModule(this IEndpointRouteBuilder api)
     {
         OverviewEndpoints.Map(api);
         ControlEndpoints.Map(api);
         SiteEndpoints.Map(api);
-        PublicFigures.Map(api);
         Internal.Practice.PracticeEndpoints.Map(api);
         Internal.Readiness.ReadinessEndpoints.Map(api);
         return api;

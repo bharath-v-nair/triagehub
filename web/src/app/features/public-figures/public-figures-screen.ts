@@ -7,9 +7,12 @@ import {
   type PublicFigures,
   bars,
   count,
+  coverage,
   headline,
   latestWithFigure,
+  monday,
   span,
+  sundayOf,
   weekName,
 } from './public-figures';
 
@@ -40,7 +43,12 @@ export class PublicFiguresScreen {
       weeks.map((w) => w.arrivals),
       Math.max(0, ...weeks.map((w) => w.arrivals ?? 0)),
     );
-    return weeks.map((w, i) => ({ ...w, name: weekName(w.startsOn), height: heights[i] }));
+    return weeks.map((w, i) => ({
+      ...w,
+      sunday: sundayOf(w.startsOn),
+      monday: monday(w.startsOn),
+      height: heights[i],
+    }));
   });
   /** One scale for all hospitals, so their bars can be compared. */
   protected readonly rows = computed(() => {
@@ -48,6 +56,7 @@ export class PublicFiguresScreen {
     const top = Math.max(0, ...sites.flatMap((s) => s.weeks.map((w) => w ?? 0)));
     return sites.map((s) => ({ ...s, heights: bars(s.weeks, top) }));
   });
+  protected readonly coverage = computed(() => (this.data() ? coverage(this.data()!) : null));
   protected readonly count = count;
   protected readonly weekName = weekName;
 

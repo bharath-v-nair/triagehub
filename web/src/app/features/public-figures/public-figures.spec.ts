@@ -2,9 +2,11 @@ import {
   type PublicFigures,
   bars,
   count,
+  coverage,
   headline,
   latestWithFigure,
   span,
+  weekName,
 } from './public-figures';
 
 const FIGURES: PublicFigures = {
@@ -15,7 +17,6 @@ const FIGURES: PublicFigures = {
   hiddenBelow: 10,
   roundedTo: 10,
   arrivals: 1240,
-  medianMinutesToTriage: 7,
   weeks: [
     { startsOn: '2026-11-30', arrivals: 300, hospitals: 6 },
     { startsOn: '2026-12-07', arrivals: null, hospitals: 0 },
@@ -35,6 +36,15 @@ describe('public figures', () => {
   it('writes the days it covers', () => {
     expect(span('2026-11-30', '2026-12-13')).toBe('30 Nov to 13 Dec 2026');
     expect(span('2026-12-07', '2027-01-03')).toBe('7 Dec 2026 to 3 Jan 2027');
+  });
+
+  it('names a week by its days', () => {
+    expect(weekName('2026-12-07')).toBe('7 to 13 Dec');
+    expect(weekName('2026-11-30')).toBe('30 Nov to 6 Dec');
+  });
+
+  it('says how many hospitals the figures come from, and that this changes', () => {
+    expect(coverage(FIGURES)).toEqual({ hospitals: 1, varies: true });
   });
 
   it('draws bars on one scale and nothing where there is no figure', () => {

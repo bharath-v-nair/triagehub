@@ -12,8 +12,27 @@ const day = (iso: string, year = false) =>
     })
     .replace('Sept', 'Sep');
 
-/** "7 Dec": the Monday that names a week. */
-export const weekName = (startsOn: string): string => day(startsOn);
+/** "7 Dec": the Monday under a bar. */
+export const monday = (startsOn: string): string => day(startsOn);
+
+const plus6 = (iso: string) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+
+export const sundayOf = (startsOn: string): string => day(plus6(startsOn));
+
+/** "7 to 13 Dec", "30 Nov to 6 Dec": all days of a week. */
+export const weekName = (startsOn: string): string =>
+  startsOn.slice(0, 7) === plus6(startsOn).slice(0, 7)
+    ? `${Number(startsOn.slice(8))} to ${sundayOf(startsOn)}`
+    : `${day(startsOn)} to ${sundayOf(startsOn)}`;
+
+/** How many hospitals have a figure at all, and whether that number changes from week to week. */
+export function coverage(f: PublicFigures): { hospitals: number; varies: boolean } {
+  return {
+    hospitals: f.sites.filter((s) => s.arrivals !== null).length,
+    varies: new Set(f.weeks.map((w) => w.hospitals)).size > 1,
+  };
+}
 
 /** "30 Nov to 13 Dec 2026"; both years when they differ. */
 export const span = (from: string, to: string): string =>

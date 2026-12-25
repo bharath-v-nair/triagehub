@@ -19,8 +19,7 @@ public static class Csrf
 
     public static IApplicationBuilder UseCsrf(this IApplicationBuilder app) => app.Use(async (context, next) =>
     {
-        // An answer that a shared cache may keep carries no cookie: everyone would get the same token (ADR 0050). It is a read.
-        if (!Access.Has(context, Access.Marker.Csrf) || (Access.IsKept(context) && !Access.IsWrite(context)))
+        if (!Access.Has(context, Access.Marker.Csrf))
         {
             await next(context);
             return;

@@ -15,7 +15,7 @@ const site = (n: number, base: number) => {
   const known = weeks.filter((w) => w !== null);
   return {
     code: `S0${n}`,
-    name: `Site ${n}`,
+    name: n === 1 ? 'Government Medical College, Thiruvananthapuram' : `Site ${n}`,
     arrivals: known.length ? known.reduce((a, b) => a + b, 0) : null,
     weeks,
   };
@@ -29,7 +29,6 @@ const FIGURES = {
   hiddenBelow: 10,
   roundedTo: 10,
   arrivals: SITES.reduce((n, s) => n + (s.arrivals ?? 0), 0),
-  medianMinutesToTriage: 7,
   weeks: WEEKS.map((startsOn, i) => ({
     startsOn,
     arrivals: SITES.reduce((n, s) => n + (s.weeks[i] ?? 0), 0),
@@ -56,19 +55,22 @@ test.describe('Public figures', () => {
       /^About [\d,]+ emergency visits in 12 weeks$/,
     );
     await expect(page.getByText('Demo data: generated, no real patients')).toBeVisible();
-    await expect(page.getByText('had waited no longer than 7 min')).toBeVisible();
-    await expect(page.getByText('By hospital, they would show a result')).toBeVisible();
+    await expect(page.getByText("Figures from 6 of the study's 7 hospitals")).toBeVisible();
+    await expect(page.getByText('Waiting times are not here')).toBeVisible();
   });
 
   test('a picked week shows its count for every hospital', async ({ page }) => {
     await open(page);
-    await expect(page.getByRole('button', { name: /Week from 7 Dec/ })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: /^7 Dec to 13 Dec: / })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    await page.getByRole('button', { name: /Week from 21 Sep/ }).click();
-    await expect(page.getByText(/Week from 21 Sep: .* from 5 of 7 hospitals/)).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'Week from 21 Sep' })).toBeVisible();
+    await page.getByRole('button', { name: /^21 Sep to 27 Sep: / }).click();
+    await expect(page.getByText(/21 to 27 Sep: .* from 5 of 7 hospitals/)).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: '21 to 27 Sep' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Next week' }).click();
+    await expect(page.getByRole('columnheader', { name: '28 Sep to 4 Oct' })).toBeVisible();
     const row = page.getByRole('row', { name: /^Site 6/ });
     await expect(row).toContainText('–');
     await expect(row).not.toContainText(/(^|\s)0(\s|$)/);
@@ -94,7 +96,6 @@ test.describe('Public figures', () => {
       body: {
         ...FIGURES,
         arrivals: null,
-        medianMinutesToTriage: null,
         weeks: FIGURES.weeks.map((w) => ({ ...w, arrivals: null, hospitals: 0 })),
         sites: SITES.map((s) => ({ ...s, arrivals: null, weeks: s.weeks.map(() => null) })),
       },
